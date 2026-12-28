@@ -26,7 +26,7 @@ PAGES = [
     ('shapes', 'Shapes and the whole picture', ['graphics/shapes.rs'], ''),
     ('colours', 'Colours', ['graphics/colour.rs'], ''),
     ('pictures', 'Pictures', ['graphics/mod.rs', 'graphics/image.rs', 'graphics/picture.rs', 'graphics/standing.rs', 'graphics/sparks.rs'], 'Drawable Standing'),
-    ('models', 'Models', ['graphics/model.rs', 'graphics/hit.rs'], 'Shape Room Colours new hit_on seen_from'),
+    ('models', 'Models', ['graphics/model.rs', 'graphics/hit.rs', 'graphics/bend.rs'], 'Shape Colours Poses hit_on seen_from'),
     ('meshes', 'Meshes', ['graphics/mesh.rs'], ''),
     ('camera', 'Camera and light', ['graphics/camera.rs', 'graphics/smooth.rs'], 'View Light Smooth of'),
     ('sound', 'Sound', ['sound/mod.rs', 'sound/voice.rs', 'sound/stream.rs'], 'Track Start Voices late silence'),
@@ -36,7 +36,7 @@ PAGES = [
     ('network', 'Network', ['net/mod.rs'], ''),
     ('programs', 'Other programs', ['storage/programs.rs'], ''),
     ('grids', 'Grids', ['grid.rs'], ''),
-    ('numbers', 'Numbers, places and chance', ['math/number.rs', 'math/point.rs', 'math/place.rs', 'random.rs', 'list.rs'], 'Range Number'),
+    ('numbers', 'Numbers, places and chance', ['math/number.rs', 'math/point.rs', 'math/place.rs', 'math/matrix.rs', 'random.rs', 'list.rs'], 'Range Number'),
     ('testing', 'Testing', ['testing/mod.rs', 'testing/on_the_mac.rs', 'testing/world.rs', 'testing/hands.rs', 'testing/look.rs', 'testing/expect.rs'], ''),
 ]
 OTHER_PLACE = {'log': 'scenes', 'assets': 'pictures', 'it': 'testing', 'view': 'views', 'view_file': 'views'}

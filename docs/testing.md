@@ -87,6 +87,9 @@ The message says what was wrong in the words of the test, and shows the screen:
 | `count(HEART)` | how often a picture is there |
 | `hear(COIN)`, `times_heard(COIN)` | sounds |
 | `hear_music(TUNE)`, `streamed()` | the music, and every sample of a stream |
+| `screen()` | all words on the screen, one line each |
+| `started_program()` | which program was started with `start_program`; `came_back_from("…")` before `start` pretends that one ran before |
+| `card_work()` | what the program asked `porpoise::cards` to do |
 
 ## Expect
 
@@ -118,6 +121,8 @@ it!("flies to the right", {
     expect(scene()).not().to_be("GameOver");
 });
 ```
+
+`the_mut::<Play>().lives = 1` changes something in the middle of a test.
 
 `to_be`, `to_be_near`, `to_be_above` and `to_be_below` are there, and `not()` turns the next one around. They can follow each other: `expect(x).to_be_above(0).to_be_below(10)`.
 

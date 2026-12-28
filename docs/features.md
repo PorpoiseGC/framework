@@ -23,7 +23,8 @@ Everything here works after `use porpoise::prelude::*;`. There is nothing to set
 | [Pictures](pictures.md) | Turn, tint, fade, mirror and glow. Sheets with frames, sparks, and pictures that the game paints |
 | [Levels from text](levels.md) | Each letter of a text file is a square. A box slides along the walls, and you hear which side it touched |
 | [Movement that feels right](motion.md) | Follow, ease, glide and pop. All are one word |
-| [Worlds with depth](worlds.md) | Models, lamps, fog, metal, see-through parts, and shapes that the game builds |
+| [Worlds with depth](worlds.md) | Models, lamps, fog, metal, see-through parts, things made of parts, smooth edges, and shapes that the game builds |
+| [Assets from your own code](making-assets.md) | Shapes, flags that wave, letters and sounds that the build calculates |
 
 ## For tools
 
@@ -39,6 +40,7 @@ Everything here works after `use porpoise::prelude::*;`. There is nothing to set
 | | |
 |---|---|
 | [Tests](testing.md) | `press(A); see("Paused");` in about a second, without an emulator. The card, network and controllers can be missing or broken on purpose |
+| [Tests in the real program](dolphin-tests.md) | The same tests in Dolphin, with pictures that must stay the same, and films with sound |
 | [Scripts](scripts.md) | Play the real program in Dolphin, and compare its pictures with those you approved |
 | [Mistakes that Dolphin forgives](scripts.md#mistakes-that-dolphin-forgives) | One command looks for two kinds of them |
 | [Budgets](scripts.md#what-a-picture-costs) | What each picture costs, and an error when it is too much |

@@ -4,7 +4,7 @@
 
 Whole numbers and decimals, used alike.
 
-From [`crates/porpoise/src/math/number.rs`](../../crates/porpoise/src/math/number.rs), [`crates/porpoise/src/math/point.rs`](../../crates/porpoise/src/math/point.rs), [`crates/porpoise/src/math/place.rs`](../../crates/porpoise/src/math/place.rs), [`crates/porpoise/src/random.rs`](../../crates/porpoise/src/random.rs), [`crates/porpoise/src/list.rs`](../../crates/porpoise/src/list.rs).
+From [`crates/porpoise/src/math/number.rs`](../../crates/porpoise/src/math/number.rs), [`crates/porpoise/src/math/point.rs`](../../crates/porpoise/src/math/point.rs), [`crates/porpoise/src/math/place.rs`](../../crates/porpoise/src/math/place.rs), [`crates/porpoise/src/math/matrix.rs`](../../crates/porpoise/src/math/matrix.rs), [`crates/porpoise/src/random.rs`](../../crates/porpoise/src/random.rs), [`crates/porpoise/src/list.rs`](../../crates/porpoise/src/list.rs).
 
 ## `Decimal`
 
@@ -299,6 +299,90 @@ A place in the world, from whole numbers or decimals.
 
 ```rust,ignore
 fn place(x: impl Number, y: impl Number, z: impl Number) -> Place
+```
+
+## `Matrix`
+
+A turn and a move: three rows of four, as the graphics chip wants them.
+
+### `after`
+
+First `other`, then this.
+
+```rust,ignore
+fn after(&self, other: &Matrix) -> Matrix
+```
+
+### `apply`
+
+Where a place comes to.
+
+```rust,ignore
+fn apply(&self, p: Place) -> Place
+```
+
+### `turn`
+
+Only the turn, for directions.
+
+```rust,ignore
+fn turn(&self, p: Place) -> Place
+```
+
+### `undo`
+
+The opposite of `apply`, for a matrix that only turns and moves.
+
+```rust,ignore
+fn undo(&self, p: Place) -> Place
+```
+
+### `turn_back`
+
+The opposite of `turn`.
+
+```rust,ignore
+fn turn_back(&self, p: Place) -> Place
+```
+
+### `place`
+
+Where it moves things to.
+
+```rust,ignore
+fn place(&self) -> Place
+```
+
+### `from_quaternion`
+
+From a turn as four numbers, as 3D programs write it.
+
+```rust,ignore
+fn from_quaternion([x, y, z, w]: [f32; 4], to: Place) -> Matrix
+```
+
+### `turned`
+
+Turns about z, then x, then y, in degrees, and then moves.
+
+```rust,ignore
+fn turned(x: f32, y: f32, z: f32, to: Place) -> Matrix
+```
+
+### `looking`
+
+The world as an eye sees it, from a place to another. `up` is what is up for it.
+
+```rust,ignore
+fn looking(from: Place, at: Place, up: Place) -> Matrix
+```
+
+### `stretched`
+
+Makes things larger along each axis before they are turned.
+
+```rust,ignore
+fn stretched(&self, by: Place) -> Matrix
 ```
 
 ## `random_seed`

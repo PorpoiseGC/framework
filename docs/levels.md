@@ -90,6 +90,6 @@ if board.get(4, 1).is_none() {
 }
 ```
 
-`get` and `set` are safe outside the board: there is nothing there, and nothing happens.
+`get` and `set` are safe outside the board: there is nothing there, and nothing happens. `get_mut` gives a square to change in place.
 
 Look it up: [Grids](api/grids.md).

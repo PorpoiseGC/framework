@@ -8,7 +8,7 @@ import shutil
 import sys
 
 import builder
-from check_docs import RECIPES, copy_assets, module, write_views
+from check_docs import RECIPES, copy_assets, module, write_build, write_views
 from new import make
 from workspace import ROOT, capture, use_project
 
@@ -80,6 +80,7 @@ def write(chosen):
     make(HOME)
     (HOME / 'flows/play.py').unlink()
     copy_assets(HOME)
+    write_build(HOME)
     (HOME / 'assets/level.txt').write_text('#')
     write_views(HOME)
     code = START % ''.join(f'            "{name}" => {name}::show(),\n' for name, *_ in chosen)

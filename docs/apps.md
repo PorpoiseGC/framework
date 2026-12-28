@@ -107,6 +107,15 @@ impl Scene for Card {
 
 `start_program("programs/pinball/program.dol")` from `porpoise::programs` ends this program and starts one from the disc. That one comes back when it ends, or when the player holds START and Z. While it loads, the TV keeps the last picture that this program drew, and a block hops along below its middle as the program comes in. So draw the name of the program first, and leave the lines from 330 to 422 empty. `last_program()` tells which one it was. The whole launcher is in [launcher](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/launcher), and `porpoise samples` plays it.
 
+## A disc with your own programs
+
+`porpoise samples` is not only for ours. In a folder with several programs it makes one disc of all that have a `picture.png` beside their `Cargo.toml`. It needs a program called `launcher`: take [ours](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/launcher), and change it as you like. The list shows the `description` from each `Cargo.toml`, and a title of your own from here:
+
+```toml
+[package.metadata]
+title = "Moon Lander"
+```
+
 ## A page that a browser can open
 
 ```rust,scene
@@ -148,6 +157,8 @@ if let Some(visit) = site.visit() {
 }
 let safe = porpoise::net::html_words("a < b"); // what a stranger typed must stay words
 ```
+
+`visit.show` sends a page. For anything else, such as data or a picture, `visit.answer("application/json", bytes)` says what it is.
 
 A page from another machine comes as a file does: `porpoise::net::fetch("http://192.168.1.10/news.txt")`. Only addresses with numbers work.
 

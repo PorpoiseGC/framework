@@ -2,7 +2,7 @@
 
 The [sample programs](samples.md) are shown on a page of their own. This one is about why they exist.
 
-Play all of them, and the first four, from one disc: `porpoise samples`. Hold START and Z to come back to the list.
+Play all of them, and the first four, from one disc: `porpoise samples` in the folder of [porpoise-samples](https://github.com/PorpoiseGC/porpoise-samples). Hold START and Z to come back to the list.
 
 Porpoise grows out of real programs. These ten are the kinds of thing people make for the GameCube, each chosen because it leans on a different part. The code and the art are our own.
 

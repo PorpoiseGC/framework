@@ -5,7 +5,7 @@ if pressed(A) {} // just now
 if held(B) {} // as long as it is down
 ship += stick() * 5; // from -1 to 1 each way, and up is negative
 let look = c_stick(); // the yellow one
-let pull = trigger_right(); // from 0 to 1
+let pull = trigger_right() - trigger_left(); // each from 0 to 1
 rumble(0.8, 15); // how strong, and for how many updates
 ```
 

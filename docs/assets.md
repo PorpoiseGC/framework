@@ -17,6 +17,8 @@ assets!(); // once, at the top of lib.rs
 
 The name is the file's name in capitals, and what is not a letter or digit becomes `_`. When you write `SHPI`, the build says so. A missing file can never surprise a player.
 
+A game can also calculate shapes, sounds, letters and pictures while it is built: see [assets from your own code](making-assets.md).
+
 ## What happens to them
 
 The build turns each file into what the chips read directly, so the console spends no time on it:

@@ -51,7 +51,7 @@ def flow(gc):
     gc.pull('R')                        # a trigger
 ```
 
-The first run has nothing to compare with, and fails. Look at its pictures, and then keep them as the right ones:
+`gc.wait_rest()` waits until the game holds, after something that takes a while. The first run has nothing to compare with, and fails. Look at its pictures, and then keep them as the right ones:
 
 ```bash
 porpoise approve star-catcher
@@ -86,6 +86,8 @@ draws = 30          # how often the graphics chip is asked
 corners = 10000     # of everything that is drawn
 overdraw = 3.0      # screens' worth of dots
 ```
+
+A scene can have a budget of its own, such as `[budget.Play]`, and `porpoise perf star-catcher --budget Play` uses it.
 
 `--flow play` measures while a script plays, for 2700 pictures or as many as `--frames` says. The script must be shorter than that.
 

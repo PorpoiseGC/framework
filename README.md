@@ -80,6 +80,8 @@ You need a Mac, and these on it:
 
 A window opens with the game in it. Change `src/lib.rs`, save, and about a second later the running game has the change.
 
+What you cloned is the command and the docs. The library that your game uses is a package, [`porpoise`](https://crates.io/crates/porpoise), and Cargo gets it for each game. [Commands](docs/commands.md#a-newer-porpoise) says how to update both.
+
 | Command | What it does |
 |---|---|
 | `porpoise doctor` | says what is missing on your computer |

@@ -54,6 +54,16 @@ if ship.near(point(320, 240), 40) {
 }
 ```
 
+| | |
+|---|---|
+| `way.length()` | how far that is, or how fast |
+| `way.turned(90)` | the same, turned clockwise |
+| `a.dot(b)` | how far one goes along the other. Below 0 it points the other way |
+| `ship.mix(goal, 0.5)` | the place halfway |
+| `ship.move_by(3, 0)`, `ship.keep_on_screen()`, `ship.is_off_screen()` | what their names say |
+
+`Place` has the same in the world, and `cross` and `heading` too. Numbers have `root()`, `floor()`, `round()` and `growth()`, because Rust leaves those out where there is no operating system.
+
 ## Lists of things that come and go
 
 `remove_if` takes out what you do not need any more, and says how many that were:

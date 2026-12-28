@@ -1,6 +1,6 @@
 """Compiles every example in the docs, so that none of them can go stale.
 
-A block that starts with ```rust is a few lines from the middle of a game. After a comma it can say where it belongs instead: `in=update` and `in=draw` go into the game of first-game.md, `scene` stands by itself, `test` is a test of that game, `tests` has a scene and its tests, `check` is a few lines from the middle of a test, and `draw` is a few lines for `draw`. A block with `ignore` is left out: it is only a piece, or not for the console.
+A block that starts with ```rust is a few lines from the middle of a game. After a comma it can say where it belongs instead: `in=update` and `in=draw` go into the game of first-game.md, `scene` stands by itself, `test` is a test of that game, `tests` has a scene and its tests, `check` is a few lines from the middle of a test, and `draw` is a few lines for `draw`. `build` is the game's `build.rs`. A block with `ignore` is left out: it is only a piece, or not for the console.
 
 A block that starts with ```blade is a view. With a name after a comma, the Rust examples can show it with `view_file!`. Without one, it is shown by a scene with the values in VIEW_SCENE.
 
@@ -47,7 +47,7 @@ def write_views(home):
 
 def blocks(file):
     for match in re.finditer(r'^```rust(?:,([^\s,]+)(\S*))?\n(.*?)^```', file.read_text(), re.M | re.S):
-        if match[1] != 'ignore':
+        if match[1] not in ('ignore', 'build'):
             yield match[1] or 'lines', match[3]
 
 
@@ -77,10 +77,18 @@ def copy_assets(home):
         shutil.copy(ASSETS / source, home / 'assets' / name)
 
 
+def write_build(home):
+    """The `build.rs` of making-assets.md, whose names the examples use, and the sheet for its letters."""
+    code, = re.findall(r'^```rust,build\n(.*?)^```', (ROOT / 'docs/making-assets.md').read_text(), re.M | re.S)
+    (home / 'build.rs').write_text(code)
+    shutil.copy(ROOT / 'tool/letters.gray', home)
+
+
 def write():
     shutil.rmtree(HOME, ignore_errors=True)
     make(HOME)
     copy_assets(HOME)
+    write_build(HOME)
     (HOME / 'assets/level.txt').write_text('#..#\n####\n')
 
     out = ['#![allow(dead_code)]\nuse porpoise::prelude::*;\nassets!();\n', tutorial(), *write_views(HOME)]

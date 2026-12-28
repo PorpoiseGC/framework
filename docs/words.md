@@ -34,7 +34,7 @@ All that end in `!` take values as Rust's own `println!` does: `text!(40, 30, "{
 
 `TINY`, `SMALL` and `BIG` are there, and `SMALL` is the usual one. `font(&TINY)` changes the letters and `ink(GOLD)` the colour, for all words after it until the scene has been drawn. The next scene starts fresh.
 
-Letters with marks, such as é and ñ, are in `TINY` and `SMALL`. `BIG` shows them without the mark.
+Letters with marks, such as é and ñ, are in `TINY` and `SMALL`. `BIG` shows them without the mark. For letters of your own, see [assets from your own code](making-assets.md#letters).
 
 ## Words that must fit
 

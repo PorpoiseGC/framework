@@ -31,6 +31,7 @@ pub struct Bend {
 struct Line<T, const N: usize>([T; N]);
 
 impl Bend {
+    /// In the first pose: `Bend::new(&FLAG)`.
     pub fn new(poses: &'static Poses) -> Bend {
         let places = alloc::vec![Line([0; 16]); poses.places[0].len().div_ceil(16)];
         let normals = alloc::vec![Line([0; 32]); poses.normals[0].len().div_ceil(32)];
@@ -72,6 +73,7 @@ impl Bend {
         sys::flush_memory(self.normals.as_ptr() as *const u8, size_of_val(&*self.normals));
     }
 
+    /// The shape as it is now, to draw it: `draw(self.flag.model(), place(0, 1, 0))`.
     pub fn model(&self) -> Model {
         // The shape is in a box that never moves, and the picture is finished before anything of this scene goes away.
         Model::new(unsafe { &*(&*self.shape as *const Shape) })

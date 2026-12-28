@@ -9,7 +9,7 @@ That is all. Porpoise makes the file, reads it at the start and writes it beside
 
 ## What can be kept
 
-Numbers, `bool`, words, lists, arrays, and maps of those.
+Numbers, `bool`, words, lists, arrays, and maps of those. A `struct` of your own cannot be kept as a whole: save its parts under names of their own.
 
 ```rust
 save("names", vec!["Ann".to_string(), "Bo".to_string()]);
@@ -64,7 +64,7 @@ if pressed(X) {
 let still_writing = porpoise::save::card_is_busy(); // now is a bad moment to switch off
 ```
 
-A damaged save is left as it is. Ask the player before you call `save_over_damaged()`.
+A damaged save is left as it is. Ask the player before you call `save_over_damaged()`. `read_again()` reads the card once more, and forgets what was not saved yet.
 
 ## The picture in the console's own menu
 

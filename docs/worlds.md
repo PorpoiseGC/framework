@@ -24,7 +24,40 @@ draw(BOULDER.highlight(WHITE.fade(0.5)), at); // lighter too, for something that
 draw(BOULDER.shine(0.5), at); // metal
 draw(BOULDER.fade(0.4), at); // see-through
 draw(BOULDER.where_hidden().tint(SKY), at); // only where something else hides it
+draw(BOULDER.glow(), at); // adds its light to what is behind it
+draw(BOULDER.dissolve(0.4), at); // see-through as a whole, without its own inside
 ```
+
+`see_through()` is for a model whose own colours or picture let you see through it.
+
+## Turn it any way
+
+```rust
+let at = place(0, 0, -4);
+draw(BOULDER.turn(90.0), at); // about its upright axis
+draw(BOULDER.tilt(20.0), at); // nose down
+draw(BOULDER.roll(20.0), at); // to its side
+draw(BOULDER.stretch(1.0, 2.0, 1.0), at); // twice as high
+
+let goal = place(3, 0, -9);
+draw(BOULDER.turn((goal - at).heading()), at); // looks at the goal
+```
+
+## Things made of parts
+
+A car has wheels, and they go where it goes. A `Matrix` is a turn and a move in one, and `draw_on` puts a part on it:
+
+```rust
+let car = Matrix::turned(0.0, 30.0, 0.0, place(0, 0, -6)); // about x, y and z, and then where to
+draw(BOULDER, place(0, 0, -6));
+let wheel = car.after(&Matrix::turned(time() as f32 * 4.0, 0.0, 0.0, place(1, 0, 1))); // turns on its own, at a place on the car
+BOULDER.scale(0.3).draw_on(&wheel);
+let lamp = car.apply(place(0, 1, -2)); // where a place on the car is in the world
+```
+
+## Shapes that bend
+
+A flag that waves or somebody who walks is a few poses, and a `Bend` mixes them. The build makes the poses: see [assets from your own code](making-assets.md#shapes-that-bend).
 
 ## Light
 
@@ -33,6 +66,22 @@ let eye = Camera::new(place(0, 6, 10), place(0, 0, 0)).angle(50.0).range(0.1, 20
 camera(eye.light(place(1, 2, 1), WHITE, rgb(60, 60, 80))); // from where, the sun, and the shade
 camera(eye.dark(NIGHT).lamp(place(0, 3, 0), GOLD).headlight(GREY)); // up to three, one after the other
 ```
+
+`angle` is how much the eye sees, so less is a zoom. `range` is how near and how far things are drawn. `middle(point(420, 240))` moves the middle of the view aside, when words need the room.
+
+## Smooth edges
+
+`smooth` mixes each picture with those before it, so that edges have no steps. It suits things that are looked at calmly, such as a model on a table. You tell it what moves and what else can change, or it would show an old picture:
+
+```rust
+let (turn, chosen) = (time() as f32, 2);
+let eye = Camera::new(place(0, 2, 6), place(0, 0, 0));
+smooth(eye, &[turn], &[chosen], || {
+    draw(BOULDER.turn(turn), place(0, 0, 0));
+});
+```
+
+Once nothing moves, it shows the finished picture again and draws nothing. Words come after it, as usual.
 
 ## A shape made by the game
 
@@ -52,7 +101,7 @@ draw(block.model().turn(30.0), place(2, 0, -5));
 
 In a game, build the mesh in `enter` or when the world changes, and keep it in the scene.
 
-`face_shaded` takes a colour for each corner, for soft shadows where walls meet. In a mesh with a picture use `PLAIN` for a face without shade: `WHITE` is a little darker. `face_with` gives a face another part of the same sheet.
+`face_shaded` takes a colour for each corner, for soft shadows where walls meet. In a mesh with a picture use `PLAIN` for a face without shade: `WHITE` is a little darker. `face_with` gives a face another part of the same sheet. `free_face` takes a colour and a spot on the picture for each corner, so a picture can repeat. `Mesh::new().unlit()` shows colours as they are, without light and shade.
 
 ## What the player points at
 
@@ -61,8 +110,13 @@ let ray = ray_through(point(320, 240)); // from the eye through the middle of th
 if let Some(far) = BOULDER.hit(place(0, 0, -4), ray) {
     log!("it is {far} away");
 }
+if ray.enters(place(0, 1, -6), place(1, 1, 1)).is_some() {
+    log!("a box, given by its middle and half its size");
+}
 ```
 
 ## For a wide TV
 
 `wide_screen(true)` makes the page 853 wide and not 640, and everything keeps its shape. `page_width()` says which it is.
+
+Look it up: [Models](api/models.md), [Meshes](api/meshes.md), [Camera and light](api/camera.md).

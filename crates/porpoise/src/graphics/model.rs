@@ -178,16 +178,27 @@ impl Model {
         sys::model(&places.0, &normals.0, &self.look());
         let eye = visible::Eye::new(&turned, self.scale, &state.view.sides);
         for part in self.shape.parts {
-            let palette = self.colours.map_or(part.palette, |colours| colours.0.as_ptr());
+            let (palette, colour) = self.colours_of(part);
             let surface = sys::Surface {
                 texture: part.texture,
                 places: self.shape.places,
                 normals: self.shape.normals,
                 palette,
-                colour: part.colour,
+                colour,
                 kind: part.kind,
             };
             visible::each_run(part, &eye, |runs| sys::part(&surface, runs));
+        }
+    }
+
+    /// The list of colours that the corners point into. A part with only one has no list, and says its colour by itself.
+    fn colours_of(&self, part: &sys::Part) -> (*const u8, u32) {
+        match self.colours {
+            Some(Colours(others)) if part.palette.is_null() => {
+                (part.palette, others.first_chunk().map_or(part.colour, |first| u32::from_be_bytes(*first)))
+            }
+            Some(Colours(others)) => (others.as_ptr(), part.colour),
+            None => (part.palette, part.colour),
         }
     }
 
@@ -227,4 +238,35 @@ impl Drawable for Model {
         plain.turn = place(0, 0, 0);
         plain.draw_on(&Matrix::turned(x, y, z, at));
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::*;
+
+    static WINTER: Colours = Colours(&[230, 240, 255, 255]);
+
+    fn part(palette: *const u8) -> sys::Part {
+        sys::Part {
+            list: core::ptr::null(),
+            bytes: 0,
+            texture: core::ptr::null(),
+            palette,
+            colour: 0x3c96_46ff,
+            kind: 0,
+            pieces: &[],
+        }
+    }
+
+    it!("exchanges the colours of a model with many, and of one with a single colour", {
+        static SHAPE: Shape =
+            Shape { parts: &[], places: core::ptr::null(), normals: core::ptr::null(), reach: 1.0, scale: 1.0 };
+        let model = Model::new(&SHAPE);
+        let own = [0u8; 8];
+
+        expect(model.colours_of(&part(core::ptr::null())).1).to_be(0x3c96_46ff);
+        expect(model.colours(WINTER).colours_of(&part(core::ptr::null())).1).to_be(0xe6f0_ffff);
+        expect(model.colours(WINTER).colours_of(&part(own.as_ptr())).0).to_be(WINTER.0.as_ptr());
+    });
 }

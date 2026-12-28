@@ -252,7 +252,7 @@ fastrand = { version = "2", default-features = false }
 ## Chance
 
 ```rust
-let place = random(0, 640); // from 0 to 639
+let place = random(0, 640); // from 0 to 640, and both can happen
 if chance(60) {
     log!("about once a second");
 }

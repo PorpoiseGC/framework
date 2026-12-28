@@ -109,7 +109,7 @@ screen.set(3, 4, RED);
 draw(screen.image().scale(8.0), point(320, 240));
 ```
 
-Keep it in the scene, and paint it only when it changes.
+`fill(NIGHT)` paints all of it in one colour. Keep it in the scene, and paint it only when it changes.
 
 ## A world that is larger than the screen
 

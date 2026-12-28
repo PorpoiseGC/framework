@@ -17,6 +17,7 @@ impl Matrix {
             })
         }))
     }
+    /// Where a place comes to.
     pub fn apply(&self, p: Place) -> Place {
         let row = |r: &[f32; 4]| r[0] * p.x + r[1] * p.y + r[2] * p.z + r[3];
         Place { x: row(&self.0[0]), y: row(&self.0[1]), z: row(&self.0[2]) }
@@ -57,6 +58,7 @@ impl Matrix {
             [cy * sx * sz - sy * cz, sy * sz + cy * sx * cz, cy * cx, to.z],
         ])
     }
+    /// The world as an eye sees it, from a place to another. `up` is what is up for it.
     pub fn looking(from: Place, at: Place, up: Place) -> Matrix {
         let back = (from - at).direction();
         let right = up.cross(back).direction();

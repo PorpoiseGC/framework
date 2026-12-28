@@ -8,8 +8,9 @@ Thank you for looking. Porpoise is young, so the most useful thing is to hear wh
 
 1. Read [how it is made](docs/how-it-is-made.md). It has the parts, the rules and the checks to run.
 2. Write the line that you wish you could write in a game, and start from there. For anything larger, open an issue first, so that nobody works for nothing.
-3. Add a test. A test in Porpoise reads like a sentence: `it!("takes a life for a rock", { … })`.
-4. Run the checks for what you changed. Those that need Dolphin run only on your Mac, and not on GitHub.
+3. Try it in a game: `porpoise new trial --path` makes one that uses your copy of Porpoise, and not the published package.
+4. Add a test. A test in Porpoise reads like a sentence: `it!("takes a life for a rock", { … })`.
+5. Run the checks for what you changed. Those that need Dolphin run only on your Mac, and not on GitHub.
 
 ## What we cannot take
 

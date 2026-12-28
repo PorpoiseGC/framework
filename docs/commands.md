@@ -18,7 +18,7 @@ A command works on the project around the current folder: one program alone, or 
 | `porpoise release NAME` | makes it for the console: small and fast |
 | `porpoise play NAME` | plays that release in a window |
 | `porpoise run art.py` | runs a Python script of a program, such as the one that draws its pictures |
-| `porpoise samples` | plays all programs from one disc, with a launcher |
+| `porpoise samples` | plays all [sample programs](samples.md) from one disc, with a launcher. It works in the folder of the samples |
 
 ## More to say
 
@@ -27,8 +27,11 @@ A command works on the project around the current folder: one program alone, or 
 | `dev --keyboard`, `play --keyboard` | the keyboard is controller 1 |
 | `test --only "a rock"` | only tests with these words in their name |
 | `flow NAME title pause` | only these scripts |
+| `new NAME --path` | the game uses the copy of Porpoise on your disk |
+| `film --clean`, `--before COMMIT`, `--to FOLDER` | [without words, beside older code](dolphin-tests.md#films), and where it goes |
 | `flow --video` | also makes a film, with sound |
-| `perf --flow play` | measures while a script plays |
+| `perf --flow play` | measures while a script plays. `--frames 600` says for how many pictures |
+| `perf --budget NAME` | another budget from `gcdev.toml` |
 | `perf --save` | keeps the numbers, and compares the next ones with them |
 | `samples --only-disc` | makes the disc and does not play it |
 
@@ -61,11 +64,21 @@ porpoise = "0.1.0"
 porpoise-build = "0.1.0"
 ```
 
-When your copy of Porpoise is newer than the last version on [crates.io](https://crates.io/crates/porpoise), the game names its exact commit on GitHub instead: `{ git = "https://github.com/PorpoiseGC/framework", rev = "…" }`. The command and the package belong together, so after you update one, change these two lines as well.
+When your copy of Porpoise is newer than the last version on [crates.io](https://crates.io/crates/porpoise), the game names its exact commit on GitHub instead: `{ git = "https://github.com/PorpoiseGC/framework", rev = "…" }`.
 
 If you change Porpoise itself, `porpoise new NAME --path` names the copy on your disk, and only you can build that game.
 
 Screens in files of their own go into a folder `views` beside `src`: see [views](views.md).
+
+## A newer Porpoise
+
+The command and the package belong together, so update both. In the folder where you cloned Porpoise, get the newer command:
+
+```bash
+git pull
+```
+
+Then change the two lines in your game's `Cargo.toml`. `porpoise new trial` in another folder shows what they should say now. Until you change them, your game keeps the Porpoise that it has.
 
 ## For the console
 

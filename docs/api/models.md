@@ -4,11 +4,28 @@
 
 Models: things with depth. Their commands were made on the Mac, so the console only says where they go and leaves out what nobody can see.
 
-From [`crates/porpoise/src/graphics/model.rs`](../../crates/porpoise/src/graphics/model.rs), [`crates/porpoise/src/graphics/hit.rs`](../../crates/porpoise/src/graphics/hit.rs).
+From [`crates/porpoise/src/graphics/model.rs`](../../crates/porpoise/src/graphics/model.rs), [`crates/porpoise/src/graphics/hit.rs`](../../crates/porpoise/src/graphics/hit.rs), [`crates/porpoise/src/graphics/bend.rs`](../../crates/porpoise/src/graphics/bend.rs).
+
+## `Room`
+
+What shines on things: a room seen from its middle, once sharp and once out of focus, for surfaces that are dull. Each is a round picture of all directions, with straight ahead in its middle.
+
+```rust,ignore
+struct Room {
+    sharp: &'static Texture,
+    dull: &'static Texture,
+}
+```
 
 ## `Model`
 
 A model from the `assets` folder, and how it looks this time: `SHIP.turn(90.0).tint(RED)`.
+
+### `new`
+
+```rust,ignore
+const fn new(shape: &'static Shape) -> Model
+```
 
 ### `scale`
 
@@ -152,4 +169,32 @@ How far along a ray this model is hit, when it is drawn at this place. `None` fo
 
 ```rust,ignore
 fn hit(self, at: impl Into<Place>, ray: Ray) -> Option<f32>
+```
+
+## `Bend`
+
+One thing in a pose of its own. Two that differ need two of these.
+
+### `new`
+
+In the first pose: `Bend::new(&FLAG)`.
+
+```rust,ignore
+fn new(poses: &'static Poses) -> Bend
+```
+
+### `pose`
+
+0 is the first pose, 1 the second, and 0.5 is halfway between them. Call it in `update`.
+
+```rust,ignore
+fn pose(&mut self, pose: f32)
+```
+
+### `model`
+
+The shape as it is now, to draw it: `draw(self.flag.model(), place(0, 1, 0))`.
+
+```rust,ignore
+fn model(&self) -> Model
 ```

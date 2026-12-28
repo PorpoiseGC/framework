@@ -24,6 +24,10 @@ A game only sees the package `porpoise`. Everything below is for people who chan
 
 `crates/porpoise/engine/gcdev.c`, `gcdev.h` and `gcdev.mk` come from [gcdev](https://github.com/PorpoiseGC/gcdev), and `gcdev.c` has additions for new code in a running game. Do not tidy them here: put what is new in gcdev into them.
 
+## The packages
+
+Three of these are [on crates.io](https://crates.io/crates/porpoise): `porpoise` with the engine in it, `porpoise-build` and `porpoise-macros`. A game names the first two, and the third comes along. The command, the docs and `checks` are only in this repository, and the samples are in [their own](https://github.com/PorpoiseGC/porpoise-samples).
+
 ## Rules
 
 **The game's code comes first.** Write the line you wish you could write in a game, and then make it work. If a game needs a comment to explain a function, the function has the wrong name.
@@ -68,7 +72,9 @@ After a change in `porpoise-macros` or `tool/messages.py`:
 python3 tool/check_views.py
 ```
 
-After a change in `engine`, `sys` or `storage`, also run the parts that need Dolphin: `python3 tool/check_card.py`, `python3 tool/check_live.py`, `python3 tool/check_visitors.py` and for each game `porpoise flow` and `porpoise check`. The second one finds what Dolphin otherwise forgives. Look at the pictures. A passing script does not see a wrong colour.
+After a change in `engine`, `sys` or `storage`, also run the parts that need Dolphin: `python3 tool/check_card.py` and `python3 tool/check_live.py`.
+
+Then try the samples with your change. In the folder of [porpoise-samples](https://github.com/PorpoiseGC/porpoise-samples), let the two lines in `Cargo.toml` name your copy, `porpoise = { path = "…/framework/crates/porpoise" }` and the same for `porpoise-build`. Do not commit that. There, run `python3 …/framework/tool/check_samples.py`, `python3 …/framework/tool/check_visitors.py`, and for each game `porpoise flow` and `porpoise check`. The last one finds what Dolphin otherwise forgives. Look at the pictures. A passing script does not see a wrong colour.
 
 C is formatted with `clang-format -i` and the `.clang-format` here, except for the gcdev files.
 
@@ -77,3 +83,4 @@ C is formatted with `clang-format -i` and the `.clang-format` here, except for t
 1. Raise `version` in the main `Cargo.toml`, there and in the three lines under `[workspace.dependencies]`. Run all checks, commit and push.
 2. `cargo publish --workspace --dry-run`, and then the same without `--dry-run`.
 3. Mark that commit and push the mark: `git tag v0.1.0`, `git push origin v0.1.0`. `porpoise new` looks for it, and names the version on crates.io only when the packages are still as they were at that mark.
+4. Let porpoise-samples name the new version, and run its checks.
