@@ -1,0 +1,9 @@
+name = "NAME"
+elf = "../../out/NAME/NAME.elf"
+build = "true"
+
+# What one picture may cost. `kit perf` fails above it.
+[budget.default]
+draws = 30
+vertices = 10000
+overdraw = 3.0

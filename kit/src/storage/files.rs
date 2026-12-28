@@ -52,6 +52,13 @@ impl<T> Reading<T> {
     }
 }
 
+/// Nothing was asked yet. With this, a scene that reads files can still use `#[derive(Default)]`.
+impl<T> Default for Reading<T> {
+    fn default() -> Reading<T> {
+        Reading { job: None, understand: |_| unreachable!("nothing was asked") }
+    }
+}
+
 pub(crate) fn lines(bytes: &[u8]) -> Vec<String> {
     String::from_utf8_lossy(bytes).lines().map(|line| line.to_string()).collect()
 }

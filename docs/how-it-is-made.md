@@ -1,0 +1,64 @@
+# How the kit is made
+
+A game only sees `kit`. Everything below is for people who change the kit itself.
+
+## The parts
+
+| Folder | What is in it |
+|---|---|
+| `kit/src/graphics` | pictures, words, shapes, models, the camera. All drawing goes through `queue.rs`, which joins neighbours that share a texture |
+| `kit/src/scene` | scenes and the loop that runs them, and taking over new code while the game runs |
+| `kit/src/storage` | saves, SD card files, whole memory cards |
+| `kit/src/sound` | voices, music, streams |
+| `kit/src/math` | points, places, numbers, matrices |
+| `kit/src/testing` | what tests use: `press`, `see`, `expect` |
+| `kit/src/sys` | the border with C. `console/` calls the engine; `pretend/` is a console on the Mac, for tests. Both have the same functions |
+| `engine` | the C code. Everything that needs a libogc2 header is here, and `engine.h` is all that Rust knows of it |
+| `kit-build` | turns the `assets` folder into data the chips read directly, while the game is built |
+| `kit-macros` | `it!` |
+| `tool` | the `kit.sh` commands |
+| `template` | what `kit.sh new` copies |
+
+`engine/gcdev.c`, `gcdev.h` and `gcdev.mk` are a copy of gcdev's runtime. Do not tidy them here: take a new copy instead.
+
+## Rules
+
+**The game's code comes first.** Write the line you wish you could write in a game, and then make it work. If a game needs a comment to explain a kit function, the function has the wrong name.
+
+**Simple as possible, no simpler.** Add something when a real program needed it, not before. Two programs that write the same helper are a reason to add it.
+
+**Plain words.** `Reading`, not `AsyncFileHandle`. Say what it is for the person who makes a game.
+
+**A file is one subject**, and starts with a line that says which. When it grows past about 300 lines it is usually two. A function does one thing and fits on a screen.
+
+**Name the numbers.** No bare `16` or `kind == 2`. Rust and C name shared numbers in the same order; `engine.h` and `sys/mod.rs` must agree.
+
+**Comments say why.** What a line does should be clear from the line. One paragraph is one line; never wrap prose by hand.
+
+**Never hand a struct from C to Rust as a result.** The two compilers disagree about how that works on this chip. Use a pointer to fill in.
+
+**Nothing slow in a picture.** Cards and networks work on their own threads, in `jobs.c`. A scene asks and looks later.
+
+**One owner for the graphics chip.** Only `gfx.c` sets it up. It remembers what it told the chip, and code that draws around it must call `gfx_forget`.
+
+**What a game does not use costs nothing.** A caller names the worker function it needs, so the linker can leave out the rest.
+
+**Errors talk to a person.** Say what is wrong, where, and what to do: "hero.png is 1300×200. The graphics chip takes at most 1024×1024".
+
+## Before a commit
+
+```bash
+cargo fmt --all && cargo clippy --lib --workspace
+```
+
+```bash
+./kit.sh test
+```
+
+```bash
+python3 tool/check_docs.py
+```
+
+After a change in `engine`, `sys` or `storage`, also run the parts that need Dolphin: `python3 tool/check_card.py`, `python3 tool/check_live.py` and `./kit.sh flow` for each game. Look at the pictures. A passing script does not see a wrong colour.
+
+C is formatted with `clang-format -i` and the `.clang-format` here, except for the gcdev files.
