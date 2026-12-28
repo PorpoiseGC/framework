@@ -30,6 +30,10 @@ pub use storage::{cards, files, save};
 #[macro_export]
 macro_rules! assets {
     () => {
-        include!(concat!(env!("OUT_DIR"), "/assets.rs"));
+        #[allow(clippy::all)]
+        mod made {
+            include!(concat!(env!("OUT_DIR"), "/assets.rs"));
+        }
+        pub use made::*;
     };
 }

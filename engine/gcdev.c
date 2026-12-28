@@ -67,7 +67,7 @@ vu32 gcdev_pc;                                                                  
 /* ---- commands from the Mac ---- */
 static u32 watch[16]; static int watching;
 /* ---- hot reload: "code ADDRESS LENGTH FRESH", then the bytes ---- */
-char gcdev_say[64]; u8 gcdev_arena[4 << 20] __attribute__((aligned(32))); vu32 gcdev_new_code, gcdev_fresh; void (*gcdev_recover)(void); vu32 gcdev_in_game;
+char gcdev_say[64]; extern u8 gcdev_arena[], gcdev_arena_end[]; /* tool/container/build.py decides how large */ vu32 gcdev_new_code, gcdev_fresh; void (*gcdev_recover)(void); vu32 gcdev_in_game;
 extern vu32 gcdev_crash[];
 static u32 code_at, code_length, code_left, code_fresh;
 static void send_shot(void) {
@@ -152,7 +152,7 @@ void __real_c_decrementer_handler(frame_context *);
 void __wrap_c_decrementer_handler(frame_context *c) {
 	gcdev_pc = c->srr0;
 	static u32 was; static u64 since; u64 t = gettime(); if (gcdev_in_game != was) { was = gcdev_in_game; since = t; }
-	if (was && gcdev_recover && ticks_to_millisecs(t - since) > 2000 && c->srr0 >= (u32)gcdev_arena && c->srr0 < (u32)gcdev_arena + sizeof gcdev_arena) {
+	if (was && gcdev_recover && ticks_to_millisecs(t - since) > 2000 && c->srr0 >= (u32)gcdev_arena && c->srr0 < (u32)gcdev_arena_end) {
 		since = t; gcdev_crash[1] = 99; gcdev_crash[2] = c->srr0; gcdev_crash[3] = c->lr; gcdev_crash[4] = 0; c->srr0 = (u32)gcdev_recover; __real_c_decrementer_handler(c); return; }          /* the real handler sets the next alarm, so it must still run */
 	static u64 due; u64 now = gettime();                                                     /* other timers fire this too, so keep to our own rate */
 	if (capturing && hz && nstk < STACKS && now >= due) {

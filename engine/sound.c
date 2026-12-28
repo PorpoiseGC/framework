@@ -1,32 +1,138 @@
-/* Sixteen voices, mixed by the sound chip through ASND. */
+/* Hands blocks of sound to the console. It asks for the next one when it begins the last. A thread of its own mixes them, so a slow picture never makes the sound stutter. */
 #include "internal.h"
-#include <asndlib.h>
+#include "mixer.h"
+#include <string.h>
+
+#define PAIRS 512 /* 10.7 ms */
+#define BLOCKS 3
+#define BEFORE_THE_GAME 100 /* the game has 64 */
+
+static s16 blocks[BLOCKS][PAIRS * 2] ATTRIBUTE_ALIGN(32);
+static volatile u32 playing, mixed; /* the numbers of blocks, since the start */
+static volatile u32 late;
+static volatile bool on;
+static sem_t wake;
+static lwp_t mixer;
+
+/* The hardware calls this when a block has begun, to hear which one comes after it. */
+static void name_next(void)
+{
+	if (mixed > playing)
+		playing++;
+	else
+		late++;
+	AUDIO_InitDMA((u32)blocks[playing % BLOCKS], sizeof blocks[0]);
+	LWP_SemPost(wake);
+}
+
+static void mix_block(s16 *block)
+{
+	mixer_mix(block, PAIRS);
+	for (int i = 0; i < PAIRS * 2; i += 2) { /* this hardware takes the right side first */
+		s16 left = block[i];
+		block[i] = block[i + 1];
+		block[i + 1] = left;
+	}
+	DCFlushRange(block, sizeof blocks[0]);
+}
+
+static void *mix(void *unused)
+{
+	(void)unused;
+	while (on) {
+		LWP_SemWait(wake);
+		while (on && mixed < playing + 1) {
+			mix_block(blocks[(mixed + 1) % BLOCKS]);
+			mixed++;
+		}
+	}
+	return NULL;
+}
 
 void sound_start(void)
 {
-	ASND_Init();
-	ASND_Pause(0);
+	DCFlushRange(blocks, sizeof blocks);
+	on = true;
+	mixed = 1; /* block 0 plays first and block 1 is ready, both silent */
+	LWP_SemInit(&wake, 0, BLOCKS);
+	LWP_CreateThread(&mixer, mix, NULL, NULL, 16 * 1024, BEFORE_THE_GAME);
+	AUDIO_Init(NULL);
+	AUDIO_SetDSPSampleRate(AI_SAMPLERATE_48KHZ);
+	AUDIO_RegisterDMACallback(name_next);
+	AUDIO_InitDMA((u32)blocks[0], sizeof blocks[0]);
+	AUDIO_StartDMA();
 }
 
-void eng_play(int voice, const void *samples, uint32_t bytes, int rate, int left, int right, int forever)
+void sound_stop(void)
 {
-	if (forever)
-		ASND_SetInfiniteVoice(voice, VOICE_MONO_16BIT, rate, 0, (void *)samples, (s32)bytes, left, right);
-	else
-		ASND_SetVoice(voice, VOICE_MONO_16BIT, rate, 0, (void *)samples, (s32)bytes, left, right, NULL);
+	AUDIO_StopDMA();
+	AUDIO_RegisterDMACallback(NULL);
+	on = false;
+	LWP_SemPost(wake);
+}
+
+int eng_sound_late(void)
+{
+	return (int)late;
+}
+
+/* The mixer can begin at any moment, so what belongs together is told without a break. */
+
+void eng_play(const Start *starts, int count)
+{
+	u32 level = IRQ_Disable();
+	for (int i = 0; i < count; i++)
+		mixer_play(&starts[i]);
+	IRQ_Restore(level);
 }
 
 void eng_voice_volume(int voice, int left, int right)
 {
-	ASND_ChangeVolumeVoice(voice, left, right);
+	u32 level = IRQ_Disable();
+	mixer_volume(voice, left, right);
+	IRQ_Restore(level);
 }
 
 void eng_voice_stop(int voice)
 {
-	ASND_StopVoice(voice);
+	mixer_stop(voice);
 }
 
 int eng_voice_busy(int voice)
 {
-	return ASND_StatusVoice(voice) != SND_UNUSED;
+	return mixer_busy(voice);
+}
+
+void eng_stream_open(int rate)
+{
+	u32 level = IRQ_Disable();
+	stream_open(rate);
+	IRQ_Restore(level);
+}
+
+void eng_stream_close(void)
+{
+	u32 level = IRQ_Disable();
+	stream_close();
+	IRQ_Restore(level);
+}
+
+int eng_stream_room(void)
+{
+	return stream_room();
+}
+
+void eng_stream_push(const int16_t *samples, int count)
+{
+	stream_push(samples, count);
+}
+
+void eng_stream_pause(int paused)
+{
+	stream_pause(paused);
+}
+
+void eng_stream_volume(int volume)
+{
+	stream_volume(volume);
 }

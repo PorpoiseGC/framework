@@ -12,7 +12,7 @@ from toolchain import LIBOGC, PROGRAMS, library_name, run
 # New code brings its own copy of these: they are the way in to it. See engine/entry.c.
 ENTRY_NAMES = ('game_scenes', 'game_patch')
 SMALLEST_SHARED_CONTENT = 512       # bytes; looking for smaller pictures and sounds is not worth it
-LIBRARIES = [f'-L{LIBOGC}/lib', '-lasnd', '-lbba', '-logc', '-lm']
+LIBRARIES = [f'-L{LIBOGC}/lib', '-lbba', '-logc', '-lm']
 
 
 def main():

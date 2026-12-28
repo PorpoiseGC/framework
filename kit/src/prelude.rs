@@ -22,7 +22,7 @@ pub use crate::shapes::{
     background, behind, blend, dim, gradient, line, page_width, rectangle, scroll, shape, wide_screen,
 };
 pub use crate::smooth::smooth;
-pub use crate::sound::{Sound, music, music_volume, play, sound_volume, stop_music};
+pub use crate::sound::{Sound, Voice, music, music_volume, play, play_with, sound_volume, stop_music};
 pub use crate::sparks::Sparks;
 pub use crate::text::{BIG, Font, SMALL, ink, paragraph};
 pub use crate::{assets, center, log, right, scenes, text, title};

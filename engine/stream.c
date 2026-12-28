@@ -1,88 +1,74 @@
-/* Samples that are made while they are heard. They wait in a ring of small pieces, and the sound chip asks for the next one. */
-#include "internal.h"
-#include <asndlib.h>
+/* Samples that are made while they are heard. They wait in a ring until the mixer takes them. */
+#include "mixer.h"
 #include <string.h>
 
-#define PIECES 8
-#define HEARD_NOW 2 /* pieces the chip has taken, and must not be written */
-#define PIECE 1024 /* samples: 32 ms at 32 kHz */
-#define VOICE 15
+#define ROOM 8192 /* pairs of samples, a power of two */
+#define ENOUGH 1024 /* it begins, also after it ran dry, when this many wait */
 
-static s16 pieces[PIECES][PIECE] __attribute__((aligned(32)));
-static volatile u32 pushed, heard; /* whole pieces since the start */
-static u32 filled; /* samples in the piece that is not whole yet */
-static int rate, loud = 255;
-static bool running;
+static int16_t ring[ROOM][2];
+static volatile uint32_t pushed, heard; /* since the start */
+static uint32_t part, pitch; /* where between two samples, and how far each step goes, of 65536 */
+static int level, wanted = 32768;
+static bool running, paused;
 
-/* Called by the sound chip. */
-static void next_piece(s32 voice)
+void stream_open(int rate)
 {
-	if (heard == pushed)
-		return;
-	if (ASND_AddVoice(voice, pieces[heard % PIECES], sizeof pieces[0]) == SND_OK)
-		heard++;
+	running = paused = false;
+	pushed = heard = part = 0;
+	pitch = (uint32_t)((uint64_t)rate * 65536 / MIXER_RATE);
+	level = wanted;
 }
 
-/* At the start, and again after it ran dry. */
-static void start_if_silent(void)
+void stream_close(void)
 {
-	bool silent = !running || ASND_StatusVoice(VOICE) == SND_UNUSED;
-	if (!silent || pushed - heard < HEARD_NOW)
+	running = false;
+	pushed = heard = 0;
+}
+
+int stream_room(void)
+{
+	return (int)(ROOM - (pushed - heard));
+}
+
+/* Pairs of samples, left and right in turn. */
+void stream_push(const int16_t *samples, int count)
+{
+	uint32_t at = pushed % ROOM;
+	uint32_t first = ROOM - at < (uint32_t)count ? ROOM - at : (uint32_t)count;
+	memcpy(ring[at], samples, first * sizeof ring[0]);
+	memcpy(ring[0], samples + first * 2, ((uint32_t)count - first) * sizeof ring[0]);
+	pushed += (uint32_t)count;
+}
+
+void stream_pause(bool now)
+{
+	paused = now;
+}
+
+void stream_volume(int volume)
+{
+	wanted = volume;
+}
+
+void stream_add(int32_t *sum, int count)
+{
+	if (paused || (!running && pushed - heard < ENOUGH))
 		return;
 	running = true;
-	void *first = pieces[heard++ % PIECES];
-	ASND_SetVoice(VOICE, VOICE_MONO_16BIT, rate, 0, first, sizeof pieces[0], loud, loud, next_piece);
-}
-
-void eng_stream_open(int samples_a_second)
-{
-	ASND_StopVoice(VOICE);
-	pushed = heard = filled = 0;
-	running = false;
-	rate = samples_a_second;
-}
-
-void eng_stream_close(void)
-{
-	ASND_StopVoice(VOICE);
-	running = false;
-}
-
-int eng_stream_room(void)
-{
-	u32 waiting = pushed - heard;
-	if (waiting >= PIECES - HEARD_NOW)
-		return 0;
-	return (int)((PIECES - HEARD_NOW - waiting) * PIECE - filled);
-}
-
-void eng_stream_push(const int16_t *samples, int count)
-{
-	while (count > 0) {
-		s16 *piece = pieces[pushed % PIECES];
-		int now = PIECE - (int)filled;
-		if (now > count)
-			now = count;
-		memcpy(piece + filled, samples, (size_t)now * sizeof *samples);
-		samples += now;
-		count -= now;
-		filled += (u32)now;
-		if (filled == PIECE) {
-			DCFlushRange(piece, sizeof pieces[0]);
-			filled = 0;
-			pushed++;
+	for (int i = 0; i < count; i++) {
+		if (pushed - heard < 2) {
+			running = false; /* it ran dry */
+			break;
 		}
+		const int16_t *last = ring[heard % ROOM], *next = ring[(heard + 1) % ROOM];
+		int now = level + (wanted - level) * i / count;
+		for (int side = 0; side < 2; side++) {
+			int sample = last[side] + (((next[side] - last[side]) * (int)(part >> 1)) >> 15);
+			sum[i * 2 + side] += sample * now >> 15;
+		}
+		part += pitch;
+		heard += part >> 16;
+		part &= 65535;
 	}
-	start_if_silent();
-}
-
-void eng_stream_pause(int paused)
-{
-	ASND_PauseVoice(VOICE, paused);
-}
-
-void eng_stream_volume(int volume)
-{
-	loud = volume;
-	ASND_ChangeVolumeVoice(VOICE, volume, volume);
+	level = wanted;
 }

@@ -32,6 +32,7 @@ void eng_quit(void)
 {
 	for (int port = 0; port < 4; port++)
 		PAD_ControlMotor(port, PAD_MOTOR_STOP_HARD);
+	sound_stop();
 	exit(0);
 }
 

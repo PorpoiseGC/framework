@@ -10,8 +10,7 @@ from workspace import GAMES, ROOT
 from gcdev.elf import Elf
 
 ADDR2LINE = '/opt/devkitpro/devkitPPC/bin/powerpc-eabi-addr2line'
-SPACE_FOR_CODE = 4 << 20        # bytes in the running game that new code can use
-SPACE_TO_SPARE = 1 << 18
+SPACE_TO_SPARE = 1 << 18        # bytes
 TYPE_DECLARATION = re.compile(
     r'\b(?:struct|enum|union|type|const)\s+\w+[^;{]*(?:;|\{(?:[^{}]|\{[^{}]*\})*\})'
 )
@@ -44,8 +43,9 @@ class Live:
         shutil.rmtree(self.patches, ignore_errors=True)
         self.latest_elf = self.elf
         self.patch_count = 0
-        self.first_address = Elf(self.elf).data['gcdev_arena'][0]
-        self.next_address = self.first_address
+        addresses = Elf(self.elf).data
+        self.next_address = addresses['gcdev_arena'][0]
+        self.end_address = addresses['gcdev_arena_end'][0]
         self.types = self.type_fingerprint()
         self.file_times = self.read_file_times()
 
@@ -92,7 +92,7 @@ class Live:
         self.types = types
         self.latest_elf = self.patches / f'{self.patch_count}.elf'
         self.next_address = address + round_up_to_cache_line(int(linked.stdout))
-        if self.next_address > self.first_address + SPACE_FOR_CODE - SPACE_TO_SPARE:
+        if self.next_address > self.end_address - SPACE_TO_SPARE:
             raise PatchFailed('The space for new code is full. Close the game and start it again.')
         return Patch(self.latest_elf.with_suffix('.bin').read_bytes(), address, starts_again)
 

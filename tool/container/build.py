@@ -5,15 +5,18 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from elf_symbols import ElfSymbols
 from toolchain import ELF_TO_DOL, LIBOGC, PROGRAMS, library_name, run
 
 ENGINE = Path('engine')
 FILES_AT_ONCE = 4
+SPACES_FOR_NEW_CODE = [4 << 20, 2 << 20, 1 << 20, 1 << 19]      # bytes
+MOST_IN_USE = 20 << 20      # of the console's 24 MB. The rest is for pictures of the TV, and for what the game asks for
 MACHINE = ['-DGEKKO', '-mogc', '-mcpu=750', '-meabi', '-mhard-float', '-g']
 COMPILE = [
     *MACHINE, '-O2', '-Wall', '-Wextra', '-ffunction-sections', '-fdata-sections', '-Iengine', f'-I{LIBOGC}/include',
 ]
-LIBRARIES = [f'-L{LIBOGC}/lib', '-lasnd', '-lfat', '-lbba', '-logc', '-lm']
+LIBRARIES = [f'-L{LIBOGC}/lib', '-lfat', '-lbba', '-logc', '-lm']
 
 
 def main():
@@ -26,6 +29,9 @@ def main():
     output = root / 'out' / game
     output.mkdir(parents=True, exist_ok=True)
     elf = output / (f'{game}.elf' if is_dev else f'{game}-release.elf')
+    if is_dev:
+        link(elf, objects, library, is_dev, '-Wl,--defsym=gcdev_arena=0,--defsym=gcdev_arena_end=0')
+        objects.append(space_for_new_code(elf, output))
     link(elf, objects, library, is_dev)
 
     dol = elf.with_suffix('.dol')
@@ -57,12 +63,26 @@ def compile_file(source, target, is_dev):
     run(PROGRAMS + 'gcc', *options, '-c', source, '-o', target)
 
 
-def link(elf, objects, library, is_dev):
+def space_for_new_code(elf, folder):
+    """Live changes to a running game need a place in its memory. A large program gets a smaller one."""
+    program = sum(section.size for section in ElfSymbols(elf).sections if section.is_in_memory)
+    size = next((size for size in SPACES_FOR_NEW_CODE if program + size <= MOST_IN_USE), SPACES_FOR_NEW_CODE[-1])
+    source, target = folder / 'space.s', folder / 'space.o'
+    source.write_text(
+        '.section .bss.space, "aw", @nobits\n.balign 32\n.globl gcdev_arena, gcdev_arena_end\n'
+        '.type gcdev_arena, @object\n.type gcdev_arena_end, @object\n'
+        f'gcdev_arena: .skip {size}\ngcdev_arena_end:\n'
+    )
+    run(PROGRAMS + 'as', '-o', target, source)
+    return target
+
+
+def link(elf, objects, library, is_dev, *more):
     hooks = [f'-Wl,--wrap={function}' for function in gcdev_hooks()] if is_dev else []
     # A development build keeps code that nothing calls, because a patch may call it later.
     unused_code = '-Wl,--no-gc-sections' if is_dev else '-Wl,--gc-sections'
     run(
-        PROGRAMS + 'gcc', *MACHINE, *objects, library, *hooks, *LIBRARIES,
+        PROGRAMS + 'gcc', *MACHINE, *objects, library, *hooks, *more, *LIBRARIES,
         '-Wl,-z,noexecstack,--no-warn-execstack', unused_code, f'-Wl,-Map,{elf.with_suffix(".map")}', '-o', elf,
     )
 

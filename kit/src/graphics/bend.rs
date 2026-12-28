@@ -84,7 +84,7 @@ fn mix<'a, T: Copy + Into<i32> + TryFrom<i32> + 'a>(
 ) {
     for ((slot, a), b) in out.zip(first).zip(second) {
         let (a, b): (i32, i32) = ((*a).into(), (*b).into());
-        if let Ok(mixed) = T::try_from(a + ((b - a) * part >> 8)) {
+        if let Ok(mixed) = T::try_from(a + (((b - a) * part) >> 8)) {
             *slot = mixed;
         }
     }

@@ -31,7 +31,7 @@ pub struct Pretend {
     pub pictures: Vec<(usize, [u16; 4], Point)>,
     pub models: Vec<(usize, Place)>,
     /// The name and how loud.
-    pub sounds: Vec<(&'static str, i32)>,
+    pub sounds: Vec<(&'static str, f32)>,
     pub stream: Vec<i16>,
     pub log: Vec<String>,
 
@@ -79,7 +79,7 @@ pub fn note_model(shape: usize, at: Place) {
     console(|c| c.models.push((shape, at)));
 }
 
-pub fn note_sound(name: &'static str, volume: i32) {
+pub fn note_sound(name: &'static str, volume: f32) {
     console(|c| c.sounds.push((name, volume)));
 }
 
@@ -111,10 +111,8 @@ pub fn motor(port: usize, on: bool) {
     console(|c| c.motor[port] = on);
 }
 
-pub fn stream_push(samples: &[i16]) -> usize {
-    let n = samples.len().min(stream_room());
-    console(|c| c.stream.extend(&samples[..n]));
-    n
+pub fn stream_push(pairs: &[[i16; 2]]) {
+    console(|c| c.stream.extend(pairs.iter().map(|[left, _]| left)));
 }
 
 pub fn site_visit() -> Option<String> {

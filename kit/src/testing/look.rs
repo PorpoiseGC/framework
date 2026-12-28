@@ -52,7 +52,7 @@ pub fn count(image: Image) -> usize {
 #[track_caller]
 pub fn hear(sound: Sound) {
     let played = console(|c| c.sounds.clone());
-    if !played.iter().any(|(name, volume)| *name == sound.name && *volume > 0) {
+    if !played.iter().any(|(name, volume)| *name == sound.name && *volume > 0.0) {
         let names: Vec<_> = played.iter().map(|(name, _)| name).collect();
         panic!("\nThe sound \"{}\" was not played. These were: {names:?}\n", sound.name);
     }

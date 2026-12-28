@@ -49,7 +49,8 @@ pub fn cut(faces: &[Face], places: &[[f32; 3]]) -> Vec<Piece> {
         (main_direction(direction(face, places)), middle_of(face, places).map(|v| (v / cell).floor() as i32))
     });
     groups.sort_by_key(|(key, _)| *key);
-    flat.iter().chain(&join_small(groups)).map(|faces| piece(faces, places)).collect()
+    let bent = join_small(groups.into_iter().map(|((way, _), faces)| (way, faces)));
+    flat.iter().chain(&bent).map(|faces| piece(faces, places)).collect()
 }
 
 /// A shape that bends stays in one piece, because nobody knows which way its faces will turn.
@@ -70,7 +71,7 @@ fn by_flatness(faces: &[Face], places: &[[f32; 3]]) -> (Vec<Vec<Face>>, Vec<Face
         let cell = 2.0 * cell_size(&group, places);
         let mut squares = by_key(group, |face| middle_of(face, places).map(|v| (v / cell).floor() as i32));
         squares.sort_by_key(|(square, _)| *square);
-        flat.extend(join_small(squares.into_iter().map(|(square, faces)| ((0, square), faces)).collect()));
+        flat.extend(join_small(squares.into_iter().map(|(_, faces)| (0, faces))));
     }
     (flat, bent)
 }
@@ -83,11 +84,11 @@ fn by_key<K: Eq + std::hash::Hash>(faces: Vec<Face>, key: impl Fn(&Face) -> K) -
     groups.into_iter().collect()
 }
 
-/// Small groups go together with others that face the same way.
-fn join_small(groups: Vec<((usize, [i32; 3]), Vec<Face>)>) -> Vec<Vec<Face>> {
+/// Small groups go together with others that face the same way. Each comes with the number of its way.
+fn join_small(groups: impl Iterator<Item = (usize, Vec<Face>)>) -> Vec<Vec<Face>> {
     let mut out: Vec<Vec<Face>> = Vec::new();
     let mut leftover: HashMap<usize, Vec<Face>> = HashMap::new();
-    for ((way, _), faces) in groups {
+    for (way, faces) in groups {
         if faces.len() >= TOO_FEW {
             out.push(faces);
         } else {

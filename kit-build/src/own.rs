@@ -1,6 +1,6 @@
 //! What a game makes itself in its `build.rs`: shapes, textures and fonts from formats that the kit does not know.
 use crate::{
-    data,
+    Sound, data,
     model::{self, Geometry},
     pad,
 };
@@ -123,6 +123,10 @@ impl Assets {
              letters: &[{lines}] }};"
         )?;
         Ok(())
+    }
+
+    pub fn sound(&mut self, name: &str, sound: Sound) -> Result<()> {
+        crate::audio::write(&mut self.code, name, &sound)
     }
 
     /// Anything else, as Rust code.

@@ -1,6 +1,7 @@
 //! Sound made while the game runs: music from a file, an emulator, an instrument.
-
 use crate::sys;
+
+const AT_ONCE: usize = 256;
 
 /// Plays what is pushed into it, one after the other. Only one can be open.
 pub struct Stream {
@@ -17,9 +18,21 @@ impl Stream {
     pub fn room(&self) -> usize {
         sys::stream_room()
     }
-    /// Signed samples for one channel. Says how many it took.
+    /// Signed samples, the same for both sides. Says how many it took.
     pub fn push(&mut self, samples: &[i16]) -> usize {
-        sys::stream_push(samples)
+        let samples = &samples[..samples.len().min(self.room())];
+        for some in samples.chunks(AT_ONCE) {
+            let mut pairs = [[0; 2]; AT_ONCE];
+            pairs.iter_mut().zip(some).for_each(|(pair, sample)| *pair = [*sample; 2]);
+            sys::stream_push(&pairs[..some.len()]);
+        }
+        samples.len()
+    }
+    /// The same, with left and right in pairs.
+    pub fn push_stereo(&mut self, pairs: &[[i16; 2]]) -> usize {
+        let pairs = &pairs[..pairs.len().min(self.room())];
+        sys::stream_push(pairs);
+        pairs.len()
     }
     pub fn rate(&self) -> u32 {
         self.rate
@@ -29,7 +42,7 @@ impl Stream {
     }
     /// 0 to 1.
     pub fn volume(&mut self, volume: f32) {
-        sys::stream_volume((volume.clamp(0.0, 1.0) * 255.0) as i32);
+        sys::stream_volume((volume.clamp(0.0, 1.0) * super::FULL) as i32);
     }
     /// Drops what was not heard yet, for example after a jump.
     pub fn clear(&mut self) {

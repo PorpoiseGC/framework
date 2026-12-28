@@ -1,58 +1,117 @@
 //! Sounds and music.
 pub mod stream;
+mod voice;
+
+pub use voice::Voice;
 
 use crate::{state::kit, sys};
 
-const MUSIC: i32 = 0; // which voice of the sound chip plays it
-const SOUNDS: core::ops::Range<i32> = 1..15; // voice 15 belongs to `Stream`
-const LOUD: f32 = 200.0; // of 255, so many sounds together do not crackle
+const MUSIC: i32 = 0; // the voice of the mixer that plays it
+const OTHERS: core::ops::Range<i32> = 1..16;
+const FULL: f32 = 32768.0; // the mixer's number for as loud as in the file
+const PLAIN_PITCH: f32 = 65536.0; // and for `MIXER_RATE` samples a second
+const MIXER_RATE: f32 = 48000.0;
 
 /// A sound from the `assets` folder.
 #[derive(Clone, Copy, Debug)]
 pub struct Sound {
-    pub samples: &'static [u8],
+    /// One, or two for left and right.
+    pub tracks: &'static [Track],
+    /// How many samples, and how many of them are played in a second.
+    pub length: u32,
     pub rate: u32,
+    /// Where it goes on after its end, when it repeats. Otherwise from the start.
+    pub repeat_from: Option<u32>,
     pub name: &'static str,
+}
+
+/// One channel, packed to about a quarter of its size: 14 samples in 8 bytes.
+#[derive(Debug)]
+pub struct Track {
+    pub packed: &'static [u8],
+    /// Eight pairs of factors, with which a sample is guessed from the two before it.
+    pub guesses: [i16; 16],
+    /// Those two at `repeat_from`.
+    pub before: [i16; 2],
+}
+
+/// What the mixer has to know to begin.
+pub struct Start {
+    pub voice: i32,
+    pub sound: Sound,
+    pub volume: (i32, i32),
+    pub pitch: u32,
+    pub repeats: bool,
+}
+
+impl Start {
+    fn new(voice: i32, sound: Sound, volume: f32) -> Start {
+        let pitch = (sound.rate as f32 * PLAIN_PITCH / MIXER_RATE) as u32;
+        Start { voice, sound, volume: both(volume), pitch, repeats: false }
+    }
+    fn pitch(mut self, pitch: f32) -> Start {
+        self.pitch = (self.pitch as f32 * pitch) as u32;
+        self
+    }
+    fn repeats(mut self) -> Start {
+        self.repeats = true;
+        self
+    }
+}
+
+fn both(volume: f32) -> (i32, i32) {
+    let volume = (volume.clamp(0.0, 1.0) * FULL) as i32;
+    (volume, volume)
 }
 
 pub struct Voices {
     pub sound: f32,
     pub music: f32,
     playing: Option<&'static str>,
+    /// A bit for each voice that a `Voice` holds.
+    held: u32,
+    late: u32,
 }
 
 impl Default for Voices {
     fn default() -> Voices {
-        Voices { sound: 1.0, music: 0.6, playing: None }
+        // Not at full strength, so that many sounds together are not cut off.
+        Voices { sound: 0.8, music: 0.5, playing: None, held: 0, late: 0 }
     }
 }
 
-/// Plays a sound once. Up to fourteen at a time; one more is left out.
+impl Voices {
+    fn free(&self) -> Option<i32> {
+        OTHERS.into_iter().find(|voice| self.held >> voice & 1 == 0 && !sys::busy(*voice))
+    }
+}
+
+/// Plays a sound once. Up to fifteen at a time; one more is left out.
 pub fn play(sound: Sound) {
     play_with(sound, 1.0, 1.0)
 }
 
 /// The same, quieter or louder, and higher or lower: 2.0 is twice as high.
 pub fn play_with(sound: Sound, volume: f32, pitch: f32) {
-    let volume = (kit().voices.sound * volume * LOUD) as i32;
+    let volume = kit().voices.sound * volume;
     #[cfg(not(target_os = "none"))]
     sys::note_sound(sound.name, volume);
-    if volume <= 0 {
+    if volume <= 0.0 {
         return;
     }
-    if let Some(voice) = { SOUNDS }.find(|&voice| !sys::busy(voice)) {
-        sys::play(voice, sound.samples, (sound.rate as f32 * pitch) as i32, volume, false);
+    if let Some(voice) = kit().voices.free() {
+        sys::play([Start::new(voice, sound, volume).pitch(pitch)]);
     }
 }
 
-/// Plays from the start again each time it ends. The same music goes on undisturbed.
+/// Plays again each time it ends. The same music goes on undisturbed.
 pub fn music(sound: Sound) {
     let voices = &mut kit().voices;
     if voices.playing == Some(sound.name) {
         return;
     }
     voices.playing = Some(sound.name);
-    sys::play(MUSIC, sound.samples, sound.rate as i32, (voices.music * LOUD) as i32, true);
+    sys::play([Start::new(MUSIC, sound, voices.music).repeats()]);
 }
 
 pub fn stop_music() {
@@ -60,18 +119,24 @@ pub fn stop_music() {
     sys::silence(MUSIC);
 }
 
-/// How loud everything is from now on, 0 to 1.
+/// How loud everything is from now on: 0 is silent, and 1 as loud as in the file.
 pub fn sound_volume(volume: f32) {
     kit().voices.sound = volume;
 }
 
 pub fn music_volume(volume: f32) {
     kit().voices.music = volume;
-    sys::volume(MUSIC, (volume * LOUD) as i32);
+    sys::volume(MUSIC, both(volume));
+}
+
+/// How often the mixer came too late since the last time.
+pub(crate) fn newly_late() -> u32 {
+    let (late, before) = (sys::sound_late(), &mut kit().voices.late);
+    late - core::mem::replace(before, late)
 }
 
 /// Everything falls silent, because the samples may be about to go away.
 pub(crate) fn hush() {
-    SOUNDS.for_each(sys::silence);
+    OTHERS.for_each(sys::silence);
     stop_music();
 }

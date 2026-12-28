@@ -59,6 +59,7 @@ int eng_try(void (*work)(void *), void *with, char *problem, int size)
 
 static void crash_screen(const char *message, const char *file, int line)
 {
+	sound_stop();
 	GXRModeObj *mode = VIDEO_GetPreferredMode(NULL);
 	void *screen = VIDEO_GetCurrentFramebuffer();
 	console_init(screen, 40, 60, mode->fbWidth - 80, mode->xfbHeight - 120, mode->fbWidth * VI_DISPLAY_PIX_SZ);

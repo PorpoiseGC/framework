@@ -192,7 +192,7 @@ impl Model {
     }
 
     fn look(&self) -> sys::Look {
-        let shine = Colour::PLAIN.0 & 255 | ((self.shine * 255.0) as u32).min(255) * 0x0101_0100;
+        let shine = (Colour::PLAIN.0 & 255) | (((self.shine * 255.0) as u32).min(255) * 0x0101_0100);
         sys::Look {
             tint: self.tint.0,
             highlight: self.highlight.0,

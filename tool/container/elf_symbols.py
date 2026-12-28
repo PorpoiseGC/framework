@@ -5,7 +5,7 @@ from typing import NamedTuple
 
 SYMBOL_TABLE = 2                    # kinds of section
 NO_CONTENT = 8
-WRITABLE = 1                        # a section's flag
+WRITABLE, IN_MEMORY = 1, 2          # a section's flags
 SECTION_SYMBOL, FILE_SYMBOL = 3, 4  # kinds of symbol
 FIRST_SPECIAL_SECTION = 0xff00      # from here on, a section number has another meaning
 SYMBOL_SIZE = 16
@@ -23,6 +23,11 @@ class Section(NamedTuple):
     info: int
     alignment: int
     entry_size: int
+
+    @property
+    def is_in_memory(self):
+        """Whether the running program has it, and not only the file."""
+        return bool(self.flags & IN_MEMORY)
 
 
 class Symbol(NamedTuple):

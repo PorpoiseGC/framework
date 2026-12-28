@@ -111,17 +111,39 @@ void eng_quit(void);
 void *eng_memory(uint32_t bytes, uint32_t align);
 void eng_free(void *memory);
 
-/* ---- sound: sound.c. Signed samples of 16 bits, a multiple of 32 bytes at an address that is one too ---- */
+/* ---- sound: sound.c, and mixer.c for how it is made. For volumes, 32768 is as loud as in the file ---- */
 
-void eng_play(int voice, const void *samples, uint32_t bytes, int rate, int left, int right, int forever);
+#define VOICES 16
+
+/* One channel, packed: 14 samples in 8 bytes. */
+typedef struct {
+	const uint8_t *packed;
+	const int16_t *guesses; /* eight pairs of factors, of 2048, for the two samples before */
+	int16_t before[2]; /* those two at `repeat_from`, the newest first */
+} SoundTrack;
+
+typedef struct {
+	int32_t voice;
+	int32_t left, right;
+	uint32_t pitch; /* 65536 is 48000 samples a second */
+	int32_t length; /* samples */
+	int32_t repeat_from; /* -1: it is played once */
+	int32_t tracks; /* 1, or 2 for left and right */
+	SoundTrack track[2];
+} Start;
+
+/* All begin at the same moment. */
+void eng_play(const Start *starts, int count);
 void eng_voice_volume(int voice, int left, int right);
 void eng_voice_stop(int voice);
 int eng_voice_busy(int voice);
+/* How often a block of sound was not ready in time. */
+int eng_sound_late(void);
 
-/* One stream of samples that are made while they are heard: stream.c. It uses voice 15. */
+/* One stream of samples that are made while they are heard: stream.c. */
 void eng_stream_open(int rate);
 void eng_stream_close(void);
-/* How many samples fit now. */
+/* How many pairs fit now. */
 int eng_stream_room(void);
 void eng_stream_push(const int16_t *samples, int count);
 void eng_stream_pause(int paused);

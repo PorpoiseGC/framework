@@ -2,6 +2,7 @@
 use crate::{
     colour::Colour,
     scene::Scenes,
+    sound::Start,
     sys::{Blend, Corner, Lamp, Look, Network, Run, Surface, Texture},
 };
 use core::ffi::CStr;
@@ -31,8 +32,11 @@ pub fn board(_: &[[f32; 3]; 4], _: &[u16; 4], _: *const Texture, _: u32, _: Blen
 pub fn flush_memory(_: *const u8, _: usize) {}
 pub fn wait_graphics() {}
 
-pub fn play(_: i32, _: &'static [u8], _: i32, _: i32, _: bool) {}
-pub fn volume(_: i32, _: i32) {}
+pub fn play<const N: usize>(_: [Start; N]) {}
+pub fn volume(_: i32, _: (i32, i32)) {}
+pub fn sound_late() -> u32 {
+    0
+}
 pub fn silence(_: i32) {}
 pub fn busy(_: i32) -> bool {
     false

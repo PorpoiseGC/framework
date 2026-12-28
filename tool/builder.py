@@ -1,4 +1,6 @@
 """Makes the program for the console. Cargo compiles the Rust code on the Mac, then a script in a Docker container compiles the C engine and links the two."""
+import contextlib
+import fcntl
 import os
 import sys
 from pathlib import Path
@@ -13,12 +15,23 @@ CONTAINER_SCRIPTS = ROOT / 'tool/container'
 
 def build(game, release=False):
     """Returns the path of the ELF file and the size of the DOL file, in bytes."""
-    print_warnings(succeed(compile_game(game, release)))
-    start_container()
-    linked = succeed(run_container_script('build.py', game, 'release' if release else 'dev'))
+    with one_at_a_time(game):
+        print_warnings(succeed(compile_game(game, release)))
+        start_container()
+        linked = succeed(run_container_script('build.py', game, 'release' if release else 'dev'))
     print_warnings(linked)
     elf, size = linked.stdout.split()
     return Path(elf), int(size)
+
+
+@contextlib.contextmanager
+def one_at_a_time(game):
+    """Two commands for the same game would write the same files, so the second one waits."""
+    folder = ROOT / 'out' / game
+    folder.mkdir(parents=True, exist_ok=True)
+    with open(folder / 'building.lock', 'w') as file:
+        fcntl.flock(file, fcntl.LOCK_EX)
+        yield
 
 
 def compile_game(game, release=False):

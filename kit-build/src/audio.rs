@@ -1,29 +1,55 @@
-//! Sounds: one channel, 16 bits, as the sound chip plays them.
-use crate::{Result, data, pad};
+//! Sounds: one channel or two, from a WAV file or from what a game makes itself.
+use crate::{
+    Result, data,
+    pack::{Packed, pack},
+    pad,
+};
 use std::{fmt::Write, fs, path::Path};
+
+/// A sound for `Assets::sound`.
+pub struct Sound {
+    /// How many samples, and how many of them are played in a second.
+    pub length: usize,
+    pub rate: u32,
+    /// Where it goes on after its end, when it repeats.
+    pub repeat_from: Option<usize>,
+    /// One, or two for left and right.
+    pub tracks: Vec<Packed>,
+}
 
 struct Wav<'a> {
     channels: usize,
     rate: u32,
     bits: u16,
     samples: &'a [u8],
+    repeat_from: Option<usize>,
 }
 
 /// Writes a constant for a WAV file.
-pub fn write(code: &mut String, name: &str, file: &Path) -> Result<()> {
+pub fn write_wav(code: &mut String, name: &str, file: &Path) -> Result<()> {
     let bytes = fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?;
-    let wav = Wav::read(&bytes).map_err(|e| format!("{} {e}", file.display()))?;
-    let samples = wav.values().map_err(|e| format!("{} {e}", file.display()))?;
-    let channels = wav.channels as i32;
-    let one_channel = samples.chunks_exact(wav.channels).map(|all| (all.iter().sum::<i32>() / channels) as i16);
-    let mut out: Vec<u8> = one_channel.flat_map(i16::to_be_bytes).collect();
-    pad(&mut out);
-    data(code, &format!("{name}_SAMPLES"), &out)?;
-    let (rate, called) = (wav.rate, name.to_lowercase());
+    let sound = Wav::read(&bytes).and_then(|wav| wav.sound()).map_err(|e| format!("{} {e}", file.display()))?;
+    write(code, name, &sound)
+}
+
+pub fn write(code: &mut String, name: &str, sound: &Sound) -> Result<()> {
+    let mut tracks = String::new();
+    for (side, track) in sound.tracks.iter().enumerate() {
+        let mut bytes = track.bytes.clone();
+        pad(&mut bytes);
+        data(code, &format!("{name}_{side}"), &bytes)?;
+        let Packed { guesses, before, .. } = track;
+        write!(
+            tracks,
+            "::kit::sound::Track {{ packed: &{name}_{side}.0, guesses: {guesses:?}, before: {before:?} }}, "
+        )?;
+    }
+    let Sound { length, rate, repeat_from, .. } = sound;
+    let called = name.to_lowercase();
     writeln!(
         code,
-        "pub static {name}: ::kit::sound::Sound = ::kit::sound::Sound {{ \
-         samples: &{name}_SAMPLES.0, rate: {rate}, name: {called:?} }};"
+        "pub static {name}: ::kit::sound::Sound = ::kit::sound::Sound {{ tracks: &[{tracks}], \
+         length: {length}, rate: {rate}, repeat_from: {repeat_from:?}, name: {called:?} }};"
     )?;
     Ok(())
 }
@@ -34,7 +60,7 @@ impl Wav<'_> {
         if bytes.len() < 12 || &bytes[..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
             return Err("is not a WAV file".into());
         }
-        let (mut form, mut samples) = (None, None);
+        let (mut form, mut samples, mut repeat_from) = (None, None, None);
         let mut at = 12;
         while at + 8 <= bytes.len() {
             let size = u32::from_le_bytes(bytes[at + 4..at + 8].try_into()?) as usize;
@@ -42,6 +68,10 @@ impl Wav<'_> {
             match &bytes[at..at + 4] {
                 b"fmt " if body.len() >= 16 => form = Some(body),
                 b"data" => samples = Some(body),
+                // Sound editors keep loops here. The first one begins 44 bytes in.
+                b"smpl" if body.len() >= 48 => {
+                    repeat_from = Some(u32::from_le_bytes(body[44..48].try_into()?) as usize)
+                }
                 _ => {}
             }
             at += 8 + size.next_multiple_of(2);
@@ -52,6 +82,21 @@ impl Wav<'_> {
             rate: u32::from_le_bytes(form[4..8].try_into()?),
             bits: u16::from_le_bytes([form[14], form[15]]),
             samples,
+            repeat_from,
+        })
+    }
+
+    fn sound(&self) -> Result<Sound> {
+        let (all, channels) = (self.values()?, self.channels);
+        let channel = |side: usize| all.iter().skip(side).step_by(channels).map(|&value| value as i16).collect();
+        let length = all.len() / channels;
+        let repeat_from = self.repeat_from.filter(|from| *from < length);
+        let pack = |samples: Vec<i16>| pack(&samples[..length], repeat_from.unwrap_or(0));
+        Ok(Sound {
+            length,
+            rate: self.rate,
+            repeat_from,
+            tracks: (0..channels.min(2)).map(channel).map(pack).collect(),
         })
     }
 

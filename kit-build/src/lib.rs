@@ -4,15 +4,18 @@ mod letters;
 mod model;
 mod obj;
 mod own;
+mod pack;
 mod picture;
 mod pieces;
 mod sheet;
 mod shine;
 mod texture;
 
+pub use audio::Sound;
 pub use letters::fonts;
 pub use model::{Geometry, Triangle};
 pub use own::{Assets, Format, Letter, Texture};
+pub use pack::{Packed, pack};
 pub use shine::shine;
 
 use picture::Picture;
@@ -58,7 +61,7 @@ fn convert(folder: &Path) -> Result<String> {
                 icon = "Some(&ICON_DATA.0)";
             }
             "png" => pictures.push((name, picture::read(&file)?)),
-            "wav" => audio::write(&mut code, &name, &file)?,
+            "wav" => audio::write_wav(&mut code, &name, &file)?,
             "obj" => model::write_obj(&mut code, &name, &file)?,
             "txt" | "csv" => {
                 writeln!(code, "pub static {name}: &str = include_str!({:?});", file.canonicalize()?)?;

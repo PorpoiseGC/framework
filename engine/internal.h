@@ -14,6 +14,7 @@ void gfx_before_copy(void);
 /* What softens the picture on its way to the TV. */
 void video_filter(bool on);
 void sound_start(void);
+void sound_stop(void);
 
 /* Threads that talk to a card. The log goes over the same wires and is lost meanwhile, so its lines wait. */
 extern volatile int cards_in_use;

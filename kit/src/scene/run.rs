@@ -120,5 +120,6 @@ fn report() {
     sys::count(c"triangles", counts.triangles);
     sys::count(c"models", counts.models);
     sys::count(c"hidden", counts.hidden);
+    sys::count(c"sound_late", sound::newly_late());
     sys::count(c"memory", sys::asked());
 }
