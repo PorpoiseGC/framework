@@ -1,4 +1,6 @@
-//! `it!`, which turns a sentence into a test.
+//! `it!`, which turns a sentence into a test, and `view!`, which turns tags into a screen.
+mod view;
+
 use proc_macro::{Delimiter, TokenStream, TokenTree};
 
 /// A test whose name is a sentence: `it!("adds a point", { … });`
@@ -25,6 +27,18 @@ pub fn it(input: TokenStream) -> TokenStream {
     }
     let head: TokenStream = format!("#[test] #[allow(non_snake_case)] fn {name}()").parse().unwrap();
     head.into_iter().chain([TokenTree::Group(body)]).collect()
+}
+
+/// A screen from tags: `view!(ui, <column class="p-4">"Hello"</column>)`
+#[proc_macro]
+pub fn view(input: TokenStream) -> TokenStream {
+    view::inline(input)
+}
+
+/// A screen from a file in `views`: `view_file!(ui, "browse")`
+#[proc_macro]
+pub fn view_file(input: TokenStream) -> TokenStream {
+    view::file(input)
 }
 
 fn error(words: &str) -> TokenStream {

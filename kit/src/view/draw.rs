@@ -1,0 +1,67 @@
+//! Draws the elements at the places that `layout.rs` gave them.
+use super::{Kind, Node, Ui, class::Place};
+use crate::{colour::GREY, graphics::draw, math::point, shapes::rectangle, text::write};
+
+const BAR: f32 = 4.0; // the width of a scroll bar
+
+impl Ui {
+    pub(crate) fn draw(&self) {
+        let mut at = 0;
+        while let Some(node) = self.nodes.get(at) {
+            if node.outside {
+                at = node.end;
+                continue;
+            }
+            self.draw_node(node);
+            at += 1;
+        }
+        // Last, so that no row covers them.
+        self.nodes.iter().filter(|node| node.style.scroll).for_each(draw_bar);
+    }
+
+    fn draw_node(&self, node: &Node) {
+        let ([x, y], [width, height], style) = (node.start, node.size, &node.style);
+        if let Some(colour) = style.back {
+            rectangle(x, y, width, height, colour);
+        }
+        if style.line > 0.0 {
+            rectangle(x, y + height - style.line, width, style.line, style.line_colour);
+        }
+        match &node.kind {
+            Kind::Words(range) => draw_words(node, &self.words[range.clone()]),
+            Kind::Picture(image) => draw(image.tint(style.ink).corner().size(width, height), point(x, y)),
+            Kind::Box => {}
+        }
+    }
+}
+
+fn draw_words(node: &Node, words: &str) {
+    let (style, font) = (&node.style, node.style.letters);
+    let (left, room) = (node.start[0] + style.before[0], node.room(0));
+    let (x, side) = match style.words {
+        Place::Middle => (left + room / 2.0, 0.5),
+        Place::End => (left + room, 1.0),
+        Place::Start | Place::Stretch => (left, 0.0),
+    };
+    let mut y = node.start[1] + style.before[1];
+    if style.truncate {
+        write(x, y, side, font, style.ink, format_args!("{}", font.cut(words, room + 0.5)));
+        return;
+    }
+    for line in font.lines(words, room + 0.5) {
+        write(x, y, side, font, style.ink, format_args!("{line}"));
+        y += font.height as f32;
+    }
+}
+
+/// How much of a long list is on the screen, and which part.
+fn draw_bar(node: &Node) {
+    let (moved, content) = node.scrolled;
+    let room = node.room(1);
+    if content <= room + 0.5 {
+        return;
+    }
+    let (x, y) = (node.start[0] + node.size[0] - BAR, node.start[1] + node.style.before[1]);
+    rectangle(x, y, BAR, room, GREY.fade(0.2));
+    rectangle(x, y + room * moved / content, BAR, room * room / content, GREY);
+}

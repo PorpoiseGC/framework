@@ -58,7 +58,7 @@ class Live:
 
     def read_file_times(self):
         times = {}
-        for folder in ('src', 'assets'):
+        for folder in ('src', 'assets', 'views'):
             for file in (self.folder / folder).rglob('*'):
                 if file.is_file() and not file.name.startswith('.'):
                     times[str(file)] = file.stat().st_mtime_ns
