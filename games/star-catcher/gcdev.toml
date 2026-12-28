@@ -1,8 +1,0 @@
-name = "star-catcher"
-elf = "out/star-catcher.elf"
-build = "true"
-
-[budget.default]
-draws = 8
-corners = 1200
-overdraw = 1.0

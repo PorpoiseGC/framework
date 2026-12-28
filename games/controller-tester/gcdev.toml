@@ -1,8 +1,0 @@
-name = "controller-tester"
-elf = "out/controller-tester.elf"
-build = "true"
-
-[budget.default]
-draws = 6
-vertices = 1000
-overdraw = 1.2

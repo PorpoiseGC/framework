@@ -1,9 +1,0 @@
-name = "web-panel"
-elf = "out/web-panel.elf"
-build = "true"
-
-# What one picture may cost. `porpoise perf` fails above it.
-[budget.default]
-draws = 5
-vertices = 1300
-overdraw = 0.8
