@@ -94,7 +94,7 @@ pub fn play(sound: Sound) {
 /// The same, quieter or louder, and higher or lower: 2.0 is twice as high.
 pub fn play_with(sound: Sound, volume: f32, pitch: f32) {
     let volume = kit().voices.sound * volume;
-    #[cfg(not(target_os = "none"))]
+    #[cfg(watched)]
     sys::note_sound(sound.name, volume);
     if volume <= 0.0 {
         return;

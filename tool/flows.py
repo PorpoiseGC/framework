@@ -4,6 +4,7 @@ import contextlib
 import sys
 
 from builder import build
+from dolphin_tests import count_dolphin_tests, test_in_dolphin
 from game_session import use_game_sessions
 from sd_card import make_card
 from workspace import GAMES, choose_game
@@ -45,11 +46,17 @@ def flow_command(arguments):
 
 
 def check_command(arguments):
-    """Runs the scripts with approved pictures again, as a console would: with a real cache between the processor and the chips, and with junk in the memory that nobody has used. Dolphin forgives mistakes with both. Then its pictures differ, or the game stops."""
+    """Runs the tests in Dolphin and the scripts with approved pictures again, as a console would: with a real cache between the processor and the chips, and with junk in the memory that nobody has used. Dolphin forgives mistakes with both. Then its pictures differ, or the game stops."""
     game = choose_game(arguments.game)
     names = arguments.names or approved_flows(game)
-    if not names:
+    has_tests = count_dolphin_tests(game) and not arguments.names
+    if not names and not has_tests:
         raise SystemExit(f'games/{game} has no approved pictures to compare with. docs/scripts.md shows how to make them')
+    settings = dict(setting.split('=') for setting in LIKE_A_CONSOLE)
+    if has_tests and not test_in_dolphin([game], settings=settings, args={'junk': 1}):
+        raise SystemExit(1)
+    if not names:
+        return
     build(game)
     make_card(game)
     run_gcdev(cli.cmd_flow, game, names=names, set=LIKE_A_CONSOLE, arg=['junk=1'])

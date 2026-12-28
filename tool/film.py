@@ -1,0 +1,188 @@
+"""Films a test in Dolphin, with sound. Dolphin writes picture and sound by the clock of the game, so a film is right on a busy Mac too, and is made faster than it plays.
+
+A film never changes a test: before a button the picture stands still for a moment, and the game does not run meanwhile."""
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+from builder import TESTS, build
+from dolphin_tests import TestSession, count_dolphin_tests
+from sd_card import make_card
+from unit_tests import print_test
+from workspace import GAMES, ROOT, capture, choose_game
+
+from gcdev.session import slug
+
+PICTURES_A_SECOND = 60000 / 1001
+WIDTH, HEIGHT, BAR = 640, 480, 44
+BAR_COLOUR = '#0f1115'
+FONT = ROOT / 'fonts/Roboto-Regular.ttf'
+PRESS_SHOWN = .6        # seconds
+SOUND = 48000
+FILM_LINE = re.compile(r'@film (\d+) (\w+) ?(.*)')
+
+
+def film_command(arguments):
+    game = choose_game(arguments.game)
+    if not count_dolphin_tests(game):
+        raise SystemExit(f'games/{game} has no test that says in_dolphin. docs/testing.md shows how to write one')
+    session = FilmSession(game, arguments.sentence)
+    session.play()
+    if not session.results:
+        raise SystemExit(f'No test in Dolphin has "{arguments.sentence}" in its sentence')
+    folder = Path(arguments.to) if arguments.to else GAMES / game / '.gcdev/films'
+    folder.mkdir(parents=True, exist_ok=True)
+    for result, scene in zip(session.results, scenes(session.moments)):
+        file = folder / f'{slug(result.sentence)}.mp4'
+        cut(session, scene, result.sentence, file, clean=arguments.clean)
+        print_test(result.sentence, result.passed, result.explanation())
+        print(f'      {file}')
+        if arguments.before:
+            compare(game, result.sentence, arguments.before, file)
+    session.throw_away()
+
+
+class FilmSession(TestSession):
+    """One run with everything written down. The files stay until `throw_away`."""
+
+    def __init__(self, game, sentence):
+        elf, _ = build(game, TESTS)
+        make_card(game)
+        self.moments = []       # the picture, the kind and the words
+        super().__init__(game, elf, 'film', args={'only': sentence.replace(' ', '_'), 'film': 1})
+        self.folder = ROOT / 'out' / game / 'film'
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    def before_dolphin_starts(self):
+        super().before_dolphin_starts()
+        settings = self.tmp / 'Config'
+        change(settings / 'Dolphin.ini', 'DumpFrames = False', 'DumpFrames = True')
+        change(settings / 'Dolphin.ini', '[DSP]\n', '[DSP]\nDumpAudio = True\nDumpAudioSilent = True\n')
+        change(settings / 'GFX.ini', 'DumpFramesAsImages = True', 'DumpFramesAsImages = False\nBitrateKbps = 20000')
+
+    def line(self, text):
+        if found := FILM_LINE.match(text):
+            self.moments.append((int(found[1]), found[2], found[3]))
+        else:
+            super().line(text)
+
+    def report(self, error, wall):
+        shutil.copytree(self.tmp / 'Dump', self.folder)
+        return super().report(error, wall)
+
+    def picture(self):
+        return next((self.folder / 'Frames').glob('*.avi'))
+
+    def sounds(self):
+        """Dolphin begins a new file when the program chooses another rate, so there can be a short one before the real one."""
+        return sorted((self.folder / 'Audio').glob('*_dspdump*.wav'), key=lambda file: (len(file.name), file.name))
+
+    def throw_away(self):
+        shutil.rmtree(self.folder)
+
+
+def change(file, old, new):
+    text = file.read_text()
+    assert old in text, f'gcdev no longer writes {old!r}'
+    file.write_text(text.replace(old, new))
+
+
+def scenes(moments):
+    """The moments of each test, from its begin to its end."""
+    scene = []
+    for moment in moments:
+        scene = [moment] if moment[1] == 'begins' else [*scene, moment]
+        if moment[1] == 'ends':
+            yield scene
+
+
+def cut(session, scene, sentence, out, clean):
+    """Cuts one test out of the film, and puts the words below it."""
+    begin, end = seconds(scene[0]), seconds(scene[-1])
+    sounds = session.sounds()
+    inputs = ['-i', session.picture(), *(part for sound in sounds for part in ('-i', sound))]
+    joined = ''.join(f'[{number}:a]' for number in range(1, len(sounds) + 1))
+    chain = [
+        f'[0:v]trim={begin}:{end},setpts=PTS-STARTPTS,scale={WIDTH}:{HEIGHT},setsar=1[v0]',
+        f'{joined}concat=n={len(sounds)}:v=0:a=1,aresample={SOUND},atrim={begin}:{end},asetpts=PTS-STARTPTS[a]',
+    ]
+    last = 'v0'
+    if not clean:
+        chain.append(f'[v0]pad={WIDTH}:{HEIGHT + BAR}:0:0:{BAR_COLOUR}[bar]')
+        last = 'bar'
+        for number, (words, side, start, stop) in enumerate(captions(scene, sentence, begin, end)):
+            picture = session.folder / f'words-{number}.png'
+            write_words(words, picture)
+            inputs += ['-i', picture]
+            at = '12' if side == 'left' else 'W-w-12'
+            chain.append(f"[{last}][{len(sounds) + 1 + number}:v]overlay={at}:{HEIGHT}+({BAR}-h)/2:enable='between(t,{start:.3f},{stop:.3f})'[w{number}]")
+            last = f'w{number}'
+    encode = ['-c:v', 'libx264', '-crf', 18, '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart']
+    ffmpeg(*inputs, '-filter_complex', ';'.join(chain), '-map', f'[{last}]', '-map', '[a]', *encode, out)
+
+
+def seconds(moment):
+    return moment[0] / PICTURES_A_SECOND
+
+
+def captions(scene, sentence, begin, end):
+    """The words, their side, and when they come and go: the sentence or the last step at the left, and what is pressed at the right."""
+    steps = [(0, sentence), *((seconds(moment) - begin, moment[2]) for moment in scene if moment[1] == 'step')]
+    for (start, words), (stop, _) in zip(steps, [*steps[1:], (end - begin, '')]):
+        if stop > start:
+            yield words, 'left', start, stop
+    presses = [(seconds(moment) - begin, moment[2]) for moment in scene if moment[1] == 'press']
+    for (start, words), (following, _) in zip(presses, [*presses[1:], (end, '')]):
+        yield words, 'right', start, min(start + PRESS_SHOWN, following - .05)
+
+
+def write_words(words, file):
+    succeed([
+        'magick', '-background', 'none', '-fill', 'white', '-font', FONT, '-pointsize', 18,
+        'label:' + words.replace('\\', '\\\\').replace('%', '%%'), file,
+    ])
+
+
+def compare(game, sentence, commit, after):
+    """The same test with the code of an older commit, side by side. The test itself is today's."""
+    old = checkout(commit)
+    tests = Path('games') / game / 'src/tests.rs'
+    shutil.copy(ROOT / tests, old / tests)
+    before = after.with_name('before')
+    made = capture(['python3', old / 'tool/kit.py', 'film', game, sentence, '--to', before])
+    file = before / after.name
+    if not file.exists():
+        raise SystemExit(f'The film of {commit} could not be made. That commit may be older than this command.\n{made.stdout}{made.stderr}')
+    both = after.with_stem(f'{after.stem}-before-and-after')
+    longest = 'tpad=stop_mode=clone:stop=-1'
+    ffmpeg(
+        '-i', file, '-i', after, '-filter_complex', f'[0:v]{longest}[l];[1:v]{longest}[r];[l][r]hstack[v]', '-map', '[v]', '-map', '1:a',
+        '-t', max(length(file), length(after)), '-c:v', 'libx264', '-crf', 18, '-pix_fmt', 'yuv420p', '-c:a', 'copy', both,
+    )
+    print(f'      {commit} at the left, now at the right: {both}')
+
+
+def checkout(commit):
+    """One folder for all old commits, so that the next build is quick."""
+    folder = ROOT / 'out/before'
+    if folder.exists():
+        succeed(['git', '-C', folder, 'checkout', '--force', '--detach', commit])
+    else:
+        succeed(['git', '-C', ROOT, 'worktree', 'add', '--detach', folder, commit])
+    return folder
+
+
+def length(film):
+    return float(succeed(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', film]).stdout)
+
+
+def ffmpeg(*arguments):
+    succeed(['ffmpeg', '-v', 'error', '-y', *arguments])
+
+
+def succeed(command):
+    result = capture(command)
+    if result.returncode:
+        raise SystemExit(result.stderr)
+    return result

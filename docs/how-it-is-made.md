@@ -12,7 +12,7 @@ A game only sees `kit`. Everything below is for people who change the kit itself
 | `kit/src/storage` | saves, SD card files, whole memory cards |
 | `kit/src/sound` | voices, music, streams |
 | `kit/src/math` | points, places, numbers, matrices |
-| `kit/src/testing` | what tests use: `press`, `see`, `expect` |
+| `kit/src/testing` | what tests use: `press`, `see`, `expect`. `on_the_mac.rs` has a pretend console, and in `in_dolphin.rs` the program plays itself |
 | `kit/src/sys` | the border with C. `console/` calls the engine; `pretend/` is a console on the Mac, for tests. Both have the same functions |
 | `engine` | the C code. Everything that needs a libogc2 header is here, and `engine.h` is all that Rust knows of it |
 | `engine/loader` | a program of its own, about 2 KB, that stays in memory, starts other programs from the disc, and draws while they load |

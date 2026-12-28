@@ -26,6 +26,8 @@ impl Controller {
     /// Presses a button and lets go again.
     #[track_caller]
     pub fn press(&self, button: Button) {
+        #[cfg(target_os = "none")]
+        super::show_press(button);
         self.hold(button);
         wait(2);
         self.release(button);

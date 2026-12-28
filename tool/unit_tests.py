@@ -10,6 +10,7 @@ from workspace import BOLD, DIM, END, GREEN, RED, ROOT, capture
 PACKAGES_AT_ONCE = 4
 LONGEST = 120       # seconds for the tests of one package; after that one of them never ends
 TEST_RESULT = re.compile(r'^test (?:\w+::)*(\w+)(?: - should panic)? \.\.\. (\w+)', re.MULTILINE)
+IN_DOLPHIN = 'ignored'      # what Rust says of a test that is not for the Mac
 PANIC_PLACE = re.compile(r"thread '.*?' (?:\(\d+\) )?panicked at (.*?):(\d+):\d+:")
 
 
@@ -52,7 +53,7 @@ def test_package(package, only):
 
 def print_package(package, result):
     """Prints the tests of one package, and returns how many passed and how many failed."""
-    tests = TEST_RESULT.findall(result.stdout)
+    tests = [test for test in TEST_RESULT.findall(result.stdout) if test[1] != IN_DOLPHIN]
     if not tests and result.returncode == 0:
         return 0, 0
     print(f'\n  {BOLD}{package}{END}')
@@ -61,19 +62,17 @@ def print_package(package, result):
         return 0, 1
     # Failures come last, so they are next to the total.
     for name, outcome in sorted(tests, key=lambda test: test[1] != 'ok'):
-        print_test(name, outcome, views_in(result.stdout, package))
+        sentence = re.sub(r'_+', ' ', name).strip()
+        print_test(sentence, outcome == 'ok', failure_message(name, views_in(result.stdout, package)))
     outcomes = [outcome for _, outcome in tests]
     return outcomes.count('ok'), outcomes.count('FAILED')
 
 
-def print_test(name, outcome, output):
-    sentence = re.sub(r'_+', ' ', name).strip()
-    if outcome == 'ok':
-        print(f'  {GREEN}✓{END} {sentence}')
-        return
-    print(f'  {RED}✗{END} {sentence}')
-    for line in failure_message(name, output):
-        print(f'      {line}')
+def print_test(sentence, passed, trouble):
+    print(f'  {GREEN}✓{END} {sentence}' if passed else f'  {RED}✗{END} {sentence}')
+    if not passed:
+        for line in trouble:
+            print(f'      {line}')
 
 
 def failure_message(name, output):

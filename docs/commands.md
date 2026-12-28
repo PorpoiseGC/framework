@@ -7,6 +7,8 @@ Every command works on one program in the `games` folder. Inside that program's 
 | `./kit.sh new NAME` | makes a small game that works, with a test and a script |
 | `./kit.sh play NAME` | plays it in a window, and [changes it while it runs](live.md) |
 | `./kit.sh test NAME` | runs its [tests](testing.md) on the Mac, in about a second. Without a name, all of them |
+| `./kit.sh test NAME --dolphin` | also runs those that [play the real program](dolphin-tests.md) |
+| `./kit.sh film NAME "best score"` | [films a test](dolphin-tests.md#films), with sound |
 | `./kit.sh flow NAME` | plays its [scripts](scripts.md) in Dolphin and takes pictures |
 | `./kit.sh approve NAME` | keeps the pictures of the last script as the right ones |
 | `./kit.sh check NAME` | looks for [mistakes that Dolphin forgives](scripts.md#mistakes-that-dolphin-forgives) |

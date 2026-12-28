@@ -1,7 +1,7 @@
 //! The kit: everything a game can use. A game starts with `use kit::prelude::*;`.
 #![cfg_attr(target_os = "none", no_std)]
 extern crate alloc;
-#[cfg(test)]
+#[cfg(any(test, feature = "in_dolphin"))]
 extern crate self as kit;
 
 mod graphics;
@@ -18,7 +18,7 @@ pub mod sound;
 mod state;
 mod storage;
 pub mod sys;
-#[cfg(not(target_os = "none"))]
+#[cfg(watched)]
 pub mod testing;
 pub mod view;
 

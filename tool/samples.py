@@ -10,7 +10,7 @@ import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from builder import build
+from builder import RELEASE, build
 from gateway import gateway, port_for_visitors
 from play import DOLPHIN, say, write_settings
 from sd_card import files_for_card
@@ -58,7 +58,7 @@ def make_disc():
 
 
 def release_of(game):
-    elf, size = build(game, release=True)
+    elf, size = build(game, RELEASE)
     say(f'  {game}, {size / 1024:.0f} KB')
     program = elf.with_suffix('.dol').read_bytes()
     assert end_in_memory(program) <= LOADING_PICTURE, f'{game} is so large that it would be written over the picture that shows while it loads'

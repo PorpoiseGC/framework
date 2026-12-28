@@ -14,6 +14,8 @@ pub use sound::*;
 pub use storage::*;
 
 use super::Pad;
+#[cfg(watched)]
+use super::Pretend;
 use crate::scene::Scenes;
 use core::{ffi::c_char, fmt::Write};
 
@@ -65,6 +67,8 @@ pub fn pads() -> [Pad; 4] {
 }
 
 pub fn motor(port: usize, on: bool) {
+    #[cfg(watched)]
+    console(|c| c.motor[port] = on);
     unsafe { eng_motor(port as i32, on as i32) }
 }
 
@@ -99,6 +103,8 @@ impl Write for CText {
 
 #[panic_handler]
 fn panic(info: &core::panic::PanicInfo) -> ! {
+    #[cfg(watched)]
+    console(|c| c.trouble = alloc::format!("{}", info.message()));
     let mut words = CText::new();
     let _ = write!(words, "{}", info.message());
     let words = core::str::from_utf8(&words.bytes[..words.used]).unwrap_or("The program stopped");
@@ -108,8 +114,18 @@ fn panic(info: &core::panic::PanicInfo) -> ! {
     }
 }
 
+/// What the test that runs now does and sees. Only one thread runs game code, and nothing holds on to this between calls.
+#[cfg(watched)]
+pub fn console<R>(with: impl FnOnce(&mut Pretend) -> R) -> R {
+    static mut CONSOLE: Option<Pretend> = None;
+    with(unsafe { &mut *(&raw mut CONSOLE) }.get_or_insert_with(Pretend::new))
+}
+
 /// Where `engine/video.c` hands over.
 #[unsafe(no_mangle)]
 extern "C" fn kit_main(scenes: &'static Scenes) -> ! {
+    #[cfg(watched)]
+    crate::testing::run_all(scenes);
+    #[cfg(not(watched))]
     crate::scene::run(scenes)
 }

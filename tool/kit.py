@@ -2,7 +2,7 @@
 import argparse
 import time
 
-from builder import build
+from builder import DEV, RELEASE, build
 from new import new_command
 from unit_tests import run_tests
 from workspace import ROOT, choose_game, games
@@ -12,14 +12,18 @@ MEMORY_CARD_BLOCK = 8192
 
 def test_command(arguments):
     packages = [choose_game(arguments.game)] if arguments.game else ['kit', *games()]
-    if not run_tests(packages, arguments.only):
+    good = run_tests(packages, arguments.only)
+    if arguments.dolphin:
+        from dolphin_tests import test_in_dolphin   # needs gcdev, which the other tests do not
+        good = test_in_dolphin([game for game in packages if game != 'kit'], arguments.only) and good
+    if not good:
         raise SystemExit(1)
 
 
 def build_command(arguments):
     game = choose_game(arguments.game)
     started = time.time()
-    elf, size = build(game, arguments.release)
+    elf, size = build(game, RELEASE if arguments.release else DEV)
     dol = elf.with_suffix('.dol').relative_to(ROOT)
     blocks = size // MEMORY_CARD_BLOCK + 1
     seconds = time.time() - started
@@ -40,8 +44,9 @@ def add_mac_commands(commands):
     new.add_argument('name', help='for example moon-lander')
     new.set_defaults(action=new_command)
 
-    test = add_command(commands, 'test', test_command, 'run the tests, on the Mac')
-    test.add_argument('--only')
+    test = add_command(commands, 'test', test_command, 'run the tests')
+    test.add_argument('--only', help='a part of the sentence')
+    test.add_argument('--dolphin', action='store_true', help='also those that play the real program in Dolphin')
 
     build = add_command(commands, 'build', build_command, 'make the program for the console')
     build.add_argument('--release', action='store_true', help='smaller and faster, without the tools for development')
@@ -51,6 +56,7 @@ def add_dolphin_commands(commands):
     """These need gcdev. It is imported here, so that the other commands also work without it."""
     try:
         import flows
+        from film import film_command
         from play import play_command
         from samples import samples_command
     except ImportError as error:
@@ -67,6 +73,12 @@ def add_dolphin_commands(commands):
     flow = add_command(commands, 'flow', flows.flow_command, 'play a script in Dolphin and take pictures')
     flow.add_argument('names', nargs='*')
     flow.add_argument('--video', action='store_true')
+
+    film = add_command(commands, 'film', film_command, 'film a test in Dolphin, with sound')
+    film.add_argument('sentence', nargs='?', default='', help='a part of it; without one, all of them')
+    film.add_argument('--clean', action='store_true', help='without words below the picture')
+    film.add_argument('--before', metavar='COMMIT', help='also with the code of an older commit, side by side')
+    film.add_argument('--to', metavar='FOLDER')
 
     check = add_command(commands, 'check', flows.check_command, 'look for mistakes that Dolphin forgives and a console does not')
     check.add_argument('names', nargs='*')

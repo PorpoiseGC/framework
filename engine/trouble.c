@@ -27,9 +27,17 @@ static void after_crash(void)
 	longjmp(safe_place, 1);
 }
 
-int eng_try(void (*work)(void *), void *with, char *problem, int size)
+/* gcdev gives up on a number that stays the same for two seconds. */
+void eng_still_alive(void)
 {
 	static u32 turn;
+	if (++turn == 0)
+		turn = 1;
+	gcdev_in_game = turn;
+}
+
+int eng_try(void (*work)(void *), void *with, char *problem, int size)
+{
 	gcdev_recover = after_crash;
 	if (setjmp(safe_place)) {
 		trying = false;
@@ -38,10 +46,8 @@ int eng_try(void (*work)(void *), void *with, char *problem, int size)
 		snprintf(problem, (size_t)size, "%s", reason);
 		return 0;
 	}
-	if (++turn == 0)
-		turn = 1;
 	trying = true;
-	gcdev_in_game = turn;
+	eng_still_alive();
 	work(with);
 	gcdev_in_game = 0;
 	trying = false;

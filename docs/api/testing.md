@@ -4,11 +4,11 @@
 
 Tests that read like the game. A test starts a scene, presses buttons, and looks at the screen.
 
-From [`kit/src/testing/mod.rs`](../../kit/src/testing/mod.rs), [`kit/src/testing/hands.rs`](../../kit/src/testing/hands.rs), [`kit/src/testing/look.rs`](../../kit/src/testing/look.rs), [`kit/src/testing/expect.rs`](../../kit/src/testing/expect.rs).
+From [`kit/src/testing/mod.rs`](../../kit/src/testing/mod.rs), [`kit/src/testing/on_the_mac.rs`](../../kit/src/testing/on_the_mac.rs), [`kit/src/testing/world.rs`](../../kit/src/testing/world.rs), [`kit/src/testing/hands.rs`](../../kit/src/testing/hands.rs), [`kit/src/testing/look.rs`](../../kit/src/testing/look.rs), [`kit/src/testing/expect.rs`](../../kit/src/testing/expect.rs).
 
 ## `it!`
 
-A test whose name is a sentence: `it!("adds a point", { … });`
+A test whose name is a sentence: `it!("adds a point", { … });` With `in_dolphin` before the test it plays the real program: `it!("adds a point", in_dolphin, { … });`
 
 ## `start`
 
@@ -32,6 +32,22 @@ Switches the console off and on again: `restart(Title::default)`. What was saved
 
 ```rust,ignore
 fn restart<S: Scene>(first: impl FnOnce() -> S)
+```
+
+## `looks_like`
+
+The screen must look like the approved picture with this name. Only a test in Dolphin has a screen, so here it does nothing.
+
+```rust,ignore
+fn looks_like(_: &str)
+```
+
+## `step`
+
+What happens next, as a line under a film. Only a test in Dolphin is filmed.
+
+```rust,ignore
+fn step(_: impl Display)
 ```
 
 ## `with_card`
@@ -348,6 +364,14 @@ The scene on top, to look inside: `the::<Play>().lives`.
 
 ```rust,ignore
 fn the<S: Scene>() -> &'static S
+```
+
+## `the_mut`
+
+The scene on top, to change something in the middle of a test: `the_mut::<Play>().lives = 1`.
+
+```rust,ignore
+fn the_mut<S: Scene>() -> &'static mut S
 ```
 
 ## `expect`

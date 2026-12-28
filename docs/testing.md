@@ -209,6 +209,6 @@ it!("greets whoever visits", {
 
 ## Next
 
-A test on the Mac cannot say whether the picture is pretty, or whether the graphics chip agrees. For that, let a [script](scripts.md) play the game in Dolphin.
+A test on the Mac cannot say whether the picture is pretty, or whether the graphics chip agrees. For that, a test can [play the real program in Dolphin](dolphin-tests.md).
 
 Look it up: [Testing](api/testing.md).

@@ -72,6 +72,8 @@ impl Kit {
     }
 }
 
+#[cfg(all(watched, target_os = "none"))]
+pub use place::end;
 pub use place::{kit, start};
 
 /// Only one thread ever runs game code, and nothing holds on to the record between calls.
@@ -86,6 +88,14 @@ mod place {
     }
     pub fn start() {
         unsafe { KIT = Box::leak(Box::new(Kit::new())) }
+    }
+    /// Tests start many games in one program, so each gives its memory back.
+    #[cfg(watched)]
+    pub fn end() {
+        if unsafe { !KIT.is_null() } {
+            drop(unsafe { Box::from_raw(KIT) });
+            unsafe { KIT = core::ptr::null_mut() };
+        }
     }
 }
 
