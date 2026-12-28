@@ -41,6 +41,8 @@ pub struct Port {
     pub c_stick: Point,
     pub left: f32,
     pub right: f32,
+    /// Exactly what the controller says, for a game with a feel of its own. Here up is positive, and triggers go to 255.
+    pub raw: sys::Pad,
     silent: u8,
     repeat: [Repeat; 2],
     rumble: Rumble,
@@ -139,6 +141,7 @@ impl Port {
         self.silent = if pad.connected != 0 { 0 } else { self.silent.saturating_add(1) };
         self.was = self.held;
         self.held = pad.held as u16;
+        self.raw = *pad;
         self.stick = even(pad.x, pad.y);
         self.c_stick = even(pad.cx, pad.cy);
         self.left = (pad.l as f32 / PUSHED).min(1.0);

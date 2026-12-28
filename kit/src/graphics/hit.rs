@@ -111,3 +111,29 @@ fn hit_triangle(ray: &Ray, a: Place, b: Place, c: Place) -> Option<f32> {
     let distance = q.dot(other) / size;
     (u >= 0.0 && v >= 0.0 && u + v <= 1.0 && distance > 0.0).then_some(distance)
 }
+
+impl Ray {
+    /// The same line as seen by something that was turned and moved.
+    pub fn seen_from(self, thing: &Matrix) -> Ray {
+        Ray { from: thing.undo(self.from), way: thing.turn_back(self.way) }
+    }
+
+    /// How far along it enters a box, given by its middle and half its size. 0 from inside, and `None` for a miss.
+    pub fn enters(self, middle: Place, half: Place) -> Option<f32> {
+        let from = self.from - middle;
+        let sides = [(from.x, self.way.x, half.x), (from.y, self.way.y, half.y), (from.z, self.way.z, half.z)];
+        let (mut enters, mut leaves) = (0.0f32, f32::MAX);
+        for (from, way, half) in sides {
+            if way.abs() < 1e-9 {
+                if from.abs() > half {
+                    return None;
+                }
+                continue;
+            }
+            let (one, other) = ((-half - from) / way, (half - from) / way);
+            enters = enters.max(one.min(other));
+            leaves = leaves.min(one.max(other));
+        }
+        (enters <= leaves).then_some(enters)
+    }
+}

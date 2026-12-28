@@ -5,7 +5,7 @@ mod place;
 mod point;
 
 pub use matrix::Matrix;
-pub use number::{Decimal, Number, pop};
+pub use number::{Decimal, Number, glide, pop};
 pub use place::{Place, place};
 pub use point::{Point, point};
 

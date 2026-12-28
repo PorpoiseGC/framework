@@ -4,6 +4,7 @@ use crate::{
     scene::Scenes,
     sys::{Blend, Corner, Lamp, Look, Network, Run, Surface, Texture},
 };
+use core::ffi::CStr;
 use std::string::String;
 
 pub fn tv() -> (i32, i32) {
@@ -66,8 +67,12 @@ pub fn note() -> &'static str {
 pub fn argument(_: &str) -> String {
     String::new()
 }
-pub fn count(_: &'static str, _: u32) {}
-pub fn zone(_: &'static str, _: bool) {}
+pub fn mark(_: &'static CStr) {}
+pub fn count(_: &'static CStr, _: u32) {}
+pub fn zone(_: &'static CStr, _: bool) {}
+pub fn quit() {
+    std::panic!("the game ends here")
+}
 pub fn asked() -> u32 {
     0
 }

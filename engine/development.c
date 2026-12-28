@@ -67,6 +67,11 @@ const char *eng_note(void)
 	return gcdev_say;
 }
 
+void eng_mark(const char *name)
+{
+	gc_mark(name);
+}
+
 void eng_count(const char *name, int value)
 {
 	gc_count(name, value);
@@ -86,6 +91,11 @@ const void *eng_new_code(int *fresh)
 const char *eng_note(void)
 {
 	return "";
+}
+
+void eng_mark(const char *name)
+{
+	(void)name;
 }
 
 void eng_count(const char *name, int value)

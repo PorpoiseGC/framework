@@ -31,6 +31,10 @@ pub trait Decimal {
     fn towards(self, goal: impl Number, step: impl Number) -> f32;
     /// A part of the way to a goal: 0.1 is a tenth of what is left.
     fn ease(self, goal: impl Number, part: f32) -> f32;
+    /// Runs after a goal, fast when it is far away and slowly when it is near. Call it in every update. `speed` 3 takes about a second, and 9 a third of one.
+    fn follow(self, goal: impl Number, speed: f32) -> f32;
+    /// e to the power of this: for things that grow or fade by the same share all the time.
+    fn growth(self) -> f32;
 }
 
 impl Decimal for f32 {
@@ -53,6 +57,19 @@ impl Decimal for f32 {
     fn ease(self, goal: impl Number, part: f32) -> f32 {
         self + (goal.float() - self) * part
     }
+    fn follow(self, goal: impl Number, speed: f32) -> f32 {
+        self.ease(goal, 1.0 - (-speed / 60.0).growth())
+    }
+    #[inline]
+    fn growth(self) -> f32 {
+        sys::exp(self)
+    }
+}
+
+/// Starts and stops gently. `part` goes from 0 to 1, and so does the answer.
+pub fn glide(part: f32) -> f32 {
+    let part = part.clamp(0.0, 1.0);
+    part * part * (3.0 - 2.0 * part)
 }
 
 /// Grows from 0 to 1 and a little past it before it rests: for words and pictures that pop up. `part` goes from 0 to 1.

@@ -8,7 +8,7 @@ pub use stage::Stage;
 #[cfg(not(target_os = "none"))]
 pub(crate) use stage::{begin, draw_all, update_once};
 
-use crate::{menu::Menu, save::Label, state::kit};
+use crate::{menu::Menu, save::Label, state::kit, sys};
 use alloc::boxed::Box;
 use core::any::Any;
 use stage::{Change, Layer};
@@ -47,6 +47,11 @@ pub fn close() {
 }
 fn change(change: Change) {
     kit().stage.changes.push(change);
+}
+
+/// Ends the program, and goes back to where it was started from.
+pub fn quit() {
+    sys::quit()
 }
 
 /// True once in so many updates: `every(60)` is once a second.

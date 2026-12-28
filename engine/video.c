@@ -105,6 +105,7 @@ int main(void)
 	start_graphics();
 	PAD_Init();
 	sound_start();
+	cards_init();
 	kit_main(game_patch);
 	return 0;
 }

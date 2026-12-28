@@ -17,6 +17,9 @@ void sound_start(void);
 
 /* Threads that talk to a card. The log goes over the same wires and is lost meanwhile, so its lines wait. */
 extern volatile int cards_in_use;
+void cards_init(void);
+void cards_take(void);
+void cards_give_back(void);
 void say_waiting(void);
 
 /* Below the game's own 64, so drawing goes first. */

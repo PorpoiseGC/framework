@@ -72,14 +72,14 @@ fn roll_dice() {
 /// Runs the game's own code. A mistake in it ends here, as words for the screen.
 fn play(steps: i32) {
     let result = sys::attempt(&mut || {
-        sys::zone("update", true);
+        sys::zone(c"update", true);
         for _ in 0..steps {
             update_once();
         }
-        sys::zone("update", false);
-        sys::zone("draw", true);
+        sys::zone(c"update", false);
+        sys::zone(c"draw", true);
         draw_all();
-        sys::zone("draw", false);
+        sys::zone(c"draw", false);
     });
     if let Err(problem) = result {
         let kit = kit();
@@ -115,10 +115,10 @@ fn tell_player() {
 /// Numbers for `./kit perf`.
 fn report() {
     let counts = kit().counts;
-    sys::count("batches", counts.batches);
-    sys::count("corners", counts.corners);
-    sys::count("triangles", counts.triangles);
-    sys::count("models", counts.models);
-    sys::count("hidden", counts.hidden);
-    sys::count("memory", sys::asked());
+    sys::count(c"batches", counts.batches);
+    sys::count(c"corners", counts.corners);
+    sys::count(c"triangles", counts.triangles);
+    sys::count(c"models", counts.models);
+    sys::count(c"hidden", counts.hidden);
+    sys::count(c"memory", sys::asked());
 }

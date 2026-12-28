@@ -70,7 +70,8 @@ typedef struct {
 	uint32_t tint;
 	uint32_t highlight; /* a colour to mix in, as much as it is solid */
 	const Texture *room; /* what shines on it, or nothing */
-	const Texture *dull; /* the same out of focus. With this one, each colour says how glossy it is, and `shine` and the colour of the tint count for nothing */
+	const Texture *
+	    dull; /* the same out of focus. With this one, each colour says how glossy it is, and `shine` and the colour of the tint count for nothing */
 	uint32_t shine;
 	int32_t blend, depth;
 } Look;
@@ -105,6 +106,8 @@ typedef struct {
 
 void eng_pads(Pad pads[4]);
 void eng_motor(int port, int on);
+/* Back to where the program was started from. */
+void eng_quit(void);
 void *eng_memory(uint32_t bytes, uint32_t align);
 void eng_free(void *memory);
 
@@ -184,6 +187,8 @@ const void *eng_new_code(int *fresh);
 const char *eng_note(void);
 /* A setting from the Mac. */
 int eng_argument(const char *key, char *out, int size);
+/* A moment that a script on the Mac can wait for. */
+void eng_mark(const char *name);
 void eng_count(const char *name, int value);
 void eng_zone(const char *name, int begin);
 #endif

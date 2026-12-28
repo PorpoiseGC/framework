@@ -89,7 +89,8 @@ static s32 copy_data(card_file *from, card_file *to, s32 sector)
 {
 	u8 *part = memalign(32, sector);
 	s32 error = CARD_ERROR_READY;
-	for (s32 at = 0; at < from->len && error >= 0; at += sector) {
+	s32 bytes = from->len; /* libogc2 counts `len` down while it reads, so ask only once */
+	for (s32 at = 0; at < bytes && error >= 0; at += sector) {
 		error = CARD_Read(from, part, sector, at);
 		if (error >= 0)
 			error = CARD_Write(to, part, sector, at);

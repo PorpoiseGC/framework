@@ -28,6 +28,13 @@ void eng_motor(int port, int on)
 	PAD_ControlMotor(port, on ? PAD_MOTOR_RUMBLE : PAD_MOTOR_STOP);
 }
 
+void eng_quit(void)
+{
+	for (int port = 0; port < 4; port++)
+		PAD_ControlMotor(port, PAD_MOTOR_STOP_HARD);
+	exit(0);
+}
+
 void *eng_memory(uint32_t bytes, uint32_t align)
 {
 	if (align < 8)

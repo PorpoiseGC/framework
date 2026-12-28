@@ -12,6 +12,7 @@ unsafe extern "C" {
     fn eng_new_code(fresh: *mut i32) -> *const Scenes;
     fn eng_note() -> *const c_char;
     fn eng_argument(key: *const c_char, out: *mut c_char, size: i32) -> i32;
+    fn eng_mark(name: *const c_char);
     fn eng_count(name: *const c_char, value: i32);
     fn eng_zone(name: *const c_char, begin: i32);
 }
@@ -42,26 +43,18 @@ pub fn note() -> &'static str {
     unsafe { CStr::from_ptr(eng_note()) }.to_str().unwrap_or("")
 }
 
-pub fn count(name: &'static str, value: u32) {
-    unsafe { eng_count(name_of(name), value as i32) }
+/// A moment that a script on the Mac can wait for.
+pub fn mark(name: &'static CStr) {
+    unsafe { eng_mark(name.as_ptr()) }
 }
 
-pub fn zone(name: &'static str, begin: bool) {
-    unsafe { eng_zone(name_of(name), begin as i32) }
+/// A number for the profiler, once in each picture.
+pub fn count(name: &'static CStr, value: u32) {
+    unsafe { eng_count(name.as_ptr(), value as i32) }
 }
 
-/// The profiler keeps the pointer, so the name has to stay where it is.
-fn name_of(name: &'static str) -> *const c_char {
-    match name {
-        "update" => c"update",
-        "draw" => c"draw",
-        "batches" => c"batches",
-        "corners" => c"corners",
-        "models" => c"models",
-        "hidden" => c"hidden",
-        _ => c"memory",
-    }
-    .as_ptr()
+pub fn zone(name: &'static CStr, begin: bool) {
+    unsafe { eng_zone(name.as_ptr(), begin as i32) }
 }
 
 /// Runs the game's code. In a development build, a mistake in it comes back here as words.

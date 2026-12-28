@@ -268,14 +268,14 @@ static int write_save(void)
 static void *writer(void *unused)
 {
 	(void)unused;
-	cards_in_use++;
+	cards_take();
 	s32 error = card_mount(CARD_SLOTA, area, &sector);
 	int answer = explain(error);
 	if (error >= 0) {
 		answer = write_save();
 		CARD_Unmount(CARD_SLOTA);
 	}
-	cards_in_use--;
+	cards_give_back();
 	state = answer;
 	return NULL;
 }

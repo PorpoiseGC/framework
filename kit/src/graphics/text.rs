@@ -43,6 +43,36 @@ impl Font {
         let _ = ruler.write_fmt(words);
         ruler.width.max(ruler.widest) as f32 / STEPS
     }
+    /// Cuts words into lines, none wider than `width`.
+    pub fn lines<'a>(&'static self, words: &'a str, width: f32) -> impl Iterator<Item = &'a str> {
+        let mut rest = words.trim_start();
+        core::iter::from_fn(move || {
+            if rest.is_empty() {
+                return None;
+            }
+            let (line, after) = rest.split_at(self.fitting(rest, width));
+            rest = after.trim_start();
+            Some(line.trim_end())
+        })
+    }
+    /// How much of this fits on one line: whole words, but at least one.
+    fn fitting(&self, words: &str, width: f32) -> usize {
+        let mut fits = 0;
+        let mut wide = 0.0;
+        for (at, letter) in words.char_indices() {
+            if letter == '\n' {
+                return at.max(1);
+            }
+            if letter == ' ' {
+                fits = at;
+            }
+            wide += self.letter(letter).step as f32 / STEPS;
+            if wide > width && letter != ' ' && fits > 0 {
+                return fits;
+            }
+        }
+        words.len()
+    }
     /// Writes with this font, from the top left. Returns where the next letter would go.
     pub fn write(&'static self, x: impl Number, y: impl Number, colour: Colour, words: &str) -> f32 {
         #[cfg(not(target_os = "none"))]
@@ -124,35 +154,12 @@ pub fn write(x: impl Number, y: impl Number, side: f32, font: &'static Font, usu
 
 /// Words on as many lines as they need, none wider than `width`. Returns where the next thing can go below them.
 pub fn paragraph(x: impl Number, y: impl Number, width: impl Number, words: &str) -> f32 {
-    let (x, width) = (x.float(), width.float());
     let mut y = y.float();
-    let mut rest = words.trim_start();
-    while !rest.is_empty() {
-        let (line, after) = rest.split_at(fitting(rest, width));
-        write(x, y, 0.0, &SMALL, WHITE, format_args!("{}", line.trim_end()));
+    for line in SMALL.lines(words, width.float()) {
+        write(x, y, 0.0, &SMALL, WHITE, format_args!("{line}"));
         y += SMALL.height as f32;
-        rest = after.trim_start();
     }
     y
-}
-
-/// How much of this fits on one line: whole words, but at least one.
-fn fitting(words: &str, width: f32) -> usize {
-    let mut fits = 0;
-    let mut wide = 0.0;
-    for (at, letter) in words.char_indices() {
-        if letter == '\n' {
-            return at.max(1);
-        }
-        if letter == ' ' {
-            fits = at;
-        }
-        wide += SMALL.letter(letter).step as f32 / STEPS;
-        if wide > width && fits > 0 {
-            return fits;
-        }
-    }
-    words.len()
 }
 
 /// A line in the log on the Mac.

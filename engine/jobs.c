@@ -18,6 +18,24 @@ struct Job {
 
 static mutex_t cards = LWP_MUTEX_NULL; /* only one thread at a time may talk to a card */
 
+void cards_init(void)
+{
+	LWP_MutexInit(&cards, false);
+}
+
+/* Waits until no other thread talks to a card. */
+void cards_take(void)
+{
+	LWP_MutexLock(cards);
+	cards_in_use++;
+}
+
+void cards_give_back(void)
+{
+	cards_in_use--;
+	LWP_MutexUnlock(cards);
+}
+
 static void clean_up(Job *job)
 {
 	free((void *)job->work.input);
@@ -28,15 +46,11 @@ static void clean_up(Job *job)
 static void *run(void *with)
 {
 	Job *job = with;
-	if (job->uses == USES_CARDS) {
-		LWP_MutexLock(cards);
-		cards_in_use++;
-	}
+	if (job->uses == USES_CARDS)
+		cards_take();
 	int answer = job->worker(&job->work);
-	if (job->uses == USES_CARDS) {
-		cards_in_use--;
-		LWP_MutexUnlock(cards);
-	}
+	if (job->uses == USES_CARDS)
+		cards_give_back();
 	u32 level = IRQ_Disable();
 	bool dropped = job->dropped;
 	job->state = answer;
@@ -48,8 +62,6 @@ static void *run(void *with)
 
 Job *job_start(Worker *worker, int uses, int kind, const char *what, const void *input, u32 bytes)
 {
-	if (cards == LWP_MUTEX_NULL)
-		LWP_MutexInit(&cards, false);
 	Job *job = calloc(1, sizeof *job);
 	job->worker = worker;
 	job->uses = uses;

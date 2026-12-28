@@ -122,10 +122,12 @@ impl Model {
     /// Less than 1 lets you see through it. Draw those last.
     pub fn fade(mut self, amount: f32) -> Model {
         self.tint = self.tint.fade(amount);
-        if amount < 1.0 {
-            self.blend = Blend::Normal;
-            self.depth = Depth::SeeThrough;
-        }
+        if amount < 1.0 { self.see_through() } else { self }
+    }
+    /// For a model whose own colours or picture let you see through it. Draw those last.
+    pub fn see_through(mut self) -> Model {
+        self.blend = Blend::Normal;
+        self.depth = Depth::SeeThrough;
         self
     }
     /// Less than 1 lets you see through it, but not to its own inside: for something that goes away as a whole.

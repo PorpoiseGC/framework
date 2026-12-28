@@ -89,6 +89,9 @@ fn share_of_the_past(eye: &Camera, moved: &[f32], state: &[i32]) -> Past {
         before.update = update; // the rest stays, so that a very slow movement is noticed in the end
         smooth.still += 1;
         if smooth.still > ENOUGH && !smooth.always {
+            if smooth.still == ENOUGH + 1 {
+                sys::mark(c"settled");
+            }
             return Past::Enough;
         }
         let averaged = smooth.still.min(ENOUGH - 1);

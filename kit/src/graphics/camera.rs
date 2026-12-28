@@ -118,6 +118,18 @@ impl Camera {
     }
 }
 
+impl Camera {
+    /// The line from the eye through a point on the screen. `ray_through` does this for the camera that is in use.
+    pub fn ray_through(&self, at: Point) -> Ray {
+        View::of(self).ray_through(at)
+    }
+
+    /// Where this camera shows a place in the world. `on_screen` does this for the camera that is in use.
+    pub fn on_screen(&self, at: Place) -> Option<Point> {
+        View::of(self).on_screen(at)
+    }
+}
+
 /// The camera as numbers, worked out once.
 #[derive(Clone, Copy)]
 pub struct View {
@@ -203,6 +215,17 @@ impl View {
         self.middle + point(-seen.x / seen.z * self.zoom.x, seen.y / seen.z * self.zoom.y)
     }
 
+    fn on_screen(&self, at: Place) -> Option<Point> {
+        let seen = self.matrix.apply(at);
+        (seen.z < -self.near).then(|| self.project(seen))
+    }
+
+    fn ray_through(&self, at: Point) -> Ray {
+        let from_middle = at - self.middle;
+        let seen = place(from_middle.x / self.zoom.x, -from_middle.y / self.zoom.y, -1.0);
+        Ray { from: self.matrix.undo(place(0, 0, 0)), way: self.matrix.turn_back(seen).direction() }
+    }
+
     /// Whether a ball could be in the picture. `at` is already seen from the camera.
     pub(crate) fn sees(&self, at: Place, reach: f32) -> bool {
         let ahead = -at.z;
@@ -212,9 +235,7 @@ impl View {
 
 /// Where a place in the world is on the screen, or `None` when it is behind the eye.
 pub fn on_screen(at: Place) -> Option<Point> {
-    let view = &kit().view;
-    let seen = view.matrix.apply(at);
-    (seen.z < -view.near).then(|| view.project(seen))
+    kit().view.on_screen(at)
 }
 
 /// A straight line from somewhere into the world: what a shot or a pointer goes along. `way` is one long.
@@ -226,8 +247,5 @@ pub struct Ray {
 
 /// The line from the eye through a point on the screen, to find out what is under a pointer.
 pub fn ray_through(at: Point) -> Ray {
-    let view = &kit().view;
-    let from_middle = at - view.middle;
-    let seen = place(from_middle.x / view.zoom.x, -from_middle.y / view.zoom.y, -1.0);
-    Ray { from: view.matrix.undo(place(0, 0, 0)), way: view.matrix.turn_back(seen).direction() }
+    kit().view.ray_through(at)
 }

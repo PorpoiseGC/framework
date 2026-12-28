@@ -97,6 +97,14 @@ pub fn push_stick(x: impl Number, y: impl Number) {
     });
 }
 
+/// Holds the C-stick, in the same way.
+pub fn push_c_stick(x: impl Number, y: impl Number) {
+    console(|c| {
+        c.pads[0].cx = (x.float() * 100.0) as i8;
+        c.pads[0].cy = (y.float() * -100.0) as i8;
+    });
+}
+
 /// Squeezes the shoulder buttons, each from 0 to 1.
 pub fn pull_triggers(left: impl Number, right: impl Number) {
     console(|c| {

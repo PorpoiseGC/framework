@@ -21,11 +21,13 @@ unsafe extern "C" {
     fn eng_microseconds() -> u64;
     fn eng_pads(pads: *mut Pad);
     fn eng_motor(port: i32, on: i32);
+    fn eng_quit();
     fn eng_free(memory: *mut u8);
     fn sinf(x: f32) -> f32;
     fn atan2f(y: f32, x: f32) -> f32;
     fn cosf(x: f32) -> f32;
     fn sqrtf(x: f32) -> f32;
+    fn expf(x: f32) -> f32;
 }
 
 pub fn sin(x: f32) -> f32 {
@@ -38,6 +40,14 @@ pub fn cos(x: f32) -> f32 {
 
 pub fn atan2(y: f32, x: f32) -> f32 {
     unsafe { atan2f(y, x) }
+}
+
+pub fn quit() {
+    unsafe { eng_quit() }
+}
+
+pub fn exp(x: f32) -> f32 {
+    unsafe { expf(x) }
 }
 
 pub fn sqrt(x: f32) -> f32 {
