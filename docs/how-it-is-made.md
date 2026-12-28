@@ -55,7 +55,7 @@ Three of these are [on crates.io](https://crates.io/crates/porpoise): `porpoise`
 ## Before a commit
 
 ```bash
-cargo fmt --all && cargo clippy --lib --workspace
+cargo fmt --all && cargo clippy --lib --workspace -- -D warnings
 ```
 
 ```bash
@@ -63,8 +63,10 @@ porpoise test
 ```
 
 ```bash
-python3 tool/check_docs.py
+python3 tool/check_docs.py && python3 tool/api_docs.py --check
 ```
+
+If the second one says that `docs/api` is out of date, run it without `--check`. After a change in `mixer.c`, also run `python3 tool/check_mixer.py`.
 
 After a change in `porpoise-macros` or `tool/messages.py`:
 

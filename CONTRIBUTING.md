@@ -10,7 +10,7 @@ Thank you for looking. Porpoise is young, so the most useful thing is to hear wh
 2. Write the line that you wish you could write in a game, and start from there. For anything larger, open an issue first, so that nobody works for nothing.
 3. Try it in a game: `porpoise new trial --path` makes one that uses your copy of Porpoise, and not the published package.
 4. Add a test. A test in Porpoise reads like a sentence: `it!("takes a life for a rock", { … })`.
-5. Run the checks for what you changed. Those that need Dolphin run only on your Mac, and not on GitHub.
+5. Run the checks for what you changed. They run on your Mac, and nothing runs them on GitHub.
 
 ## What we cannot take
 
