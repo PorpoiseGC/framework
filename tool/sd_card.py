@@ -24,7 +24,7 @@ def files_for_card(game):
     source = GAMES / game / 'card.py'
     if not source.exists():
         return {}
-    sys.path.insert(0, str(source.parent))      # it may import a file beside it
+    sys.path.append(str(source.parent))     # it may import a file beside it, but the tools come first
     try:
         spec = importlib.util.spec_from_file_location(f'card_of_{game}', source)
         module = importlib.util.module_from_spec(spec)
