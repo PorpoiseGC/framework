@@ -14,9 +14,11 @@ pub struct Image {
 }
 
 impl Image {
+    /// How wide it is, in pixels.
     pub fn width(self) -> f32 {
         self.size.0 as f32
     }
+    /// How high it is, in pixels.
     pub fn height(self) -> f32 {
         self.size.1 as f32
     }
@@ -30,7 +32,7 @@ impl Image {
     }
 }
 
-/// A picture with a size, a turn and a tint: `SHIP.scale(2).turn(45)`.
+/// A picture with a size, a turn and a tint: `SHIP.scale(2.0).turn(45.0)`.
 #[derive(Clone, Copy)]
 pub struct Sprite {
     pub(super) image: Image,

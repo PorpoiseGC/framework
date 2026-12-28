@@ -40,6 +40,7 @@ impl Voice {
         Voice { number }
     }
 
+    /// How loud it is from now on.
     pub fn volume(&self, volume: f32) {
         self.sides(volume, volume);
     }

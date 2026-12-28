@@ -114,6 +114,7 @@ pub fn music(sound: Sound) {
     sys::play([Start::new(MUSIC, sound, voices.music).repeats()]);
 }
 
+/// Ends the music at once.
 pub fn stop_music() {
     kit().voices.playing = None;
     sys::silence(MUSIC);
@@ -124,6 +125,7 @@ pub fn sound_volume(volume: f32) {
     kit().voices.sound = volume;
 }
 
+/// The same for the music.
 pub fn music_volume(volume: f32) {
     kit().voices.music = volume;
     sys::volume(MUSIC, both(volume));

@@ -1,0 +1,55 @@
+# Controllers
+
+```rust
+if pressed(A) {} // just now
+if held(B) {} // as long as it is down
+ship += stick() * 5; // from -1 to 1 each way, and up is negative
+let look = c_stick(); // the yellow one
+let pull = trigger_right(); // from 0 to 1
+rumble(0.8, 15); // how strong, and for how many updates
+```
+
+The buttons are called what is printed on them: `A`, `B`, `X`, `Y`, `Z`, `L`, `R` and `START`. The D-pad is `UP`, `DOWN`, `LEFT` and `RIGHT`.
+
+`stick()` has a round dead zone, so a worn stick that rests off its middle moves nothing, and it still reaches full speed. Up is negative because it is negative on the screen too, so `ship += stick() * 5` goes where you push.
+
+## For menus and boards
+
+`menu_x()` and `menu_y()` are -1, 0 or 1. They listen to the stick and the D-pad, and repeat while you hold them, first slowly and then faster. A cursor on a board needs no more than this:
+
+```rust
+let mut cursor = (3, 3);
+cursor.0 = (cursor.0 + menu_x()).clamp(0, 9);
+cursor.1 = (cursor.1 + menu_y()).clamp(0, 9);
+```
+
+## Four players
+
+Players are counted from 1.
+
+```rust
+for number in 1..=4 {
+    let pad = kit::input::player(number);
+    if pad.connected() && pad.pressed(START) {
+        log!("player {number} joins");
+        kit::input::rumble_player(number, 0.5, 20);
+    }
+    ship += pad.stick * 5;
+}
+```
+
+`pad` also has `held`, `c_stick`, `left` and `right`. In `raw` is exactly what the controller says, for a game with a feel of its own.
+
+## Nobody is there
+
+The kit tells the player when port 1 is empty. A program that does not need a controller there says so once:
+
+```rust
+kit::input::controller_trouble_is_mine();
+```
+
+## A button that opens a scene
+
+It is still `held` in the new scene, but not `pressed` there. So the A that starts the game does not also fire the first shot.
+
+Look it up: [Controllers](api/controllers.md).

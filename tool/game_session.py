@@ -49,6 +49,7 @@ class GameSession(session.Session):
         self.frames_(round(seconds * FRAMES_PER_SECOND), seconds * 6 + 20)
 
     def press(self, button, hold=5):
+        """Presses a button for so many frames, and lets go."""
         self.hold(button)
         self.frames_(hold)
         self.release(button)
@@ -92,7 +93,7 @@ class GameSession(session.Session):
         self.wait_rest(before)
 
     def look(self, name):
-        """Compares the screen with its approved picture."""
+        """Waits until the game holds, and compares the screen with its approved picture."""
         self.wait_rest()
         self.match(name)
 

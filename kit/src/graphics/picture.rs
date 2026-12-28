@@ -62,9 +62,11 @@ impl Picture {
         self.texture.smooth = 0;
         self
     }
+    /// How wide it is, in dots.
     pub fn width(&self) -> u16 {
         self.size.0
     }
+    /// How high it is, in dots.
     pub fn height(&self) -> u16 {
         self.size.1
     }
@@ -81,6 +83,7 @@ impl Picture {
             self.changed.set(true);
         }
     }
+    /// Paints all of it in one colour.
     pub fn fill(&mut self, colour: Colour) {
         let dot = dot(colour);
         self.dots.fill(Block([dot; 16]));

@@ -49,7 +49,7 @@ def check_command(arguments):
     game = choose_game(arguments.game)
     names = arguments.names or approved_flows(game)
     if not names:
-        raise SystemExit(f'games/{game} has no approved pictures to compare with. docs/testing.md shows how to make them')
+        raise SystemExit(f'games/{game} has no approved pictures to compare with. docs/scripts.md shows how to make them')
     build(game)
     make_card(game)
     run_gcdev(cli.cmd_flow, game, names=names, set=LIKE_A_CONSOLE, arg=['junk=1'])

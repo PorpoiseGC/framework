@@ -54,8 +54,11 @@ It needs Rust, Docker with the image `gcdev:1`, and the `gcdev` folder beside th
 
 ## Read on
 
+- [What is in the box](docs/features.md): everything the kit does, on one page.
 - [Your first game](docs/first-game.md): from an empty scene to a game with a score, sound and a save.
-- [How do I…?](docs/how-do-i.md): short answers with code, for everything the kit can do.
-- [Worlds with depth](docs/worlds.md), [apps and tools](docs/apps.md) and [tests](docs/testing.md): the same for these.
+- [Sample programs](docs/samples.md): thirteen games and tools to play, read and change.
+- [How do I…?](docs/how-do-i.md): short answers with code.
+- [Menus](docs/menus.md) and [tests](docs/testing.md) are good places to see what it feels like.
+- [API reference](docs/api/README.md): every function, made from the code.
 - [How it is made](docs/how-it-is-made.md): the parts, and the rules for changing them.
 - [What we learned](docs/lessons.md): ideas that turned out wrong, so that nobody has to find out twice.

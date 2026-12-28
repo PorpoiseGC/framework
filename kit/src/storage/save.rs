@@ -34,12 +34,15 @@ pub struct Saved<T> {
 }
 
 impl<T: Keep + Clone> Saved<T> {
+    /// Its name on the card, and its value until something is saved.
     pub const fn new(name: &'static str, otherwise: T) -> Saved<T> {
         Saved { name, otherwise }
     }
+    /// What was saved last, or the first value.
     pub fn load(&self) -> T {
         load(self.name, self.otherwise.clone())
     }
+    /// Keeps this from now on.
     pub fn save(&self, value: T) {
         save(self.name, value);
     }

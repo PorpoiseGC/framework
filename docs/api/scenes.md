@@ -1,0 +1,127 @@
+<!-- Made by tool/api_docs.py from the comments in the code. Change those, and not this file. -->
+
+# Scenes
+
+Scenes: the title, the game, the pause menu. One is on top, and only that one is updated.
+
+From [`kit/src/scene/mod.rs`](../../kit/src/scene/mod.rs).
+
+## `Scene`
+
+A screen of the game. `update` runs 60 times for each second of play, on every TV; `draw` shows the result.
+
+```rust,ignore
+trait Scene: Any
+```
+
+### `enter`
+
+Once, when the scene opens.
+
+```rust,ignore
+fn enter(&mut self)
+```
+
+### `back`
+
+The scene that was open on top of this one has closed.
+
+```rust,ignore
+fn back(&mut self)
+```
+
+### `update`
+
+Decides what happens, 60 times for each second of play.
+
+```rust,ignore
+fn update(&mut self)
+```
+
+### `draw`
+
+Shows it. It cannot change the scene.
+
+```rust,ignore
+fn draw(&self)
+```
+
+### `menu`
+
+The rows of a menu, if this scene has one: `if menu.button("Play") { … }`.
+
+```rust,ignore
+fn menu(&mut self, menu: &mut Menu)
+```
+
+### `see_through`
+
+See-through scenes, such as a pause menu, are drawn over the one below.
+
+```rust,ignore
+fn see_through(&self) -> bool
+```
+
+## `go`
+
+Goes to another scene, after this update. What was open before is gone.
+
+```rust,ignore
+fn go(scene: impl Scene)
+```
+
+## `fade_to`
+
+The same, but the picture goes dark in between.
+
+```rust,ignore
+fn fade_to(scene: impl Scene)
+```
+
+## `open`
+
+Opens a scene on top. The one below waits.
+
+```rust,ignore
+fn open(scene: impl Scene)
+```
+
+## `close`
+
+Closes the scene on top, and the one below goes on.
+
+```rust,ignore
+fn close()
+```
+
+## `quit`
+
+Ends the program, and goes back to where it was started from.
+
+```rust,ignore
+fn quit()
+```
+
+## `every`
+
+True once in so many updates: `every(60)` is once a second.
+
+```rust,ignore
+fn every(updates: u32) -> bool
+```
+
+## `time`
+
+How many updates there have been.
+
+```rust,ignore
+fn time() -> u32
+```
+
+## `scenes!`
+
+The list of scenes; the first one is where the game starts. Each needs `Default` or `#[derive(Default)]`.
+
+## `log!`
+
+A line in the log on the Mac.

@@ -52,6 +52,7 @@ pub struct Camera {
 }
 
 impl Camera {
+    /// An eye at one place that looks at another.
     pub fn new(eye: Place, at: Place) -> Camera {
         Camera {
             eye,
@@ -67,6 +68,7 @@ impl Camera {
             middle: point(page_width() / 2.0, 240),
         }
     }
+    /// How much it sees from top to bottom, in degrees. Less brings things nearer, like a zoom.
     pub fn angle(mut self, degrees: f32) -> Camera {
         self.angle = degrees;
         self

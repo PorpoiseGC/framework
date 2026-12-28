@@ -1,6 +1,8 @@
 """Compiles every example in the docs, so that none of them can go stale.
 
-A block that starts with ```rust is a few lines from the middle of a game. After a comma it can say where it belongs instead: `in=update` and `in=draw` go into the game of first-game.md, `scene` stands by itself, `test` is a test of that game, `tests` has a scene and its tests, and `check` is a few lines from the middle of a test.
+A block that starts with ```rust is a few lines from the middle of a game. After a comma it can say where it belongs instead: `in=update` and `in=draw` go into the game of first-game.md, `scene` stands by itself, `test` is a test of that game, `tests` has a scene and its tests, `check` is a few lines from the middle of a test, and `draw` is a few lines for `draw`. A block with `ignore` is left out: it is only a piece, or not for the console.
+
+`show=menu` after that says that tool/doc_pictures.py takes a picture of it, and `asset=level.txt` that the text above it is that file.
 """
 import re
 import shutil
@@ -15,7 +17,8 @@ ASSETS = {
     'walk.png=star.png': 'star-catcher', 'tune.wav=coin.wav': 'star-catcher', 'boulder.obj=rock.obj': 'comet-courier',
     'rock.mtl': 'comet-courier', 'textures': 'comet-courier',
 }
-RECIPES = ('docs/how-do-i.md', 'docs/worlds.md', 'docs/apps.md', 'docs/testing.md', 'README.md')
+TUTORIAL = ROOT / 'docs/first-game.md'
+RECIPES = [ROOT / 'README.md', *sorted(set((ROOT / 'docs').glob('*.md')) - {TUTORIAL})]
 LINES = '''fn example_{number}() {{
     #![allow(unused)]
     let (mut ship, mut score) = (point(0, 0), 0);
@@ -25,8 +28,9 @@ IN_TESTS = 'use kit::{cards::Slot, testing::*};\n'
 
 
 def blocks(file):
-    for match in re.finditer(r'^```rust(?:,(\S+))?\n(.*?)^```', file.read_text(), re.M | re.S):
-        yield match[1] or 'lines', match[2]
+    for match in re.finditer(r'^```rust(?:,([^\s,]+)(\S*))?\n(.*?)^```', file.read_text(), re.M | re.S):
+        if match[1] != 'ignore':
+            yield match[1] or 'lines', match[3]
 
 
 def module(name, code, first=''):
@@ -37,7 +41,7 @@ def tutorial():
     """The pieces of first-game.md, put together as the reader would."""
     parts = {'update': '', 'draw': '', 'scene': '', 'test': ''}
     game = ''
-    for where, code in blocks(ROOT / 'docs/first-game.md'):
+    for where, code in blocks(TUTORIAL):
         if where == 'lines':
             game = code
         else:
@@ -65,7 +69,7 @@ def write():
     (HOME / 'Cargo.toml').write_text(cargo.split('[lints]')[0] + '\n[workspace]\n')
 
     out = ['#![allow(dead_code)]\nuse kit::prelude::*;\nassets!();\n', tutorial()]
-    recipes = [(kind, code) for file in RECIPES for kind, code in blocks(ROOT / file)]
+    recipes = [(kind, code) for file in RECIPES for kind, code in blocks(file)]
     for number, (kind, code) in enumerate(recipes):
         code = code.replace('use kit::prelude::*;\n', '').replace('assets!();\n', '')
         whole = kind == 'scene' or 'impl Scene' in code
@@ -76,7 +80,14 @@ def write():
     return len(recipes) + 1
 
 
+def missing_samples():
+    page = (ROOT / 'docs/samples.md').read_text()
+    return [picture.parent.name for picture in (ROOT / 'games').glob('*/picture.png') if f'games/{picture.parent.name}/' not in page and picture.parent.name != 'console-explorer']
+
+
 def main():
+    if missing_samples():
+        sys.exit(f'docs/samples.md does not show {", ".join(missing_samples())}')
     many = write()
     command = ['cargo', 'test', '-q', '--lib', '--target-dir', ROOT / 'target/docs-check-out']
     result = subprocess.run(command, cwd=HOME, capture_output=True, text=True)

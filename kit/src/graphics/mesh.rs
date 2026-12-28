@@ -49,6 +49,7 @@ impl Default for Mesh {
 }
 
 impl Mesh {
+    /// An empty mesh with plain colours.
     pub fn new() -> Mesh {
         Mesh { corners: Vec::new(), image: None, lit: true }
     }
@@ -119,6 +120,7 @@ impl Mesh {
         }
     }
 
+    /// Nothing was put into it.
     pub fn is_empty(&self) -> bool {
         self.corners.is_empty()
     }
@@ -210,9 +212,11 @@ fn in_lines(bytes: &[u8]) -> Vec<Line> {
 }
 
 impl Solid {
+    /// The same as a model, so that it can be turned, tinted and scaled.
     pub fn model(&self) -> Model {
         Model::new(unsafe { &*(&*self.shape as *const Shape) })
     }
+    /// Nothing was put into it.
     pub fn is_empty(&self) -> bool {
         self.parts.is_empty()
     }

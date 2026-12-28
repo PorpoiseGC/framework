@@ -2,7 +2,7 @@
 
 `assets/rock.obj` is `ROCK`, with its colours and pictures from the `.mtl` file beside it. Places have a third number, and y points up.
 
-```rust
+```rust,draw,show=world
 camera(Camera::new(place(0, 6, 10), place(0, 0, 0)).fog(20.0, 40.0, NIGHT));
 draw(BOULDER.turn(time() as f32), place(2, 0, -3));
 draw(STAR.standing(1.0), place(0, 0, 0)); // a picture that stands in the world and faces the camera
@@ -10,6 +10,8 @@ if let Some(at) = on_screen(place(2, 1, -3)) {
     draw(STAR, at); // a mark over something in the world
 }
 ```
+
+![A grey rock and a star that stand in a dark world, and a second star over the rock](pictures/world.png)
 
 Models hide each other by how far away they are, in any order. What you can see through comes last. What nobody can see is left out by the kit.
 
@@ -36,7 +38,8 @@ camera(eye.dark(NIGHT).lamp(place(0, 3, 0), GOLD).headlight(GREY)); // up to thr
 
 Mazes, hills and worlds of blocks. Build it once, and draw it like a model.
 
-```rust
+```rust,draw,show=mesh
+camera(Camera::new(place(2, 3, 3), place(1, 0, -4)));
 let mut mesh = Mesh::new(); // or Mesh::with(BRICKS), to show a picture on every face
 mesh.block(place(0, 0, 0), place(1, 1, 1), GREEN);
 mesh.face([place(0, 0, 2), place(1, 0, 2), place(1, 1, 2), place(0, 1, 2)], RED); // bottom left first, and counter-clockwise
@@ -44,6 +47,10 @@ let block = mesh.build(); // once, not each time
 draw(&block, place(0, 0, -5));
 draw(block.model().turn(30.0), place(2, 0, -5));
 ```
+
+![Two green blocks, one of them turned, each with a red wall in front](pictures/mesh.png)
+
+In a game, build the mesh in `enter` or when the world changes, and keep it in the scene.
 
 `face_shaded` takes a colour for each corner, for soft shadows where walls meet. In a mesh with a picture use `PLAIN` for a face without shade: `WHITE` is a little darker. `face_with` gives a face another part of the same sheet.
 

@@ -1,4 +1,6 @@
-# Ten programs that test the kit
+# What the samples test
+
+The [sample programs](samples.md) are shown on a page of their own. This one is about why they exist.
 
 Play all of them, and the first four, from one disc: `./kit.sh samples`. Hold START and Z to come back to the list.
 

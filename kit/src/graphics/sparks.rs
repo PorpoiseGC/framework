@@ -23,6 +23,7 @@ pub struct Sparks {
 impl Sparks {
     const MOST: usize = 512;
 
+    /// No sparks yet. Each one will be this picture.
     pub fn new(image: Image) -> Sparks {
         Sparks { image, sparks: Vec::with_capacity(128), pull: 0.12 }
     }
@@ -46,6 +47,7 @@ impl Sparks {
             });
         }
     }
+    /// Moves them. Call it once in `update`.
     pub fn update(&mut self) {
         for s in &mut self.sparks {
             s.at += s.speed;
@@ -55,12 +57,14 @@ impl Sparks {
         }
         self.sparks.retain(|s| s.left > 0.0);
     }
+    /// Shows them. Call it once in `draw`.
     pub fn draw(&self) {
         for s in &self.sparks {
             let part = s.left / s.life;
             draw(self.image.scale(0.3 + part * 0.7).tint(s.tint).fade(part).glow(), s.at);
         }
     }
+    /// How many there are now.
     pub fn count(&self) -> usize {
         self.sparks.len()
     }

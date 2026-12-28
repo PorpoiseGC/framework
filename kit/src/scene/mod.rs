@@ -25,7 +25,9 @@ pub trait Scene: Any {
     fn enter(&mut self) {}
     /// The scene that was open on top of this one has closed.
     fn back(&mut self) {}
+    /// Decides what happens, 60 times for each second of play.
     fn update(&mut self) {}
+    /// Shows it. It cannot change the scene.
     fn draw(&self);
     /// The rows of a menu, if this scene has one: `if menu.button("Play") { … }`.
     fn menu(&mut self, menu: &mut Menu) {

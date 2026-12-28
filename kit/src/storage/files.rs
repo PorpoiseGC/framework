@@ -64,6 +64,7 @@ impl<T> Reading<T> {
         self.job = None;
         Some(answer.map(self.understand))
     }
+    /// Whether the answer is still on its way.
     pub fn is_busy(&self) -> bool {
         self.job.is_some()
     }

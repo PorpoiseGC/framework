@@ -27,6 +27,7 @@ pub struct Visit {
 }
 
 impl Site {
+    /// Starts to listen on a port. With 80 the address needs no number at its end.
     pub fn open(port: u16) -> Site {
         sys::site_open(port);
         Site { port }
@@ -40,6 +41,7 @@ impl Site {
             Network::Ready => Ok(format!("http://{}:{}/", sys::site_address(), self.port)),
         }
     }
+    /// The next visitor who waits for an answer, or nothing.
     pub fn visit(&mut self) -> Option<Visit> {
         let asked = sys::site_visit()?;
         let (head, body) = asked.split_once("\r\n\r\n").unwrap_or((&asked, ""));
@@ -73,6 +75,7 @@ impl Visit {
     pub fn answer(self, kind: &str, page: &[u8]) {
         self.send("200 OK", kind, page)
     }
+    /// Says that there is no such page.
     pub fn not_found(self) {
         self.send("404 Not Found", "text/plain", b"There is no such page")
     }
