@@ -1,4 +1,4 @@
-"""Checks changing a game while it runs, without a window: new code keeps the values, a new shape starts the scene again, new pictures arrive, and mistakes are survived.
+"""Checks changing a game while it runs, without a window: new code keeps the values, a new shape starts the scene again, new pictures and views arrive, and mistakes are survived.
 
 It works on a copy of Star Catcher, so nobody who edits or formats the real one gets in its way."""
 import contextlib
@@ -19,6 +19,9 @@ from gcdev.session import FlowError
 ORIGINAL = 'star-catcher'
 COPY = 'live-check'
 LONGEST_RUN = 100       # seconds
+PLAY = 'impl Scene for Play {'
+PLAY_WITH_VIEW = PLAY + ' fn view(&mut self, ui: &mut Ui) { view_file!(ui, "live"); } '
+VIEW = '<column class="pt-20 text-center">{{ self.score }} so far</column>\n'
 
 
 @contextlib.contextmanager
@@ -28,7 +31,8 @@ def copied_game():
     (ROOT / 'target').mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=ROOT / 'target') as folder:
         ready = Path(folder) / 'ready'
-        shutil.copytree(GAMES / ORIGINAL, ready, ignore=shutil.ignore_patterns('.gcdev'))
+        # The files get the time of now, so that Cargo does not take them for the ones of an earlier check.
+        shutil.copytree(GAMES / ORIGINAL, ready, ignore=shutil.ignore_patterns('.gcdev'), copy_function=shutil.copyfile)
         for file in (ready / 'Cargo.toml', ready / 'gcdev.toml'):
             file.write_text(file.read_text().replace(ORIGINAL, COPY))
         ready.rename(copy)
@@ -37,14 +41,20 @@ def copied_game():
         finally:
             pictures = ROOT / 'out' / COPY / 'pictures'
             shutil.rmtree(pictures, ignore_errors=True)
-            shutil.copytree(copy / '.gcdev/runs/live', pictures, dirs_exist_ok=True)
             copy.rename(Path(folder) / 'done')
+            taken = Path(folder) / 'done/.gcdev/runs/live'
+            if taken.exists():      # not when the copy does not even compile
+                shutil.copytree(taken, pictures)
 
 
 class LiveCheck:
     def __init__(self):
+        self.source = GAMES / COPY / 'src/lib.rs'
+        self.source.write_text(self.source.read_text().replace(PLAY, PLAY_WITH_VIEW))
+        self.view = GAMES / COPY / 'views/live.blade'
+        self.view.parent.mkdir()
+        self.view.write_text(VIEW)
         self.live = Live(COPY)
-        self.source = self.live.folder / 'src/lib.rs'
         self.picture = self.live.folder / 'assets/star.png'
         self.original_code = self.source.read_text()
         self.console = None
@@ -65,6 +75,7 @@ class LiveCheck:
         console.play_for(1.5)
         console.shot('before')
         self.check_new_code()
+        self.check_new_view()
         self.check_new_picture()
         self.check_new_shape()
         self.check_mistake_while_running()
@@ -75,6 +86,16 @@ class LiveCheck:
         self.console.shot('green words')
         self.change('Faster stars', ('star.y += 3.0', 'star.y += 6.0'))
         self.console.shot('faster')
+
+    def check_new_view(self):
+        self.view.write_text(VIEW.replace('text-center', 'text-center text-pink'))
+        self.change('A pink view, same game')
+        self.console.shot('pink view')
+        self.view.write_text(VIEW.replace('self.score', 'self.scare'))
+        error = self.error_of_patch()
+        self.console.expect('views/live.blade:1' in error, 'a mistake in a view is explained')
+        print('  Mistake: ' + short_error(error))
+        self.view.write_text(VIEW)
 
     def check_new_picture(self):
         Canvas(32).circle(16, 16, 14, '#b478ff').save(self.picture)
@@ -112,13 +133,16 @@ class LiveCheck:
 
     def check_mistake_in_code(self):
         self.write_code(('stick() * 5', 'stick() * "5"'))
-        error = ''
+        error = self.error_of_patch()
+        self.console.expect('src/lib.rs' in error, 'a mistake in the code is explained')
+        print('  Mistake: ' + short_error(error))
+
+    def error_of_patch(self):
         try:
             self.live.make_patch()
         except PatchFailed as failure:
-            error = str(failure)
-        self.console.expect('src/lib.rs' in error, 'a mistake in the code is explained')
-        print('  Mistake: ' + short_error(error))
+            return str(failure)
+        return ''
 
     def change(self, what, *replacements):
         """Saves the original code with these (old, new) texts replaced, and waits until the game runs it."""

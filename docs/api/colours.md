@@ -10,6 +10,14 @@ From [`kit/src/graphics/colour.rs`](../../kit/src/graphics/colour.rs).
 
 A colour with how solid it is: red, green, blue and alpha, each 0 to 255.
 
+### `percent`
+
+How solid it is, in parts of a hundred, for `bg-white/10`.
+
+```rust,ignore
+const fn percent(self, solid: u32) -> Colour
+```
+
 ### `fade`
 
 The same colour, more or less see-through: 0 is gone, 1 is unchanged.

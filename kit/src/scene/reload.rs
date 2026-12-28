@@ -27,7 +27,14 @@ fn keep_values(stage: &mut Stage, new: &'static Scenes, open: Vec<Layer>) {
         let Some(entry) = new.find(old.name) else { continue };
         // The size and the types were compared, so the old bytes are a scene of the new code too.
         let scene = unsafe { (entry.adopt)(Box::into_raw(old.scene) as *mut ()) };
-        let same = Layer { scene, name: entry.name, size: entry.size, menu: old.menu, entered: old.entered };
+        let same = Layer {
+            scene,
+            name: entry.name,
+            size: entry.size,
+            menu: old.menu,
+            ui: Default::default(),
+            entered: old.entered,
+        };
         stage.layers.push(same);
     }
 }

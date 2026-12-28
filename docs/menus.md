@@ -36,6 +36,8 @@ impl Scene for Options {
 
 This is the whole screen. It needs no list of rows somewhere else, because `menu` runs in every update: a row that depends on something is an `if`.
 
+For a screen with boxes, pictures or buttons side by side, use a [view](views.md).
+
 ## The rows
 
 | Row | What it gives |

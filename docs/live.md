@@ -11,7 +11,7 @@ Saved.
   running, 0.7 s after you saved
 ```
 
-It works for code and for everything in `assets`: draw a better ship while you fly it.
+It works for code, for [views](views.md) and for everything in `assets`: draw a better ship while you fly it.
 
 ## What stays, and what starts again
 

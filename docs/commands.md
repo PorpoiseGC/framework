@@ -44,6 +44,8 @@ games/moon-lander
     └── tests.rs     its tests
 ```
 
+Screens in files of their own go into a folder `views` beside `src`: see [views](views.md).
+
 ## For the console
 
 ```bash

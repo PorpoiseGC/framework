@@ -38,6 +38,10 @@ pub const PINK: Colour = rgb(255, 130, 190);
 pub const BROWN: Colour = rgb(154, 106, 72);
 
 impl Colour {
+    /// How solid it is, in parts of a hundred, for `bg-white/10`.
+    pub const fn percent(self, solid: u32) -> Colour {
+        Colour((self.0 & !255) | ((self.0 & 255) * solid / 100))
+    }
     /// The same colour, more or less see-through: 0 is gone, 1 is unchanged.
     pub fn fade(self, amount: f32) -> Colour {
         let alpha = (self.0 & 255) as f32 * amount.clamp(0.0, 1.0);

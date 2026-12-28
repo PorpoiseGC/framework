@@ -37,6 +37,7 @@ impl Scene for Countdown {
 | `enter` | once, when the scene opens |
 | `update` | 60 times for each second of play, on every TV |
 | `menu` | names the rows of a [menu](menus.md), if there is one |
+| `view` | describes a screen with [tags](views.md), if there is one |
 | `draw` | for each picture |
 | `back` | when a scene that was open on top has closed |
 | `see_through` | says whether the scene below stays in the picture |

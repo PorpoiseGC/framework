@@ -11,7 +11,9 @@ GAMES = ROOT / 'games'
 GCDEV = Path(os.environ.get('GCDEV', ROOT.parent / 'gcdev'))
 
 IN_COLOUR = sys.stdout.isatty()
-GREEN, RED, DIM, BOLD, END = ('\033[32m', '\033[31m', '\033[2m', '\033[1m', '\033[0m') if IN_COLOUR else ('',) * 5
+GREEN, RED, YELLOW, BLUE, DIM, BOLD, END = (
+    ('\033[32m', '\033[31m', '\033[33m', '\033[34m', '\033[2m', '\033[1m', '\033[0m') if IN_COLOUR else ('',) * 7
+)
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(GCDEV))

@@ -2,6 +2,8 @@
 
 A block that starts with ```rust is a few lines from the middle of a game. After a comma it can say where it belongs instead: `in=update` and `in=draw` go into the game of first-game.md, `scene` stands by itself, `test` is a test of that game, `tests` has a scene and its tests, `check` is a few lines from the middle of a test, and `draw` is a few lines for `draw`. A block with `ignore` is left out: it is only a piece, or not for the console.
 
+A block that starts with ```blade is a view. With a name after a comma, the Rust examples can show it with `view_file!`. Without one, it is shown by a scene with the values in VIEW_SCENE.
+
 `show=menu` after that says that tool/doc_pictures.py takes a picture of it, and `asset=level.txt` that the text above it is that file.
 """
 import re
@@ -19,12 +21,29 @@ ASSETS = {
 }
 TUTORIAL = ROOT / 'docs/first-game.md'
 RECIPES = [ROOT / 'README.md', *sorted(set((ROOT / 'docs').glob('*.md')) - {TUTORIAL})]
+VIEW_SCENE = '''#[derive(Default)]
+struct Shown {{ lives: u32, music: bool, volume: i32, level: usize }}
+impl Scene for Shown {{ fn view(&mut self, ui: &mut Ui) {{ view_file!(ui, "{name}"); }} }}
+'''
 LINES = '''fn example_{number}() {{
     #![allow(unused)]
     let (mut ship, mut score) = (point(0, 0), 0);
     {code}
 }}'''
 IN_TESTS = 'use kit::{cards::Slot, testing::*};\n'
+
+
+def write_views(home):
+    """Returns the scenes for the views that no example shows."""
+    (home / 'views').mkdir()
+    scenes = []
+    for file in RECIPES:
+        for match in re.finditer(r'^```blade(?:,(\S+))?\n(.*?)^```', file.read_text(), re.M | re.S):
+            name = match[1] or f'view-{len(scenes)}'
+            (home / 'views' / f'{name}.blade').write_text(match[2])
+            if not match[1]:
+                scenes.append(module(f'view_{len(scenes)}', VIEW_SCENE.format(name=name)))
+    return scenes
 
 
 def blocks(file):
@@ -68,7 +87,7 @@ def write():
     cargo = cargo.replace('kit-build.workspace = true', f'kit-build = {{ path = "{ROOT}/kit-build" }}')
     (HOME / 'Cargo.toml').write_text(cargo.split('[lints]')[0] + '\n[workspace]\n')
 
-    out = ['#![allow(dead_code)]\nuse kit::prelude::*;\nassets!();\n', tutorial()]
+    out = ['#![allow(dead_code)]\nuse kit::prelude::*;\nassets!();\n', tutorial(), *write_views(HOME)]
     recipes = [(kind, code) for file in RECIPES for kind, code in blocks(file)]
     for number, (kind, code) in enumerate(recipes):
         code = code.replace('use kit::prelude::*;\n', '').replace('assets!();\n', '')

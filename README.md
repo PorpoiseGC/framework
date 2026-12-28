@@ -56,8 +56,9 @@ It needs Rust, Docker with the image `gcdev:1`, and the `gcdev` folder beside th
 
 - [What is in the box](docs/features.md): everything the kit does, on one page.
 - [Your first game](docs/first-game.md): from an empty scene to a game with a score, sound and a save.
-- [Sample programs](docs/samples.md): thirteen games and tools to play, read and change.
+- [Sample programs](docs/samples.md): games and tools to play, read and change.
 - [How do I…?](docs/how-do-i.md): short answers with code.
+- [Views](docs/views.md): screens from tags and classes, as in Blade and Tailwind, in the Rust file or in a file of their own.
 - [Menus](docs/menus.md) and [tests](docs/testing.md) are good places to see what it feels like.
 - [API reference](docs/api/README.md): every function, made from the code.
 - [How it is made](docs/how-it-is-made.md): the parts, and the rules for changing them.

@@ -1,6 +1,6 @@
 # Sample programs
 
-Thirteen small programs, all playable, all with their code. Take one apart, or change it while it runs. Their art and sounds are our own.
+Small programs, all playable, all with their code. Take one apart, or change it while it runs. Their art and sounds are our own.
 
 Play them all from one disc, with a list to choose from. Hold START and Z to come back to the list:
 
@@ -109,6 +109,14 @@ A pinball table where six ships want to come home.
 Look at both memory cards, and copy or delete saves. It asks first.
 
 **Read it for:** long lists, questions before something is lost, and cards that fail in a test. About 450 lines. [The code of `card-manager`](../games/card-manager/src)
+
+### Elements
+
+![Elements](../games/elements/picture.png)
+
+Everything that a screen made of tags can have: buttons, values, boxes and lists.
+
+**Read it for:** [views](views.md), and as a place to copy from. About 100 lines, and two view files. [The code of `elements`](../games/elements/src)
 
 ### CHIP-8
 

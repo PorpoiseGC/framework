@@ -26,6 +26,7 @@ pub use crate::sound::{Sound, Voice, music, music_volume, play, play_with, sound
 pub use crate::sparks::Sparks;
 pub use crate::sys::memory_left;
 pub use crate::text::{BIG, Font, SMALL, TINY, cut, font, ink, paragraph};
+pub use crate::view::{Area, Ui, area, view, view_file};
 pub use crate::{assets, center, center_at, log, right, scenes, text, title};
 pub use alloc::{
     borrow::ToOwned,

@@ -8,6 +8,7 @@ Everything here works after `use kit::prelude::*;`. There is nothing to set up, 
 |---|---|
 | [Changes while it runs](live.md) | Save the file, and the running game has the change about a second later. You stay where you were in the game |
 | [Scenes](scenes.md) | A title, the game, a pause menu on top. `go`, `open`, `close` and `fade_to` move between them |
+| [Views](views.md) | Whole screens from tags and classes, as in Blade and Tailwind. The controller finds its way between the buttons by itself |
 | [Menus](menus.md) | One line of code is one row: buttons, switches, choices, sliders. They scroll, repeat and remember |
 | [Words](words.md) | Three sizes of letters, with accents. Centred, cut to fit, or as a paragraph |
 | [Saving](saving.md) | `save("best", 12)` and `load("best", 0)`. The memory card, its errors and what to tell the player are taken care of |

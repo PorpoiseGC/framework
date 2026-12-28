@@ -9,6 +9,7 @@ Everything here is ready after `use kit::prelude::*;`, except where a name start
 - [Scenes](scenes.md)
 - [Controllers](controllers.md)
 - [Menus](menus.md)
+- [Views](views.md)
 - [Words](words.md)
 - [Shapes and the whole picture](shapes.md)
 - [Colours](colours.md)

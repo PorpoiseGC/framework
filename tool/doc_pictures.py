@@ -8,7 +8,7 @@ import shutil
 import sys
 
 import builder
-from check_docs import ASSETS, RECIPES, module
+from check_docs import ASSETS, RECIPES, module, write_views
 from workspace import GAMES, ROOT, capture
 
 import flows
@@ -86,6 +86,7 @@ def write(chosen):
         source = GAMES / game / 'assets' / (source or name)
         (shutil.copytree if source.is_dir() else shutil.copy)(source, HOME / 'assets' / name)
     (HOME / 'assets/level.txt').write_text('#')
+    write_views(HOME)
     code = START % ''.join(f'            "{name}" => {name}::show(),\n' for name, *_ in chosen)
     for name, kind, example, asset in chosen:
         code += as_module(name, kind, example)

@@ -46,6 +46,14 @@ Shows it. It cannot change the scene.
 fn draw(&self)
 ```
 
+### `view`
+
+What is on the screen, when it is described and not drawn: `view!(ui, <column>…</column>)`. `draw` comes on top of it.
+
+```rust,ignore
+fn view(&mut self, ui: &mut Ui)
+```
+
 ### `menu`
 
 The rows of a menu, if this scene has one: `if menu.button("Play") { … }`.

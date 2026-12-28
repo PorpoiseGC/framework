@@ -14,7 +14,7 @@ pub use stage::Stage;
 pub(crate) use stage::{begin, draw_all, update_once};
 pub use still::Still;
 
-use crate::{menu::Menu, save::Label, state::kit, sys};
+use crate::{menu::Menu, save::Label, state::kit, sys, view::Ui};
 use alloc::boxed::Box;
 use core::any::Any;
 use stage::{Change, Layer};
@@ -28,7 +28,11 @@ pub trait Scene: Any {
     /// Decides what happens, 60 times for each second of play.
     fn update(&mut self) {}
     /// Shows it. It cannot change the scene.
-    fn draw(&self);
+    fn draw(&self) {}
+    /// What is on the screen, when it is described and not drawn: `view!(ui, <column>…</column>)`. `draw` comes on top of it.
+    fn view(&mut self, ui: &mut Ui) {
+        let _ = ui;
+    }
     /// The rows of a menu, if this scene has one: `if menu.button("Play") { … }`.
     fn menu(&mut self, menu: &mut Menu) {
         let _ = menu;
