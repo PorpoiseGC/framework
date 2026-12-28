@@ -43,7 +43,7 @@ def shares_packages():
 def public_commit():
     """The commit of this copy of Porpoise, if it came from GitHub and everybody can get it there."""
     git = ['git', '-C', ROOT]
-    if ADDRESS.removeprefix('https://github.com/') not in capture([*git, 'remote', '-v']).stdout:
+    if ADDRESS.removeprefix('https://github.com/') not in capture([*git, 'config', '--get-regexp', r'^remote\..*\.url$']).stdout:
         return None
     is_public = capture([*git, 'branch', '--remotes', '--contains', 'HEAD']).stdout.strip()
     return capture([*git, 'rev-parse', 'HEAD']).stdout.strip() if is_public else None
