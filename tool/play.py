@@ -1,4 +1,5 @@
 """Plays a game in Dolphin's window, and sends every saved change to the game while it runs."""
+import contextlib
 import re
 import shutil
 import signal
@@ -10,6 +11,7 @@ import threading
 import time
 from pathlib import Path
 
+from gateway import gateway, port_for_visitors
 from live import Live, PatchFailed, short_error
 from workspace import ROOT, choose_game
 
@@ -37,7 +39,10 @@ Triggers/L = Q
 Triggers/R = W
 '''
 
-# SIDevice 6 is a normal controller. SerialPort1 12 is the network adapter that Dolphin plays itself. SlotA 8 is a memory card kept as a folder, and 255 is an empty slot.
+# In Dolphin, 12 is a network adapter that it plays itself. The console can call others through it, and nobody can call the console.
+OWN_NETWORK = {'SerialPort1': 12, 'BBA_BUILTIN_DNS': '1.1.1.1'}
+
+# SIDevice 6 is a normal controller. SlotA 8 is a memory card kept as a folder, and 255 is an empty slot.
 DOLPHIN_SETTINGS = '''[Analytics]
 Enabled = False
 PermissionAsked = True
@@ -52,9 +57,7 @@ BackgroundInput = False
 MMU = True
 SIDevice0 = 6
 SIDevice1 = 6
-SerialPort1 = 12
-BBA_BUILTIN_DNS = 1.1.1.1
-SlotA = 8
+{network}SlotA = 8
 SlotB = 255
 GCIFolderAPath = {card}
 FallbackRegion = 1
@@ -71,19 +74,24 @@ def play_command(arguments):
     server = socket.create_server(('', 0))
     server.settimeout(SECONDS_TO_CALL_BACK)
     home = Path(tempfile.mkdtemp(prefix='kit', dir='/tmp'))
-    write_settings(home, live.game, arguments.keyboard)
-    dolphin = start_dolphin(home, live.elf, server.getsockname()[1])
+    port = port_for_visitors(live.game)
+    network = gateway(home, port) if port else contextlib.nullcontext(({}, None))
+    dolphin = None
     try:
-        connection, _ = server.accept()
-        RunningGame(live, connection).follow(dolphin)
+        with network as (settings, mac):
+            write_settings(home, live.game, arguments.keyboard, settings)
+            dolphin = start_dolphin(home, live.elf, mac or my_ip(None), server.getsockname()[1])
+            connection, _ = server.accept()
+            RunningGame(live, connection).follow(dolphin)
     except (KeyboardInterrupt, BrokenPipeError):
         pass
     except TimeoutError:
         print('The game did not call back. Try once more.')
     finally:
-        if dolphin.poll() is None:
-            dolphin.terminate()
-        dolphin.wait(10)
+        if dolphin:
+            if dolphin.poll() is None:
+                dolphin.terminate()
+            dolphin.wait(10)
         shutil.rmtree(home, ignore_errors=True)
 
 
@@ -142,14 +150,15 @@ class RunningGame:
             say('  ' + line.rstrip())
 
 
-def write_settings(home, game, keyboard):
-    """Dolphin gets a settings folder of its own, so the player's settings stay as they are."""
+def write_settings(home, game, keyboard, network=None):
+    """Dolphin gets a settings folder of its own, so the player's settings stay as they are. `network` is what a gateway asks for."""
+    lines = ''.join(f'{name} = {value}\n' for name, value in (network or OWN_NETWORK).items())
     card = ROOT / 'out' / game / 'card'
     card.mkdir(exist_ok=True)
     config = home / 'Config'
     config.mkdir()
     (config / 'GCPadNew.ini').write_text(controllers(keyboard))
-    (config / 'Dolphin.ini').write_text(DOLPHIN_SETTINGS.format(card=card))
+    (config / 'Dolphin.ini').write_text(DOLPHIN_SETTINGS.format(card=card, network=lines))
 
 
 def controllers(keyboard):
@@ -161,10 +170,10 @@ def controllers(keyboard):
     return own_controller[0] + '\n' + KEYBOARD_AS_CONTROLLER.format(number=2)
 
 
-def start_dolphin(home, elf, port):
+def start_dolphin(home, elf, mac, port):
     """Starts the game with our address written into it, so that it can call back."""
     program = home / 'game.elf'
-    program.write_bytes(Elf(elf).with_args({'host': f'{my_ip(None)}:{port}'}))
+    program.write_bytes(Elf(elf).with_args({'host': f'{mac}:{port}'}))
     command = [DOLPHIN, '-b', '-u', home, '-e', program]
     return subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 

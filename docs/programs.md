@@ -13,7 +13,7 @@ The kit grows out of real programs. These ten are the kinds of thing people make
 | `chip-8` | an emulator for CHIP-8 | a picture that changes 60 times a second, made sounds, picking a file |
 | `platformer` | run and jump through a level drawn as text | tile maps, touching walls, a moving view, animation |
 | `picross` | number puzzles | grids, a cursor, much small text, saving how far you are |
-| `pinball` | one table with flippers | a physics package from crates.io, speed of decimal numbers |
+| `pinball` | Storm Harbour: tasks, a bridge, three balls at once, and a table that is a text file | a physics package from crates.io, speed of decimal numbers |
 | `maze-shooter` | walk a maze in first person | camera, walls, standing pictures, fog |
 | `block-world` | dig and build in a world of blocks | meshes made by the game, memory, much geometry |
 

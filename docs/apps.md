@@ -103,7 +103,7 @@ impl Scene for Card {
 
 ## Start another program
 
-`start_program("programs/pinball/program.dol")` from `kit::programs` ends this program and starts one from the disc. That one comes back when it ends, or when the player holds START and Z. `last_program()` tells which one it was. The whole launcher is in `games/launcher`, and `./kit.sh samples` plays it.
+`start_program("programs/pinball/program.dol")` from `kit::programs` ends this program and starts one from the disc. That one comes back when it ends, or when the player holds START and Z. While it loads, the TV keeps the last picture that this program drew, and a block hops along below its middle as the program comes in. So draw the name of the program first, and leave the lines from 330 to 422 empty. `last_program()` tells which one it was. The whole launcher is in `games/launcher`, and `./kit.sh samples` plays it.
 
 ## A page that a browser can open
 
@@ -148,6 +148,15 @@ let safe = kit::net::html_words("a < b"); // what a stranger typed must stay wor
 ```
 
 A page from another machine comes as a file does: `kit::net::fetch("http://192.168.1.10/news.txt")`. Only addresses with numbers work.
+
+Dolphin's own network lets nobody visit the console. Tell the kit that your program wants visitors, with the port in its `Cargo.toml`:
+
+```toml
+[package.metadata]
+visitors = 8080
+```
+
+Then `./kit.sh play` and `./kit.sh samples` open that port on this Mac, and a phone on the same Wi-Fi can open the address that the TV shows. macOS may ask whether Python may take calls from outside: allow it. Such a program can call this Mac, and nobody else. With `visitors`, use a port above 1023, because others on the Mac often have 80. Your router needs no change, and neither does a real console, which has an address of its own.
 
 ## How much memory is left
 

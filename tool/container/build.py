@@ -82,7 +82,7 @@ def make_loader(folder):
         return target
     elf, binary, wrapper = (folder / f'loader.{kind}' for kind in ('elf', 'bin', 's'))
     alone = ['-ffreestanding', '-nostdlib', '-msoft-float', '-mno-sdata', '-Os', '-Wall', '-Wextra']
-    run(PROGRAMS + 'gcc', '-mcpu=750', '-meabi', *alone, '-T', ENGINE / 'loader/loader.lds', source, '-o', elf)
+    run(PROGRAMS + 'gcc', '-mcpu=750', '-meabi', *alone, '-T', ENGINE / 'loader/loader.lds', source, '-lgcc', '-o', elf)
     run(PROGRAMS + 'objcopy', '-O', 'binary', '--set-section-flags', '.all=alloc,load,contents', elf, binary)
     wrapper.write_text(
         '.section .rodata.loader, "a"\n.balign 32\n.globl loader_begin, loader_end\n'

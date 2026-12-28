@@ -159,8 +159,16 @@ bool is_loader_there(void)
 	return started_from_disc() && !strncmp(loader->mark, LOADER_MARK, sizeof loader->mark);
 }
 
+/* The TV shows a copy of our last picture while the next program is written over this one, and the loader draws in it. A program that goes home leaves nothing to look at, so then it starts out black. */
 void jump_to_loader(void)
 {
+	u32 level;
+	u8 *screen = MEM_K0_TO_K1(LOADER_SCREEN);
 	SYS_ResetSystem(SYS_SHUTDOWN, 0, FALSE); /* ends what the chips are doing, and switches nothing off */
+	_CPU_ISR_Disable(level); /* from here on nothing else may run, because its memory may be under the picture */
+	(void)level;
+	video_keep(screen, LOADER_LINE * LOADER_LINES, loader->next != 0);
+	loader->screen = (u32)screen;
+	DCFlushRange(loader, sizeof *loader);
 	__lwp_thread_stopmultitasking((void (*)(void))LOADER_AT);
 }

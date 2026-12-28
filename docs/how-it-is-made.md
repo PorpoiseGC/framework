@@ -14,7 +14,7 @@ A game only sees `kit`. Everything below is for people who change the kit itself
 | `kit/src/testing` | what tests use: `press`, `see`, `expect` |
 | `kit/src/sys` | the border with C. `console/` calls the engine; `pretend/` is a console on the Mac, for tests. Both have the same functions |
 | `engine` | the C code. Everything that needs a libogc2 header is here, and `engine.h` is all that Rust knows of it |
-| `engine/loader` | a program of its own, less than 1 KB, that stays in memory and starts other programs from the disc |
+| `engine/loader` | a program of its own, about 2 KB, that stays in memory, starts other programs from the disc, and draws while they load |
 | `kit-build` | turns the `assets` folder into data the chips read directly, while the game is built |
 | `kit-macros` | `it!` |
 | `tool` | the `kit.sh` commands |

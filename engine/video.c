@@ -31,6 +31,18 @@ static void start_tv(void)
 	shown = VIDEO_GetRetraceCount();
 }
 
+void VIDEO_SetFramebuffer(void *picture); /* the library has it, and its headers do not say so */
+
+/* Shows a picture in other memory, black or a copy of the one that is on the TV. It waits for nothing, so it also works when interrupts are off. */
+void video_keep(void *to, u32 bytes, bool copy)
+{
+	const u32 *from = screens[back ^ 1];
+	u32 ours = VIDEO_GetFrameBufferSize(mode) / 4;
+	for (u32 i = 0; i < bytes / 4; i++)
+		((vu32 *)to)[i] = copy && i < ours ? from[i] : COLOR_BLACK;
+	VIDEO_SetFramebuffer(to);
+}
+
 void video_filter(bool on)
 {
 	if (on)

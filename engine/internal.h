@@ -13,6 +13,7 @@ void gfx_forget(void);
 void gfx_before_copy(void);
 /* What softens the picture on its way to the TV. */
 void video_filter(bool on);
+void video_keep(void *to, u32 bytes, bool copy);
 void sound_start(void);
 void sound_stop(void);
 

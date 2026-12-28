@@ -85,3 +85,13 @@ The first try of `./kit.sh check` passed every program, also with the kit broken
 ## One word can bring 21 KB
 
 C's `snprintf` can write decimal numbers, so every program carried that code, although no C here uses it and Rust writes its own. A release now takes the version without decimals. It made each program 21 KB smaller, and brought Comet Courier under 150 blocks.
+
+## The TV shows memory, also when that is overwritten
+
+The picture on the TV is read from memory all the time. When one program is written over another, it is also written over the old program's pictures, and the TV showed that as coloured noise for the eight seconds that the console explorer takes to load. Now the last picture is copied near the end of the memory, where no program reaches, and the loader draws in it.
+
+No recording of Dolphin showed this, because it saves no pictures while a program only writes to memory. Photographs of its window did. So when somebody sees something that the scripts do not, look at the window.
+
+## Let a simple player loose on a level
+
+Storm Harbour looked finished, and then a player of twenty lines played it for twenty minutes in a second. It crossed the bridge once, came to rest on a buoy, and lost nearly every ball on the right. A test keeps all three from coming back.
