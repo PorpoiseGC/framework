@@ -15,6 +15,9 @@ pub fn microseconds() -> u64 {
     0
 }
 pub fn frame_begin() {}
+pub fn work_beside_the_game() -> bool {
+    false
+}
 pub fn frame_end(_: Colour) {}
 pub fn flat(_: *const Texture, _: &[Corner], _: Blend) {}
 pub fn space(_: &[[f32; 4]; 4], _: &[Lamp], _: u32) {}

@@ -13,6 +13,9 @@ from gcdev import cli
 PICTURES = 240                  # that perf measures
 PICTURES_WITH_FLOW = 2700       # 45 seconds
 
+# Dolphin 2612 and later leave out some of the cache's work, and then right programs fail too. gcdev's Dolphin is older. If a newer one takes its place, add CPUCore=0, the slow and exact processor.
+LIKE_A_CONSOLE = ['AccurateCPUCache=True']
+
 # gcdev's commands expect everything that its own command line can set.
 GCDEV_OPTIONS = {
     'names': [],
@@ -39,6 +42,22 @@ def flow_command(arguments):
     build(game)
     make_card(game)
     run_gcdev(cli.cmd_flow, game, names=arguments.names, no_video=not arguments.video)
+
+
+def check_command(arguments):
+    """Runs the scripts with approved pictures again, as a console would: with a real cache between the processor and the chips, and with junk in the memory that nobody has used. Dolphin forgives mistakes with both. Then its pictures differ, or the game stops."""
+    game = choose_game(arguments.game)
+    names = arguments.names or approved_flows(game)
+    if not names:
+        raise SystemExit(f'games/{game} has no approved pictures to compare with. docs/testing.md shows how to make them')
+    build(game)
+    make_card(game)
+    run_gcdev(cli.cmd_flow, game, names=names, set=LIKE_A_CONSOLE, arg=['junk=1'])
+
+
+def approved_flows(game):
+    folders = (GAMES / game / 'flows/approved').glob('*/')
+    return sorted(folder.name for folder in folders)
 
 
 def approve_command(arguments):

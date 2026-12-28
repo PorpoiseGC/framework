@@ -24,6 +24,7 @@ class Screen:
 class GameSession(session.Session):
     """What a flow can do with a game, on top of gcdev's own methods. A press lasts a number of the console's frames, not of the Mac's seconds, so a busy Mac never loses one."""
     stopped = None      # why the game stopped, once it has
+    rests = 0           # how often a game held still, when ARGS has `still`
     limit = 150         # seconds of the Mac for a whole script, if it does not say so itself. A busy Mac is slow
     may_stop = False    # a flow sets this when it makes the game stop on purpose
 
@@ -60,6 +61,41 @@ class GameSession(session.Session):
         self.stick(0, 0)
         self.frames_(2)
 
+    # ---- games that hold still: ARGS = {'still': '90', 'seed': '1'} at the top of the flow ----
+
+    def wait_rest(self, after=0, timeout=20):
+        """Waits until the game holds still, and has done so more than `after` times."""
+        self.until('the game to hold still', lambda: self.rests > after, timeout)
+
+    def tap(self, *buttons):
+        """Presses and lets go, and the game runs on until it holds again. The same taps always lead to the same picture."""
+        for button in buttons:
+            self.wait_rest()
+            self.change_and_rest(lambda: self.hold(button))
+            self.change_and_rest(lambda: self.release(button))
+
+    def lean(self, x, y, which='MAIN'):
+        """Pushes the stick for one stretch of the game. Down is positive, as on the screen. The C-stick is 'C'."""
+        self.wait_rest()
+        self.change_and_rest(lambda: self.stick(x, -y, which))
+        self.change_and_rest(lambda: self.stick(0, 0, which))
+
+    def pull(self, which):
+        """Pulls a trigger, 'L' or 'R', for one stretch of the game."""
+        self.wait_rest()
+        self.change_and_rest(lambda: self.trigger(which, 1))
+        self.change_and_rest(lambda: self.trigger(which, 0))
+
+    def change_and_rest(self, change):
+        before = self.rests
+        change()
+        self.wait_rest(before)
+
+    def look(self, name):
+        """Compares the screen with its approved picture."""
+        self.wait_rest()
+        self.match(name)
+
     def see(self, words, timeout=5):
         """Waits until these words are on the screen."""
         self.wait_for_screen(f'"{words}" on the screen', lambda: self.shows(words), timeout)
@@ -95,6 +131,8 @@ class GameSession(session.Session):
         if text.startswith('@see '):
             self.hear_screen(text.removeprefix('@see '))
             return
+        if text.startswith('@rest '):
+            self.rests = int(text.removeprefix('@rest '))
         if text.startswith('@gc stopped '):
             self.stopped = text.removeprefix('@gc stopped ').strip()
         if text.startswith('@gc broke '):

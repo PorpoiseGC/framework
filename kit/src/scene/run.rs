@@ -4,6 +4,7 @@ use super::{
     reload::adopt,
     screen_words,
     stage::{draw_all, update_once},
+    still,
 };
 use crate::{
     colour::{Colour, rgb},
@@ -24,6 +25,7 @@ pub fn run(mut scenes: &'static Scenes) -> ! {
     state::start();
     roll_dice();
     screen_words::begin();
+    still::begin();
     save::read(&scenes.label);
     adopt(scenes, true);
     sys::tv(); // forgets the pictures that went by while everything loaded
@@ -36,8 +38,14 @@ pub fn run(mut scenes: &'static Scenes) -> ! {
         }
         kit().counts = Counts::default();
         sys::frame_begin();
-        let steps = clock.steps();
-        kit().inputs.update(&sys::pads());
+        let (mut steps, mut pads) = (clock.steps(), Some(sys::pads()));
+        if kit().still.is_wanted() {
+            pads = pads.and_then(|pads| kit().still.next(&pads));
+            steps = pads.is_some() as i32;
+        }
+        if let Some(pads) = &pads {
+            kit().inputs.update(pads);
+        }
         if kit().stage.trouble.is_none() {
             play(steps);
         }

@@ -100,6 +100,7 @@ void kit_main(const void *scenes);
 
 int main(void)
 {
+	fill_memory_with_junk();
 	gc_init();
 	start_tv();
 	start_graphics();

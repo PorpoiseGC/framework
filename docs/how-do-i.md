@@ -103,17 +103,17 @@ Letters with marks, such as é and ñ, are in `TINY` and `SMALL`. `BIG` shows th
 Write one line for each row. The kit draws them and moves between them.
 
 ```rust,scene
-struct Options {
-    music: bool,
-    level: usize,
-}
+const MUSIC_ON: Saved<bool> = Saved::new("music", true); // its name on the card, and what it is at first
+const LEVEL: Saved<usize> = Saved::new("level", 1);
+
+struct Options;
 
 impl Scene for Options {
     fn menu(&mut self, menu: &mut Menu) {
-        if menu.toggle("Music", &mut self.music) {
-            save("music", self.music);
+        if menu.toggle("Music", MUSIC_ON) {
+            music_volume(if MUSIC_ON.load() { 1.0 } else { 0.0 });
         }
-        menu.pick("Level", &mut self.level, &["Easy", "Normal", "Hard"]);
+        menu.pick("Level", LEVEL, &["Easy", "Normal", "Hard"]);
         if menu.button("Back") {
             close();
         }
@@ -124,6 +124,8 @@ impl Scene for Options {
     }
 }
 ```
+
+The memory card remembers both. For something that should not be kept, give a value of the scene instead: `menu.toggle("Map", &mut self.map)`.
 
 Every scene can have a menu, also below other things that it draws. For long lists and values at the right see [apps](apps.md).
 
@@ -191,6 +193,8 @@ save("names", vec!["Ann".to_string()]); // lists, maps, words and arrays too
 let left = kit::save::card_is_busy(); // true until it is on the card
 ```
 
+Used in more than one place? Then write the name and the first value once: `const BEST: Saved<i32> = Saved::new("best", 0);`, and `BEST.load()` and `BEST.save(score)` everywhere.
+
 The kit tells the player when there is no card or no room. For a screen of your own there is `kit::save::card_trouble_is_mine()`, and `kit::save::card()` says what is wrong.
 
 ## A level from text
@@ -240,3 +244,13 @@ random_seed(7); // the same game every time, for a test
 ## Find out what is slow
 
 `./kit.sh perf NAME` counts what each picture costs. The usual reasons are too many large see-through pictures over each other (*overdraw*), and work in `draw` or `update` that could be done once. Counts are exact in Dolphin, but its times are not those of a console.
+
+## More than one file
+
+`mod enemies;` in `lib.rs` takes in `src/enemies.rs`. Start that file with one line, which brings your own names, your pictures and the kit:
+
+```rust,ignore
+use crate::*;
+```
+
+When you give something a name that the kit also has, such as `START`, yours wins. The kit's button is then `Button::START`. Do not add `use kit::prelude::*;` in such a file: with both lines neither name wins, and the compiler says that it is ambiguous.

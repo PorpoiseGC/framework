@@ -17,7 +17,7 @@ CONTAINER_SCRIPTS = ROOT / 'tool/container'
 def build(game, release=False):
     """Returns the path of the ELF file and the size of the DOL file, in bytes."""
     with one_at_a_time(game):
-        print_warnings(succeed(compile_game(game, release), hint_about_rust))
+        print_warnings(succeed(compile_game(game, release), hint))
         start_container()
         linked = succeed(run_container_script('build.py', game, 'release' if release else 'dev'))
     print_warnings(linked)
@@ -75,10 +75,16 @@ def container_runs():
     return run_in_container('true').returncode == 0
 
 
-def succeed(result, hint=lambda: ''):
+def succeed(result, hint=lambda messages: ''):
     if result.returncode:
-        raise SystemExit(result.stderr + hint())
+        raise SystemExit(result.stderr + hint(result.stderr))
     return result
+
+
+def hint(messages):
+    if 'is ambiguous' in messages:
+        return '\nTwo things have the same name, and the kit may own one of them. In a file other than lib.rs, write `use crate::*;` alone: it brings the kit along, and then your own name wins. The button START is always there as `Button::START`.'
+    return hint_about_rust()
 
 
 def hint_about_rust():

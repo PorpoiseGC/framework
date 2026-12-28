@@ -3,6 +3,7 @@ use crate::{
     colour::*,
     input,
     math::{Number, point},
+    save::Setting,
     shapes::{page_width, polygon, rectangle},
     sound::{Sound, play},
     text::{SMALL, write},
@@ -92,35 +93,40 @@ impl Menu {
             false
         }
     }
-    /// On or off. True when it was changed just now.
-    pub fn toggle(&mut self, label: impl Display, value: &mut bool) -> bool {
-        let changed = self.row(label, if *value { "On" } else { "Off" }, Kind::Choice) && (self.go || self.side != 0);
+    /// On or off. True when it was changed just now. `value` is one of the scene, `&mut self.music`, or one that is kept, `MUSIC_ON`.
+    pub fn toggle(&mut self, label: impl Display, mut value: impl Setting<bool>) -> bool {
+        let words = |on| if on { "On" } else { "Off" };
+        let on = value.now();
+        let changed = self.row(label, words(on), Kind::Choice) && (self.go || self.side != 0);
         if changed {
-            *value = !*value;
+            value.change(!on);
             self.sound(true);
-            self.rename(if *value { "On" } else { "Off" });
+            self.rename(words(!on));
         }
         changed
     }
     /// A number between two others. True when it was changed just now.
-    pub fn slide(&mut self, label: impl Display, value: &mut i32, low: i32, high: i32) -> bool {
-        let new = (*value + self.side).clamp(low, high);
-        let changed = self.row(label, *value, Kind::Choice) && new != *value;
+    pub fn slide(&mut self, label: impl Display, mut value: impl Setting<i32>, low: i32, high: i32) -> bool {
+        let old = value.now();
+        let new = (old + self.side).clamp(low, high);
+        let changed = self.row(label, old, Kind::Choice) && new != old;
         if changed {
-            *value = new;
+            value.change(new);
             self.sound(false);
             self.rename(new);
         }
         changed
     }
     /// One from a list. `value` is its number. True when it was changed just now.
-    pub fn pick(&mut self, label: impl Display, value: &mut usize, from: &[&str]) -> bool {
+    pub fn pick(&mut self, label: impl Display, mut value: impl Setting<usize>, from: &[&str]) -> bool {
+        let old = value.now() % from.len();
         let step = if self.side != 0 { self.side } else { self.go as i32 };
-        let changed = self.row(label, from[*value % from.len()], Kind::Choice) && step != 0;
+        let changed = self.row(label, from[old], Kind::Choice) && step != 0;
         if changed {
-            *value = (*value as i32 + step).rem_euclid(from.len() as i32) as usize;
+            let new = (old as i32 + step).rem_euclid(from.len() as i32) as usize;
+            value.change(new);
             self.sound(false);
-            self.rename(from[*value]);
+            self.rename(from[new]);
         }
         changed
     }

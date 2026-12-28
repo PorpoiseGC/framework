@@ -19,6 +19,7 @@ unsafe extern "C" {
     fn eng_card_state() -> i32;
     fn eng_file_start(work: FileWork, path: *const c_char, data: *const u8, bytes: u32) -> *mut c_void;
     fn eng_card_start(work: CardWork, what: *const c_char) -> *mut c_void;
+    fn eng_busy_jobs() -> i32;
     fn eng_file_state(job: *mut c_void, data: *mut *const u8, bytes: *mut u32) -> i32;
     fn eng_file_end(job: *mut c_void);
     fn eng_start_program(path: *const c_char) -> i32;
@@ -92,6 +93,10 @@ pub fn card_start(work: CardWork, what: &str) -> Job {
 }
 pub fn file_start(work: FileWork, path: &str, data: &[u8]) -> Job {
     Job(unsafe { eng_file_start(work, CText::of(path).c(), data.as_ptr(), data.len() as u32) })
+}
+/// Whether a card or a network is at work.
+pub fn work_beside_the_game() -> bool {
+    unsafe { eng_busy_jobs() > 0 }
 }
 /// The answer, or nothing while it is still busy.
 pub fn file_state(job: &Job) -> Option<Result<Vec<u8>, NoFile>> {

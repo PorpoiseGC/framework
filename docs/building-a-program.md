@@ -16,8 +16,9 @@ For whoever builds a program from [programs.md](programs.md), person or agent.
 
 1. `./kit.sh test NAME`: tests for each rule, written with `it!`, and for what happens when something is missing.
 2. `./kit.sh flow NAME`: a script in `flows/` that plays the real program in Dolphin and takes pictures. Look at every picture and say what you see. Fix what looks wrong, crowded, cut off or ugly.
-3. `./kit.sh perf NAME`: put a budget in `gcdev.toml` a little above what a full screen needs. Nothing there is a time on a console.
-4. `./kit.sh build NAME --release`: write down the size.
-5. `cargo fmt -p NAME` and `cargo clippy -p NAME --lib`, without warnings.
+3. `./kit.sh check NAME`: a script with `gc.look`, whose pictures you approved, must give the same ones in a stricter Dolphin. [Testing](testing.md) shows how.
+4. `./kit.sh perf NAME`: put a budget in `gcdev.toml` a little above what a full screen needs. Nothing there is a time on a console.
+5. `./kit.sh build NAME --release`: write down the size.
+6. `cargo fmt -p NAME` and `cargo clippy -p NAME --lib`, without warnings.
 
 **Write `NOTES.md`**, short: what it is, how large (lines without tests, blocks), what was pleasant, what was awkward and with which wished-for line, what the docs did not say, what you did not check. Honest notes are worth more than kind ones.

@@ -22,6 +22,7 @@ void cards_init(void);
 void cards_take(void);
 void cards_give_back(void);
 void say_waiting(void);
+void fill_memory_with_junk(void);
 
 /* Below the game's own 64, so drawing goes first. */
 #define BESIDE_THE_GAME 40

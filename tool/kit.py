@@ -68,6 +68,9 @@ def add_dolphin_commands(commands):
     flow.add_argument('names', nargs='*')
     flow.add_argument('--video', action='store_true')
 
+    check = add_command(commands, 'check', flows.check_command, 'look for mistakes that Dolphin forgives and a console does not')
+    check.add_argument('names', nargs='*')
+
     approve = add_command(commands, 'approve', flows.approve_command, 'the pictures of the last script are right')
     approve.add_argument('names', nargs='*')
 

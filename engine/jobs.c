@@ -16,6 +16,7 @@ struct Job {
 	bool dropped; /* nobody wants the answer any more, so the thread cleans up */
 };
 
+static volatile int busy_jobs;
 static mutex_t cards = LWP_MUTEX_NULL; /* only one thread at a time may talk to a card */
 
 void cards_init(void)
@@ -54,6 +55,7 @@ static void *run(void *with)
 	u32 level = IRQ_Disable();
 	bool dropped = job->dropped;
 	job->state = answer;
+	busy_jobs--;
 	IRQ_Restore(level);
 	if (dropped)
 		clean_up(job);
@@ -66,6 +68,9 @@ Job *job_start(Worker *worker, int uses, int kind, const char *what, const void 
 	job->worker = worker;
 	job->uses = uses;
 	job->state = JOB_BUSY;
+	u32 level = IRQ_Disable();
+	busy_jobs++;
+	IRQ_Restore(level);
 	job->work.kind = kind;
 	snprintf(job->work.what, sizeof job->work.what, "%s", what);
 	if (bytes) {
@@ -79,6 +84,11 @@ Job *job_start(Worker *worker, int uses, int kind, const char *what, const void 
 		run(job);
 	}
 	return job;
+}
+
+int eng_busy_jobs(void)
+{
+	return busy_jobs;
 }
 
 int eng_file_state(Job *job, const void **data, uint32_t *bytes)

@@ -184,6 +184,8 @@ Job *eng_file_start(int work, const char *path, const void *data, uint32_t bytes
 Job *eng_card_start(int work, const char *what);
 /* A page from the network: net.c. */
 Job *eng_fetch_start(const char *address);
+/* How much work is not done yet, also when nobody wants the answer any more. */
+int eng_busy_jobs(void);
 
 int eng_file_state(Job *job, const void **data, uint32_t *bytes);
 /* Fine while it is still busy. */

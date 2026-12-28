@@ -3,6 +3,7 @@ mod reload;
 mod run;
 mod screen_words;
 mod stage;
+mod still;
 
 pub use run::run;
 pub use screen_words::ScreenWords;
@@ -11,6 +12,7 @@ pub(crate) use screen_words::note as note_words;
 pub use stage::Stage;
 #[cfg(not(target_os = "none"))]
 pub(crate) use stage::{begin, draw_all, update_once};
+pub use still::Still;
 
 use crate::{menu::Menu, save::Label, state::kit, sys};
 use alloc::boxed::Box;

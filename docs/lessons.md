@@ -73,3 +73,15 @@ Pinball uses rapier and is 2.2 MB, far more than Luke's memory card has free. A 
 ## Wishes come true faster when they are written down
 
 Each of the ten programs has a list of lines its author wished for. More than thirty were the same few things under other names: words beside a row, a list that scrolls, a second controller in tests. The kit has most of them now, and several games lost a file by it.
+
+## A game that holds still can be compared
+
+A script presses buttons in the Mac's time and the game moves in its own, so no two runs showed the same picture, and only a person could say whether a picture was right. A game can now hold after each press. Work beside the game, such as a card, takes no time in it either. The pictures are then the same to the last dot in every run.
+
+## A check must be seen to fail
+
+The first try of `./kit.sh check` passed every program, also with the kit broken on purpose: the line that hands new pictures to the graphics chip was taken out, but the two programs we tried make no pictures while they run. The maze and the CHIP-8 machine do, and there it showed at once: 39% and 12% of the picture was wrong, and normal Dolphin had said nothing.
+
+## One word can bring 21 KB
+
+C's `snprintf` can write decimal numbers, so every program carried that code, although no C here uses it and Rust writes its own. A release now takes the version without decimals. It made each program 21 KB smaller, and brought Comet Courier under 150 blocks.

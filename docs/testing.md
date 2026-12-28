@@ -85,7 +85,30 @@ def flow(gc):
 
 Also: `hold`, `release`, `stick(x, y, 'C')`, `trigger('L', .5)`, `dont_see`, `frames_(5)`, and `wait_log('words')` for a line that the program wrote with `log!`. A game whose files come from an SD card has a `card.py` with a function `files()`, and its card is made by itself; `games/music-player` is an example.
 
-`./kit.sh approve NAME` keeps the pictures of the last run as the right ones, and later runs are compared with them.
+## Pictures that must stay the same
+
+A game that runs on never shows the same picture twice. With `still`, it holds after every press, and the same presses always lead to the same picture. This is a whole script, `flows/looks.py`:
+
+```python
+ARGS = {'still': '90', 'seed': '1'}     # how many updates run before it holds, and the dice
+
+def flow(gc):
+    gc.look('title')                    # compared with the approved picture
+    gc.tap('A'); gc.look('play')
+    gc.lean(1, 0); gc.look('later')     # the stick to the right, for 90 updates
+    gc.pull('R')                        # a trigger
+```
+
+The first run has nothing to compare with, and fails. Look at its pictures, then `./kit.sh approve NAME` keeps them as the right ones. Do the same after a change that you meant.
+
+## Mistakes that Dolphin forgives
+
+`./kit.sh check NAME` plays the scripts with approved pictures once more, in a Dolphin that behaves more like a console. It takes a little longer than usual, and it shows two kinds of mistakes:
+
+- The processor writes to its own fast memory first, and the graphics chip does not look there. A picture or mesh that was made while the game runs must be written out before the chip reads it. The kit does that for you. Your own code with `unsafe`, or a C library, may forget it.
+- Memory that nobody has used yet is full of zeros in Dolphin, and full of anything on a console.
+
+Both make the picture differ from the approved one, or stop the game. It does not find everything: how fast a real console is, and how real cards and discs behave, only a real console shows.
 
 ## What a picture costs
 

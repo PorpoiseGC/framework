@@ -115,12 +115,18 @@ def space_for_new_code(elf, folder):
     return target
 
 
+def print_without_decimals():
+    """C's printf for decimal numbers takes 21 KB. Rust writes those itself, and no C code in a release needs it. newlib has the same functions without that part."""
+    return [f'-Wl,--defsym={name}printf_r={name}iprintf_r' for name in ('_vf', '_svf')]
+
+
 def link(elf, objects, library, is_dev, *more):
     hooks = [f'-Wl,--wrap={function}' for function in gcdev_hooks()] if is_dev else []
+    prints = [] if is_dev else print_without_decimals()
     # A development build keeps code that nothing calls, because a patch may call it later.
     unused_code = '-Wl,--no-gc-sections' if is_dev else '-Wl,--gc-sections'
     run(
-        PROGRAMS + 'gcc', *MACHINE, *objects, library, *hooks, *more, *LIBRARIES,
+        PROGRAMS + 'gcc', *MACHINE, *objects, library, *hooks, *prints, *more, *LIBRARIES,
         '-Wl,-z,noexecstack,--no-warn-execstack', unused_code, f'-Wl,-Map,{elf.with_suffix(".map")}', '-o', elf,
     )
 

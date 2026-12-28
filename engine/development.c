@@ -42,6 +42,20 @@ int eng_argument(const char *key, char *out, int size)
 	return value != NULL;
 }
 
+/* ---- memory as a console has it ---- */
+
+/* Dolphin starts with memory full of zeros. A console does not, so ./kit.sh check asks for this. */
+void fill_memory_with_junk(void)
+{
+	if (!gc_arg("junk"))
+		return;
+	u8 *from = SYS_GetArenaLo();
+	size_t bytes = (size_t)((u8 *)SYS_GetArenaHi() - from);
+	memset(from, 0xA5, bytes);
+	DCFlushRange(from, bytes);
+	eng_say("@junk fills the memory");
+}
+
 /* ---- new code and numbers ---- */
 
 #ifdef GCDEV

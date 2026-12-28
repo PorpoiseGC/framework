@@ -26,6 +26,47 @@ pub fn load<T: Keep>(name: &str, otherwise: T) -> T {
     kit().saved.values.get(name).and_then(|bytes| T::read(&mut bytes.as_slice())).unwrap_or(otherwise)
 }
 
+/// A value that is kept, with its name and what it is before anybody saved it, in one place. `const BEST: Saved<i32> = Saved::new("best", 0);`
+#[derive(Clone, Copy)]
+pub struct Saved<T> {
+    name: &'static str,
+    otherwise: T,
+}
+
+impl<T: Keep + Clone> Saved<T> {
+    pub const fn new(name: &'static str, otherwise: T) -> Saved<T> {
+        Saved { name, otherwise }
+    }
+    pub fn load(&self) -> T {
+        load(self.name, self.otherwise.clone())
+    }
+    pub fn save(&self, value: T) {
+        save(self.name, value);
+    }
+}
+
+/// What a row of a menu can change: a value of the scene, as `&mut self.speed`, or one that is kept, as `SPEED`.
+pub trait Setting<T> {
+    fn now(&self) -> T;
+    fn change(&mut self, value: T);
+}
+impl<T: Copy> Setting<T> for &mut T {
+    fn now(&self) -> T {
+        **self
+    }
+    fn change(&mut self, value: T) {
+        **self = value;
+    }
+}
+impl<T: Keep + Clone> Setting<T> for Saved<T> {
+    fn now(&self) -> T {
+        self.load()
+    }
+    fn change(&mut self, value: T) {
+        self.save(value);
+    }
+}
+
 /// What the memory card said last.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(i32)]
@@ -57,7 +98,7 @@ impl Card {
 
 /// Everything that is kept, and how the memory card is doing.
 #[derive(Default)]
-pub struct Saved {
+pub struct Store {
     values: BTreeMap<String, Vec<u8>>,
     card: Card,
     changed: bool,
