@@ -13,6 +13,6 @@ Every picture, model, song and sound was made for Porpoise by a script, and the 
 | Card Check, a test | an icon with the same star, drawn with the same tools |
 | `template` and `docs/assets` | copies from Star Catcher and Comet Courier |
 
-**Two things are different.** The letters are [Roboto](../crates/porpoise/fonts/OFL.txt). Cubeaway (`console-explorer`) has no art here: its shapes, music and letters come from the first Cubeaway, and some of the shapes there are under GPL-2.0-only, so a finished Cubeaway is too.
+**Two things are different.** The letters are [Roboto](../crates/porpoise/fonts/OFL.txt). [Cubeaway](https://github.com/PorpoiseGC/cubeaway/tree/main/console-rust) is in a repo of its own, with its shapes, music and letters, and some of the shapes there are under GPL-2.0-only, so a finished Cubeaway is too.
 
 The folder `docs/pictures` and each `picture.png` show the programs themselves, as Dolphin drew them.

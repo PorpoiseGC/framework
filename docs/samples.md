@@ -118,7 +118,9 @@ A pinball table where six ships want to come home.
 
 Turn a GameCube, open its lid, look through its case and take it apart.
 
-**Read it for:** a large model with more than 80 parts, only as much detail as the TV can show, and menus of your own. About 2900 lines. **[Try it in your browser](https://gamecube.guide/explore/)**
+**Read it for:** a large model with more than 80 parts, only as much detail as the TV can show, and menus of your own. About 2900 lines. **[More about Cubeaway](https://github.com/PorpoiseGC/cubeaway/tree/main/console-rust)** · [Source code](https://github.com/PorpoiseGC/cubeaway/tree/main/console-rust/src) · [Try it in your browser](https://gamecube.guide/explore/)
+
+Its code is in [the Cubeaway repo](https://github.com/PorpoiseGC/cubeaway), beside the shapes it is built with, so `porpoise samples` does not play it.
 
 ### Card Manager
 
