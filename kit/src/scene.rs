@@ -115,7 +115,8 @@ const MOST_STEPS: i32 = 6;
 /// The loop that runs everything on the console.
 pub fn run(mut scenes: &'static Scenes) -> ! {
     state::start();
-    kit().dice ^= sys::microseconds() as u32 | 1;
+    match sys::argument("seed").parse::<u32>() { Ok(seed) => kit().dice ^= seed, _ => kit().dice ^= sys::microseconds() as u32 }     // a script gets the same chance every time
+    kit().dice |= 1;
     crate::save::read(&scenes.label);
     adopt(scenes, true);
     sys::tv();

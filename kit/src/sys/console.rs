@@ -15,7 +15,7 @@ unsafe extern "C" {
     fn eng_stop(message: *const c_char, file: *const c_char, line: i32) -> !;
     fn eng_try(work: extern "C" fn(*mut c_void), with: *mut c_void, problem: *mut c_char, size: i32) -> i32;
     fn eng_say(line: *const c_char); fn eng_new_code(fresh: *mut i32) -> *const Scenes; fn eng_note() -> *const c_char;
-    fn eng_count(name: *const c_char, value: i32); fn eng_zone(name: *const c_char, begin: i32);
+    fn eng_argument(key: *const c_char, out: *mut c_char, size: i32) -> i32; fn eng_count(name: *const c_char, value: i32); fn eng_zone(name: *const c_char, begin: i32);
     fn eng_memory(bytes: u32, align: u32) -> *mut u8; fn eng_free(memory: *mut u8);
     fn sinf(x: f32) -> f32; fn cosf(x: f32) -> f32; fn sqrtf(x: f32) -> f32;
 }
@@ -53,6 +53,8 @@ struct Line { bytes: [u8; 200], used: usize }
 impl Line { fn new() -> Line { Line { bytes: [0; 200], used: 0 } } fn of(words: &str) -> Line { let mut line = Line::new(); let _ = line.write_str(words); line } fn c(&self) -> *const c_char { self.bytes.as_ptr() as *const c_char } }
 impl Write for Line { fn write_str(&mut self, words: &str) -> core::fmt::Result { for b in words.bytes() { if self.used < 199 { self.bytes[self.used] = b; self.used += 1; } } Ok(()) } }
 
+/// A setting from the Mac, for scripted runs: `./kit flow` can pass some.
+pub fn argument(key: &str) -> String { let mut out = [0 as c_char; 64]; unsafe { eng_argument(Line::of(key).c(), out.as_mut_ptr(), 64); CStr::from_ptr(out.as_ptr()) }.to_str().unwrap_or("").to_string() }
 pub fn say(line: &str) { unsafe { eng_say(Line::of(line).c()) } }
 pub fn count(name: &'static str, value: u32) { unsafe { eng_count(name_of(name), value as i32) } }
 pub fn zone(name: &'static str, begin: bool) { unsafe { eng_zone(name_of(name), begin as i32) } }

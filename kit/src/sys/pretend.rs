@@ -42,3 +42,4 @@ pub fn zone(_: &'static str, _: bool) {}
 #[track_caller] pub fn stop(message: &str, file: &str, line: u32) -> ! { panic!("{message} ({file} line {line})") }
 pub fn attempt(work: &mut dyn FnMut()) -> Result<(), String> { work(); Ok(()) }
 pub fn asked() -> u32 { 0 }
+pub fn argument(_: &str) -> String { String::new() }
