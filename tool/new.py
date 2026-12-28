@@ -1,6 +1,6 @@
 """`porpoise new NAME`: a small game that already works, to change into your own.
 
-Alone it is a project of its own, which names Porpoise by its address, so that others can build it too. In a project that holds several games and shares its packages, it becomes one more of them."""
+Alone it is a project of its own, which names Porpoise by its version on crates.io or by its address, so that others can build it too. In a project that holds several games and shares its packages, it becomes one more of them."""
 import re
 import shutil
 import tomllib
@@ -24,7 +24,7 @@ def new_command(arguments):
     folder = (home(beside[0]).parent if beside else Path.cwd()) / name
     if folder.exists():
         raise SystemExit(f'{short(folder)} is there already')
-    make(folder, is_alone=not beside, commit=None if beside or arguments.path else public_commit())
+    make(folder, is_alone=not beside, source=None if beside or arguments.path else public_source())
     go_there = '' if beside else f'\n  cd {name}'
     which = f' {name}' if beside else ''
     print(f'''{short(folder)} is ready.
@@ -40,16 +40,22 @@ def shares_packages():
     return LIBRARY in tomllib.loads(file.read_text()).get('workspace', {}).get('dependencies', {}) and is_in_project()
 
 
-def public_commit():
-    """The commit of this copy of Porpoise, if it came from GitHub and everybody can get it there."""
+def public_source():
+    """What a game writes in its Cargo.toml to get the same Porpoise as this copy, wherever it is built. Nothing, if only this computer has it.
+
+    The command and the package must fit together. So it is the version on crates.io only while the packages here are still as they were released."""
     git = ['git', '-C', ROOT]
+    version = tomllib.loads((ROOT / 'Cargo.toml').read_text())['workspace']['package']['version']
+    if capture([*git, 'diff', '--quiet', f'v{version}', '--', 'crates']).returncode == 0:
+        return f'"{version}"'
     if ADDRESS.removeprefix('https://github.com/') not in capture([*git, 'config', '--get-regexp', r'^remote\..*\.url$']).stdout:
         return None
     is_public = capture([*git, 'branch', '--remotes', '--contains', 'HEAD']).stdout.strip()
-    return capture([*git, 'rev-parse', 'HEAD']).stdout.strip() if is_public else None
+    commit = capture([*git, 'rev-parse', 'HEAD']).stdout.strip()
+    return f'{{ git = "{ADDRESS}", rev = "{commit}" }}' if is_public else None
 
 
-def make(folder, is_alone=True, commit=None):
+def make(folder, is_alone=True, source=None):
     shutil.copytree(TEMPLATE, folder)
     name = folder.name
     title = name.replace('-', ' ').title()
@@ -59,8 +65,8 @@ def make(folder, is_alone=True, commit=None):
     cargo = folder / 'Cargo.toml'
     if is_alone:
         text = cargo.read_text()
-        if commit:
-            text = OWN_PACKAGE.sub(rf'\1 = {{ git = "{ADDRESS}", rev = "{commit}" }}', text)
+        if source:
+            text = OWN_PACKAGE.sub(rf'\1 = {source}', text)
         cargo.write_text(text.replace('PORPOISE', str(CRATES / LIBRARY)) + '\n[workspace]\n')
         (folder / '.gitignore').write_text(IGNORED)
     else:

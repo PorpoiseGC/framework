@@ -51,17 +51,19 @@ moon-lander
 
 This is a project of its own, and it can lie anywhere. In a folder with several programs, whose `Cargo.toml` names Porpoise under `[workspace.dependencies]`, `new` adds one more beside the others.
 
-Its `Cargo.toml` names Porpoise by its address and an exact version, so the game builds on every computer, and an update of Porpoise does not change it until you say so:
+Its `Cargo.toml` names the version of Porpoise that you have, so the game builds on every computer:
 
 ```toml
 [dependencies]
-porpoise = { git = "https://github.com/PorpoiseGC/framework", rev = "…" }
+porpoise = "0.1.0"
 
 [build-dependencies]
-porpoise-build = { git = "https://github.com/PorpoiseGC/framework", rev = "…" }
+porpoise-build = "0.1.0"
 ```
 
-After you update Porpoise, put the new commit in both lines. If you change Porpoise itself, `porpoise new NAME --path` names the copy on your disk instead, and only you can build that game.
+When your copy of Porpoise is newer than the last version on [crates.io](https://crates.io/crates/porpoise), the game names its exact commit on GitHub instead: `{ git = "https://github.com/PorpoiseGC/framework", rev = "…" }`. The command and the package belong together, so after you update one, change these two lines as well.
+
+If you change Porpoise itself, `porpoise new NAME --path` names the copy on your disk, and only you can build that game.
 
 Screens in files of their own go into a folder `views` beside `src`: see [views](views.md).
 

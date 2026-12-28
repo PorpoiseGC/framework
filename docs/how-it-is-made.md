@@ -71,3 +71,9 @@ python3 tool/check_views.py
 After a change in `engine`, `sys` or `storage`, also run the parts that need Dolphin: `python3 tool/check_card.py`, `python3 tool/check_live.py`, `python3 tool/check_visitors.py` and for each game `porpoise flow` and `porpoise check`. The second one finds what Dolphin otherwise forgives. Look at the pictures. A passing script does not see a wrong colour.
 
 C is formatted with `clang-format -i` and the `.clang-format` here, except for the gcdev files.
+
+## A new version
+
+1. Raise `version` in the main `Cargo.toml`, there and in the three lines under `[workspace.dependencies]`. Run all checks, commit and push.
+2. `cargo publish --workspace --dry-run`, and then the same without `--dry-run`.
+3. Mark that commit and push the mark: `git tag v0.1.0`, `git push origin v0.1.0`. `porpoise new` looks for it, and names the version on crates.io only when the packages are still as they were at that mark.

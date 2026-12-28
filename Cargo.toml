@@ -7,6 +7,10 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/PorpoiseGC/framework"
+homepage = "https://gamecube.guide/porpoise/"
+documentation = "https://gamecube.guide/porpoise/docs/"
+keywords = ["gamecube", "homebrew", "game-engine", "gamedev"]
+categories = ["game-engines", "embedded"]
 
 [workspace.dependencies]
 porpoise = { path = "crates/porpoise", version = "0.1.0" }
