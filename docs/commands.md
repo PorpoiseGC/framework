@@ -21,7 +21,7 @@ Every command works on one program in the `games` folder. Inside that program's 
 | `play --keyboard` | the keyboard is controller 1 |
 | `test --only "a rock"` | only tests with these words in their name |
 | `flow NAME title pause` | only these scripts |
-| `flow --video` | also makes a film |
+| `flow --video` | also makes a film, with sound |
 | `perf --flow play` | measures while a script plays |
 | `perf --save` | keeps the numbers, and compares the next ones with them |
 | `build --release` | smaller and faster, without the tools for development |
