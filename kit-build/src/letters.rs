@@ -9,6 +9,11 @@ use std::{fmt::Write, fs};
 
 const DOT: usize = 4; // the white dot; only its middle is used, so nothing beside it shines through
 
+/// English, and the letters with marks of most other languages of western Europe: the first 256 of Unicode. A large font only has the English ones, because its letters take much room.
+const LAST_LETTER: char = 'ÿ';
+const LAST_LARGE_LETTER: char = '~';
+const LARGE: f32 = 40.0;
+
 /// A letter, and how it stands on its line.
 struct Letter {
     picture: Picture,
@@ -64,6 +69,9 @@ fn write_fonts(font: &fontdue::Font, sizes: &[(&str, f32)]) -> Result<String> {
 fn draw_letters(font: &fontdue::Font, size: f32) -> Vec<Letter> {
     let ascent = font.horizontal_line_metrics(size).map_or(size, |lines| lines.ascent).round() as i32;
     let draw = |letter: char| {
+        if letter.is_control() {
+            return Letter { picture: Picture::blank(1, 1), size: (0, 0), offset: (0, 0), step: 0 };
+        }
         let (about, cover) = font.rasterize(letter, size);
         let mut picture = Picture::blank(about.width.max(1), about.height.max(1));
         for (dot, solid) in picture.rgba.iter_mut().zip(cover) {
@@ -76,5 +84,5 @@ fn draw_letters(font: &fontdue::Font, size: f32) -> Vec<Letter> {
             step: about.advance_width.round() as i32 * 64,
         }
     };
-    (' '..='~').map(draw).collect()
+    (' '..=if size < LARGE { LAST_LETTER } else { LAST_LARGE_LETTER }).map(draw).collect()
 }

@@ -14,6 +14,7 @@ use alloc::{boxed::Box, vec::Vec};
 
 const TRIANGLES: u8 = 0x90 | 1; // the chip's command, with the layout for models
 const MOST_CORNERS: usize = 60_000; // in one command; a multiple of three
+const MOST_SENT: f32 = 1.9999; // as a number for the chip
 
 struct Corner {
     at: Place,
@@ -113,7 +114,7 @@ impl Mesh {
     /// Turns the faces into a list that the graphics chip reads by itself. This costs some time, so not in every update.
     pub fn build(self) -> Solid {
         let largest = |most: f32, c: &Corner| most.max(c.at.x.abs()).max(c.at.y.abs()).max(c.at.z.abs());
-        let scale = self.corners.iter().fold(0.001, largest) / 1.9999; // places are sent as numbers between -2 and 2
+        let scale = scale_for(self.corners.iter().fold(0.0, largest));
         let reach = self.corners.iter().map(|c| c.at.length()).fold(0.0, f32::max);
         let list = in_lines(&self.commands(scale));
         sys::flush_memory(list.as_ptr() as *const u8, size_of_val(&*list));
@@ -144,7 +145,7 @@ impl Mesh {
     }
 
     fn commands(&self, scale: f32) -> Vec<u8> {
-        let to_chip = |v: f32| ((v / scale * 16384.0) as i16).to_be_bytes();
+        let to_chip = |v: f32| (nearest(v / scale * 16384.0) as i16).to_be_bytes();
         let mut out = Vec::with_capacity(self.corners.len() * 17 + 64);
         for some in self.corners.chunks(MOST_CORNERS) {
             out.push(TRIANGLES);
@@ -164,6 +165,19 @@ impl Mesh {
         }
         out
     }
+}
+
+/// Places are sent as numbers between -2 and 2, so they are divided by this. Only powers of two: then meshes that touch round their corners to the same spot, and no gap shows between them.
+fn scale_for(largest: f32) -> f32 {
+    let mut scale = 1.0 / 1024.0;
+    while scale * MOST_SENT < largest {
+        scale *= 2.0;
+    }
+    scale
+}
+
+fn nearest(v: f32) -> i32 {
+    (v + if v < 0.0 { -0.5 } else { 0.5 }) as i32
 }
 
 /// From the bottom left, counter-clockwise. One step inside the edge, so that no neighbour on the sheet shines through.
@@ -206,4 +220,16 @@ impl Drawable for &Solid {
             self.model().draw_at(at)
         }
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::*;
+
+    it!("sends the shared corner of two meshes to the same spot", {
+        let sent = |v: f32, largest: f32| nearest(v / scale_for(largest) * 16384.0) as f32 * scale_for(largest) / 16384.0;
+        expect(sent(16.3, 16.3)).to_be(sent(16.3, 24.0));
+        expect(sent(-7.1, 7.1)).to_be_near(-7.1);
+    });
 }

@@ -11,8 +11,11 @@ use crate::{
     sys::{self, Blend},
 };
 
+use alloc::string::String;
 use core::fmt::{self, Arguments, Write};
 
+/// `À` to `ÿ`.
+const WITHOUT_MARKS: &[u8; 64] = b"AAAAAAACEEEEIIIIDNOOOOOxOUUUUYPsaaaaaaaceeeeiiiidnooooo/ouuuuypy";
 const STEPS: f32 = 64.0;
 
 #[derive(Clone, Copy)]
@@ -24,7 +27,7 @@ pub struct Letter {
     pub step: u16,
 }
 
-/// A font at one size. `letters` starts with the space and goes on in the order of Unicode, at least to `~`.
+/// A font at one size. `letters` starts with the space and goes on in the order of Unicode, at least to `~`. The kit's own fonts go to `ÿ`.
 pub struct Font {
     pub texture: &'static sys::Texture,
     pub height: u8,
@@ -36,7 +39,13 @@ include!(concat!(env!("OUT_DIR"), "/fonts.rs"));
 impl Font {
     #[inline]
     pub fn letter(&self, c: char) -> &Letter {
-        self.letters.get((c as usize).wrapping_sub(32)).unwrap_or(&self.letters['?' as usize - 32])
+        self.letters.get((c as usize).wrapping_sub(' ' as usize)).unwrap_or_else(|| self.stand_in(c))
+    }
+    /// For a letter that the font does not have: the same without its mark, or a question mark.
+    #[cold]
+    fn stand_in(&self, c: char) -> &Letter {
+        let plain = (c as usize).checked_sub('À' as usize).and_then(|at| WITHOUT_MARKS.get(at)).unwrap_or(&b'?');
+        &self.letters[(*plain - b' ') as usize]
     }
     pub fn width(&self, words: Arguments) -> f32 {
         let mut ruler = Ruler { font: self, width: 0, widest: 0 };
@@ -106,11 +115,39 @@ impl Write for Ruler<'_> {
 #[derive(Default)]
 pub struct Pen {
     pub colour: Option<Colour>,
+    pub font: Option<&'static Font>,
 }
 
 /// The colour of the words that follow, until this scene has been drawn.
 pub fn ink(colour: Colour) {
     kit().pen.colour = Some(colour);
+}
+
+/// The letters of the words that follow, until this scene has been drawn: `font(&TINY)`.
+pub fn font(font: &'static Font) {
+    kit().pen.font = Some(font);
+}
+
+/// What `font` chose, or else the usual one.
+#[doc(hidden)]
+pub fn chosen_font() -> &'static Font {
+    kit().pen.font.unwrap_or(&SMALL)
+}
+
+/// Words that fit in this width. When they are too long, their end becomes dots: `text!(40, 30, "{}", cut(&name, 300))`.
+pub fn cut(words: &str, width: impl Number) -> String {
+    let (font, width) = (chosen_font(), width.float());
+    if font.width(format_args!("{words}")) <= width {
+        return words.into();
+    }
+    let mut left = width - font.width(format_args!("..."));
+    let fits = |letter: &char| {
+        left -= font.letter(*letter).step as f32 / STEPS;
+        left >= 0.0
+    };
+    let mut short: String = words.chars().take_while(fits).collect();
+    short.truncate(short.trim_end().len());
+    short + "..."
 }
 
 struct Line {
@@ -155,9 +192,10 @@ pub fn write(x: impl Number, y: impl Number, side: f32, font: &'static Font, usu
 /// Words on as many lines as they need, none wider than `width`. Returns where the next thing can go below them.
 pub fn paragraph(x: impl Number, y: impl Number, width: impl Number, words: &str) -> f32 {
     let mut y = y.float();
-    for line in SMALL.lines(words, width.float()) {
-        write(x, y, 0.0, &SMALL, WHITE, format_args!("{line}"));
-        y += SMALL.height as f32;
+    let font = chosen_font();
+    for line in font.lines(words, width.float()) {
+        write(x, y, 0.0, font, WHITE, format_args!("{line}"));
+        y += font.height as f32;
     }
     y
 }
@@ -183,6 +221,11 @@ macro_rules! right {
 macro_rules! center {
     ($y:expr, $($words:tt)+) => { $crate::small_words!($crate::shapes::page_width() / 2.0, $y, 0.5, $($words)+) };
 }
+/// Words with their middle at a place, such as a button's.
+#[macro_export]
+macro_rules! center_at {
+    ($x:expr, $y:expr, $($words:tt)+) => { $crate::small_words!($x, $y, 0.5, $($words)+) };
+}
 /// Large words in the middle of the screen.
 #[macro_export]
 macro_rules! title {
@@ -194,6 +237,6 @@ macro_rules! title {
 #[macro_export]
 macro_rules! small_words {
     ($x:expr, $y:expr, $side:expr, $($words:tt)+) => {
-        $crate::text::write($x, $y, $side, &$crate::text::SMALL, $crate::prelude::WHITE, ::core::format_args!($($words)+))
+        $crate::text::write($x, $y, $side, $crate::text::chosen_font(), $crate::prelude::WHITE, ::core::format_args!($($words)+))
     };
 }
