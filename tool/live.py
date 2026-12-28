@@ -5,11 +5,13 @@ import shutil
 from typing import NamedTuple
 
 from builder import build, compile_game, run_container_script, run_in_container
+from messages import views_in
 from workspace import GAMES, ROOT
 
 from gcdev.elf import Elf
 
 ADDR2LINE = '/opt/devkitpro/devkitPPC/bin/powerpc-eabi-addr2line'
+PLACE_IN_GAME = re.compile(r'games/[\w-]+/(?:src|views)/([\w/-]+\.(?:rs|blade)):(\d+)')
 SPACE_TO_SPARE = 1 << 18        # bytes
 TYPE_DECLARATION = re.compile(
     r'\b(?:struct|enum|union|type|const)\s+\w+[^;{]*(?:;|\{(?:[^{}]|\{[^{}]*\})*\})'
@@ -100,7 +102,7 @@ class Live:
         """Where in the game's code this address is, or nothing. The newest patch is the most likely place."""
         for elf in (self.latest_elf, self.elf):
             found = run_in_container(ADDR2LINE, '-i', '-e', elf, address)
-            place = re.search(rf'games/{self.game}/src/([\w/]+\.rs):(\d+)', found.stdout)
+            place = PLACE_IN_GAME.search(views_in(found.stdout, self.game))
             if place:
                 return f'{place[1]} line {place[2]}'
         return ''
@@ -108,7 +110,7 @@ class Live:
 
 def short_error(error):
     """A compiler's message in one line, for the game's small screen."""
-    place = re.search(r'src/([\w/]+\.rs):(\d+)', error)
+    place = re.search(r'(?:src|views)/([\w/-]+\.(?:rs|blade)):(\d+)', error)
     where = f': {place[1]} line {place[2]}' if place else ''
     return f'Does not compile{where}. The Mac has the details.'
 

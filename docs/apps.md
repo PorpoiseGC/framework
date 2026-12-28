@@ -1,6 +1,6 @@
 # Apps and tools
 
-A program does not have to be a game. File managers, players, servers and testers use the same scenes. Whole ones to read: `card-manager`, `music-player`, `web-panel`, `controller-tester` and `launcher` in `games`.
+A program does not have to be a game. File managers, players, servers and testers use the same scenes. Whole ones to read: `card-manager`, `music-player`, `web-panel`, `controller-tester`, `elements` and `launcher` in `games`.
 
 ## A long list
 
@@ -30,6 +30,8 @@ impl Scene for Songs {
 ```
 
 More kinds of rows: `note` for words that cannot be chosen, `button_if` for one that may be switched off, `toggle`, `slide` for numbers and `pick` for one from a list. `menu.sounds(STEP, CHOOSE)` makes it heard, `menu.start_at(3)` opens it on another row, and `menu.chosen()` says which row it is on.
+
+That is enough for most lists. For a screen with boxes, several columns or tabs, describe it with tags and classes instead: see [views](views.md).
 
 ## Files on an SD card
 

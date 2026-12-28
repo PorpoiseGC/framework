@@ -129,6 +129,23 @@ The memory card remembers both. For something that should not be kept, give a va
 
 Every scene can have a menu, also below other things that it draws. For long lists and values at the right see [apps](apps.md).
 
+## A screen from tags and classes
+
+```rust,scene
+struct Welcome;
+
+impl Scene for Welcome {
+    fn view(&mut self, ui: &mut Ui) {
+        view!(ui, <column class="items-center justify-center gap-4">
+            <title>"Welcome"</title>
+            <button @press={close()}>"Go on"</button>
+        </column>);
+    }
+}
+```
+
+The tags can also stand in a file of their own. [Views](views.md) has all of them.
+
 ## A pause menu over the game
 
 `open` puts a scene on top, and the one below waits. `see_through` keeps the one below in the picture.

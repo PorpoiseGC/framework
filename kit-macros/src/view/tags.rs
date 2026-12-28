@@ -1,6 +1,6 @@
 //! Reads a template that stands in a Rust file: tags, words in quotes, and `if`, `for` and `match` as in Rust.
 use super::*;
-use proc_macro::{Delimiter, token_stream::IntoIter};
+use proc_macro::token_stream::IntoIter;
 use std::iter::Peekable;
 
 struct Reader {
@@ -77,7 +77,7 @@ impl Reader {
         match &token {
             TokenTree::Punct(punct) if punct.as_char() == '<' => self.element().map(Node::Element),
             TokenTree::Literal(literal) => match unquote(&literal.to_string()) {
-                Some(words) => Ok(Node::Words(pieces(&words, "{", "}", literal.span())?)),
+                Some(words) => Ok(Node::Words(pieces(&words, "{", "}", |_| literal.span().into())?)),
                 None => problem(literal.span(), "write numbers in quotes too"),
             },
             TokenTree::Group(group) if group.delimiter() == Delimiter::Brace => Ok(Node::Code(group.stream())),
@@ -93,7 +93,7 @@ impl Reader {
 
     fn element(&mut self) -> Result<Element> {
         let tag = self.name()?;
-        let place = self.last;
+        let place = Place::from(self.last);
         let mut attributes = Vec::new();
         while !self.is_next('>') && !self.is_next('/') {
             attributes.push(self.attribute(&tag)?);
@@ -123,7 +123,7 @@ impl Reader {
             return problem(self.last, format!("the tag <{tag}> has no end"));
         }
         let name = format!("{event}{}", self.name()?);
-        let place = self.last;
+        let place = Place::from(self.last);
         if name == "@class" {
             let Some(TokenTree::Group(list)) = self.next() else {
                 return problem(place, "write it like this: @class([\"text-gold\" => is_chosen])");
@@ -139,7 +139,7 @@ impl Reader {
         match self.next() {
             Some(TokenTree::Literal(words)) if unquote(&words.to_string()).is_some() => {
                 let value = Value::Words(unquote(&words.to_string()).unwrap_or_default());
-                Ok(Attribute { name, place: words.span(), value })
+                Ok(Attribute { name, place: words.span().into(), value })
             }
             _ => problem(place, format!("after `{name}=` comes \"words\" or {{ code }}")),
         }
@@ -189,7 +189,7 @@ impl Reader {
                 None => return problem(self.last, "write it like this: for file in &files { … }"),
             }
         }
-        Ok(Node::For { one: one.into_iter().collect(), from: self.until_braces()?, body: self.block()? })
+        Ok(Node::For { one: one.into_iter().collect(), from: self.until_braces()?, body: self.block()?, empty: None })
     }
 
     fn cases(&mut self) -> Result<Node> {

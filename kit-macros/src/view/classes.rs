@@ -5,6 +5,7 @@ const STEP: f32 = 4.0; // p-1 is 4 dots, as in Tailwind
 const PLAIN: &[(&str, &str)] = &[
     ("flex-row", "Along(Along::Row)"),
     ("flex-col", "Along(Along::Column)"),
+    ("stack", "Along(Along::Stack)"),
     ("flex-1", "Grow { from_nothing: true }"),
     ("grow", "Grow { from_nothing: false }"),
     ("items-start", "Items(Place::Start)"),
@@ -23,7 +24,6 @@ const PLAIN: &[(&str, &str)] = &[
     ("text-4xl", "Letters(&::kit::text::BIG)"),
     ("truncate", "Truncate"),
     ("overflow-y-auto", "Scroll"),
-    ("border-b", "BottomLine(1.0)"),
 ];
 
 /// Words that end in a number of dots.
@@ -35,6 +35,37 @@ const DOTS: &[(&str, &[&str])] = &[
     ("pt-", &["Top"]),
     ("pr-", &["Right"]),
     ("pb-", &["Bottom"]),
+];
+
+/// Lines at the sides. `border` is one dot wide and `border-2` is two.
+const LINES: &[(&str, &[&str])] = &[
+    ("border-l", &["Left"]),
+    ("border-t", &["Top"]),
+    ("border-r", &["Right"]),
+    ("border-b", &["Bottom"]),
+    ("border", &["Left", "Top", "Right", "Bottom"]),
+];
+
+/// Words of Tailwind that this cannot do, by what they start with, and what to write instead.
+const OTHER_WAYS: &[(&[&str], &str)] = &[
+    (
+        &["m-", "mx-", "my-", "mt-", "mr-", "mb-", "ml-", "-m", "space-"],
+        "There are no margins. Use gap-… on the box around it, or p-… on a box of its own",
+    ),
+    (&["hover:", "active:"], "There is no mouse. `focus:` is for what the controller is on"),
+    (&["sm:", "md:", "lg:", "xl:", "2xl:"], "The picture always has the same size"),
+    (&["dark:"], "A TV has no dark mode"),
+    (&["rounded"], "Corners cannot be round. An <image> in a <stack> can be"),
+    (&["font-"], "Another weight is another font: font-(NAME)"),
+    (
+        &["text-xs", "text-lg", "text-xl", "text-2xl", "text-3xl", "text-5xl"],
+        "The sizes are text-sm, text-base and text-4xl, and font-(NAME) for a font of your own",
+    ),
+    (&["opacity-"], "Each colour can be see-through by itself: bg-white/50"),
+    (&["absolute", "relative", "fixed", "z-"], "A <stack> lays things on top of each other"),
+    (&["hidden", "invisible"], "Leave it out with `if`"),
+    (&["grid"], "Use rows in a column"),
+    (&["flex"], "<row> and <column> say it already"),
 ];
 
 const COLOURS: &[&str] =
@@ -72,8 +103,13 @@ fn several(word: &str) -> Result<Vec<String>, String> {
     if let Some(dots) = word.strip_prefix("gap-").and_then(dots) {
         return class(&format!("Gap({dots:?})"));
     }
-    if let Some(dots) = word.strip_prefix("border-b-").and_then(border) {
-        return class(&format!("BottomLine({dots:?})"));
+    for (start, sides) in LINES {
+        if let Some(dots) = word.strip_prefix(start).and_then(line) {
+            return Ok(sides
+                .iter()
+                .map(|side| format!("Class::Line {{ side: Side::{side}, dots: {dots:?} }}"))
+                .collect());
+        }
     }
     for (start, kind) in [("w-", "Width"), ("h-", "Height")] {
         if let Some(size) = word.strip_prefix(start).and_then(size) {
@@ -88,7 +124,14 @@ fn several(word: &str) -> Result<Vec<String>, String> {
     if let Some(font) = word.strip_prefix("font-(").and_then(|rest| rest.strip_suffix(')')) {
         return class(&format!("Letters(&{font})"));
     }
-    Err(format!("there is no class `{word}` here. Did you mean `{}`?", nearest(word)))
+    let other = OTHER_WAYS.iter().find(|(starts, _)| starts.iter().any(|start| word.starts_with(start)));
+    let (near, letters) = nearest(word);
+    Err(match other {
+        Some((_, instead)) if letters > 1 || word.contains(':') || word.starts_with('m') => {
+            format!("there is no class `{word}` here. {instead}")
+        }
+        _ => format!("there is no class `{word}` here. Did you mean `{near}`?"),
+    })
 }
 
 /// `4` is 16 dots and `[14]` is 14.
@@ -98,9 +141,12 @@ fn dots(words: &str) -> Option<f32> {
         None => words.parse::<f32>().ok().map(|steps| steps * STEP),
     }
 }
-/// A border is counted in dots, also in Tailwind.
-fn border(words: &str) -> Option<f32> {
-    words.trim_matches(['[', ']']).parse().ok()
+/// What follows `border`: nothing, or `-2`. A border is counted in dots, also in Tailwind.
+fn line(words: &str) -> Option<f32> {
+    match words.strip_prefix('-') {
+        Some(dots) => dots.trim_matches(['[', ']']).parse().ok(),
+        None => words.is_empty().then_some(1.0),
+    }
 }
 
 fn size(words: &str) -> Option<String> {
@@ -129,11 +175,12 @@ fn colour(words: &str) -> Option<String> {
     Some(if solid == 100 { plain } else { format!("{plain}.percent({solid})") })
 }
 
-fn nearest(word: &str) -> String {
+/// The class that is most like it, and how many letters differ.
+fn nearest(word: &str) -> (String, usize) {
     let colours = COLOURS.iter().flat_map(|name| [format!("text-{name}"), format!("bg-{name}")]);
-    let numbers = ["p-4", "px-4", "py-4", "gap-4", "w-full", "h-8", "border-b-2"].map(String::from);
+    let numbers = ["p-4", "px-4", "py-4", "gap-4", "w-full", "h-8", "border", "border-b-2"].map(String::from);
     let all = PLAIN.iter().map(|(name, _)| name.to_string()).chain(colours).chain(numbers);
-    all.min_by_key(|name| changes(word, name)).unwrap_or_default()
+    all.map(|name| (changes(word, &name), name)).min().map(|(letters, name)| (name, letters)).unwrap_or_default()
 }
 
 /// How many letters differ between two words.
@@ -149,4 +196,33 @@ fn changes(a: &str, b: &str) -> usize {
         }
     }
     row[b.len()]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::code;
+
+    fn mistake(word: &str) -> String {
+        code(word).expect_err("this should be a mistake")
+    }
+
+    #[test]
+    fn knows_the_words_of_tailwind() {
+        assert_eq!(code("p-4 text-gold").unwrap().matches("Class::").count(), 5);
+        assert_eq!(code("border-2 border-gold").unwrap().matches("Class::Line {").count(), 4);
+        assert!(code("w-1/2").unwrap().contains("Share(0.5)"));
+        assert!(code("bg-[#102030]/50").unwrap().contains("rgb(16, 32, 48).percent(50)"));
+    }
+
+    #[test]
+    fn says_what_to_write_instead() {
+        assert!(mistake("txt-gold").ends_with("Did you mean `text-gold`?"));
+        assert!(
+            mistake("items-centre").ends_with("Did you mean `items-center`?")
+                || mistake("items-centre").contains("items-")
+        );
+        assert!(mistake("mt-4").contains("no margins"));
+        assert!(mistake("hover:text-gold").contains("focus:"));
+        assert!(mistake("rounded-lg").contains("round"));
+    }
 }

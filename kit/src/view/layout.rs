@@ -7,6 +7,9 @@ use crate::shapes::page_width;
 use core::ops::Range;
 
 const PAGE_HEIGHT: f32 = 480.0;
+/// The small pictures of a toggle and a slider.
+const LAMP: [f32; 2] = [30.0, 14.0];
+const BAR: [f32; 2] = [120.0, 6.0];
 const ACROSS: usize = 0;
 const DOWN: usize = 1;
 
@@ -15,6 +18,7 @@ impl Ui {
         if self.nodes.is_empty() {
             return;
         }
+        let mut lists = 0;
         for (axis, page) in [(ACROSS, page_width()), (DOWN, PAGE_HEIGHT)] {
             for at in (0..self.nodes.len()).rev() {
                 self.nodes[at].size[axis] = self.wish(at, axis);
@@ -22,6 +26,10 @@ impl Ui {
             (self.nodes[0].start[axis], self.nodes[0].size[axis]) = (0.0, page);
             for at in 0..self.nodes.len() {
                 self.share(at, axis);
+                if self.nodes[at].style.scroll && axis == DOWN {
+                    self.scroll(at, lists);
+                    lists += 1;
+                }
             }
         }
     }
@@ -45,6 +53,8 @@ impl Ui {
         let content = match &node.kind {
             Kind::Words(range) => self.size_of_words(node, range, axis),
             Kind::Picture(image) => [image.width(), image.height()][axis],
+            Kind::Lamp(_) => LAMP[axis],
+            Kind::Bar(_) => BAR[axis],
             Kind::Box if node.style.along as usize == axis => self.wish_in_line(at, axis),
             Kind::Box => self.inside(at).map(|part| self.nodes[part].size[axis]).fold(0.0, f32::max),
         };
@@ -124,9 +134,6 @@ impl Ui {
             place += node.size[axis] + style.gap + between;
             part = node.end;
         }
-        if style.scroll {
-            self.scroll(at, axis, -left);
-        }
     }
 
     /// The other way: each part has all the room for itself.
@@ -144,7 +151,7 @@ impl Ui {
             let node = &mut self.nodes[part];
             node.size[axis] = match node.style.size[axis] {
                 Size::Share(share) => room * share,
-                Size::Fit if items == Place::Stretch && !matches!(node.kind, Kind::Picture(_)) => room,
+                Size::Fit if items == Place::Stretch && matches!(node.kind, Kind::Box | Kind::Words(_)) => room,
                 _ => node.size[axis].min(room),
             };
             let spare = room - node.size[axis];
@@ -158,26 +165,34 @@ impl Ui {
         }
     }
 
-    /// Moves a list that is too long, so that the chosen row is in the middle where that is possible. Only whole rows are shown, so nothing has to be cut off.
-    fn scroll(&mut self, at: usize, axis: usize, too_long: f32) {
-        let too_long = too_long.max(0.0);
-        let top = self.nodes[at].start[axis] + self.nodes[at].style.before[axis];
-        let room = self.nodes[at].room(axis);
+    /// Moves a list that is too long, so that the chosen row is in the middle where that is possible. Only whole rows are shown, so nothing has to be cut off. `number` counts the lists.
+    fn scroll(&mut self, at: usize, number: usize) {
+        self.lists.resize(self.lists.len().max(number + 1), 0.0);
+        let top = self.nodes[at].start[DOWN] + self.nodes[at].style.before[DOWN];
+        let room = self.nodes[at].room(DOWN);
+        let rows = self.inside(at).map(|part| (self.nodes[part].start[DOWN] - top, self.nodes[part].size[DOWN]));
+        let long = rows.clone().last().map_or(0.0, |(start, high)| start + high);
         let chosen = self.inside(at).find(|part| (*part..self.nodes[*part].end).any(|i| self.is_focused(i)));
-        let wanted = chosen.map_or(0.0, |part| {
+        let middle = |part: usize| {
             let row = &self.nodes[part];
-            row.start[axis] + row.size[axis] / 2.0 - top - room / 2.0
-        });
-        let rows = self.inside(at).map(|part| self.nodes[part].start[axis] - top);
-        let last = rows.clone().find(|start| *start >= too_long - 0.5).unwrap_or(0.0);
-        let moved = rows.take_while(|start| *start <= wanted.max(0.0) + 0.5).last().unwrap_or(0.0).min(last);
+            row.start[DOWN] + row.size[DOWN] / 2.0 - top - room / 2.0
+        };
+        let wanted = chosen.map_or(self.lists[number], middle);
+        let last = rows.clone().find(|(start, _)| *start >= long - room - 0.5).map_or(0.0, |(start, _)| start);
+        let first = rows.take_while(|(start, _)| *start <= wanted.max(0.0) + 0.5).last();
+        let moved = first.map_or(0.0, |(start, _)| start).min(last);
         let mut part = at + 1;
         while part < self.nodes[at].end {
-            let node = &mut self.nodes[part];
-            node.start[axis] -= moved;
-            node.outside = node.start[axis] < top - 0.5 || node.start[axis] + node.size[axis] > top + room + 0.5;
-            part = node.end;
+            let row = &mut self.nodes[part];
+            row.start[DOWN] -= moved;
+            let outside = row.start[DOWN] < top - 0.5 || row.start[DOWN] + row.size[DOWN] > top + room + 0.5;
+            let end = row.end;
+            for node in &mut self.nodes[part..end] {
+                (node.outside, node.list) = (outside, number + 1);
+            }
+            part = end;
         }
-        self.nodes[at].scrolled = (moved, too_long + room);
+        self.lists[number] = moved;
+        self.nodes[at].scrolled = (moved, long.max(room));
     }
 }

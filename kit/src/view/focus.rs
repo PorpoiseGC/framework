@@ -1,25 +1,35 @@
 //! Which element the controller is on. A phone has a finger that can go anywhere; here the stick goes from one element to the nearest one in its direction.
-use super::Ui;
+use super::{Choice, Node, Ui};
 use crate::{input, sound::play};
 
 /// How much worse it is to be off to the side than to be far away.
 const SIDEWAYS: f32 = 3.0;
 
+/// Says which element this is, also after others came or went before it: where in the program it is named, and how many times that place named one before.
+#[derive(Clone, Copy, Default, PartialEq)]
+pub(super) struct Id {
+    place: u32,
+    turn: u32,
+}
+
 #[derive(Default)]
 pub(super) struct Focus {
-    /// Counted from 0, among the elements that can have it.
-    pub at: usize,
+    /// Counted from 0, among the elements that can be chosen.
+    at: usize,
+    id: Id,
     count: usize,
     /// Where the template wants it when the screen opens.
-    wanted: Option<usize>,
+    wanted: Option<Id>,
     settled: bool,
     key: usize,
     live: bool,
     go: bool,
+    /// Left or right, for an element that they change.
+    side: i32,
 }
 
 impl Ui {
-    /// Which of the elements that can have the focus has it, counted from 0.
+    /// Which of the elements that can be chosen has the focus, counted from 0. Those that are switched off count too, so a number stays the same when that changes.
     pub fn focused(&self) -> usize {
         self.focus.at
     }
@@ -27,72 +37,109 @@ impl Ui {
     pub fn key(&mut self, key: usize) {
         if self.focus.key != key {
             self.focus = Focus { key, live: false, ..Focus::default() };
+            self.lists.clear();
         }
     }
 
     pub(super) fn is_focused(&self, node: usize) -> bool {
-        self.nodes[node].focus == Some(self.focus.at)
+        self.nodes[node].focus.is_some() && self.has_focus(self.nodes[node].id)
+    }
+    pub(super) fn has_focus(&self, id: Id) -> bool {
+        id == self.focus.id
     }
     /// Whether A is pressed on the element with the focus.
     pub(super) fn is_chosen(&self) -> bool {
-        let chosen = self.focus.live && self.focus.go;
-        if let (true, Some((_, sound))) = (chosen, self.sounds) {
-            play(sound);
-        }
-        chosen
+        self.focus.live && self.focus.go
     }
-    /// The number of an element that can have the focus, or none while it is switched off.
-    pub(super) fn next_focus(&mut self, off: bool, first: bool) -> Option<usize> {
-        let number = self.focus.count;
-        if first && !self.focus.settled {
-            self.focus.wanted = Some(number);
+    pub(super) fn sideways(&self) -> i32 {
+        self.focus.side
+    }
+    pub(super) fn sound(&self, choose: bool) {
+        if let Some((step, chosen)) = self.sounds {
+            play(if choose { chosen } else { step });
         }
-        self.focus.count += !off as usize;
-        (!off).then_some(number)
+    }
+    /// The number of the next element that can be chosen, or none while it is switched off, and which one it is.
+    pub(super) fn next_focus(&mut self, choice: &Choice) -> (Option<usize>, Id) {
+        let number = self.focus.count;
+        self.focus.count += 1;
+        let before = self.nodes.iter().rev().find(|node| node.id.place == choice.place);
+        let id = Id { place: choice.place, turn: before.map_or(0, |node| node.id.turn + 1) };
+        if choice.first && !choice.off && !self.focus.settled {
+            self.focus.wanted = Some(id);
+        }
+        ((!choice.off).then_some(number), id)
     }
 
     pub(super) fn move_focus(&mut self, live: bool) {
         self.focus.live = live;
         self.focus.go = live && self.focus.count > 0 && input::pressed(input::Button::A);
         self.focus.count = 0;
+        self.focus.side = 0;
         if !live {
             return;
         }
-        for (axis, step) in [(1, input::menu_y()), (0, input::menu_x())] {
+        let mut across = input::menu_x();
+        if (0..self.nodes.len()).any(|node| self.nodes[node].sideways && self.is_focused(node)) {
+            self.focus.side = core::mem::take(&mut across);
+        }
+        for (axis, step) in [(1, input::menu_y()), (0, across)] {
             if let Some(next) = (step != 0).then(|| self.nearest(axis, step as f32)).flatten() {
-                self.focus.at = next;
-                if let Some((sound, _)) = self.sounds {
-                    play(sound);
-                }
+                (self.focus.at, self.focus.id) = next;
+                self.sound(false);
             }
         }
     }
 
-    /// The nearest element in a direction. Up from the first one goes to the last one, and the other way round.
-    fn nearest(&self, axis: usize, step: f32) -> Option<usize> {
-        let here = self.nodes.iter().find(|node| node.focus == Some(self.focus.at))?;
-        let middle = |node: &super::Node, axis: usize| node.start[axis] + node.size[axis] / 2.0;
-        let others = self.nodes.iter().filter(|node| node.focus.is_some_and(|number| number != self.focus.at));
-        let costs = others.map(|node| {
+    /// The nearest element in a direction. One that is straight ahead comes before all that are off to the side. Up from the first one goes to the last one, and the other way round.
+    fn nearest(&self, axis: usize, step: f32) -> Option<(usize, Id)> {
+        let here = self.nodes.iter().find(|node| node.focus.is_some() && self.has_focus(node.id))?;
+        let end = |node: &Node, axis: usize| node.start[axis] + node.size[axis];
+        let middle = |node: &Node, axis: usize| node.start[axis] + node.size[axis] / 2.0;
+        let others = self
+            .nodes
+            .iter()
+            .filter(|node| !self.has_focus(node.id) && self.is_in_reach(node, here))
+            .filter_map(|node| Some((node, node.focus?)));
+        let ways = others.map(|(node, number)| {
             let ahead = (middle(node, axis) - middle(here, axis)) * step;
             let aside = (middle(node, 1 - axis) - middle(here, 1 - axis)).abs();
-            (ahead, aside * SIDEWAYS, node.focus)
+            let other = 1 - axis;
+            let is_straight = node.start[other] < end(here, other) - 1.0 && here.start[other] < end(node, other) - 1.0;
+            Way { ahead, is_straight, far: ahead + aside * SIDEWAYS, to: (number, node.id) }
         });
-        let ahead = costs.clone().filter(|cost| cost.0 > 1.0).min_by(|a, b| (a.0 + a.1).total_cmp(&(b.0 + b.1)));
-        let round = || {
-            costs.clone().filter(|cost| axis == 1 && cost.0 < -1.0).min_by(|a, b| (a.0 + a.1).total_cmp(&(b.0 + b.1)))
-        };
-        ahead.or_else(round)?.2
+        let ahead = ways
+            .clone()
+            .filter(|way| way.ahead > 1.0)
+            .min_by(|a, b| b.is_straight.cmp(&a.is_straight).then(a.far.total_cmp(&b.far)));
+        let last = |way: &Way| (way.is_straight, if step < 0.0 { way.to.0 as i32 } else { -(way.to.0 as i32) });
+        let round = || ways.filter(|way| axis == 1 && way.ahead < -1.0).max_by_key(last);
+        ahead.or_else(round).map(|way| way.to)
     }
 
-    /// After all elements are named: the one with the focus may have gone. True when it moved.
-    pub(super) fn settle_focus(&mut self) -> bool {
-        let before = self.focus.at;
-        if let Some(wanted) = self.focus.wanted.take() {
-            self.focus.at = wanted;
-        }
-        self.focus.at = self.focus.at.min(self.focus.count.saturating_sub(1));
-        self.focus.settled |= self.focus.count > 0; // a list may come later, from a card
-        self.focus.at != before
+    /// A row that is scrolled out of sight can only be reached from its own list.
+    fn is_in_reach(&self, node: &Node, from: &Node) -> bool {
+        !node.outside || node.list == from.list
     }
+
+    /// After all elements are named: the one with the focus may have gone, or have been switched off. Then the one before it has it, or else the first. True when it moved.
+    pub(super) fn settle_focus(&mut self) -> bool {
+        let before = (self.focus.at, self.focus.id);
+        let id = self.focus.wanted.take().unwrap_or(before.1);
+        let choices = self.nodes.iter().filter_map(|node| Some((node.focus?, node.id)));
+        let same = choices.clone().find(|choice| choice.1 == id);
+        let one_before = || choices.clone().take_while(|choice| choice.0 <= before.0).last();
+        let now = same.or_else(one_before).or_else(|| choices.clone().next());
+        self.focus.settled |= now.is_some(); // a list may come later, from a card
+        (self.focus.at, self.focus.id) = now.unwrap_or_default();
+        before != (self.focus.at, self.focus.id)
+    }
+}
+
+/// From one element to another.
+struct Way {
+    ahead: f32,
+    is_straight: bool,
+    far: f32,
+    to: (usize, Id),
 }

@@ -1,5 +1,6 @@
 //! Screens that are described and not placed: `view!(ui, <column class="p-4 gap-2">…</column>)`. A scene names its elements after every update, as it does with the rows of a menu. The kit finds their places, moves the focus and draws them.
 pub mod class;
+mod control;
 mod draw;
 mod focus;
 mod layout;
@@ -21,6 +22,10 @@ enum Kind {
     /// Where they are in `Ui::words`.
     Words(Range<usize>),
     Picture(Image),
+    /// The small lamp of a toggle.
+    Lamp(bool),
+    /// How full the bar of a slider is, from 0 to 1.
+    Bar(f32),
 }
 
 impl PartialEq for Kind {
@@ -35,13 +40,18 @@ struct Node {
     style: Style,
     /// The number of the first element that is not inside this one.
     end: usize,
-    /// Which one it is of those that can have the focus.
+    /// Which one it is of those that can be chosen, if it can be now.
     focus: Option<usize>,
+    id: focus::Id,
+    /// Whether left and right change it, so that they do not move the focus.
+    sideways: bool,
     name: &'static str,
     start: [f32; 2],
     size: [f32; 2],
     /// In a list that is scrolled, whether it is out of sight.
     outside: bool,
+    /// The list that it is in, counted from 1.
+    list: usize,
     /// How far a list is scrolled, and how long it is.
     scrolled: (f32, f32),
 }
@@ -53,6 +63,16 @@ impl Node {
     }
 }
 
+/// Something that can be chosen. `view!` makes it.
+#[doc(hidden)]
+pub struct Choice {
+    /// Where in the program it is named: another number for each button.
+    pub place: u32,
+    pub off: bool,
+    /// The controller starts here.
+    pub first: bool,
+}
+
 /// The elements of a scene, in the order in which `Scene::view` names them.
 #[derive(Default)]
 pub struct Ui {
@@ -61,7 +81,18 @@ pub struct Ui {
     words: String,
     open: Vec<usize>,
     focus: focus::Focus,
+    /// How far each list is scrolled, so that it stays there when the focus leaves it.
+    lists: Vec<f32>,
     sounds: Option<(Sound, Sound)>,
+    control: Option<control::Control>,
+    parts: Option<&'static Parts>,
+}
+
+/// The larger part of this module. It is only in a program that names an element, because nothing else knows where it is.
+struct Parts {
+    begin: fn(&mut Ui, bool),
+    end: fn(&mut Ui) -> bool,
+    draw: fn(&Ui),
 }
 
 impl Ui {
@@ -72,12 +103,22 @@ impl Ui {
 
     /// Before the scene names its elements. Those of last time are still there, and say where the controller can go.
     pub(crate) fn begin(&mut self, live: bool) {
-        self.move_focus(live);
-        self.nodes.clear();
-        self.words.clear();
+        if let Some(parts) = self.parts {
+            (parts.begin)(self, live);
+            self.nodes.clear();
+            self.words.clear();
+        }
     }
     /// After it. True when the focus is on something else now, so that they must be named again.
     pub(crate) fn end(&mut self) -> bool {
+        self.parts.is_some_and(|parts| (parts.end)(self))
+    }
+    pub(crate) fn draw(&self) {
+        if let Some(parts) = self.parts {
+            (parts.draw)(self);
+        }
+    }
+    fn settle(&mut self) -> bool {
         let again = self.settle_focus();
         self.arrange();
         again
@@ -92,11 +133,19 @@ impl Ui {
     }
     /// The same for something that can have the focus. True when A is pressed on it.
     #[doc(hidden)]
-    pub fn open_button(&mut self, classes: &[Class], off: bool, first: bool) -> bool {
-        let number = self.next_focus(off, first);
-        let focused = number.is_some_and(|number| number == self.focus.at);
-        self.add_styled(Kind::Box, classes, focused, off);
-        self.last().focus = number;
+    pub fn open_button(&mut self, classes: &[Class], choice: Choice) -> bool {
+        let pressed = self.open_quietly(classes, choice);
+        if pressed {
+            self.sound(true);
+        }
+        pressed
+    }
+    fn open_quietly(&mut self, classes: &[Class], choice: Choice) -> bool {
+        let (number, id) = self.next_focus(&choice);
+        let focused = number.is_some() && self.has_focus(id);
+        self.add_styled(Kind::Box, classes, focused, choice.off);
+        let node = self.last();
+        (node.focus, node.id) = (number, id);
         self.open.push(self.nodes.len() - 1);
         focused && self.is_chosen()
     }
@@ -134,6 +183,7 @@ impl Ui {
         self.add_styled(kind, classes, false, false);
     }
     fn add_styled(&mut self, kind: Kind, classes: &[Class], focused: bool, off: bool) {
+        self.parts = Some(&Parts { begin: Ui::move_focus, end: Ui::settle, draw: Ui::draw_nodes });
         let mut style = self.open.last().map_or(Style::PLAIN, |around| Style::inside(&self.nodes[*around].style));
         if matches!(kind, Kind::Picture(_)) {
             style.ink = crate::colour::PLAIN;
@@ -143,7 +193,20 @@ impl Ui {
         }
         let end = self.nodes.len() + 1;
         let (start, size, scrolled) = ([0.0; 2], [0.0; 2], (0.0, 0.0));
-        self.nodes.push(Node { kind, style, end, focus: None, name: "", start, size, outside: false, scrolled });
+        self.nodes.push(Node {
+            kind,
+            style,
+            end,
+            focus: None,
+            id: focus::Id::default(),
+            sideways: false,
+            name: "",
+            start,
+            size,
+            outside: false,
+            list: 0,
+            scrolled,
+        });
     }
     fn last(&mut self) -> &mut Node {
         self.nodes.last_mut().expect("something was added before")

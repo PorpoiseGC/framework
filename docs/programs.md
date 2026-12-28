@@ -17,4 +17,6 @@ The kit grows out of real programs. These ten are the kinds of thing people make
 | `maze-shooter` | walk a maze in first person | camera, walls, standing pictures, fog |
 | `block-world` | dig and build in a world of blocks | meshes made by the game, memory, much geometry |
 
+`elements` came later. It shows every tag that a [view](views.md) can have, and is a place to copy from.
+
 How to build one: [building-a-program.md](building-a-program.md). It is finished when its tests pass on the Mac, a script plays it in Dolphin, somebody looked at the pictures, it is inside its budget, and its `NOTES.md` says honestly what was awkward.

@@ -74,3 +74,172 @@ it!("moves the focus where the stick points, and passes what is switched off", {
     press(A);
     see("pressed [0, 1, 3]");
 });
+
+#[derive(Default)]
+struct Options {
+    music: bool,
+    volume: i32,
+    level: usize,
+    changes: u32,
+}
+impl Scene for Options {
+    fn view(&mut self, ui: &mut Ui) {
+        view!(ui, <column>
+            <toggle value={&mut self.music} @change={self.changes += 1}>"Music"</toggle>
+            <slider value={&mut self.volume} min="0" max="3" @change={self.changes += 1}>"Volume"</slider>
+            <pick value={&mut self.level} options={&["Easy", "Hard"]} @change={self.changes += 1}>"Level"</pick>
+            "{self.changes} changes, volume {self.volume}"
+        </column>);
+    }
+}
+
+it!("changes values with left, right and A", {
+    start(Options::default());
+    see("Off");
+    press(A);
+    see("On");
+    press(DOWN);
+    press(A); // a slider only listens to left and right
+    see("1 changes, volume 0");
+    for _ in 0..5 {
+        press(RIGHT);
+    }
+    see("4 changes, volume 3");
+    press(DOWN);
+    see("<  Easy  >");
+    press(LEFT);
+    see("<  Hard  >");
+    press(A);
+    see("<  Easy  >");
+});
+
+struct Card<'a> {
+    title: &'a str,
+}
+impl Card<'_> {
+    fn view(self, ui: &mut Ui, slot: impl FnOnce(&mut Ui)) {
+        view!(ui, <column class="p-2 border"><text>"[{self.title}]"</text><slot /></column>);
+    }
+}
+struct Choice {
+    words: &'static str,
+}
+impl Choice {
+    fn view(self, ui: &mut Ui) -> bool {
+        let mut pressed = false;
+        view!(ui, <button @press={pressed = true}>"{self.words}"</button>);
+        pressed
+    }
+}
+#[derive(Default)]
+struct Cards {
+    said: String,
+}
+impl Cards {
+    fn say(&mut self, words: &str) {
+        self.said += words;
+    }
+}
+impl Scene for Cards {
+    fn view(&mut self, ui: &mut Ui) {
+        view!(ui, <column>
+            for title in ["one", "two"] {
+                <Card title={title}>
+                    <button @press={self.say(title)}>"Say {title}"</button>
+                </Card>
+            }
+            <Choice words="Three" @press={self.say("three")} />
+            "said {self.said}"
+        </column>);
+    }
+}
+
+it!("puts what stands inside a component where its slot is", {
+    start(Cards::default());
+    see("[one]");
+    see("Say one");
+    press(DOWN);
+    press(A);
+    press(DOWN);
+    press(A);
+    see("said twothree");
+});
+
+/// A wide button above two narrow ones, and one that can be switched on.
+#[derive(Default)]
+struct Mixed {
+    open: bool,
+}
+impl Scene for Mixed {
+    fn view(&mut self, ui: &mut Ui) {
+        let at = ui.focused();
+        view!(ui, <column>
+            <button>"wide"</button>
+            <row><button class="flex-1">"left"</button><button class="flex-1" autofocus>"right"</button></row>
+            <button disabled={!self.open}>"door"</button>
+            <button @press={self.open = true}>"key"</button>
+            "at {at}"
+        </column>);
+    }
+}
+
+it!("goes straight before it goes to the side", {
+    start(Mixed::default());
+    see("at 2");
+    press(LEFT);
+    wait(1);
+    see("at 1");
+});
+
+it!("stays where it is when something before it is switched on", {
+    start(Mixed::default());
+    press(DOWN);
+    press(A);
+    wait(1);
+    see("at 4");
+    press(UP);
+    wait(1);
+    see("at 3");
+});
+
+it!("lays a stack on top of each other", {
+    show!(<stack><space name="below" class="h-10" /><space name="above" class="h-4" /></stack>);
+    expect(found("below").1).to_be(0);
+    expect(found("above").1).to_be(0);
+});
+
+struct Long;
+impl Scene for Long {
+    fn view(&mut self, ui: &mut Ui) {
+        let at = ui.focused();
+        view!(ui, <column>
+            <column name="list" class="h-[100] overflow-y-auto">
+                for row in 0..10 {
+                    <button class="h-[20]">"row {row}."</button>
+                }
+            </column>
+            <button>"below"</button>
+            "at {at}"
+        </column>);
+    }
+}
+
+it!("keeps a list where it is when the focus leaves it", {
+    start(Long);
+    press(UP); // from the first to the last
+    wait(1);
+    see("at 10");
+    press(UP);
+    wait(1);
+    see("at 4"); // the last row that is in sight
+    for _ in 0..5 {
+        press(DOWN);
+    }
+    see("row 9.");
+    dont_see("row 4.");
+    press(DOWN);
+    wait(1);
+    see("at 10");
+    see("row 9.");
+    dont_see("row 4.");
+});

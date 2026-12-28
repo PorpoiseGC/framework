@@ -5,7 +5,7 @@ use crate::{colour::GREY, graphics::draw, math::point, shapes::rectangle, text::
 const BAR: f32 = 4.0; // the width of a scroll bar
 
 impl Ui {
-    pub(crate) fn draw(&self) {
+    pub(super) fn draw_nodes(&self) {
         let mut at = 0;
         while let Some(node) = self.nodes.get(at) {
             if node.outside {
@@ -24,12 +24,29 @@ impl Ui {
         if let Some(colour) = style.back {
             rectangle(x, y, width, height, colour);
         }
-        if style.line > 0.0 {
-            rectangle(x, y + height - style.line, width, style.line, style.line_colour);
+        let [left, top, right, bottom] = style.lines;
+        for (x, y, width, height) in [
+            (x, y, left, height),
+            (x, y, width, top),
+            (x + width - right, y, right, height),
+            (x, y + height - bottom, width, bottom),
+        ] {
+            if width > 0.0 && height > 0.0 {
+                rectangle(x, y, width, height, style.line_colour);
+            }
         }
         match &node.kind {
             Kind::Words(range) => draw_words(node, &self.words[range.clone()]),
             Kind::Picture(image) => draw(image.tint(style.ink).corner().size(width, height), point(x, y)),
+            Kind::Lamp(on) => {
+                let half = width / 2.0;
+                rectangle(x, y, width, height, style.ink.fade(if *on { 0.4 } else { 0.15 }));
+                rectangle(if *on { x + half } else { x }, y, half, height, style.ink.fade(if *on { 1.0 } else { 0.5 }));
+            }
+            Kind::Bar(full) => {
+                rectangle(x, y, width, height, style.ink.fade(0.2));
+                rectangle(x, y, width * full, height, style.ink);
+            }
             Kind::Box => {}
         }
     }
@@ -45,7 +62,8 @@ fn draw_words(node: &Node, words: &str) {
     };
     let mut y = node.start[1] + style.before[1];
     if style.truncate {
-        write(x, y, side, font, style.ink, format_args!("{}", font.cut(words, room + 0.5)));
+        let (words, dots) = font.fit(words, room + 0.5);
+        write(x, y, side, font, style.ink, format_args!("{words}{dots}"));
         return;
     }
     for line in font.lines(words, room + 0.5) {

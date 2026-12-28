@@ -8,6 +8,7 @@ A game only sees `kit`. Everything below is for people who change the kit itself
 |---|---|
 | `kit/src/graphics` | pictures, words, shapes, models, the camera. All drawing goes through `queue.rs`, which joins neighbours that share a texture |
 | `kit/src/scene` | scenes and the loop that runs them, and taking over new code while the game runs |
+| `kit/src/view` | screens from tags: what the classes mean, where everything goes, the focus, drawing |
 | `kit/src/storage` | saves, SD card files, whole memory cards |
 | `kit/src/sound` | voices, music, streams |
 | `kit/src/math` | points, places, numbers, matrices |
@@ -16,7 +17,7 @@ A game only sees `kit`. Everything below is for people who change the kit itself
 | `engine` | the C code. Everything that needs a libogc2 header is here, and `engine.h` is all that Rust knows of it |
 | `engine/loader` | a program of its own, about 2 KB, that stays in memory, starts other programs from the disc, and draws while they load |
 | `kit-build` | turns the `assets` folder into data the chips read directly, while the game is built |
-| `kit-macros` | `it!` |
+| `kit-macros` | `it!`, and `view!` and `view_file!`, which turn tags into Rust code. `view/tags.rs` and `view/blade.rs` each read one way to write a view, and `view/code.rs` and `view/element.rs` write the code for both |
 | `tool` | the `kit.sh` commands |
 | `template` | what `kit.sh new` copies |
 
@@ -58,6 +59,12 @@ cargo fmt --all && cargo clippy --lib --workspace
 
 ```bash
 python3 tool/check_docs.py
+```
+
+After a change in `kit-macros` or `tool/messages.py`:
+
+```bash
+python3 tool/check_views.py
 ```
 
 After a change in `engine`, `sys` or `storage`, also run the parts that need Dolphin: `python3 tool/check_card.py`, `python3 tool/check_live.py`, `python3 tool/check_visitors.py` and for each game `./kit.sh flow` and `./kit.sh check`. The second one finds what Dolphin otherwise forgives. Look at the pictures. A passing script does not see a wrong colour.
