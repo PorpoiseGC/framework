@@ -1,0 +1,56 @@
+"""The commands that run a game in Dolphin without a window: scripts with pictures, and budgets. The work is gcdev's."""
+import argparse
+import contextlib
+import sys
+
+from builder import build
+from game_session import use_game_sessions
+from workspace import GAMES, choose_game
+
+from gcdev import cli
+
+# gcdev's commands expect everything that its own command line can set.
+GCDEV_OPTIONS = {
+    'names': [],
+    'no_build': True,
+    'console': False,
+    'rehearse': False,
+    'backend': None,
+    'arg': [],
+    'set': [],
+    'jobs': 3,
+    'no_video': True,
+    'speed': '1.0',
+    'scene': None,
+    'frames': 240,
+    'warmup': 30,
+    'hz': 1009,
+    'flow': None,
+    'save': False,
+}
+
+
+def flow_command(arguments):
+    game = choose_game(arguments.game)
+    build(game)
+    run_gcdev(cli.cmd_flow, game, names=arguments.names, no_video=not arguments.video)
+
+
+def approve_command(arguments):
+    run_gcdev(cli.cmd_approve, choose_game(arguments.game), names=arguments.names)
+
+
+def perf_command(arguments):
+    game = choose_game(arguments.game)
+    build(game)
+    run_gcdev(
+        cli.cmd_perf, game,
+        flow=arguments.flow, frames=arguments.frames, save=arguments.save, scene=arguments.budget,
+    )
+
+
+def run_gcdev(command, game, **options):
+    """Runs one of gcdev's commands in the game's folder, where it looks for gcdev.toml, and ends with its exit code."""
+    use_game_sessions()
+    with contextlib.chdir(GAMES / game):
+        sys.exit(command(argparse.Namespace(**(GCDEV_OPTIONS | options))))

@@ -1,20 +1,106 @@
-"""Checks saves on a memory card in Dolphin: a second start, a save that grows, a damaged newest copy, and a file with nothing good left."""
-import re, shutil, sys, tempfile
+"""Checks saves on a memory card in Dolphin: a second start, a save that grows, a damaged newest copy, and a file with nothing good left.
+
+The game card-check prints what it finds on the card at its start, and how saving went at its end."""
+import re
+import shutil
+import sys
+import tempfile
 from pathlib import Path
-sys.dont_write_bytecode = True; sys.path.insert(0, str(Path(__file__).resolve().parent)); import kit; sys.modules['kit'] = kit
-import play; from gcdev import session; from gcdev.project import Project
-elf, _ = kit.build('card-check'); home = kit.ROOT / 'games/card-check'; folder = Path(tempfile.mkdtemp(prefix='kitcard', dir='/tmp')); bad = 0
-def run(what, want, card=folder, **args):
-    global bad
-    gc = session.Dolphin(Project(home), elf, label=re.sub(r'\W+', '-', what), args=args, video=False, quiet=True, settings={'SlotA': '8', 'GCIFolderAPath': card, 'GCIFolderAPathOverride': card} if card else {'SlotA': '255'}); got = []
-    def flow(gc): got.append(gc.wait_log(r'card start (.*)', 10)[1]); got.append(gc.wait_log(r'card end (.*)', 15)[1]); gc.frames_(20); gc.shot(what)
-    r = gc.run(flow); good = r['pass'] and got == want; bad += not good; print('PASS' if good else 'FAIL', what, got if good else f'{got}, not {want}. {r["error"] or ""}')
-def file(): return next(folder.rglob('*.gci'))
-def places(d): n = (len(d) - 64 - 8192) // 2; return [(int.from_bytes(d[a + 4:a + 8], 'big'), a) for a in (64 + 8192, 64 + 8192 + n)]
-def spoil(which):
-    d = bytearray(file().read_bytes()); [d.__setitem__(a + 20, d[a + 20] ^ 1) for _, a in sorted(places(d))[which:]]; file().write_bytes(d)
-run('no card', ['Missing runs 0 big 0', 'Missing'], card=None)
-run('first start', ['NoSave runs 0 big 0', 'Fine']); run('second start', ['Fine runs 1 big 0', 'Fine']); run('a save that grows', ['Fine runs 2 big 0', 'Fine'], big=1); run('after growing', ['Fine runs 3 big 20000', 'Fine'])
-print('  files:', [f'{f.name} {f.stat().st_size}' for f in folder.rglob('*.gci')])
-spoil(-1); run('newest copy damaged', ['Fine runs 3 big 20000', 'Fine']); run('good again', ['Fine runs 4 big 20000', 'Fine']); spoil(0); run('both damaged', ['Damaged runs 0 big 0', 'Damaged']); run('over it, when asked', ['Damaged runs 0 big 0', 'Fine'], over=1); run('at last', ['Fine runs 1 big 0', 'Fine'])
-shutil.rmtree(folder); sys.exit(bool(bad))
+
+from builder import build
+from game_session import GameDolphin
+from workspace import GAMES
+
+from gcdev.project import Project
+
+GAME = 'card-check'
+
+# A card file starts with Dolphin's own header and then a block for the name and the picture. After that come two copies of the save, of the same size.
+COPIES_START = 64 + 8192
+COUNTER = slice(4, 8)       # in a copy: a number that is higher in the newer one
+DAMAGED_BYTE = 20           # in a copy: any byte of what it keeps
+
+
+class CardCheck:
+    def __init__(self, card):
+        self.card = card
+        self.elf, _ = build(GAME)
+        self.failures = 0
+
+    def run_all(self):
+        self.expect('no card', 'Missing runs 0 big 0', 'Missing', has_card=False)
+        self.expect('first start', 'NoSave runs 0 big 0', 'Fine')
+        self.expect('second start', 'Fine runs 1 big 0', 'Fine')
+        self.expect('a save that grows', 'Fine runs 2 big 0', 'Fine', big=1)
+        self.expect('after growing', 'Fine runs 3 big 20000', 'Fine')
+        print('  files:', [f'{file.name} {file.stat().st_size}' for file in self.card.rglob('*.gci')])
+
+        self.damage_newest_copy()
+        self.expect('newest copy damaged', 'Fine runs 3 big 20000', 'Fine')
+        self.expect('good again', 'Fine runs 4 big 20000', 'Fine')
+
+        self.damage_both_copies()
+        self.expect('both damaged', 'Damaged runs 0 big 0', 'Damaged')
+        self.expect('over it, when asked', 'Damaged runs 0 big 0', 'Fine', over=1)
+        self.expect('at last', 'Fine runs 1 big 0', 'Fine')
+
+    def expect(self, what, at_start, at_end, has_card=True, **settings):
+        """Starts the game once with these settings, and compares what it says."""
+        said = []
+
+        def flow(dolphin):
+            said.append(dolphin.wait_log(r'card start (.*)', 10)[1])
+            said.append(dolphin.wait_log(r'card end (.*)', 15)[1])
+            dolphin.frames_(20)
+            dolphin.shot(what)
+
+        dolphin = GameDolphin(
+            Project(GAMES / GAME), self.elf, label=re.sub(r'\W+', '-', what), args=settings,
+            video=False, quiet=True, settings=self.dolphin_settings(has_card),
+        )
+        report = dolphin.run(flow)
+        wanted = [at_start, at_end]
+        if report['pass'] and said == wanted:
+            print('PASS', what, said)
+            return
+        self.failures += 1
+        print('FAIL', what, f'{said}, not {wanted}. {report["error"] or ""}')
+
+    def dolphin_settings(self, has_card):
+        """Slot A is a memory card kept as a folder (8), or empty (255)."""
+        if not has_card:
+            return {'SlotA': '255'}
+        return {'SlotA': '8', 'GCIFolderAPath': self.card, 'GCIFolderAPathOverride': self.card}
+
+    def damage_newest_copy(self):
+        self.damage(1)
+
+    def damage_both_copies(self):
+        self.damage(2)
+
+    def damage(self, count):
+        """Changes one bit in each of the newest copies."""
+        file = next(self.card.rglob('*.gci'))
+        content = bytearray(file.read_bytes())
+        for start in copies_oldest_first(content)[-count:]:
+            content[start + DAMAGED_BYTE] ^= 1
+        file.write_bytes(content)
+
+
+def copies_oldest_first(content):
+    """Where the two copies of the save start."""
+    size = (len(content) - COPIES_START) // 2
+    starts = [COPIES_START, COPIES_START + size]
+    return sorted(starts, key=lambda start: content[start:start + size][COUNTER])
+
+
+def main():
+    card = Path(tempfile.mkdtemp(prefix='kitcard', dir='/tmp'))
+    check = CardCheck(card)
+    check.run_all()
+    shutil.rmtree(card)
+    sys.exit(check.failures > 0)
+
+
+if __name__ == '__main__':
+    main()

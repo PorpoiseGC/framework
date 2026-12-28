@@ -1,25 +1,159 @@
-"""Checks changing a game while it runs, without a window: new code keeps the values, a new shape starts the scene again, new pictures arrive, and mistakes are survived."""
-import re, sys, time
+"""Checks changing a game while it runs, without a window: new code keeps the values, a new shape starts the scene again, new pictures arrive, and mistakes are survived.
+
+It works on a copy of Star Catcher, so nobody who edits or formats the real one gets in its way."""
+import contextlib
+import shutil
+import sys
+import tempfile
+import time
 from pathlib import Path
-sys.dont_write_bytecode = True; sys.path.insert(0, str(Path(__file__).resolve().parent)); import kit; sys.modules['kit'] = kit
-import play; from live import Live; from gcdev import rehearse, session; from gcdev.project import Project
-name = 'star-catcher'; live = Live(name); source = live.folder / 'src/lib.rs'; picture = live.folder / 'assets/star.png'; text, dots = source.read_text(), picture.read_bytes()
-gc = session.Console(Project(live.folder), live.elf, label='live', rehearse=True, watch=['kit_reloads', 'kit_broke']); gc.port = 0; gc.limit = 100
-old = session.Dolphin.__init__; session.Dolphin.__init__ = lambda self, *a, **k: old(self, *a, **k | {'video': False}); times = []
-def change(what, new):
-    before = gc.value('kit_reloads'); source.write_text(new); t = time.time(); ok, error = live.patch(); gc.expect(ok, f'{what}: {error[:900]}'); gc.conn.sendall(live.message(*ok)); gc.until('the new code', lambda: gc.value('kit_reloads') > before)
-    times.append(time.time() - t); print(f'  {what}: {times[-1]:.2f} s, {len(ok[0]) / 1024:.0f} KB, {"starts again" if ok[2] else "goes on"}'); gc.frames_(20)
-def flow(gc):
-    gc.play_for(.5); gc.press('A'); gc.play_for(1.5); gc.shot('before')
-    change('Green words, same game', text.replace('text!(40, 30, "Stars', 'ink(GREEN); text!(40, 30, "Caught')); gc.shot('green words')
-    change('Faster stars', text.replace('star.y += 3.0', 'star.y += 6.0')); gc.shot('faster')
-    kit.sh(['python3', '-c', f"import sys; sys.path.insert(0, '{kit.ROOT}/tool'); from art import *; Canvas(32).circle(16, 16, 14, '#b478ff').save('{picture}')"]); change('A new picture', text); gc.play_for(.5); gc.shot('new picture')
-    change('One more value', text.replace('    lives: i32,\n', '    lives: i32,\n    level: i32,\n').replace('lives: 3 }', 'lives: 3, level: 7 }').replace('"Stars {}", self.score', '"Level {} stars {}", self.level, self.score')); gc.shot('new shape')
-    gc.may_stop = True; broke = gc.value('kit_broke'); source.write_text(text.replace('self.ship.keep_on_screen();', 'self.ship.keep_on_screen(); if every(20) { let none: Vec<i32> = vec![]; self.score = none[self.lives as usize]; }')); ok, error = live.patch(); gc.expect(ok, error); gc.conn.sendall(live.message(*ok))
-    end = time.time() + 8
-    while gc.value('kit_broke') == broke and time.time() < end: time.sleep(.05)
-    gc.expect(gc.value('kit_broke') > broke, 'the mistake was caught'); time.sleep(.3); gc.shot('a mistake'); change('Repaired', text); gc.shot('repaired')
-    bad, error = (source.write_text(text.replace('stick() * 5', 'stick() * "5"')), live.patch())[1]; gc.expect(not bad and 'src/lib.rs' in error, 'a mistake in the code is explained'); print('  Mistake: ' + live.short(error))
-try: r = gc.run(flow)
-finally: source.write_text(text); picture.write_bytes(dots)
-print('PASS' if r['pass'] else 'FAIL', r['seconds'], r['error'] or ''); print(r['folder']); sys.exit(not r['pass'])
+
+from art import Canvas
+from game_session import GameConsole
+from live import Live, PatchFailed, short_error
+from workspace import GAMES, ROOT
+
+from gcdev.project import Project
+from gcdev.session import FlowError
+
+ORIGINAL = 'star-catcher'
+COPY = 'live-check'
+LONGEST_RUN = 100       # seconds
+
+
+@contextlib.contextmanager
+def copied_game():
+    """The copy appears and goes in one step, because Cargo reads every folder in games/ whenever somebody builds anything."""
+    copy = GAMES / COPY
+    (ROOT / 'target').mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=ROOT / 'target') as folder:
+        ready = Path(folder) / 'ready'
+        shutil.copytree(GAMES / ORIGINAL, ready, ignore=shutil.ignore_patterns('.gcdev'))
+        for file in (ready / 'Cargo.toml', ready / 'gcdev.toml'):
+            file.write_text(file.read_text().replace(ORIGINAL, COPY))
+        ready.rename(copy)
+        try:
+            yield
+        finally:
+            pictures = ROOT / 'out' / COPY / 'pictures'
+            shutil.rmtree(pictures, ignore_errors=True)
+            shutil.copytree(copy / '.gcdev/runs/live', pictures, dirs_exist_ok=True)
+            copy.rename(Path(folder) / 'done')
+
+
+class LiveCheck:
+    def __init__(self):
+        self.live = Live(COPY)
+        self.source = self.live.folder / 'src/lib.rs'
+        self.picture = self.live.folder / 'assets/star.png'
+        self.original_code = self.source.read_text()
+        self.console = None
+
+    def run(self):
+        """Uses the path to a real console, with a Dolphin that stands in for it. Returns gcdev's report."""
+        console = GameConsole(
+            Project(self.live.folder), self.live.elf, label='live', rehearse=True, watch=['kit_reloads', 'kit_broke'],
+        )
+        console.port = 0        # any free one, so that another check can run at the same time
+        console.limit = LONGEST_RUN
+        self.console = console
+        return console.run(self.flow)
+
+    def flow(self, console):
+        console.play_for(.5)
+        console.press('A')
+        console.play_for(1.5)
+        console.shot('before')
+        self.check_new_code()
+        self.check_new_picture()
+        self.check_new_shape()
+        self.check_mistake_while_running()
+        self.check_mistake_in_code()
+
+    def check_new_code(self):
+        self.change('Green words, same game', ('text!(40, 30, "Stars', 'ink(GREEN); text!(40, 30, "Caught'))
+        self.console.shot('green words')
+        self.change('Faster stars', ('star.y += 3.0', 'star.y += 6.0'))
+        self.console.shot('faster')
+
+    def check_new_picture(self):
+        Canvas(32).circle(16, 16, 14, '#b478ff').save(self.picture)
+        self.change('A new picture')
+        self.console.play_for(.5)
+        self.console.shot('new picture')
+
+    def check_new_shape(self):
+        self.change(
+            'One more value',
+            ('    lives: i32,\n', '    lives: i32,\n    level: i32,\n'),
+            ('lives: 3 }', 'lives: 3, level: 7 }'),
+            ('"Stars {}", self.score', '"Level {} stars {}", self.level, self.score'),
+        )
+        self.console.shot('new shape')
+
+    def check_mistake_while_running(self):
+        """The game reads past the end of a list. It must stop with a message, and go on after a repair."""
+        console = self.console
+        console.may_stop = True
+        broke_before = console.value('kit_broke')
+        keep_on_screen = 'self.ship.keep_on_screen();'
+        read_past_end = 'if every(20) { let none: Vec<i32> = vec![]; self.score = none[self.lives as usize]; }'
+        self.write_code((keep_on_screen, f'{keep_on_screen} {read_past_end}'))
+        self.send_patch('A mistake')
+
+        give_up_at = time.time() + 8
+        while console.value('kit_broke') == broke_before and time.time() < give_up_at:
+            time.sleep(.05)
+        console.expect(console.value('kit_broke') > broke_before, 'the mistake was caught')
+        time.sleep(.3)
+        console.shot('a mistake')
+        self.change('Repaired')
+        console.shot('repaired')
+
+    def check_mistake_in_code(self):
+        self.write_code(('stick() * 5', 'stick() * "5"'))
+        error = ''
+        try:
+            self.live.make_patch()
+        except PatchFailed as failure:
+            error = str(failure)
+        self.console.expect('src/lib.rs' in error, 'a mistake in the code is explained')
+        print('  Mistake: ' + short_error(error))
+
+    def change(self, what, *replacements):
+        """Saves the original code with these (old, new) texts replaced, and waits until the game runs it."""
+        reloads_before = self.console.value('kit_reloads')
+        self.write_code(*replacements)
+        started = time.time()
+        patch = self.send_patch(what)
+        self.console.until('the new code', lambda: self.console.value('kit_reloads') > reloads_before)
+        seconds = time.time() - started
+        effect = 'starts again' if patch.starts_again else 'goes on'
+        print(f'  {what}: {seconds:.2f} s, {len(patch.code) / 1024:.0f} KB, {effect}')
+        self.console.frames_(20)
+
+    def write_code(self, *replacements):
+        code = self.original_code
+        for old, new in replacements:
+            code = code.replace(old, new)
+        self.source.write_text(code)
+
+    def send_patch(self, what):
+        try:
+            patch = self.live.make_patch()
+        except PatchFailed as failure:
+            raise FlowError(f'{what}: {str(failure)[:900]}') from failure
+        self.console.conn.sendall(patch.message())
+        return patch
+
+
+def main():
+    with copied_game():
+        report = LiveCheck().run()
+    print('PASS' if report['pass'] else 'FAIL', report['seconds'], report['error'] or '')
+    print(ROOT / 'out' / COPY / 'pictures')
+    sys.exit(not report['pass'])
+
+
+if __name__ == '__main__':
+    main()
