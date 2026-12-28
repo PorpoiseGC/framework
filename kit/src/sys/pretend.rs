@@ -1,11 +1,12 @@
 //! A pretend console. Every test thread has its own, and it writes down what a player would see and hear.
 use super::*;
-use crate::{draw::Image, math::{Place, Point}};
+use crate::{save::{Card, Label}, draw::Image, math::{Place, Point}};
 use std::{cell::RefCell, fmt::Arguments, string::String, vec::Vec};
 
 #[derive(Default)]
-pub struct Pretend { pub pads: [Pad; 4], pub words: Vec<String>, pub pictures: Vec<(usize, [u16; 4], Point)>, pub models: Vec<(usize, Place)>, pub sounds: Vec<(&'static str, i32)>, pub music: bool, pub motor: [bool; 4], pub log: Vec<String> }
+pub struct Pretend { pub pads: [Pad; 4], pub words: Vec<String>, pub pictures: Vec<(usize, [u16; 4], Point)>, pub models: Vec<(usize, Place)>, pub sounds: Vec<(&'static str, i32)>, pub music: bool, pub motor: [bool; 4], pub card: Vec<u8>, pub card_says: Card, pub answer: Card, pub log: Vec<String> }
 std::thread_local! { static CONSOLE: RefCell<Pretend> = RefCell::new(Pretend::default()); }
+impl Pretend { pub fn new() -> Pretend { Pretend { card_says: Card::Fine, pads: [Pad { connected: 1, ..Pad::default() }, Pad::default(), Pad::default(), Pad::default()], ..Pretend::default() } } }
 pub fn console<R>(with: impl FnOnce(&mut Pretend) -> R) -> R { CONSOLE.with(|c| with(&mut c.borrow_mut())) }
 
 pub fn note_words(words: Arguments) { console(|c| c.words.push(words.to_string())); }
@@ -30,6 +31,9 @@ pub fn play(voice: i32, _: &'static [u8], _: i32, _: i32, _: bool) { if voice ==
 pub fn volume(_: i32, _: i32) {}
 pub fn silence(voice: i32) { if voice == 0 { console(|c| c.music = false); } }
 pub fn busy(_: i32) -> bool { false }
+pub fn card_read(_: &Label, into: &mut Vec<u8>) -> Card { console(|c| match c.card_says { Card::Fine if c.card.is_empty() => Card::NoSave, Card::Fine => { into.extend(&c.card); Card::Fine } other => other }) }
+pub fn card_write(_: &Label, data: &[u8], anyway: bool) { console(|c| { c.answer = if c.card_says == Card::Damaged && anyway { Card::Fine } else { c.card_says }; if c.answer == Card::Fine { c.card_says = Card::Fine; c.card = data.to_vec(); } }) }
+pub fn card_state() -> Card { console(|c| c.answer) }
 pub fn new_code() -> Option<(&'static crate::scene::Scenes, bool)> { None }
 pub fn note() -> &'static str { "" }
 pub fn say(line: &str) { console(|c| c.log.push(line.to_string())); }

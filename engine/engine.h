@@ -38,6 +38,11 @@ void eng_voice_pause(int voice, int paused);
 void eng_voice_stop(int voice);
 int  eng_voice_busy(int voice);
 
+/* ---- the memory card, answers as in kit/src/save.rs ---- */
+int  eng_card_read(const char *file, void **out, uint32_t *bytes);   /* waits; free what comes out */
+void eng_card_write(const char *file, const char *title, const void *icon, const void *data, uint32_t bytes, int anyway);
+int  eng_card_state(void);
+
 /* ---- when something goes wrong ---- */
 _Noreturn void eng_stop(const char *message, const char *file, int line);
 int  eng_try(void (*work)(void *), void *with, char *problem, int size);  /* 0 if it broke: only development builds can come back from that */

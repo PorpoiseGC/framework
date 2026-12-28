@@ -25,7 +25,7 @@ fn convert(folder: &Path) -> Result<()> {
     let mut names: BTreeMap<String, PathBuf> = BTreeMap::new();
     let mut files: Vec<PathBuf> = fs::read_dir(folder).map(|d| d.filter_map(|f| Some(f.ok()?.path())).collect()).unwrap_or_default();
     files.sort();
-    let mut pictures = Vec::new();
+    let mut pictures = Vec::new(); let mut icon = false;
     for file in &files {
         let stem = file.file_stem().unwrap_or_default().to_string_lossy(); let kind = file.extension().unwrap_or_default().to_string_lossy().to_lowercase();
         if stem.starts_with('.') || kind == "mtl" || file.is_dir() { continue; }
@@ -33,6 +33,7 @@ fn convert(folder: &Path) -> Result<()> {
         if name.starts_with(|c: char| c.is_ascii_digit()) { return Err(format!("{} cannot be a name in the game, because it starts with a digit. Rename the file", file.display())); }
         if let Some(other) = names.insert(name.clone(), file.clone()) { return Err(format!("{} and {} would both be called {name}. Rename one of them", other.display(), file.display())); }
         match kind.as_str() {
+            "png" if name == "ICON" => { let p = pixels::read(file)?; if (p.width, p.height) != (32, 32) { return Err(format!("{} must be 32×32: it is the picture on the memory card screen", file.display())); } data(&mut code, "ICON_DATA", &pixels::encode(&p, pixels::RGB5A3)); icon = true; }
             "png" => pictures.push((name, pixels::read(file)?)),
             "wav" => audio::wav(&mut code, &name, file)?,
             "obj" => model::obj(&mut code, &name, file)?,
@@ -41,5 +42,6 @@ fn convert(folder: &Path) -> Result<()> {
         }
     }
     pixels::pack(&mut code, pictures)?;
+    writeln!(code, "pub static CARD_ICON: Option<&[u8]> = {};", if icon { "Some(&ICON_DATA.0)" } else { "None" }).unwrap();
     fs::write(out().join("assets.rs"), code).map_err(|e| e.to_string())
 }

@@ -4,22 +4,29 @@
 //! it!("pauses", { start(Play::default()); press(START); see("Paused"); });
 //! ```
 pub use crate::{math::*, prelude::*};
+pub use crate::save::Card;
 pub use kit_macros::it;
 
-use crate::{scene, state, state::kit, sys::{self, console}};
+use crate::{save::Label, scene, state, state::kit, sys::{self, console}};
 use std::fmt::{Debug, Display};
 
 /// Switches a fresh console on and shows a scene.
 #[track_caller]
 pub fn start(first: impl Scene) {
-    console(|c| { *c = Default::default(); c.pads[0].connected = 1; });
+    console(|c| { *c = sys::Pretend::new(); });
     state::start();
+    begin(first);
+}
+#[track_caller]
+fn begin(first: impl Scene) {
+    crate::save::read(&LABEL);
     let name = std::any::type_name_of_val(&first).rsplit("::").next().unwrap();
     scene::begin(Box::new(first), name, 0);
     picture();
 }
-fn picture() { console(|c| { c.words.clear(); c.pictures.clear(); c.models.clear(); }); scene::draw_all(); }
-fn step() { kit().inputs.update(&sys::pads()); scene::update_once(); }
+const LABEL: Label = Label { file: "test", title: "Test", icon: None };
+fn picture() { console(|c| { c.words.clear(); c.pictures.clear(); c.models.clear(); }); scene::draw_all(); crate::save::tell(); }
+fn step() { kit().inputs.update(&sys::pads()); scene::update_once(); crate::save::look(&LABEL); }
 
 /// Lets the game run for so many updates; 60 are a second.
 #[track_caller] pub fn wait(updates: u32) { for _ in 0..updates { step(); } picture(); }
@@ -29,6 +36,10 @@ pub fn hold(button: Button) { console(|c| c.pads[0].held |= button as i32); }
 pub fn release(button: Button) { console(|c| c.pads[0].held &= !(button as i32)); }
 /// Holds the stick: `push_stick(1, 0)` is all the way to the right, and up is negative.
 pub fn push_stick(x: impl Number, y: impl Number) { console(|c| { c.pads[0].x = (x.float() * 100.0) as i8; c.pads[0].y = (y.float() * -100.0) as i8; }); }
+/// Switches the console off and on again. What was saved is still there.
+#[track_caller] pub fn restart(first: impl Scene) { let card = console(|c| core::mem::take(&mut c.card)); console(|c| { let says = c.card_says; *c = sys::Pretend::new(); c.card = card; c.card_says = says; }); state::start(); begin(first); }
+/// The memory card is not there, or full, or damaged: `with_card(Card::Full)`.
+pub fn with_card(card: Card) { console(|c| c.card_says = card); }
 /// Pulls the controller out.
 pub fn without_controller() { console(|c| c.pads[0].connected = 0); }
 

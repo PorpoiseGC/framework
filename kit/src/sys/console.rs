@@ -1,7 +1,7 @@
 #![allow(improper_ctypes)] // the engine only passes the list of scenes on
 use super::*;
-use crate::scene::Scenes;
-use alloc::string::{String, ToString};
+use crate::{save::{Card, Label}, scene::Scenes};
+use alloc::{string::{String, ToString}, vec::Vec};
 use core::{alloc::{GlobalAlloc, Layout}, ffi::{CStr, c_char, c_void}, fmt::Write};
 
 unsafe extern "C" {
@@ -11,6 +11,7 @@ unsafe extern "C" {
     fn eng_parts(place: *const [[f32; 4]; 3], normals: *const [[f32; 4]; 3], parts: *const Part, count: i32, tint: u32, blend: i32);
     fn eng_pads(pads: *mut Pad); fn eng_motor(port: i32, on: i32);
     fn eng_play(voice: i32, samples: *const u8, bytes: u32, rate: i32, left: i32, right: i32, forever: i32); fn eng_voice_volume(voice: i32, left: i32, right: i32); fn eng_voice_stop(voice: i32); fn eng_voice_busy(voice: i32) -> i32;
+    fn eng_card_read(file: *const c_char, out: *mut *mut u8, bytes: *mut u32) -> i32; fn eng_card_write(file: *const c_char, title: *const c_char, icon: *const u8, data: *const u8, bytes: u32, anyway: i32); fn eng_card_state() -> i32;
     fn eng_stop(message: *const c_char, file: *const c_char, line: i32) -> !;
     fn eng_try(work: extern "C" fn(*mut c_void), with: *mut c_void, problem: *mut c_char, size: i32) -> i32;
     fn eng_say(line: *const c_char); fn eng_new_code(fresh: *mut i32) -> *const Scenes; fn eng_note() -> *const c_char;
@@ -36,6 +37,14 @@ pub fn play(voice: i32, samples: &'static [u8], rate: i32, volume: i32, forever:
 pub fn volume(voice: i32, volume: i32) { unsafe { eng_voice_volume(voice, volume, volume) } }
 pub fn silence(voice: i32) { unsafe { eng_voice_stop(voice) } }
 pub fn busy(voice: i32) -> bool { unsafe { eng_voice_busy(voice) != 0 } }
+fn card_says(answer: i32) -> Card { [Card::Fine, Card::NoSave, Card::Missing, Card::Full, Card::Damaged, Card::NotACard, Card::Failed, Card::Busy][(answer & 7) as usize] }
+pub fn card_read(label: &Label, into: &mut Vec<u8>) -> Card {
+    let (mut data, mut bytes) = (core::ptr::null_mut(), 0); let answer = unsafe { eng_card_read(Line::of(label.file).c(), &mut data, &mut bytes) };
+    if !data.is_null() { unsafe { into.extend_from_slice(core::slice::from_raw_parts(data, bytes as usize)); eng_free(data); } }
+    card_says(answer)
+}
+pub fn card_write(label: &Label, data: &[u8], anyway: bool) { unsafe { eng_card_write(Line::of(label.file).c(), Line::of(label.title).c(), label.icon.map_or(core::ptr::null(), |i| i.as_ptr()), data.as_ptr(), data.len() as u32, anyway as i32) } }
+pub fn card_state() -> Card { card_says(unsafe { eng_card_state() }) }
 pub fn new_code() -> Option<(&'static Scenes, bool)> { let mut fresh = 0; let new = unsafe { eng_new_code(&mut fresh).as_ref() }; new.map(|new| (new, fresh != 0)) }
 pub fn note() -> &'static str { unsafe { CStr::from_ptr(eng_note()) }.to_str().unwrap_or("") }
 
