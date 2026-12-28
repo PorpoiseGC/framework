@@ -19,8 +19,7 @@ pub fn it(input: TokenStream) -> TokenStream {
         }
         _ => return error("after the sentence comes a comma and the test in { }"),
     };
-    let mut name: String =
-        sentence.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '_' }).collect();
+    let mut name: String = sentence.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
     if name.starts_with(|c: char| c.is_ascii_digit()) {
         name.insert(0, '_');
     }
