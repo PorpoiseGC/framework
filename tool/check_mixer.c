@@ -108,6 +108,15 @@ static void check_stream(void)
 	for (int i = 0; i < 20; i++)
 		mixer_mix(out, PAIRS);
 	check(out[2 * 100] == 0, "a stream that runs dry is silent");
+
+	stream_open(48000);
+	stream_push(line[1], 100);
+	mixer_mix(out, PAIRS);
+	bool waits = out[2 * 50] == 0;
+	stream_finish();
+	mixer_mix(out, PAIRS);
+	check(waits && out[2 * 99] == 400 && out[2 * 100] == 0 && stream_heard() == 100 && stream_waiting() == 1,
+	      "a finished stream is heard to its last sample, and says so");
 	stream_close();
 }
 

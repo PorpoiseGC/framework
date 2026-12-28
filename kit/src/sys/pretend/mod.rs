@@ -1,13 +1,16 @@
 //! A pretend console. Every test thread has its own, and it writes down what a player would see and hear.
 
+mod listening;
 mod still;
 mod storage;
 
+pub use listening::*;
 pub use still::*;
 pub use storage::*;
 
 use super::{Pad, Texture};
 use crate::{
+    files::NoFile,
     image::Image,
     math::{Place, Point},
     save::Card,
@@ -34,7 +37,9 @@ pub struct Pretend {
     pub models: Vec<(usize, Place)>,
     /// The name and how loud.
     pub sounds: Vec<(&'static str, f32)>,
+    /// All samples that ever went into a stream, and the stream that is open.
     pub stream: Vec<i16>,
+    pub listening: Listening,
     pub log: Vec<String>,
     /// The program that this one started, and the one that ran before it.
     pub started: Option<String>,
@@ -44,16 +49,18 @@ pub struct Pretend {
     pub card: Vec<u8>,
     pub card_state: Card,
     pub card_answer: Card,
-    /// Whole cards, for `kit::cards`, as the engine describes them.
-    pub cards: [Option<Vec<u8>>; 2],
-    /// What was copied or deleted.
+    /// Whole cards, for `kit::cards`.
+    pub cards: [Option<PretendCard>; 2],
+    /// What was copied or deleted, and why the next work fails.
     pub card_work: Vec<String>,
+    pub card_work_fails: Option<NoFile>,
     pub files: Option<BTreeMap<String, Vec<u8>>>,
 
     /// What browsers ask, what they were sent, and what is out there on the network.
     pub visits: Vec<String>,
     pub pages: Vec<String>,
     pub web: BTreeMap<String, Vec<u8>>,
+    pub without_network: bool,
 }
 
 std::thread_local! { static CONSOLE: RefCell<Pretend> = RefCell::new(Pretend::new()); }
@@ -114,10 +121,6 @@ pub fn pads() -> [Pad; 4] {
 
 pub fn motor(port: usize, on: bool) {
     console(|c| c.motor[port] = on);
-}
-
-pub fn stream_push(pairs: &[[i16; 2]]) {
-    console(|c| c.stream.extend(pairs.iter().map(|[left, _]| left)));
 }
 
 pub fn site_visit() -> Option<String> {

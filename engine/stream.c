@@ -9,11 +9,11 @@ static int16_t ring[ROOM][2];
 static volatile uint32_t pushed, heard; /* since the start */
 static uint32_t part, pitch; /* where between two samples, and how far each step goes, of 65536 */
 static int level, wanted = 32768;
-static bool running, paused;
+static bool running, paused, ending;
 
 void stream_open(int rate)
 {
-	running = paused = false;
+	running = paused = ending = false;
 	pushed = heard = part = 0;
 	pitch = (uint32_t)((uint64_t)rate * 65536 / MIXER_RATE);
 	level = wanted;
@@ -40,6 +40,26 @@ void stream_push(const int16_t *samples, int count)
 	pushed += (uint32_t)count;
 }
 
+/* Nothing comes after what is in the ring, so play it to the end, however little it is. */
+void stream_finish(void)
+{
+	static const int16_t silence[2];
+	if (ending)
+		return;
+	ending = true;
+	stream_push(silence, 1); /* the last sample goes over into this one */
+}
+
+uint32_t stream_heard(void)
+{
+	return heard;
+}
+
+int stream_waiting(void)
+{
+	return (int)(pushed - heard);
+}
+
 void stream_pause(bool now)
 {
 	paused = now;
@@ -52,7 +72,7 @@ void stream_volume(int volume)
 
 void stream_add(int32_t *sum, int count)
 {
-	if (paused || (!running && pushed - heard < ENOUGH))
+	if (paused || (!running && !ending && pushed - heard < ENOUGH))
 		return;
 	running = true;
 	for (int i = 0; i < count; i++) {

@@ -24,6 +24,10 @@ impl Point {
         let length = self.length();
         if length > 0.0 { self * (1.0 / length) } else { self }
     }
+    /// How far one goes along the other, times how long that is: nothing when they are square to each other.
+    pub fn dot(self, other: Point) -> f32 {
+        self.x * other.x + self.y * other.y
+    }
     pub fn near(self, other: impl Into<Point>, distance: impl Number) -> bool {
         let (gap, far) = (self - other.into(), distance.float());
         gap.x * gap.x + gap.y * gap.y < far * far

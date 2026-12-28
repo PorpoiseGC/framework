@@ -63,7 +63,7 @@ fn convert(folder: &Path) -> Result<String> {
             "png" => pictures.push((name, picture::read(&file)?)),
             "wav" => audio::write_wav(&mut code, &name, &file)?,
             "obj" => model::write_obj(&mut code, &name, &file)?,
-            "txt" | "csv" => {
+            "txt" | "csv" | "html" => {
                 writeln!(code, "pub static {name}: &str = include_str!({:?});", file.canonicalize()?)?;
             }
             _ => {

@@ -102,6 +102,8 @@ pub fn file_state(job: &Job) -> Option<Result<Vec<u8>, NoFile>> {
         1 => Some(Err(NoFile::NoCard)),
         2 => Some(Err(NoFile::Missing)),
         3 => Some(Err(NoFile::Failed)),
+        4 => Some(Err(NoFile::Full)),
+        5 => Some(Err(NoFile::ThereAlready)),
         _ => None,
     }
 }

@@ -1,8 +1,11 @@
-//! Reads what a form on a page sends: `words=Hello+there%21&colour=red`.
-use kit::prelude::*;
+//! What a form on a page sends: `words=Hello+there%21&colour=red`.
+use alloc::{
+    string::{String, ToString},
+    vec::Vec,
+};
 
 /// The value of one field, or nothing when the form has no such field.
-pub fn field(form: &str, wanted: &str) -> Option<String> {
+pub(super) fn field(form: &str, wanted: &str) -> Option<String> {
     form.split('&')
         .filter_map(|pair| pair.split_once('='))
         .find(|(name, _)| *name == wanted)
@@ -35,4 +38,20 @@ fn two_digits(text: &[u8]) -> Option<u8> {
     let high = (*text.first()? as char).to_digit(16)?;
     let low = (*text.get(1)? as char).to_digit(16)?;
     Some((high * 16 + low) as u8)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::*;
+
+    it!("finds a field by its name", {
+        expect(field("a=1&b=2", "b")).to_be(Some("2".to_string()));
+        expect(field("a=1", "b")).to_be(None);
+    });
+    it!("reads letters that a browser wrote as numbers", {
+        expect(field("a=caf%C3%A9+noir", "a")).to_be(Some("café noir".to_string()));
+        expect(field("a=100%", "a")).to_be(Some("100%".to_string()));
+        expect(field("a=%zz%4", "a")).to_be(Some("%zz%4".to_string()));
+    });
 }

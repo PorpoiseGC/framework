@@ -64,7 +64,7 @@ impl Font {
             Some(line.trim_end())
         })
     }
-    /// How much of this fits on one line: whole words, but at least one.
+    /// How much of this fits on one line: whole words, or a part of one that is wider than the line.
     fn fitting(&self, words: &str, width: f32) -> usize {
         let mut fits = 0;
         let mut wide = 0.0;
@@ -76,15 +76,29 @@ impl Font {
                 fits = at;
             }
             wide += self.letter(letter).step as f32 / STEPS;
-            if wide > width && letter != ' ' && fits > 0 {
-                return fits;
+            if wide > width && letter != ' ' {
+                return if fits > 0 { fits } else { at.max(letter.len_utf8()) };
             }
         }
         words.len()
     }
+    /// Words that fit in this width. When they are too long, their end becomes dots.
+    pub fn cut(&self, words: &str, width: impl Number) -> String {
+        let width = width.float();
+        if self.width(format_args!("{words}")) <= width {
+            return words.into();
+        }
+        let mut left = width - self.width(format_args!("..."));
+        let fits = |letter: &char| {
+            left -= self.letter(*letter).step as f32 / STEPS;
+            left >= 0.0
+        };
+        let mut short: String = words.chars().take_while(fits).collect();
+        short.truncate(short.trim_end().len());
+        short + "..."
+    }
     /// Writes with this font, from the top left. Returns where the next letter would go.
     pub fn write(&'static self, x: impl Number, y: impl Number, colour: Colour, words: &str) -> f32 {
-        #[cfg(not(target_os = "none"))]
         sys::note_words(format_args!("{words}"));
         let mut line = Line { font: self, start: x.float(), at: point(x, y), colour };
         let _ = line.write_str(words);
@@ -136,18 +150,7 @@ pub fn chosen_font() -> &'static Font {
 
 /// Words that fit in this width. When they are too long, their end becomes dots: `text!(40, 30, "{}", cut(&name, 300))`.
 pub fn cut(words: &str, width: impl Number) -> String {
-    let (font, width) = (chosen_font(), width.float());
-    if font.width(format_args!("{words}")) <= width {
-        return words.into();
-    }
-    let mut left = width - font.width(format_args!("..."));
-    let fits = |letter: &char| {
-        left -= font.letter(*letter).step as f32 / STEPS;
-        left >= 0.0
-    };
-    let mut short: String = words.chars().take_while(fits).collect();
-    short.truncate(short.trim_end().len());
-    short + "..."
+    chosen_font().cut(words, width)
 }
 
 struct Line {
@@ -182,7 +185,6 @@ impl Write for Line {
 /// Writes words. `side` is where the line starts, counted in its own width: 0 at the left, 0.5 in the middle, 1 at the right.
 #[doc(hidden)]
 pub fn write(x: impl Number, y: impl Number, side: f32, font: &'static Font, usual: Colour, words: Arguments) {
-    #[cfg(not(target_os = "none"))]
     sys::note_words(words);
     let start = if side == 0.0 { x.float() } else { (x.float() - font.width(words) * side) as i32 as f32 };
     let colour = kit().pen.colour.unwrap_or(usual);

@@ -114,6 +114,7 @@ int eng_start_program(const char *path);
 const char *eng_last_program(void);
 void *eng_memory(uint32_t bytes, uint32_t align);
 void eng_free(void *memory);
+uint32_t eng_memory_left(void);
 
 /* ---- sound: sound.c, and mixer.c for how it is made. For volumes, 32768 is as loud as in the file ---- */
 
@@ -150,6 +151,9 @@ void eng_stream_close(void);
 /* How many pairs fit now. */
 int eng_stream_room(void);
 void eng_stream_push(const int16_t *samples, int count);
+void eng_stream_finish(void);
+uint32_t eng_stream_heard(void); /* pairs, since it was opened */
+int eng_stream_waiting(void);
 void eng_stream_pause(int paused);
 void eng_stream_volume(int volume);
 
@@ -166,7 +170,7 @@ int eng_card_state(void);
 
 /* ---- work beside the game: jobs.c. Answers are in the order of JOB_ ---- */
 
-enum { JOB_FINE, JOB_NO_CARD, JOB_MISSING, JOB_FAILED, JOB_BUSY };
+enum { JOB_FINE, JOB_NO_CARD, JOB_MISSING, JOB_FAILED, JOB_FULL, JOB_THERE_ALREADY, JOB_BUSY };
 
 enum { FILE_READ, FILE_LIST, FILE_WRITE, FILE_READ_PART };
 

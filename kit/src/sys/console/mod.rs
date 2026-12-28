@@ -8,7 +8,7 @@ mod storage;
 
 pub use development::*;
 pub use graphics::*;
-pub use memory::{asked, try_memory};
+pub use memory::{asked, memory_left, try_memory};
 pub use network::*;
 pub use sound::*;
 pub use storage::*;

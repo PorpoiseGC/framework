@@ -11,6 +11,8 @@ use crate::{
     sys::{self, Blend},
 };
 
+const MOST_SIDES: usize = 48; // of a circle; more cannot be seen at 640 dots
+
 /// A filled rectangle, placed by its top left corner.
 pub fn rectangle(x: impl Number, y: impl Number, width: impl Number, height: impl Number, colour: Colour) {
     let start = point(x, y);
@@ -27,6 +29,25 @@ pub fn gradient(x: impl Number, y: impl Number, width: impl Number, height: impl
 /// Any shape with four corners, given clockwise or the other way round.
 pub fn shape(corners: [Point; 4], colour: Colour) {
     fill(corners, colour);
+}
+
+/// A filled shape with any number of corners, given in order. It may not have dents.
+pub fn polygon(corners: &[Point], colour: Colour) {
+    let Some((first, rest)) = corners.split_first() else { return };
+    // Quads that all start at the first corner. The last one may be a triangle, with a corner used twice.
+    for at in (0..rest.len().saturating_sub(1)).step_by(2) {
+        let last = rest.get(at + 2).unwrap_or(&rest[at + 1]);
+        fill([*first, rest[at], rest[at + 1], *last], colour);
+    }
+}
+
+/// A filled circle.
+pub fn circle(middle: impl Into<Point>, radius: impl Number, colour: Colour) {
+    let (middle, radius) = (middle.into(), radius.float());
+    let sides = ((radius.abs() * 2.0) as usize / 4 * 2).clamp(8, MOST_SIDES);
+    let turn = 360.0 / sides as f32;
+    let corners: [Point; MOST_SIDES] = core::array::from_fn(|i| middle + point(radius, 0).turned(turn * i as f32));
+    polygon(&corners[..sides], colour);
 }
 
 /// The same with a colour at each corner, which flow into each other.

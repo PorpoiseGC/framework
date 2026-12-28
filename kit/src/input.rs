@@ -43,6 +43,8 @@ pub struct Port {
     pub right: f32,
     /// Exactly what the controller says, for a game with a feel of its own. Here up is positive, and triggers go to 255.
     pub raw: sys::Pad,
+    /// Whether it ever answered, and for how many updates it did not.
+    seen: bool,
     silent: u8,
     repeat: [Repeat; 2],
     rumble: Rumble,
@@ -71,7 +73,7 @@ pub fn controller_trouble_is_mine() {
 }
 /// The kit says it by itself, on top of everything.
 pub(crate) fn tell() {
-    if !connected() && !kit().inputs.quiet {
+    if player(1).is_missing() && !kit().inputs.quiet {
         rectangle(0, 0, page_width(), 40, rgb(150, 90, 20));
         crate::center!(7, "Plug a controller into port 1");
     }
@@ -138,6 +140,7 @@ impl Rumble {
 }
 impl Port {
     fn update(&mut self, pad: &sys::Pad) {
+        self.seen |= pad.connected != 0;
         self.silent = if pad.connected != 0 { 0 } else { self.silent.saturating_add(1) };
         self.was = self.held;
         self.held = pad.held as u16;
@@ -162,7 +165,11 @@ impl Port {
         self.held & button as u16 != 0
     }
     pub fn connected(&self) -> bool {
-        self.silent < MISSING
+        self.seen && self.silent < MISSING
+    }
+    /// The first answer takes a moment after the console was switched on, so nobody should complain before.
+    fn is_missing(&self) -> bool {
+        self.silent >= MISSING
     }
 }
 

@@ -3,7 +3,10 @@
 use super::CText;
 use crate::scene::Scenes;
 use alloc::string::{String, ToString};
-use core::ffi::{CStr, c_char, c_void};
+use core::{
+    ffi::{CStr, c_char, c_void},
+    fmt::Arguments,
+};
 
 unsafe extern "C" {
     fn eng_stop(message: *const c_char, file: *const c_char, line: i32) -> !;
@@ -19,6 +22,11 @@ unsafe extern "C" {
 
 pub fn say(line: &str) {
     unsafe { eng_say(CText::of(line).c()) }
+}
+
+/// Words that are drawn, for scripts that wait for some.
+pub fn note_words(words: Arguments) {
+    crate::scene::note_words(words);
 }
 
 /// A setting from the Mac, for scripted runs: `./kit flow` can pass some.

@@ -1,9 +1,13 @@
 //! Scenes: the title, the game, the pause menu. One is on top, and only that one is updated.
 mod reload;
 mod run;
+mod screen_words;
 mod stage;
 
 pub use run::run;
+pub use screen_words::ScreenWords;
+#[cfg(target_os = "none")]
+pub(crate) use screen_words::note as note_words;
 pub use stage::Stage;
 #[cfg(not(target_os = "none"))]
 pub(crate) use stage::{begin, draw_all, update_once};
@@ -17,6 +21,8 @@ use stage::{Change, Layer};
 pub trait Scene: Any {
     /// Once, when the scene opens.
     fn enter(&mut self) {}
+    /// The scene that was open on top of this one has closed.
+    fn back(&mut self) {}
     fn update(&mut self) {}
     fn draw(&self);
     /// The rows of a menu, if this scene has one: `if menu.button("Play") { … }`.
@@ -124,6 +130,34 @@ mod tests {
             crate::text!(0, 0, "{}", if self.ready { "entered" } else { "drawn too early" });
         }
     }
+    #[derive(Default)]
+    struct Below {
+        came_back: u32,
+    }
+    impl Scene for Below {
+        fn back(&mut self) {
+            self.came_back += 1;
+        }
+        fn draw(&self) {
+            crate::text!(0, 0, "came back {}", self.came_back);
+        }
+    }
+    struct Above;
+    impl Scene for Above {
+        fn update(&mut self) {
+            close();
+        }
+        fn draw(&self) {}
+    }
+
+    it!("tells a scene when the one above it has closed", {
+        start(Below::default());
+        see("came back 0");
+        open(Above);
+        wait(3);
+        see("came back 1");
+    });
+
     struct First;
     impl Scene for First {
         fn update(&mut self) {

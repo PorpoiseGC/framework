@@ -238,6 +238,7 @@ fn one_long(a: [f32; 3]) -> [f32; 3] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::f32::consts::{PI, TAU};
 
     /// A ball of many faces, clockwise from outside.
     fn ball(rings: usize) -> (Vec<Face>, Vec<[f32; 3]>) {
@@ -245,7 +246,7 @@ mod tests {
         let around = rings * 2;
         for ring in 0..=rings {
             for step in 0..around {
-                let (a, b) = (ring as f32 / rings as f32 * 3.14159, step as f32 / around as f32 * 6.28318);
+                let (a, b) = (ring as f32 / rings as f32 * PI, step as f32 / around as f32 * TAU);
                 places.push([a.sin() * b.cos(), a.cos(), a.sin() * b.sin()]);
             }
         }

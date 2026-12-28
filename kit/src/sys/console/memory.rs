@@ -3,7 +3,13 @@ use super::eng_free;
 use core::alloc::{GlobalAlloc, Layout};
 
 unsafe extern "C" {
+    fn eng_memory_left() -> u32;
     fn eng_memory(bytes: u32, align: u32) -> *mut u8;
+}
+
+/// How many bytes are free. They may be in several pieces.
+pub fn memory_left() -> usize {
+    unsafe { eng_memory_left() as usize }
 }
 
 /// How often memory was asked for. In the middle of a game this should stay at nothing.

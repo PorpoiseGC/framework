@@ -1,7 +1,7 @@
 //! Shapes built while the game runs: mazes, hills, worlds of blocks. Build them once, and draw them like a model.
 use super::{
     Drawable,
-    colour::Colour,
+    colour::{Colour, PLAIN},
     image::Image,
     model::{Model, Shape},
     queue::flush,
@@ -71,11 +71,23 @@ impl Mesh {
 
     /// The same with another part of the same sheet: `mesh.face_with(…, WHITE, Some(TILES.frame(3, 4, 4)))`.
     pub fn face_with(&mut self, corners: [Place; 4], colour: Colour, image: Option<Image>) {
+        self.add(corners, [colour; 4], image);
+    }
+
+    /// A face with a colour at each corner, which flow into each other: for soft shadows where walls meet.
+    pub fn face_shaded(&mut self, corners: [Place; 4], colours: [Colour; 4], image: Option<Image>) {
+        self.add(corners, colours, image);
+    }
+
+    fn add(&mut self, corners: [Place; 4], colours: [Colour; 4], image: Option<Image>) {
+        if let (Some(own), Some(other)) = (self.image, image) {
+            assert!(core::ptr::eq(own.texture, other.texture), "all pictures of a mesh must be on the same sheet");
+        }
         let normal = (corners[1] - corners[0]).cross(corners[2] - corners[0]).direction();
         let in_picture = image.map_or([(0, 0); 4], corners_in_picture);
         for i in [0, 1, 2, 0, 2, 3] {
             let (u, v) = in_picture[i];
-            self.corners.push(Corner { at: corners[i], normal, colour, u, v });
+            self.corners.push(Corner { at: corners[i], normal, colour: colours[i], u, v });
         }
     }
 
@@ -128,7 +140,7 @@ impl Mesh {
             bytes: size_of_val(&*list) as u32,
             texture: texture.map_or(core::ptr::null(), |t| t as *const _),
             palette: core::ptr::null(),
-            colour: Colour::PLAIN.0,
+            colour: PLAIN.0,
             kind,
             pieces: &[],
         };
@@ -228,7 +240,8 @@ mod tests {
     use crate::testing::*;
 
     it!("sends the shared corner of two meshes to the same spot", {
-        let sent = |v: f32, largest: f32| nearest(v / scale_for(largest) * 16384.0) as f32 * scale_for(largest) / 16384.0;
+        let sent =
+            |v: f32, largest: f32| nearest(v / scale_for(largest) * 16384.0) as f32 * scale_for(largest) / 16384.0;
         expect(sent(16.3, 16.3)).to_be(sent(16.3, 24.0));
         expect(sent(-7.1, 7.1)).to_be_near(-7.1);
     });

@@ -1,11 +1,22 @@
 """gcdev's sessions, with what the kit's games add: presses that last a number of frames, and a message when the game itself has stopped."""
+import dataclasses
+import os
+
 import workspace  # noqa: F401, first because it tells Python where gcdev is
 
 from gcdev import session
 
 FRAMES_PER_SECOND = 60
 FRAME_COUNTER = 'kit_frame'     # a variable in engine/video.c
+NORMAL_CONTROLLER = '6'     # among Dolphin's settings
 STAND_IN_LABEL = 'rehearsal-machine'
+
+
+@dataclasses.dataclass
+class Screen:
+    """What a player can read, and the name of the scene."""
+    scene: str
+    lines: list
 
 
 class GameSession(session.Session):
@@ -13,11 +24,16 @@ class GameSession(session.Session):
     stopped = None      # why the game stopped, once it has
     may_stop = False    # a flow sets this when it makes the game stop on purpose
 
-    def __init__(self, *arguments, watch=(), **options):
+    def __init__(self, *arguments, watch=(), args=None, **options):
         # The stand-in for a console gets the program as it goes over the network, and that has no names in it to watch.
         if options.get('label') != STAND_IN_LABEL:
             watch = list(dict.fromkeys([FRAME_COUNTER, *watch]))
-        super().__init__(*arguments, watch=watch, **options)
+        args = dict(args or {})
+        if 'perf' not in args:
+            args['see'] = 1     # the game tells which words are on the screen; that takes time, so not while it is measured
+        super().__init__(*arguments, watch=watch, args=args, **options)
+        self.screen = Screen('', [])
+        self.next_screen = self.screen
 
     def frames_(self, count, timeout=30):
         """Lets the game show so many pictures. The underscore is there because gcdev has a `frames` of its own."""
@@ -41,6 +57,28 @@ class GameSession(session.Session):
         self.stick(0, 0)
         self.frames_(2)
 
+    def see(self, words, timeout=5):
+        """Waits until these words are on the screen."""
+        self.wait_for_screen(f'"{words}" on the screen', lambda: self.shows(words), timeout)
+
+    def dont_see(self, words, timeout=5):
+        """Waits until these words are gone."""
+        self.wait_for_screen(f'"{words}" to go away', lambda: not self.shows(words), timeout)
+
+    def wait_scene(self, name, timeout=10):
+        """Waits until this scene is on top: `gc.wait_scene('Won')`."""
+        self.wait_for_screen(f'the scene {name}', lambda: self.screen.scene == name, timeout)
+
+    def shows(self, words):
+        return any(words in line for line in self.screen.lines)
+
+    def wait_for_screen(self, what, test, timeout):
+        self.frames_(2)     # what was on the screen before the last press does not count
+        try:
+            self.until(what, test, timeout)
+        except session.FlowError as error:
+            raise session.FlowError(f'{error}\nThis is on the screen, in the scene {self.screen.scene}:\n  ' + '\n  '.join(self.screen.lines)) from None
+
     def until(self, what, test, timeout=15):
         """Waits as gcdev does, but gives up at once when the game has stopped."""
         def test_while_running():
@@ -51,11 +89,24 @@ class GameSession(session.Session):
 
     def line(self, text):
         """Looks at each line that the game prints."""
+        if text.startswith('@see '):
+            self.hear_screen(text.removeprefix('@see '))
+            return
         if text.startswith('@gc stopped '):
             self.stopped = text.removeprefix('@gc stopped ').strip()
         if text.startswith('@gc broke '):
             self.stopped = 'broke in ' + self.places(text.split()[2:4])
         super().line(text)
+
+    def hear_screen(self, text):
+        """The game sends its screen line by line, and says when it is complete."""
+        kind, _, rest = text.partition(' ')
+        if kind == 'scene':
+            self.next_screen = Screen(rest, [])
+        elif kind == 'words':
+            self.next_screen.lines.append(rest)
+        elif kind == 'end':
+            self.screen = self.next_screen
 
     def places(self, addresses):
         """Where in the source code these addresses are."""
@@ -64,7 +115,81 @@ class GameSession(session.Session):
 
 
 class GameDolphin(GameSession, session.Dolphin):
-    """A game in Dolphin."""
+    """A game in Dolphin. For more than one controller, a flow says which are in: `DOLPHIN = {'SIDevice1': '6'}` is the second one, and 6 a normal controller."""
+
+    def start(self):
+        """gcdev writes the settings for one controller and starts Dolphin in the same function. In between it writes the arguments into the program, so the other controllers are added at that moment."""
+        self.others = {
+            number: Controller(self, number) for number in (2, 3, 4)
+            if str(self.settings.get(f'SIDevice{number - 1}')) == NORMAL_CONTROLLER
+        }
+        write_arguments = self.elf.with_args
+
+        def plug_in_first(arguments):
+            for controller in self.others.values():
+                controller.plug_in()
+            return write_arguments(arguments)
+
+        self.elf.with_args = plug_in_first
+        super().start()
+
+    def player(self, number):
+        """Another controller: `gc.player(2).press('A')`."""
+        if number == 1:
+            return self
+        if number not in self.others:
+            raise session.FlowError(f"controller {number} is not in. Put DOLPHIN = {{'SIDevice{number - 1}': '6'}} at the top of the flow")
+        return self.others[number]
+
+    def stop(self):
+        super().stop()
+        for controller in self.others.values():
+            controller.close()
+
+
+class Controller:
+    """The controller of player 2, 3 or 4 in Dolphin."""
+
+    def __init__(self, game, number):
+        self.game = game
+        self.number = number
+        self.pipe = None
+
+    def plug_in(self):
+        folder = self.game.tmp
+        path = folder / f'Pipes/pad{self.number}'
+        os.mkfifo(path)
+        self.pipe = os.open(path, os.O_RDWR | os.O_NONBLOCK)
+        settings = folder / 'Config/GCPadNew.ini'
+        first = settings.read_text().split('[GCPad2]')[0]
+        with settings.open('a') as file:
+            file.write(first.replace('[GCPad1]', f'[GCPad{self.number}]').replace('Pipe/0/pad', f'Pipe/0/pad{self.number}'))
+
+    def send(self, line):
+        os.write(self.pipe, (line + '\n').encode())
+
+    def hold(self, button):
+        self.send(f'PRESS {button}')
+
+    def release(self, button):
+        self.send(f'RELEASE {button}')
+
+    def press(self, button, hold=5):
+        self.hold(button)
+        self.game.frames_(hold)
+        self.release(button)
+        self.game.frames_(5)
+
+    def stick(self, x, y, which='MAIN'):
+        """Up is positive here, as in gcdev."""
+        self.send(f'SET {which} {(x + 1) / 2} {(y + 1) / 2}')
+
+    def trigger(self, which, amount):
+        self.send(f'SET {which} {amount}')
+
+    def close(self):
+        if self.pipe is not None:
+            os.close(self.pipe)
 
 
 class GameConsole(GameSession, session.Console):

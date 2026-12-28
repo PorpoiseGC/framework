@@ -10,12 +10,13 @@
 
 #define SEGMENT 1460 /* what fits in one packet */
 #define REQUEST 4096
+#define BETWEEN_LOOKS 100000 /* microseconds */
 #define GAME_ANSWERS_WITHIN 1000 /* steps of 5 ms */
 
 static volatile int state = NETWORK_LOOKING;
 static char address[16];
 
-/* Starts the network at the first call, which can take seconds. */
+/* Starts the network at the first call, which can take seconds. When there was none, the library goes on asking for an address by itself, so later calls look whether one came. */
 static bool is_ready(void)
 {
 	static mutex_t starting = LWP_MUTEX_NULL;
@@ -31,6 +32,9 @@ static bool is_ready(void)
 			strcpy(address, inet_ntoa((struct in_addr){own}));
 		state = good ? NETWORK_READY : NETWORK_MISSING;
 		tried = true;
+	} else if (state == NETWORK_MISSING && net_gethostip()) {
+		strcpy(address, inet_ntoa((struct in_addr){net_gethostip()}));
+		state = NETWORK_READY;
 	}
 	LWP_MutexUnlock(starting);
 	return state == NETWORK_READY;
@@ -130,8 +134,11 @@ static bool somebody_knocks(s32 door)
 static void *serve(void *unused)
 {
 	(void)unused;
-	if (!is_ready())
-		return NULL;
+	while (!is_ready()) {
+		if (!is_open)
+			return NULL;
+		usleep(BETWEEN_LOOKS);
+	}
 	s32 door = open_door();
 	if (door < 0) {
 		state = NETWORK_MISSING;

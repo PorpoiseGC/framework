@@ -1,6 +1,6 @@
 """Compiles every example in the docs, so that none of them can go stale.
 
-A block that starts with ```rust is a few lines from the middle of a game. After a comma it can say where it belongs instead: `in=update` and `in=draw` go into the game of first-game.md, `scene` stands by itself, and `test` is a test of that game.
+A block that starts with ```rust is a few lines from the middle of a game. After a comma it can say where it belongs instead: `in=update` and `in=draw` go into the game of first-game.md, `scene` stands by itself, `test` is a test of that game, `tests` has a scene and its tests, and `check` is a few lines from the middle of a test.
 """
 import re
 import shutil
@@ -15,11 +15,13 @@ ASSETS = {
     'walk.png=star.png': 'star-catcher', 'tune.wav=coin.wav': 'star-catcher', 'boulder.obj=rock.obj': 'comet-courier',
     'rock.mtl': 'comet-courier', 'textures': 'comet-courier',
 }
+RECIPES = ('docs/how-do-i.md', 'docs/worlds.md', 'docs/apps.md', 'docs/testing.md', 'README.md')
 LINES = '''fn example_{number}() {{
     #![allow(unused)]
     let (mut ship, mut score) = (point(0, 0), 0);
     {code}
 }}'''
+IN_TESTS = 'use kit::{cards::Slot, testing::*};\n'
 
 
 def blocks(file):
@@ -63,12 +65,13 @@ def write():
     (HOME / 'Cargo.toml').write_text(cargo.split('[lints]')[0] + '\n[workspace]\n')
 
     out = ['#![allow(dead_code)]\nuse kit::prelude::*;\nassets!();\n', tutorial()]
-    recipes = [(kind, code) for file in ('docs/how-do-i.md', 'README.md') for kind, code in blocks(ROOT / file)]
+    recipes = [(kind, code) for file in RECIPES for kind, code in blocks(ROOT / file)]
     for number, (kind, code) in enumerate(recipes):
         code = code.replace('use kit::prelude::*;\n', '').replace('assets!();\n', '')
         whole = kind == 'scene' or 'impl Scene' in code
         code = code if whole else LINES.format(number=number, code=code)
-        out.append(module(f'recipe_{number}', code))
+        in_test = kind in ('tests', 'check')
+        out.append(('#[cfg(test)]\n' if in_test else '') + module(f'recipe_{number}', code, IN_TESTS if in_test else ''))
     (HOME / 'src/lib.rs').write_text('\n'.join(out))
     return len(recipes) + 1
 

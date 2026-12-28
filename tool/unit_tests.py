@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from workspace import BOLD, DIM, END, GREEN, RED, ROOT, capture
 
 PACKAGES_AT_ONCE = 4
+LONGEST = 120       # seconds for the tests of one package; after that one of them never ends
 TEST_RESULT = re.compile(r'^test (?:\w+::)*(\w+)(?: - should panic)? \.\.\. (\w+)', re.MULTILINE)
 PANIC_PLACE = re.compile(r"thread '.*?' (?:\(\d+\) )?panicked at (.*?):(\d+):\d+:")
 
@@ -38,7 +39,11 @@ def test_package(package, only):
     command = ['cargo', 'test', '-q', '-p', package, '--lib', '--', '--format', 'pretty']
     if only:
         command.append(only)
-    return capture(command, cwd=ROOT)
+    try:
+        return capture(command, cwd=ROOT, timeout=LONGEST)
+    except subprocess.TimeoutExpired as late:
+        finished = (late.stdout or b'').decode()
+        return subprocess.CompletedProcess(command, 1, '', finished + f'\nA test did not end within {LONGEST} seconds. It is one that is not in this list.\n')
 
 
 def print_package(package, result):

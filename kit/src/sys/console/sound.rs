@@ -33,6 +33,9 @@ unsafe extern "C" {
     fn eng_stream_close();
     fn eng_stream_room() -> i32;
     fn eng_stream_push(samples: *const i16, count: i32);
+    fn eng_stream_finish();
+    fn eng_stream_heard() -> u32;
+    fn eng_stream_waiting() -> i32;
     fn eng_stream_pause(paused: i32);
     fn eng_stream_volume(volume: i32);
 }
@@ -95,6 +98,18 @@ pub fn stream_room() -> usize {
 /// Left and right in turn. The caller has looked whether they fit.
 pub fn stream_push(pairs: &[[i16; 2]]) {
     unsafe { eng_stream_push(pairs.as_ptr().cast(), pairs.len() as i32) }
+}
+
+pub fn stream_finish() {
+    unsafe { eng_stream_finish() }
+}
+
+pub fn stream_heard() -> u32 {
+    unsafe { eng_stream_heard() }
+}
+
+pub fn stream_waiting() -> usize {
+    unsafe { eng_stream_waiting() as usize }
 }
 
 pub fn stream_pause(paused: bool) {

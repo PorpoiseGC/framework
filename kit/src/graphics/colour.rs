@@ -9,6 +9,9 @@ pub const fn rgb(red: u8, green: u8, blue: u8) -> Colour {
 
 pub const WHITE: Colour = rgb(242, 244, 255);
 
+/// White all over, a little brighter than `WHITE`: a picture or a texture in this colour stays as it is.
+pub const PLAIN: Colour = Colour(!0);
+
 pub const BLACK: Colour = rgb(0, 0, 0);
 
 pub const GREY: Colour = rgb(140, 148, 170);
@@ -34,9 +37,6 @@ pub const PINK: Colour = rgb(255, 130, 190);
 pub const BROWN: Colour = rgb(154, 106, 72);
 
 impl Colour {
-    /// White all over: a picture with this tint stays as it is.
-    pub(crate) const PLAIN: Colour = Colour(!0);
-
     /// The same colour, more or less see-through: 0 is gone, 1 is unchanged.
     pub fn fade(self, amount: f32) -> Colour {
         let alpha = (self.0 & 255) as f32 * amount.clamp(0.0, 1.0);

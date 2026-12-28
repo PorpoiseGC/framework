@@ -2,6 +2,7 @@
 use super::{
     Scenes,
     reload::adopt,
+    screen_words,
     stage::{draw_all, update_once},
 };
 use crate::{
@@ -22,6 +23,7 @@ const BROKEN: Colour = rgb(70, 16, 24);
 pub fn run(mut scenes: &'static Scenes) -> ! {
     state::start();
     roll_dice();
+    screen_words::begin();
     save::read(&scenes.label);
     adopt(scenes, true);
     sys::tv(); // forgets the pictures that went by while everything loaded
@@ -44,6 +46,7 @@ pub fn run(mut scenes: &'static Scenes) -> ! {
         }
         save::look(&scenes.label);
         tell_player();
+        screen_words::tell();
         report();
         sys::frame_end(if kit().stage.trouble.is_some() { BROKEN } else { kit().background });
     }

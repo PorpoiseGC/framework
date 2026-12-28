@@ -72,13 +72,17 @@ impl Default for Menu {
 impl Menu {
     /// True when A is pressed on it: `if menu.button("Play") { go(Play::default()); }`.
     pub fn button(&mut self, label: impl Display) -> bool {
-        let hit = self.row(label, "", Kind::Choice) && self.go;
+        self.button_with(label, "")
+    }
+    /// The same with a value at the right, such as a size: `menu.button_with(&file.name, format_args!("{} KB", file.size))`.
+    pub fn button_with(&mut self, label: impl Display, value: impl Display) -> bool {
+        let hit = self.row(label, value, Kind::Choice) && self.go;
         if hit {
             self.sound(true);
         }
         hit
     }
-    /// The same, but it can be switched off.
+    /// The same as `button`, but it can be switched off.
     pub fn button_if(&mut self, possible: bool, label: impl Display) -> bool {
         if possible {
             self.button(label)
@@ -206,9 +210,15 @@ impl Menu {
     pub(crate) fn end(&mut self) {
         self.new &= self.rows.is_empty(); // rows may come later, from a file
         if !self.is_choice(self.chosen) {
-            self.chosen = self.rows.iter().position(|row| row.kind == Kind::Choice).unwrap_or(0);
+            self.chosen = self.nearest_choice();
         }
         self.scroll();
+    }
+    /// The next one above, and when there is none, the first one below.
+    fn nearest_choice(&self) -> usize {
+        let above = self.chosen.min(self.rows.len());
+        let choice = |row: &Row| row.kind == Kind::Choice;
+        self.rows[..above].iter().rposition(choice).or_else(|| self.rows.iter().position(choice)).unwrap_or(0)
     }
     /// Keeps the chosen row on the screen, with the next one beside it where there is one.
     fn scroll(&mut self) {

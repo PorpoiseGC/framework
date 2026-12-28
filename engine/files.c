@@ -82,11 +82,14 @@ static int write_file(const Work *work, const char *path)
 	if (!file)
 		return JOB_FAILED;
 	bool good = fwrite(work->input, 1, work->input_bytes, file) == work->input_bytes;
-	if (fclose(file) != 0)
+	bool full = !good && errno == ENOSPC;
+	if (fclose(file) != 0) {
+		full |= errno == ENOSPC;
 		good = false;
+	}
 	if (!good) {
 		remove(beside);
-		return JOB_FAILED;
+		return full ? JOB_FULL : JOB_FAILED;
 	}
 	remove(path);
 	return rename(beside, path) == 0 ? JOB_FINE : JOB_FAILED;

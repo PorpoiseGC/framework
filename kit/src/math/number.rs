@@ -21,9 +21,15 @@ macro_rules! numbers {
 
 numbers!(f32 i32 u32 usize u8 i8 i16 u16 i64);
 
+const ALL_WHOLE: f32 = 8_388_608.0; // from here on an f32 has no places behind the point
+
 /// What `core` leaves out: square roots, sines and friends.
 pub trait Decimal {
     fn root(self) -> f32;
+    /// The whole number at or below this: -0.5 becomes -1.
+    fn floor(self) -> f32;
+    /// The nearest whole number.
+    fn round(self) -> f32;
     /// The sine of an angle in degrees.
     fn sine(self) -> f32;
     fn cosine(self) -> f32;
@@ -41,6 +47,17 @@ impl Decimal for f32 {
     #[inline]
     fn root(self) -> f32 {
         sys::sqrt(self)
+    }
+    fn floor(self) -> f32 {
+        if self.abs() >= ALL_WHOLE {
+            return self;
+        }
+        let whole = self as i32 as f32;
+        if whole > self { whole - 1.0 } else { whole }
+    }
+    #[inline]
+    fn round(self) -> f32 {
+        Decimal::floor(self + 0.5)
     }
     #[inline]
     fn sine(self) -> f32 {

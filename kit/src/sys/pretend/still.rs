@@ -41,12 +41,9 @@ pub fn silence(_: i32) {}
 pub fn busy(_: i32) -> bool {
     false
 }
-pub fn stream_open(_: u32) {}
-pub fn stream_close() {}
-pub fn stream_room() -> usize {
-    1024
+pub fn memory_left() -> usize {
+    16 << 20
 }
-pub fn stream_pause(_: bool) {}
 pub fn stream_volume(_: i32) {}
 
 pub fn try_memory(bytes: usize) -> Option<*mut u8> {
@@ -56,7 +53,7 @@ pub fn try_memory(bytes: usize) -> Option<*mut u8> {
 pub fn site_open(_: u16) {}
 pub fn site_close() {}
 pub fn site_state() -> Network {
-    Network::Ready
+    if super::console(|c| c.without_network) { Network::Missing } else { Network::Ready }
 }
 pub fn site_address() -> String {
     "192.168.1.20".into()

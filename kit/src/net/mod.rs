@@ -1,5 +1,7 @@
 //! The network, through the broadband adapter: fetch a page, or be one.
 
+mod form;
+
 use crate::{
     files::Reading,
     sys::{self, Network},
@@ -18,7 +20,9 @@ pub struct Site {
 
 /// Somebody asks for a page.
 pub struct Visit {
+    /// Such as `/lamp`, without what comes after a question mark.
     pub path: String,
+    /// What a form sent, or the words after the question mark. `field` reads it.
     pub body: String,
 }
 
@@ -39,7 +43,9 @@ impl Site {
     pub fn visit(&mut self) -> Option<Visit> {
         let asked = sys::site_visit()?;
         let (head, body) = asked.split_once("\r\n\r\n").unwrap_or((&asked, ""));
-        let path = head.split_whitespace().nth(1).unwrap_or("/"); // the first line is "GET /page HTTP/1.1"
+        let address = head.split_whitespace().nth(1).unwrap_or("/"); // the first line is "GET /page HTTP/1.1"
+        let (path, question) = address.split_once('?').unwrap_or((address, ""));
+        let body = if body.is_empty() { question } else { body };
         Some(Visit { path: path.into(), body: body.into() })
     }
 }
@@ -51,6 +57,18 @@ impl Drop for Site {
 }
 
 impl Visit {
+    /// What was filled in on a form: `visit.field("colour")` for `<input name="colour">`. Nothing when there is no such field.
+    pub fn field(&self, name: &str) -> Option<String> {
+        form::field(&self.body, name)
+    }
+    /// Sends a page of text with HTML in it.
+    pub fn show(self, page: &str) {
+        self.answer("text/html", page.as_bytes())
+    }
+    /// Sends the browser to another page: after a form, `visit.go_to("/")` shows the first page again.
+    pub fn go_to(self, path: &str) {
+        self.send(&format!("303 See Other\r\nLocation: {path}"), "text/plain", b"")
+    }
     /// Sends a page: `visit.answer("text/html", page.as_bytes())`.
     pub fn answer(self, kind: &str, page: &[u8]) {
         self.send("200 OK", kind, page)
@@ -67,4 +85,9 @@ impl Visit {
         all.extend_from_slice(page);
         sys::site_answer(&all);
     }
+}
+
+/// Words that somebody typed, made safe to put in a page: a `<` in them shows as `<`.
+pub fn html_words(words: &str) -> String {
+    words.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }

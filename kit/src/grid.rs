@@ -1,6 +1,9 @@
 //! Maps made of squares: levels, boards, puzzles.
 use crate::math::*;
 use alloc::vec::Vec;
+use core::ops::RangeInclusive;
+
+const NOT_QUITE: f32 = 0.01; // of a pixel
 
 /// A board of equal squares, with one value in each.
 #[derive(Clone, Debug)]
@@ -57,6 +60,15 @@ impl<T> Grid<T> {
     pub fn each(&self) -> impl Iterator<Item = (i32, i32, &T)> {
         self.cells.iter().enumerate().map(|(i, cell)| (i as i32 % self.width, i as i32 / self.width, cell))
     }
+    /// One row, from the left. Outside the board it is empty.
+    pub fn row(&self, y: i32) -> &[T] {
+        self.index(0, y).map_or(&[], |start| &self.cells[start..start + self.width as usize])
+    }
+    /// The squares that a box touches, with their places. `at` is its middle, `half` half its size.
+    pub fn touching(&self, at: Point, half: Point, size: impl Number) -> impl Iterator<Item = (i32, i32, &T)> {
+        let (columns, rows) = covered(at, half, size.float());
+        rows.flat_map(move |y| columns.clone().filter_map(move |x| Some((x, y, self.get(x, y)?))))
+    }
     /// Only the squares that can be on the screen, when the top left corner of the screen is at `view`.
     pub fn on_screen(&self, view: Point, size: impl Number) -> impl Iterator<Item = (i32, i32, &T)> {
         let size = size.float();
@@ -67,21 +79,39 @@ impl<T> Grid<T> {
                 .map(move |x| (x, y, &self.cells[(y * self.width + x) as usize]))
         })
     }
+    /// Looks along a line, square by square, until one is solid. `None` when the line leaves the board first.
+    pub fn first_hit(
+        &self, from: Point, direction: Point, size: impl Number, solid: impl Fn(&T) -> bool,
+    ) -> Option<Hit> {
+        let size = size.float();
+        let direction = direction.direction();
+        let (mut x, mut y) = (square_at(from.x, size), square_at(from.y, size));
+        let (mut across, mut down) = (Borders::new(from.x, direction.x, size), Borders::new(from.y, direction.y, size));
+        let mut far = 0.0;
+        while let Some(square) = self.get(x, y) {
+            if solid(square) {
+                return Some(Hit { at: from + direction * far, square: (x, y), far });
+            }
+            if across.next < down.next {
+                x += across.step;
+                far = across.cross();
+            } else if down.step != 0 {
+                y += down.step;
+                far = down.cross();
+            } else {
+                return None; // it goes nowhere
+            }
+        }
+        None
+    }
     /// Moves a box through the map and stops it at solid squares. `at` is its middle, `half` half its size. Says what it touched.
     pub fn slide(
         &self, at: &mut Point, speed: &mut Point, half: Point, size: impl Number, solid: impl Fn(&T) -> bool,
     ) -> Touch {
         let size = size.float();
         let mut touch = Touch::default();
-        let cell = |v: f32| {
-            let c = (v / size) as i32;
-            if v < 0.0 { c - 1 } else { c }
-        };
-        let hits = |at: Point| {
-            let (left, right, top, bottom) =
-                (cell(at.x - half.x), cell(at.x + half.x - 0.01), cell(at.y - half.y), cell(at.y + half.y - 0.01));
-            (top..=bottom).any(|y| (left..=right).any(|x| self.get(x, y).is_some_and(&solid)))
-        };
+        let cell = |v: f32| square_at(v, size);
+        let hits = |at: Point| self.touching(at, half, size).any(|(_, _, square)| solid(square));
         // In steps of less than a square, so nothing fast flies through a wall.
         let steps = (speed.x.abs().max(speed.y.abs()) / (size * 0.5)) as i32 + 1;
         let part = *speed * (1.0 / steps as f32);
@@ -91,7 +121,7 @@ impl<T> Grid<T> {
                 if hits(next) {
                     if part.x > 0.0 {
                         touch.right = true;
-                        at.x = cell(next.x + half.x - 0.01) as f32 * size - half.x;
+                        at.x = cell(next.x + half.x - NOT_QUITE) as f32 * size - half.x;
                     } else {
                         touch.left = true;
                         at.x = (cell(next.x - half.x) + 1) as f32 * size + half.x;
@@ -106,7 +136,7 @@ impl<T> Grid<T> {
                 if hits(next) {
                     if part.y > 0.0 {
                         touch.ground = true;
-                        at.y = cell(next.y + half.y - 0.01) as f32 * size - half.y;
+                        at.y = cell(next.y + half.y - NOT_QUITE) as f32 * size - half.y;
                     } else {
                         touch.ceiling = true;
                         at.y = (cell(next.y - half.y) + 1) as f32 * size + half.y;
@@ -120,6 +150,54 @@ impl<T> Grid<T> {
         touch
     }
 }
+/// Where a look or a shot met something.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Hit {
+    pub at: Point,
+    pub square: (i32, i32),
+    /// How far it went.
+    pub far: f32,
+}
+
+/// One direction of a walk from square to square: how far it is to the next border, and from one border to the next.
+struct Borders {
+    step: i32,
+    next: f32,
+    apart: f32,
+}
+
+impl Borders {
+    fn new(from: f32, direction: f32, size: f32) -> Borders {
+        if direction == 0.0 {
+            return Borders { step: 0, next: f32::INFINITY, apart: f32::INFINITY };
+        }
+        let inside = from - Decimal::floor(from / size) * size;
+        let left = if direction > 0.0 { size - inside } else { inside };
+        Borders {
+            step: if direction > 0.0 { 1 } else { -1 },
+            next: left / direction.abs(),
+            apart: size / direction.abs(),
+        }
+    }
+    /// Goes on to the next border, and says how far that was.
+    fn cross(&mut self) -> f32 {
+        let far = self.next;
+        self.next += self.apart;
+        far
+    }
+}
+
+/// Which square a place is in. Left of the board and above it that is below 0.
+fn square_at(v: f32, size: f32) -> i32 {
+    Decimal::floor(v / size) as i32
+}
+
+/// The columns and rows that a box touches. One that only borders on a square does not touch it.
+fn covered(at: Point, half: Point, size: f32) -> (RangeInclusive<i32>, RangeInclusive<i32>) {
+    let (low, high) = (at - half, at + half - point(NOT_QUITE, NOT_QUITE));
+    (square_at(low.x, size)..=square_at(high.x, size), square_at(low.y, size)..=square_at(high.y, size))
+}
+
 /// Which sides of a box met a wall.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Touch {
@@ -141,6 +219,26 @@ mod tests {
         expect(room().width()).to_be(4);
         expect(room().get(0, 0)).to_be(Some(&'#'));
         expect(room().get(9, 9)).to_be(None);
+    });
+    it!("finds the squares that a box touches", {
+        let room = Grid::from_text("ab\ncd");
+        let found =
+            |x: f32, y: f32| room.touching(point(x, y), point(8, 8), 16).map(|(_, _, c)| *c).collect::<String>();
+        expect(found(8.0, 8.0)).to_be("a");
+        expect(found(16.0, 16.0)).to_be("abcd");
+        expect(found(-9.0, 8.0)).to_be("");
+        expect(room.row(1)).to_be(&['c', 'd'][..]);
+        expect(room.row(2).len()).to_be(0);
+    });
+    it!("looks along a line to the first wall", {
+        let solid = |square: &char| *square == '#';
+        let hit = room().first_hit(point(48, 48), point(1, 0), 32, solid).unwrap();
+        expect(hit.square).to_be((3, 1));
+        expect(hit.far).to_be_near(48);
+        let hit = room().first_hit(point(80, 60), point(-1, 1), 32, solid).unwrap();
+        expect(hit.square).to_be((1, 3));
+        expect(hit.at.y).to_be_near(96);
+        expect(room().first_hit(point(48, 48), point(0, -1), 32, |_| false)).to_be(None);
     });
     it!("stops a falling box on the ground", {
         let (mut at, mut speed) = (point(48, 48), point(0, 100));

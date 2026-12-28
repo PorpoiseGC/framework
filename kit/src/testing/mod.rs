@@ -5,25 +5,28 @@
 //! ```
 
 mod expect;
+mod hands;
 mod look;
 
 pub use crate::save::Card;
 pub use expect::{Expect, expect};
+pub use hands::*;
 pub use kit_macros::it;
 pub use look::*;
 
 use crate::{
     cards::Slot,
-    input::{self, Button},
-    math::Number,
+    files::NoFile,
+    input,
     save::{self, Label},
     scene::{self, Scene},
     state::{self, kit},
-    sys::{self, Pretend, console},
+    sys::{self, Pretend, PretendCard, console},
 };
 use std::{
     format,
     string::{String, ToString},
+    vec::Vec,
 };
 
 const LABEL: Label = Label { file: "test", title: "Test", icon: None };
@@ -38,13 +41,14 @@ pub fn start(first: impl Scene) {
         c.is_on = true;
     });
     state::start();
-    begin(first);
+    begin(|| first);
 }
 
+/// The save is read before the scene is made, as on the console.
 #[track_caller]
-fn begin(first: impl Scene) {
+fn begin<S: Scene>(first: impl FnOnce() -> S) {
     save::read(&LABEL);
-    scene::begin(first);
+    scene::begin(first());
     picture();
 }
 
@@ -62,6 +66,7 @@ fn picture() {
 
 fn step() {
     kit().inputs.update(&sys::pads());
+    console(|c| c.listening.go_on());
     scene::update_once();
     save::look(&LABEL);
 }
@@ -75,50 +80,9 @@ pub fn wait(updates: u32) {
     picture();
 }
 
-/// Presses a button and lets go again.
+/// Switches the console off and on again: `restart(Title::default)`. What was saved is still there. The scene is made after that, so it knows nothing else.
 #[track_caller]
-pub fn press(button: Button) {
-    hold(button);
-    wait(2);
-    release(button);
-    wait(2);
-}
-
-pub fn hold(button: Button) {
-    console(|c| c.pads[0].held |= button as i32);
-}
-
-pub fn release(button: Button) {
-    console(|c| c.pads[0].held &= !(button as i32));
-}
-
-/// Holds the stick: `push_stick(1, 0)` is all the way to the right, and up is negative.
-pub fn push_stick(x: impl Number, y: impl Number) {
-    console(|c| {
-        c.pads[0].x = (x.float() * 100.0) as i8;
-        c.pads[0].y = (y.float() * -100.0) as i8;
-    });
-}
-
-/// Holds the C-stick, in the same way.
-pub fn push_c_stick(x: impl Number, y: impl Number) {
-    console(|c| {
-        c.pads[0].cx = (x.float() * 100.0) as i8;
-        c.pads[0].cy = (y.float() * -100.0) as i8;
-    });
-}
-
-/// Squeezes the shoulder buttons, each from 0 to 1.
-pub fn pull_triggers(left: impl Number, right: impl Number) {
-    console(|c| {
-        c.pads[0].l = (left.float() * 255.0) as u8;
-        c.pads[0].r = (right.float() * 255.0) as u8;
-    });
-}
-
-/// Switches the console off and on again. What was saved is still there.
-#[track_caller]
-pub fn restart(first: impl Scene) {
+pub fn restart<S: Scene>(first: impl FnOnce() -> S) {
     let card = console(|c| core::mem::take(&mut c.card));
     console(|c| {
         let state = c.card_state;
@@ -144,16 +108,34 @@ pub fn with_file(path: &str, bytes: &[u8]) {
 
 /// What is on a memory card, for programs that use `kit::cards`.
 pub fn with_card_files(slot: Slot, blocks: u32, free: u32, files: &[(&str, &str, u32, &str)]) {
-    let mut text = format!("{blocks}\t{free}\n");
-    for (game, name, size, title) in files {
-        text += &format!("{game}\t{name}\t{size}\t{title}\t-\n");
-    }
-    console(|c| c.cards[slot as usize] = Some(text.into_bytes()));
+    let line = |(game, name, size, title): &(&str, &str, u32, &str)| format!("{game}\t{name}\t{size}\t{title}\t-");
+    let files = files.iter().map(line).collect();
+    console(|c| c.cards[slot as usize] = Some(PretendCard { blocks, free, files }));
+}
+
+/// From now on copies and deletes on memory cards fail.
+pub fn with_card_work_failing(why: NoFile) {
+    console(|c| c.card_work_fails = Some(why));
+}
+
+/// What the program asked the cards to do, such as `Copy ADKITHBkites`: the slot, the game and the name.
+pub fn card_work() -> Vec<String> {
+    console(|c| c.card_work.clone())
 }
 
 /// Somebody opens a page of the console's own site. Look at the answer with `page()`.
 pub fn visit(path: &str) {
     console(|c| c.visits.push(format!("GET {path} HTTP/1.1\r\n\r\n")));
+}
+
+/// Somebody sends a form on a page: `send_form("/message", "words=Hello")`.
+pub fn send_form(path: &str, form: &str) {
+    console(|c| c.visits.push(format!("POST {path} HTTP/1.1\r\nContent-Length: {}\r\n\r\n{form}", form.len())));
+}
+
+/// No network is found.
+pub fn without_network() {
+    console(|c| c.without_network = true);
 }
 
 /// The last page that was sent.
@@ -166,11 +148,6 @@ pub fn with_page(address: &str, bytes: &[u8]) {
     console(|c| {
         c.web.insert(address.to_string(), bytes.to_vec());
     });
-}
-
-/// Pulls the controller out.
-pub fn without_controller() {
-    console(|c| c.pads[0].connected = 0);
 }
 
 /// Another program ran before this one, for launchers.

@@ -34,6 +34,18 @@ impl Stream {
         sys::stream_push(pairs);
         pairs.len()
     }
+    /// Nothing comes after this: plays what is left to its last sample.
+    pub fn finish(&mut self) {
+        sys::stream_finish();
+    }
+    /// How many samples were heard since the start or since `clear`. Divided by `rate` that is the time in seconds.
+    pub fn heard(&self) -> u32 {
+        sys::stream_heard()
+    }
+    /// Whether all that was pushed has been heard.
+    pub fn is_over(&self) -> bool {
+        sys::stream_waiting() <= 1
+    }
     pub fn rate(&self) -> u32 {
         self.rate
     }

@@ -51,14 +51,74 @@ pub fn card_state() -> Card {
 }
 
 pub fn card_start(work: CardWork, what: &str) -> Job {
-    Job::with(console(|c| match work {
-        CardWork::List => c.cards[what.starts_with('B') as usize].clone().ok_or(NoFile::NoCard),
-        CardWork::Copy | CardWork::Delete => {
+    let slot = what.starts_with('B') as usize;
+    Job::with(console(|c| {
+        if !matches!(work, CardWork::List) {
             c.card_work.push(format!("{work:?} {what}"));
-            Ok(Vec::new())
+            if let Some(why) = c.card_work_fails {
+                return Err(why);
+            }
         }
+        let file = &what[1..];
+        match work {
+            CardWork::List => {}
+            CardWork::Delete => {
+                card_in(&mut c.cards, slot)?.take(file)?;
+            }
+            CardWork::Copy => {
+                let line = card_in(&mut c.cards, slot)?.find(file)?;
+                card_in(&mut c.cards, 1 - slot)?.add(file, line)?;
+            }
+        }
+        Ok(card_in(&mut c.cards, slot)?.text().into_bytes())
     }))
 }
+
+fn card_in(cards: &mut [Option<PretendCard>; 2], slot: usize) -> Result<&mut PretendCard, NoFile> {
+    cards[slot].as_mut().ok_or(NoFile::NoCard)
+}
+
+/// A whole memory card. `files` has the lines that the engine would write: game, name, blocks, title and comment, with tabs between.
+pub struct PretendCard {
+    pub blocks: u32,
+    pub free: u32,
+    pub files: Vec<String>,
+}
+
+impl PretendCard {
+    /// `file` is the game and the name in one piece.
+    fn at(&self, file: &str) -> Result<usize, NoFile> {
+        self.files.iter().position(|line| is_line_of(line, file)).ok_or(NoFile::Missing)
+    }
+    fn find(&self, file: &str) -> Result<String, NoFile> {
+        Ok(self.files[self.at(file)?].clone())
+    }
+    fn take(&mut self, file: &str) -> Result<(), NoFile> {
+        let line = self.files.remove(self.at(file)?);
+        self.free += blocks_in(&line);
+        Ok(())
+    }
+    fn add(&mut self, file: &str, line: String) -> Result<(), NoFile> {
+        if self.at(file).is_ok() {
+            return Err(NoFile::ThereAlready);
+        }
+        self.free = self.free.checked_sub(blocks_in(&line)).ok_or(NoFile::Full)?;
+        self.files.push(line);
+        Ok(())
+    }
+    fn text(&self) -> String {
+        format!("{}\t{}\n{}", self.blocks, self.free, self.files.join("\n"))
+    }
+}
+
+fn is_line_of(line: &str, file: &str) -> bool {
+    line.split('\t').take(2).collect::<String>() == file
+}
+
+fn blocks_in(line: &str) -> u32 {
+    line.split('\t').nth(2).and_then(|blocks| blocks.parse().ok()).unwrap_or(0)
+}
+
 pub fn fetch_start(address: &str) -> Job {
     Job::with(console(|c| c.web.get(address).cloned().ok_or(NoFile::Missing)))
 }

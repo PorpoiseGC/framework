@@ -1,5 +1,11 @@
 //! Models: things with depth. Their commands were made on the Mac, so the console only says where they go and leaves out what nobody can see.
-use super::{Drawable, camera::Ray, colour::Colour, queue::flush, visible};
+use super::{
+    Drawable,
+    camera::Ray,
+    colour::{Colour, PLAIN},
+    queue::flush,
+    visible,
+};
 use crate::{
     math::*,
     state::kit,
@@ -56,7 +62,7 @@ impl Model {
             shape,
             scale: Place { x: 1.0, y: 1.0, z: 1.0 },
             turn: Place { x: 0.0, y: 0.0, z: 0.0 },
-            tint: Colour::PLAIN,
+            tint: PLAIN,
             highlight: Colour(0),
             room: &ROOM,
             shine: 0.0,
@@ -192,7 +198,7 @@ impl Model {
     }
 
     fn look(&self) -> sys::Look {
-        let shine = (Colour::PLAIN.0 & 255) | (((self.shine * 255.0) as u32).min(255) * 0x0101_0100);
+        let shine = (PLAIN.0 & 255) | (((self.shine * 255.0) as u32).min(255) * 0x0101_0100);
         sys::Look {
             tint: self.tint.0,
             highlight: self.highlight.0,

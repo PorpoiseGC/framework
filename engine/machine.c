@@ -53,6 +53,13 @@ void eng_quit(void)
 	exit(0);
 }
 
+/* What was never used, and what was used and given back. */
+uint32_t eng_memory_left(void)
+{
+	u32 never = (u32)SYS_GetArenaHi() - (u32)SYS_GetArenaLo();
+	return never + (u32)mallinfo().fordblks;
+}
+
 void *eng_memory(uint32_t bytes, uint32_t align)
 {
 	if (align < 8)

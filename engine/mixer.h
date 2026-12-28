@@ -24,6 +24,9 @@ void stream_open(int rate);
 void stream_close(void);
 int stream_room(void);
 void stream_push(const int16_t *samples, int count);
+void stream_finish(void);
+uint32_t stream_heard(void);
+int stream_waiting(void);
 void stream_pause(bool paused);
 void stream_volume(int volume);
 #endif

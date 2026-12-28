@@ -58,6 +58,23 @@ pub fn hear(sound: Sound) {
     }
 }
 
+/// How often a sound was played, loud or not.
+pub fn times_heard(sound: Sound) -> usize {
+    console(|c| c.sounds.iter().filter(|(name, _)| *name == sound.name).count())
+}
+
+/// This tune is playing now.
+#[track_caller]
+pub fn hear_music(tune: Sound) {
+    let playing = kit().voices.playing;
+    assert!(playing == Some(tune.name), "\nThe music is {playing:?} and not \"{}\"\n", tune.name);
+}
+
+/// Every sample that ever went into a stream.
+pub fn streamed() -> Vec<i16> {
+    console(|c| c.stream.clone())
+}
+
 /// The name of the scene on top.
 pub fn scene() -> &'static str {
     kit().stage.name()

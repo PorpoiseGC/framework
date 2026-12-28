@@ -80,7 +80,6 @@ fn fresh_pen() {
 }
 
 impl Stage {
-    #[cfg(not(target_os = "none"))]
     pub fn name(&self) -> &'static str {
         self.layers.last().map_or("", |layer| layer.name)
     }
@@ -150,6 +149,9 @@ fn make_changes() {
             Change::Open(next) => stage.push(next),
             Change::Close if stage.layers.len() > 1 => {
                 stage.layers.pop();
+                if let Some(top) = stage.layers.last_mut() {
+                    top.scene.back();
+                }
             }
             Change::Close => {}
             Change::Fade(next) => {

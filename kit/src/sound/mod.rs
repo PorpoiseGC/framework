@@ -67,7 +67,7 @@ fn both(volume: f32) -> (i32, i32) {
 pub struct Voices {
     pub sound: f32,
     pub music: f32,
-    playing: Option<&'static str>,
+    pub(crate) playing: Option<&'static str>,
     /// A bit for each voice that a `Voice` holds.
     held: u32,
     late: u32,

@@ -127,6 +127,21 @@ void eng_stream_push(const int16_t *samples, int count)
 	stream_push(samples, count);
 }
 
+void eng_stream_finish(void)
+{
+	stream_finish();
+}
+
+uint32_t eng_stream_heard(void)
+{
+	return stream_heard();
+}
+
+int eng_stream_waiting(void)
+{
+	return stream_waiting();
+}
+
 void eng_stream_pause(int paused)
 {
 	stream_pause(paused);

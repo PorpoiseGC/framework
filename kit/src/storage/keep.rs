@@ -4,7 +4,7 @@ use alloc::{collections::BTreeMap, string::String, vec::Vec};
 /// Something that can be kept. The bytes are the same on every machine.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` cannot be saved",
-    note = "numbers, bool, String and lists of those can"
+    note = "numbers, bool, String, and lists and maps of those can"
 )]
 pub trait Keep: Sized {
     fn write(&self, to: &mut Vec<u8>);
@@ -87,16 +87,16 @@ impl<T: Keep + Copy + Default, const N: usize> Keep for [T; N] {
     }
 }
 
-impl<T: Keep> Keep for BTreeMap<String, T> {
+impl<K: Keep + Ord, T: Keep> Keep for BTreeMap<K, T> {
     fn write(&self, to: &mut Vec<u8>) {
         self.len().write(to);
-        for (name, value) in self {
-            name.write(to);
+        for (key, value) in self {
+            key.write(to);
             value.write(to);
         }
     }
     fn read(from: &mut &[u8]) -> Option<Self> {
         let many = usize::read(from)?;
-        (0..many).map(|_| Some((String::read(from)?, T::read(from)?))).collect()
+        (0..many).map(|_| Some((K::read(from)?, T::read(from)?))).collect()
     }
 }

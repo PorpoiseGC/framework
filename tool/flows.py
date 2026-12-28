@@ -49,7 +49,16 @@ def perf_command(arguments):
     run_gcdev(
         cli.cmd_perf, game,
         flow=arguments.flow, frames=arguments.frames, save=arguments.save, scene=arguments.budget,
+        set=settings_of_flow(game, arguments.flow),
     )
+
+
+def settings_of_flow(game, flow):
+    """The settings for Dolphin at the top of a flow. gcdev only looks at them when it runs the flow as a test."""
+    if not flow:
+        return []
+    settings = cli.load(GAMES / game / 'flows' / f'{flow}.py').get('DOLPHIN', {})
+    return [f'{name}={value}' for name, value in settings.items()]
 
 
 def run_gcdev(command, game, **options):

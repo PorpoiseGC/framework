@@ -1,0 +1,162 @@
+# Apps and tools
+
+A program does not have to be a game. File managers, players, servers and testers use the same scenes. Whole ones to read: `card-manager`, `music-player`, `web-panel`, `controller-tester` and `launcher` in `games`.
+
+## A long list
+
+A menu can scroll, stand in a column, and show a value at the right.
+
+```rust,scene
+struct Songs {
+    names: Vec<(String, u32)>,
+}
+
+impl Scene for Songs {
+    fn menu(&mut self, menu: &mut Menu) {
+        menu.top(90);
+        menu.column(40, 560); // from the left, and how wide
+        menu.show(8); // rows at once; the others scroll into view
+        for (name, size) in &self.names {
+            if menu.button_with(cut(name, 400), format_args!("{size} KB")) {
+                log!("play {name}");
+            }
+        }
+    }
+
+    fn draw(&self) {
+        text!(40, 40, "{} songs", self.names.len());
+    }
+}
+```
+
+More kinds of rows: `note` for words that cannot be chosen, `button_if` for one that may be switched off, `toggle`, `slide` for numbers and `pick` for one from a list. `menu.sounds(STEP, CHOOSE)` makes it heard, `menu.start_at(3)` opens it on another row, and `menu.chosen()` says which row it is on.
+
+## Files on an SD card
+
+Reading goes on beside the game, so the picture never waits. Ask each update whether it is there.
+
+```rust,scene
+#[derive(Default)]
+struct Reader {
+    file: Reading,
+    words: String,
+}
+
+impl Scene for Reader {
+    fn enter(&mut self) {
+        self.file = read_file("notes/today.txt");
+    }
+
+    fn update(&mut self) {
+        match self.file.take() {
+            Some(Ok(bytes)) => self.words = String::from_utf8_lossy(&bytes).to_string(),
+            Some(Err(why)) => self.words = why.words().to_string(), // "There is no card"
+            None => {} // not yet
+        }
+    }
+
+    fn draw(&self) {
+        text!(40, 40, "{}", self.words);
+    }
+}
+```
+
+When the program was started from a disc, files that are not on the card come from the disc.
+
+`read_folder("music")` gives the names in a folder, where folders end in `/`. `write_file` keeps the old file whole until the new one is. For a file that is larger than the memory, `kit::files::read_part(path, from, bytes)` reads a piece.
+
+## The files on a memory card
+
+For saves of your own use `save` and `load`. This is for tools that work with the saves of every game.
+
+```rust,scene
+use kit::cards::{CardList, Slot, copy_to_other_slot, read_card};
+
+#[derive(Default)]
+struct Card {
+    list: Reading<CardList>,
+    copy: Reading<()>,
+}
+
+impl Scene for Card {
+    fn enter(&mut self) {
+        self.list = read_card(Slot::A);
+    }
+
+    fn update(&mut self) {
+        if let Some(Ok(card)) = self.list.take() {
+            log!("{} of {} blocks free", card.free, card.blocks);
+            if let Some(file) = card.files.first() {
+                self.copy = copy_to_other_slot(Slot::A, file);
+            }
+        }
+        if let Some(Err(why)) = self.copy.take() {
+            log!("{}", why.words()); // for example "It is there already"
+        }
+    }
+
+    fn draw(&self) {}
+}
+```
+
+`kit::cards::delete` deletes a file for good, so ask the player first.
+
+## Start another program
+
+`start_program("programs/pinball/program.dol")` from `kit::programs` ends this program and starts one from the disc. That one comes back when it ends, or when the player holds START and Z. `last_program()` tells which one it was. The whole launcher is in `games/launcher`, and `./kit.sh samples` plays it.
+
+## A page that a browser can open
+
+```rust,scene
+struct Server {
+    site: kit::net::Site,
+    visits: i32,
+}
+
+impl Scene for Server {
+    fn update(&mut self) {
+        if let Some(visit) = self.site.visit() {
+            self.visits += 1;
+            visit.show(&format!("<h1>Visit {}</h1>", self.visits));
+        }
+    }
+
+    fn draw(&self) {
+        match self.site.address() {
+            Ok(address) => center!(240, "Open {address}"),
+            Err(why) => center!(240, "{why}"),
+        }
+    }
+}
+```
+
+A form on the page sends what was filled in. An `.html` file in `assets` is text, as a `.txt` file is.
+
+```rust
+let mut site = kit::net::Site::open(80); // with 80 the address needs no number at its end
+if let Some(visit) = site.visit() {
+    match visit.path.as_str() {
+        "/say" => {
+            log!("{}", visit.field("words").unwrap_or_default()); // <input name="words">
+            visit.go_to("/"); // so that loading it again does not send the form again
+        }
+        "/" => visit.show("<form action=/say method=post><input name=words></form>"),
+        _ => visit.not_found(),
+    }
+}
+let safe = kit::net::html_words("a < b"); // what a stranger typed must stay words
+```
+
+A page from another machine comes as a file does: `kit::net::fetch("http://192.168.1.10/news.txt")`. Only addresses with numbers work.
+
+## How much memory is left
+
+```rust
+log!("{} KB left", memory_left() / 1024);
+```
+
+There are 24 MB for everything: the program, its pictures and sounds, and what it asks for while it runs.
+
+## Come to an end
+
+`kit::scene::quit()` goes back to where the program was started from. The player can hold START and Z for the same.

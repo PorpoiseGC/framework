@@ -5,12 +5,29 @@ use alloc::{
     vec::Vec,
 };
 
-/// Why there is no file.
+/// Why there is no file, or why it could not be written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoFile {
     NoCard,
     Missing,
     Failed,
+    /// Nothing more fits on the card.
+    Full,
+    /// Only for copies between memory cards.
+    ThereAlready,
+}
+
+impl NoFile {
+    /// A sentence for the player. Write your own where you can say more.
+    pub fn words(self) -> &'static str {
+        match self {
+            NoFile::NoCard => "There is no card",
+            NoFile::Missing => "It is not there",
+            NoFile::Failed => "The card does not answer as it should",
+            NoFile::Full => "The card is full",
+            NoFile::ThereAlready => "It is there already",
+        }
+    }
 }
 
 /// An answer on its way: bytes for a file, names for a folder. Dropping it is fine at any time.

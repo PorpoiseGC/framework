@@ -1,5 +1,5 @@
 //! Flat pictures, and how they are placed, turned and tinted.
-use super::{Drawable, colour::Colour, queue::quad};
+use super::{Drawable, colour::Colour, colour::PLAIN, queue::quad};
 use crate::{
     math::*,
     sys::{self, Blend},
@@ -92,7 +92,7 @@ impl Drawable for Image {
         #[cfg(not(target_os = "none"))]
         sys::note_picture(&self, at);
         let half = point(self.width() * 0.5, self.height() * 0.5);
-        quad(self.texture, Blend::Normal, upright(at - half, at + half), self.part, Colour::PLAIN);
+        quad(self.texture, Blend::Normal, upright(at - half, at + half), self.part, PLAIN);
     }
 }
 

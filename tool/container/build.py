@@ -3,6 +3,7 @@ import fcntl
 import os
 import re
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from toolchain import ELF_TO_DOL, LIBOGC, PROGRAMS, library_name, run
 
 ENGINE = Path('engine')
 FILES_AT_ONCE = 4
+MOMENTS = 30         # tenths of a second to wait for a new file
 SPACES_FOR_NEW_CODE = [4 << 20, 2 << 20, 1 << 20, 1 << 19]      # bytes
 MOST_IN_USE = 20 << 20      # of the console's 24 MB. The rest is for pictures of the TV, and for what the game asks for
 MACHINE = ['-DGEKKO', '-mogc', '-mcpu=750', '-meabi', '-mhard-float', '-g']
@@ -30,6 +32,7 @@ def main():
     library = root / 'target/gamecube' / ('debug' if is_dev else 'release') / f'lib{library_name(game)}.a'
     output = root / 'out' / game
     output.mkdir(parents=True, exist_ok=True)
+    wait_for(library)
     elf = output / (f'{game}.elf' if is_dev else f'{game}-release.elf')
     if is_dev:
         link(elf, objects, library, is_dev, '-Wl,--defsym=gcdev_arena=0,--defsym=gcdev_arena_end=0')
@@ -39,6 +42,15 @@ def main():
     dol = elf.with_suffix('.dol')
     run(ELF_TO_DOL, elf, dol)
     print(f'{elf} {dol.stat().st_size}')
+
+
+def wait_for(file):
+    """Cargo wrote this file on the Mac just now, and Docker may take a moment to see it. Listing the folder makes it look again."""
+    for _ in range(MOMENTS):
+        if file.exists():
+            return
+        os.listdir(file.parent)
+        time.sleep(0.1)
 
 
 def make_engine(folder, is_dev):

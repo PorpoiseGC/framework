@@ -17,7 +17,17 @@ static int explain(s32 error)
 		return JOB_FINE;
 	if (error == CARD_ERROR_NOCARD || error == CARD_ERROR_WRONGDEVICE)
 		return JOB_NO_CARD;
-	return error == CARD_ERROR_NOFILE ? JOB_MISSING : JOB_FAILED;
+	switch (error) {
+		case CARD_ERROR_NOFILE:
+			return JOB_MISSING;
+		case CARD_ERROR_EXIST:
+			return JOB_THERE_ALREADY;
+		case CARD_ERROR_INSSPACE:
+		case CARD_ERROR_NOENT: /* no room for another name */
+			return JOB_FULL;
+		default:
+			return JOB_FAILED;
+	}
 }
 
 /* Tabs and line ends separate the parts of the answer, so they cannot be in a name. */

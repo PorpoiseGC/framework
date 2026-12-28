@@ -19,11 +19,12 @@ pub use crate::random::{chance, random, random_seed};
 pub use crate::save::{load, save};
 pub use crate::scene::{Scene, close, every, fade_to, go, open, time};
 pub use crate::shapes::{
-    background, behind, blend, dim, gradient, line, page_width, rectangle, scroll, shape, wide_screen,
+    background, behind, blend, circle, dim, gradient, line, page_width, polygon, rectangle, scroll, shape, wide_screen,
 };
 pub use crate::smooth::smooth;
 pub use crate::sound::{Sound, Voice, music, music_volume, play, play_with, sound_volume, stop_music};
 pub use crate::sparks::Sparks;
+pub use crate::sys::memory_left;
 pub use crate::text::{BIG, Font, SMALL, TINY, cut, font, ink, paragraph};
 pub use crate::{assets, center, center_at, log, right, scenes, text, title};
 pub use alloc::{
