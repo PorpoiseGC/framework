@@ -32,7 +32,7 @@ Catch stars, avoid rocks. This is the game that you make in [your first game](fi
 
 Turn a cube with the stick. Nothing else.
 
-**Read it for:** the least that a 3D program needs. About 40 lines. [Source code](../games/spinning-cube/src)
+**Read it for:** the least that a 3D program needs. About 40 lines. **[More about Spinning Cube](../games/spinning-cube/README.md)** · [Source code](../games/spinning-cube/src)
 
 ### Web Panel
 
@@ -40,7 +40,7 @@ Turn a cube with the stick. Nothing else.
 
 The console has a page. Open it on your phone, switch a lamp on the TV and send a message.
 
-**Read it for:** a page with a form, and how to test one. About 160 lines. [Source code](../games/web-panel/src)
+**Read it for:** a page with a form, and how to test one. About 160 lines. **[More about Web Panel](../games/web-panel/README.md)** · [Source code](../games/web-panel/src)
 
 ### Controller Tester
 
@@ -48,7 +48,7 @@ The console has a page. Open it on your phone, switch a lamp on the TV and send 
 
 Every button, stick and trigger of four controllers. A count turns green when all parts of a controller have worked.
 
-**Read it for:** four players, shapes, and a program that works with no controller. About 290 lines. [Source code](../games/controller-tester/src)
+**Read it for:** four players, shapes, and a program that works with no controller. About 290 lines. **[More about Controller Tester](../games/controller-tester/README.md)** · [Source code](../games/controller-tester/src)
 
 ## Games
 
@@ -66,7 +66,7 @@ Run, jump, take coins and reach the golden flag. The level is a text file.
 
 Collect ten crystals in time, and mind the rocks.
 
-**Read it for:** models, sparks, a camera that follows, options. About 610 lines. [Source code](../games/comet-courier/src)
+**Read it for:** models, sparks, a camera that follows, options. About 610 lines. **[More about Comet Courier](../games/comet-courier/README.md)** · [Source code](../games/comet-courier/src)
 
 ### Number puzzles
 
@@ -74,7 +74,7 @@ Collect ten crystals in time, and mind the rocks.
 
 Six picture puzzles. Every board is kept while you are away.
 
-**Read it for:** a cursor on a grid, small text, saving a list. About 680 lines. [Source code](../games/picross/src)
+**Read it for:** a cursor on a grid, small text, saving a list. About 680 lines. **[More about the number puzzles](../games/picross/README.md)** · [Source code](../games/picross/src)
 
 ### Maze Shooter
 
@@ -82,7 +82,7 @@ Six picture puzzles. Every board is kept while you are away.
 
 Find the key in a dark cellar full of slimes, and get out.
 
-**Read it for:** [worlds with depth](worlds.md): walls from text, fog, pictures that stand in the world. About 730 lines. [Source code](../games/maze-shooter/src)
+**Read it for:** [worlds with depth](worlds.md): walls from text, fog, pictures that stand in the world. About 730 lines. **[More about Maze Shooter](../games/maze-shooter/README.md)** · [Source code](../games/maze-shooter/src)
 
 ### Block World
 
@@ -90,7 +90,7 @@ Find the key in a dark cellar full of slimes, and get out.
 
 Walk through a world of blocks, dig and build. Your changes are saved.
 
-**Read it for:** meshes that the game makes, and a large world in little memory. About 870 lines. [Source code](../games/block-world/src)
+**Read it for:** meshes that the game makes, and a large world in little memory. About 870 lines. **[More about Block World](../games/block-world/README.md)** · [Source code](../games/block-world/src)
 
 ### Storm Harbour
 
@@ -102,13 +102,21 @@ A pinball table where six ships want to come home.
 
 ## Tools
 
+### Cubeaway
+
+![Cubeaway](../games/console-explorer/flows/approved/look_open/open.png)
+
+Turn a GameCube, open its lid, look through its case and take it apart.
+
+**Read it for:** a large model with more than 80 parts, only as much detail as the TV can show, and menus of your own. About 2900 lines. **[More about Cubeaway](../games/console-explorer/README.md)** · [Source code](../games/console-explorer/src)
+
 ### Card Manager
 
 ![Card Manager](../games/card-manager/picture.png)
 
 Look at both memory cards, and copy or delete saves. It asks first.
 
-**Read it for:** long lists, questions before something is lost, and cards that fail in a test. About 450 lines. [Source code](../games/card-manager/src)
+**Read it for:** long lists, questions before something is lost, and cards that fail in a test. About 450 lines. **[More about Card Manager](../games/card-manager/README.md)** · [Source code](../games/card-manager/src)
 
 ### Elements
 
@@ -116,7 +124,7 @@ Look at both memory cards, and copy or delete saves. It asks first.
 
 Everything that a screen made of tags can have: buttons, values, boxes and lists.
 
-**Read it for:** [views](views.md), and as a place to copy from. About 100 lines, and two view files. [Source code](../games/elements/src)
+**Read it for:** [views](views.md), and as a place to copy from. About 100 lines, and two view files. **[More about Elements](../games/elements/README.md)** · [Source code](../games/elements/src)
 
 ### CHIP-8
 
@@ -124,7 +132,7 @@ Everything that a screen made of tags can have: buttons, values, boxes and lists
 
 Runs programs for a small imaginary computer from the 1970s.
 
-**Read it for:** a picture that the program paints, a file picker, a small emulator. About 600 lines. [Source code](../games/chip-8/src)
+**Read it for:** a picture that the program paints, a file picker, a small emulator. About 600 lines. **[More about CHIP-8](../games/chip-8/README.md)** · [Source code](../games/chip-8/src)
 
 ### Music Player
 
@@ -132,7 +140,7 @@ Runs programs for a small imaginary computer from the 1970s.
 
 Plays WAV files from the folders of an SD card.
 
-**Read it for:** large files, folders, and [sound that you make](sound.md#sound-that-you-make). About 630 lines. [Source code](../games/music-player/src)
+**Read it for:** large files, folders, and [sound that you make](sound.md#sound-that-you-make). About 630 lines. **[More about Music Player](../games/music-player/README.md)** · [Source code](../games/music-player/src)
 
 ## Why these
 

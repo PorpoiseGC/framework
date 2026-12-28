@@ -101,7 +101,7 @@ def write():
 
 def missing_samples():
     page = (ROOT / 'docs/samples.md').read_text()
-    return [picture.parent.name for picture in (ROOT / 'games').glob('*/picture.png') if f'games/{picture.parent.name}/' not in page and picture.parent.name != 'console-explorer']
+    return [picture.parent.name for picture in (ROOT / 'games').glob('*/picture.png') if f'games/{picture.parent.name}/' not in page]
 
 
 def lines_of(code):
@@ -111,10 +111,11 @@ def lines_of(code):
 def misquoted():
     """A sample's README shows pieces of its code. Each must still be there, word for word."""
     for readme in sorted((ROOT / 'games').glob('*/README.md')):
-        code = '\n'.join('\n'.join(lines_of(file.read_text())) for file in readme.parent.glob('src/**/*.rs'))
-        for piece in re.findall(r'^```rust\n(.*?)^```', readme.read_text(), re.M | re.S):
-            if '\n'.join(lines_of(piece)) not in code:
-                yield f'{readme.relative_to(ROOT)} shows code that the game does not have:\n{piece}'
+        for language, files in (('rust', 'src/**/*.rs'), ('blade', 'views/**/*.blade')):
+            code = '\n'.join('\n'.join(lines_of(file.read_text())) for file in readme.parent.glob(files))
+            for piece in re.findall(rf'^```{language}\n(.*?)^```', readme.read_text(), re.M | re.S):
+                if '\n'.join(lines_of(piece)) not in code:
+                    yield f'{readme.relative_to(ROOT)} shows code that the program does not have:\n{piece}'
 
 
 def main():
