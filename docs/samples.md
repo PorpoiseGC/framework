@@ -24,7 +24,7 @@ They have run in the Dolphin emulator, and not yet on a real GameCube. The numbe
 
 Catch stars, avoid rocks. This is the game that you make in [your first game](first-game.md), with tests.
 
-**Read it for:** scenes, sounds, a saved score, and what a test looks like. About 120 lines. [The code of `star-catcher`](../games/star-catcher/src)
+**Read it for:** scenes, sounds, a saved score, and what a test looks like. About 120 lines. **[More about Star Catcher](../games/star-catcher/README.md)**
 
 ### Spinning Cube
 
@@ -58,7 +58,7 @@ Every button, stick and trigger of four controllers. A count turns green when al
 
 Run, jump, take coins and reach the golden flag. The level is a text file.
 
-**Read it for:** [levels from text](levels.md), walls, a moving view, animation. About 580 lines. [The code of `platformer`](../games/platformer/src)
+**Read it for:** [levels from text](levels.md), walls, a moving view, animation. About 580 lines. **[More about Coin Run](../games/platformer/README.md)**
 
 ### Comet Courier
 
@@ -98,7 +98,7 @@ Walk through a world of blocks, dig and build. Your changes are saved.
 
 A pinball table where six ships want to come home.
 
-**Read it for:** a physics package from crates.io, and rules with many parts. About 1400 lines. [The code of `pinball`](../games/pinball/src)
+**Read it for:** a physics package from crates.io, and rules with many parts. About 1400 lines. **[More about Storm Harbour](../games/pinball/README.md)**
 
 ## Tools
 

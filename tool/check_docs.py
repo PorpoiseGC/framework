@@ -85,7 +85,22 @@ def missing_samples():
     return [picture.parent.name for picture in (ROOT / 'games').glob('*/picture.png') if f'games/{picture.parent.name}/' not in page and picture.parent.name != 'console-explorer']
 
 
+def lines_of(code):
+    return [line.strip() for line in code.split('\n') if line.strip()]
+
+
+def misquoted():
+    """A sample's README shows pieces of its code. Each must still be there, word for word."""
+    for readme in sorted((ROOT / 'games').glob('*/README.md')):
+        code = '\n'.join('\n'.join(lines_of(file.read_text())) for file in readme.parent.glob('src/**/*.rs'))
+        for piece in re.findall(r'^```rust\n(.*?)^```', readme.read_text(), re.M | re.S):
+            if '\n'.join(lines_of(piece)) not in code:
+                yield f'{readme.relative_to(ROOT)} shows code that the game does not have:\n{piece}'
+
+
 def main():
+    if wrong := list(misquoted()):
+        sys.exit('\n'.join(wrong))
     if missing_samples():
         sys.exit(f'docs/samples.md does not show {", ".join(missing_samples())}')
     many = write()
