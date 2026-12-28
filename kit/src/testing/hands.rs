@@ -33,9 +33,11 @@ impl Controller {
         self.release(button);
         wait(2);
     }
+    /// Presses a button and keeps it down.
     pub fn hold(&self, button: Button) {
         self.change(|pad| pad.held |= button as i32);
     }
+    /// Lets go of a button.
     pub fn release(&self, button: Button) {
         self.change(|pad| pad.held &= !(button as i32));
     }
@@ -80,10 +82,12 @@ pub fn press(button: Button) {
     controller(1).press(button);
 }
 
+/// Presses a button and keeps it down.
 pub fn hold(button: Button) {
     controller(1).hold(button);
 }
 
+/// Lets go of a button.
 pub fn release(button: Button) {
     controller(1).release(button);
 }

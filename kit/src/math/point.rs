@@ -10,12 +10,14 @@ pub struct Point {
     pub y: f32,
 }
 
+/// A place on the screen, from whole numbers or decimals.
 #[inline]
 pub fn point(x: impl Number, y: impl Number) -> Point {
     Point { x: x.float(), y: y.float() }
 }
 
 impl Point {
+    /// How long it is, when it is a distance or a speed.
     pub fn length(self) -> f32 {
         (self.x * self.x + self.y * self.y).root()
     }
@@ -28,10 +30,12 @@ impl Point {
     pub fn dot(self, other: Point) -> f32 {
         self.x * other.x + self.y * other.y
     }
+    /// Whether two places are closer than this, in pixels.
     pub fn near(self, other: impl Into<Point>, distance: impl Number) -> bool {
         let (gap, far) = (self - other.into(), distance.float());
         gap.x * gap.x + gap.y * gap.y < far * far
     }
+    /// Moves it, by so much each way.
     pub fn move_by(&mut self, x: impl Number, y: impl Number) {
         self.x += x.float();
         self.y += y.float();
@@ -45,9 +49,11 @@ impl Point {
     pub fn is_off_screen(self) -> bool {
         self.x < -40.0 || self.x > 680.0 || self.y < -40.0 || self.y > 520.0
     }
+    /// Fell out at the bottom.
     pub fn is_below_screen(self) -> bool {
         self.y > 500.0
     }
+    /// Turned clockwise about the top left corner, in degrees. For a direction or a speed.
     pub fn turned(self, degrees: impl Number) -> Point {
         let (s, c) = (degrees.float().sine(), degrees.float().cosine());
         point(self.x * c - self.y * s, self.x * s + self.y * c)
@@ -56,6 +62,7 @@ impl Point {
     pub fn angle(self) -> f32 {
         sys::atan2(self.y, self.x) / RADIANS
     }
+    /// Part of the way to another place: 0 is this one, 1 is the other.
     pub fn mix(self, other: Point, amount: f32) -> Point {
         self + (other - self) * amount
     }

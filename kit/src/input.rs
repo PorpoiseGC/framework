@@ -7,6 +7,7 @@ use crate::{
     sys,
 };
 
+/// The buttons, by the names that are printed on them. The D-pad is `UP`, `DOWN`, `LEFT` and `RIGHT`.
 #[allow(clippy::upper_case_acronyms)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u16)]
@@ -33,6 +34,7 @@ const FIRST: u8 = 23; // 0.38 s until a held direction repeats
 const AGAIN: u8 = 7; // then every 0.11 s
 const MISSING: u8 = 30; // half a second without an answer
 
+/// One controller, as `player(2)` gives it. It also has `stick`, `c_stick`, `left` and `right`, and in `raw` exactly what the controller says.
 #[derive(Default, Clone, Copy)]
 pub struct Port {
     pub held: u16,
@@ -158,12 +160,15 @@ impl Port {
     fn direction(&self, low: Button, high: Button, stick: f32) -> i8 {
         (self.held(high) || stick > MENU) as i8 - (self.held(low) || stick < -MENU) as i8
     }
+    /// Went down just now.
     pub fn pressed(&self, button: Button) -> bool {
         self.held & !self.was & button as u16 != 0
     }
+    /// Is down.
     pub fn held(&self, button: Button) -> bool {
         self.held & button as u16 != 0
     }
+    /// Whether a controller is plugged in here.
     pub fn connected(&self) -> bool {
         self.seen && self.silent < MISSING
     }
@@ -189,6 +194,7 @@ pub fn held(button: Button) -> bool {
 pub fn stick() -> Point {
     player(1).stick
 }
+/// The same for the yellow C-stick.
 pub fn c_stick() -> Point {
     player(1).c_stick
 }
@@ -196,9 +202,11 @@ pub fn c_stick() -> Point {
 pub fn trigger_left() -> f32 {
     player(1).left
 }
+/// The same for the right one.
 pub fn trigger_right() -> f32 {
     player(1).right
 }
+/// Whether controller 1 is plugged in.
 pub fn connected() -> bool {
     player(1).connected()
 }
@@ -214,6 +222,7 @@ pub fn menu_y() -> i32 {
 pub fn rumble(strength: f32, updates: u16) {
     rumble_player(1, strength, updates)
 }
+/// The same for another controller, 1 to 4.
 pub fn rumble_player(number: usize, strength: f32, updates: u16) {
     let rumble = &mut kit().inputs.ports[(number - 1) & 3].rumble;
     rumble.left = updates;

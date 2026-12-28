@@ -3,6 +3,7 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Colour(pub u32);
 
+/// A solid colour from red, green and blue, each 0 to 255.
 pub const fn rgb(red: u8, green: u8, blue: u8) -> Colour {
     Colour(u32::from_be_bytes([red, green, blue, 255]))
 }

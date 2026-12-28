@@ -115,3 +115,13 @@ Sixteen wrong views are built by `tool/check_views.py`, because a message that h
 ## Know a button by its name, not by its number
 
 The focus was first kept as a number: the third button. When a door before it was unlocked, or a row came in above it, the third button was another one, and A pressed the wrong thing. Now each button is known by the place in the program that names it. The sample `elements` found this in a minute, and no test had thought of it.
+
+## Let the program play itself
+
+Scripts in Python play a game from outside: they press a button of a pretend controller and wait until the screen says something. They cannot start in the middle, or look at the score. The question was how a test on the Mac could reach into a game in Dolphin. The answer was to put the test there too. A test is only a function, and its `wait(60)` shows sixty pictures. So `start(Play { score: 12, .. })` is the same line as on the Mac, and nothing is translated.
+
+As a trial, the 116 ordinary tests of nine programs ran in Dolphin without another change to them, and all passed. So the pretend console on the Mac is a good one, and most tests can stay there, where they take a second.
+
+## Saving pictures is what takes the time
+
+Dolphin wrote each picture of a test into a file, and that took 87% of the time: 13.8 seconds with it and 1.8 without. Now the tests run without it, and only those that compare a picture, or that failed, run once more.

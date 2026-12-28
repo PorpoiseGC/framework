@@ -25,7 +25,9 @@ pub trait Scene: Any {
     fn enter(&mut self) {}
     /// The scene that was open on top of this one has closed.
     fn back(&mut self) {}
+    /// Decides what happens, 60 times for each second of play.
     fn update(&mut self) {}
+    /// Shows it. It cannot change the scene.
     fn draw(&self) {}
     /// What is on the screen, when it is described and not drawn: `view!(ui, <column>…</column>)`. `draw` comes on top of it.
     fn view(&mut self, ui: &mut Ui) {

@@ -16,7 +16,7 @@ const FAILURE: &str = "@failure"; // the Mac keeps this picture and compares it 
 
 // In a film the picture stands still for so long, so that people can follow.
 const BEFORE_A_BUTTON: u32 = 24;
-const AFTER_A_START: u32 = 45;
+const AFTER_A_START: u32 = 45; // and after a step
 const AFTER_THE_END: u32 = 75; // here the game runs on, because nothing is tested any more
 
 /// A test in the program. `it!` makes it, and the linker puts all of them in a row.
@@ -204,6 +204,7 @@ pub fn looks_like(name: &str) {
 /// What happens next, as a line under a film.
 pub fn step(what: impl Display) {
     tell_film("step", what);
+    pause_film(AFTER_A_START);
 }
 
 /// In a film there is a moment before each button. The game does not run meanwhile, so the test stays the same.

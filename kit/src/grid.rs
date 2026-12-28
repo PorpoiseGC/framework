@@ -26,14 +26,17 @@ impl Grid<char> {
     }
 }
 impl<T: Clone> Grid<T> {
+    /// A board with the same value in every square.
     pub fn new(width: i32, height: i32, all: T) -> Grid<T> {
         Grid { width, height, cells: alloc::vec![all; (width * height) as usize] }
     }
 }
 impl<T> Grid<T> {
+    /// How many squares across.
     pub fn width(&self) -> i32 {
         self.width
     }
+    /// How many squares down.
     pub fn height(&self) -> i32 {
         self.height
     }
@@ -46,6 +49,7 @@ impl<T> Grid<T> {
     pub fn get(&self, x: i32, y: i32) -> Option<&T> {
         self.index(x, y).map(|i| &self.cells[i])
     }
+    /// The same, to change it.
     #[inline]
     pub fn get_mut(&mut self, x: i32, y: i32) -> Option<&mut T> {
         self.index(x, y).map(|i| &mut self.cells[i])

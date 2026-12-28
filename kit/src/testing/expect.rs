@@ -8,6 +8,7 @@ pub fn expect<T>(value: T) -> Expect<T> {
     Expect { value, not: false }
 }
 
+/// What `expect` gives you. Each check says what was wrong when it fails.
 pub struct Expect<T> {
     value: T,
     not: bool,
@@ -30,6 +31,7 @@ impl<T> Expect<T> {
 }
 
 impl<T: Debug> Expect<T> {
+    /// They are the same.
     #[track_caller]
     pub fn to_be<U: Debug>(self, wanted: U) -> Self
     where
@@ -41,16 +43,19 @@ impl<T: Debug> Expect<T> {
 }
 
 impl<T: Number + Debug> Expect<T> {
+    /// It is more than this.
     #[track_caller]
     pub fn to_be_above(self, low: impl Number) -> Self {
         let (right, value) = (self.value.float() > low.float(), format!("{:?}", self.value));
         self.check(right, value, format!("above {}", low.float()))
     }
+    /// It is less than this.
     #[track_caller]
     pub fn to_be_below(self, high: impl Number) -> Self {
         let (right, value) = (self.value.float() < high.float(), format!("{:?}", self.value));
         self.check(right, value, format!("below {}", high.float()))
     }
+    /// It is about this, for decimals.
     #[track_caller]
     pub fn to_be_near(self, wanted: impl Number) -> Self {
         let gap = (self.value.float() - wanted.float()).abs();

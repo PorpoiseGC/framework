@@ -14,12 +14,14 @@ pub struct Standing {
 }
 
 impl Image {
+    /// Stands in the world, this high, and always faces the camera: `draw(TREE.standing(2.0), place(0, 0, -5))`.
     pub fn standing(self, high: impl Number) -> Standing {
         Sprite::from(self).standing(high)
     }
 }
 
 impl Sprite {
+    /// Stands in the world, this high, and always faces the camera: `draw(TREE.standing(2.0), place(0, 0, -5))`.
     pub fn standing(self, high: impl Number) -> Standing {
         Standing { sprite: self, high: high.float() }
     }

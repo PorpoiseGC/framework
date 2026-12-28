@@ -47,6 +47,7 @@ impl Font {
         let plain = (c as usize).checked_sub('À' as usize).and_then(|at| WITHOUT_MARKS.get(at)).unwrap_or(&b'?');
         &self.letters[(*plain - b' ') as usize]
     }
+    /// How wide these words would be: `BIG.width(format_args!("{score}"))`.
     pub fn width(&self, words: Arguments) -> f32 {
         let mut ruler = Ruler { font: self, width: 0, widest: 0 };
         let _ = ruler.write_fmt(words);

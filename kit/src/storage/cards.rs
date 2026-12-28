@@ -7,6 +7,7 @@ use alloc::{
     vec::Vec,
 };
 
+/// The two slots for memory cards.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Slot {
     A,
@@ -23,6 +24,7 @@ pub struct CardFile {
     pub about: String,
 }
 
+/// What is on a card.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CardList {
     pub blocks: u32,

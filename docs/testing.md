@@ -1,8 +1,6 @@
 # Tests
 
-## On the Mac, in a second
-
-A test starts a scene, presses buttons and looks at the screen, as a player would. `./kit.sh test NAME` runs them.
+A test starts a scene, presses buttons and looks at the screen, as a player would. If you know Pest or Jest, you can read it already.
 
 ```rust,tests
 #[derive(Default)]
@@ -26,90 +24,191 @@ impl Scene for Door {
 it!("opens with A", {
     start(Door::default());
     see("Closed");
+
     press(A);
     see("Open");
     dont_see("Closed");
     hear(COIN);
-    expect(the::<Door>().open).to_be(true); // looks into the scene on top
 });
 ```
 
-| Hands | |
+```bash
+./kit.sh test star-catcher
+```
+
+```text
+  star-catcher
+  ✓ starts on the title and plays when A is pressed
+  ✓ gives a point for a star
+  ✓ takes a life for a rock
+  ✓ flies where the stick points and never off the screen
+  ✓ ends without lives and keeps the best score
+  ✓ tells the player when nothing can be kept
+
+  6 passed in 0.5 s
+```
+
+There is no emulator in this. The game runs on the Mac with a pretend console around it, which has a screen, a speaker, controllers, cards and a network. That is why all tests of a game take about a second, and why you can run them after every change.
+
+The name of a test is a sentence, so the list of tests says what the game does.
+
+## When one fails
+
+The message says what was wrong in the words of the test, and shows the screen:
+
+```text
+  ✗ gives a point for a star
+      at games/star-catcher/src/tests.rs:22
+
+      "Stars 2" is not on the screen. This is:
+        Stars 1
+
+  ✗ takes a life for a rock
+      at games/star-catcher/src/tests.rs:30
+
+      Expected 2 to be 3
+```
+
+## The player's hands
+
+| | |
 |---|---|
 | `press(A)`, `hold(A)`, `release(A)` | a button |
 | `push_stick(1, 0)`, `push_c_stick(0, -1)`, `pull_triggers(1, 0)` | up is negative |
-| `controller(2).press(B)` | the same for the other three; `plug_in`, `unplug`, `shakes` |
-| `wait(60)` | a second |
+| `controller(2).press(B)` | the same for the other three; also `plug_in`, `unplug` and `shakes` |
+| `wait(60)` | a second goes by, without you waiting for it |
 
-| Eyes and ears | |
+## Eyes and ears
+
+| | |
 |---|---|
-| `see("words")`, `dont_see("words")`, `scene()` | what is on the screen, and which scene |
-| `count(SHIP)` | how often a picture is there; `kit::sys::console` has every place and model |
-| `hear(COIN)`, `times_heard(COIN)`, `hear_music(TUNE)`, `streamed()` | sounds |
-| `expect(x).to_be(3)`, `to_be_near`, `to_be_above`, `to_be_below` | anything else |
+| `see("words")`, `dont_see("words")` | what is on the screen |
+| `scene()` | the name of the scene on top |
+| `count(HEART)` | how often a picture is there |
+| `hear(COIN)`, `times_heard(COIN)` | sounds |
+| `hear_music(TUNE)`, `streamed()` | the music, and every sample of a stream |
 
-What the console has in it goes in before `start`:
+## Expect
+
+For everything that cannot be seen or heard:
+
+```rust,tests
+#[derive(Default)]
+struct Play {
+    ship: Point,
+    lives: i32,
+}
+
+impl Scene for Play {
+    fn update(&mut self) {
+        self.ship += stick() * 5;
+    }
+    fn draw(&self) {}
+}
+
+it!("flies to the right", {
+    start(Play { ship: point(320, 240), lives: 3 });
+
+    push_stick(1, 0);
+    wait(10);
+
+    expect(the::<Play>().ship.x).to_be_above(320); // looks into the scene on top
+    expect(the::<Play>().ship.y).to_be_near(240);
+    expect(the::<Play>().lives).to_be(3);
+    expect(scene()).not().to_be("GameOver");
+});
+```
+
+`to_be`, `to_be_near`, `to_be_above` and `to_be_below` are there, and `not()` turns the next one around. They can follow each other: `expect(x).to_be_above(0).to_be_below(10)`.
+
+## Begin in the middle
+
+A test does not have to play up to the interesting moment. Make the scene as you want it, and start there:
+
+```rust,ignore
+it!("takes a life for a rock", {
+    let mut play = Play::default();
+    play.rocks = vec![play.ship]; // a rock, right where the ship is
+    start(play);
+
+    wait(1);
+    expect(the::<Play>().lives).to_be(2);
+    hear(CRASH);
+});
+```
+
+## Switch the console off
+
+`restart` switches it off and on again. What was saved is still there, and everything else is gone.
+
+```rust,tests
+struct Title;
+
+impl Scene for Title {
+    fn update(&mut self) {
+        if pressed(A) {
+            save("best", 12);
+        }
+    }
+    fn draw(&self) {
+        center!(200, "Best score {}", load("best", 0));
+    }
+}
+
+it!("keeps the best score", {
+    start(Title);
+    see("Best score 0");
+    press(A);
+
+    restart(|| Title);
+    see("Best score 12");
+});
+```
+
+## Break something on purpose
+
+What rarely happens on your desk happens to players. Each of these is one line. Put it in before `start`:
 
 ```rust,check
-with_file("music/song.wav", b"RIFF"); // an SD card
-with_card_files(Slot::A, 59, 55, &[("DKITHB", "kites", 4, "Paper Kites")]); // a memory card, for kit::cards
+with_card(kit::testing::Card::Full); // the card for `save`: also Missing, Damaged and NotACard
+with_file("music/song.wav", b"RIFF"); // an SD card; without any file there is no card
+with_card_files(Slot::A, 59, 55, &[("DKITHB", "kites", 4, "Paper Kites")]); // a memory card with 59 blocks, for kit::cards
 with_card_work_failing(NoFile::Full); // copies and deletes go wrong
-with_card(kit::testing::Card::Full); // the card for `save`
 with_page("http://192.168.1.10/news.txt", b"News"); // the network
 without_network();
 without_controller();
 ```
 
-`visit("/")` opens a page of a `Site`, `send_form("/say", "words=Hello")` sends a form, and `page()` is the answer. `restart(Title::default)` switches the console off and on again, so that you can see what was saved.
+## Programs with a page
 
-## In Dolphin, with pictures
+`visit("/")` opens a page of your `Site`, `send_form("/say", "words=Hello")` sends a form, and `page()` is the answer.
 
-A script in `flows` plays the real program. `./kit.sh flow NAME` runs all of them and saves the pictures. Look at them: a script does not see a wrong colour.
+```rust,tests
+struct Greeter {
+    site: kit::net::Site,
+}
 
-```python
-"""From the title to the first coin."""
-LIMIT = 60      # seconds, when 90 is not right
-DOLPHIN = {'SIDevice1': '6'}    # a second controller
+impl Scene for Greeter {
+    fn update(&mut self) {
+        if let Some(visit) = self.site.visit() {
+            let name = visit.field("name").unwrap_or("stranger".to_string());
+            visit.show(&format!("<h1>Hello {}</h1>", kit::net::html_words(&name)));
+        }
+    }
+    fn draw(&self) {}
+}
 
+it!("greets whoever visits", {
+    start(Greeter { site: kit::net::Site::open(80) });
 
-def flow(gc):
-    gc.see('Press A')               # waits until these words are on the screen
-    gc.press('A')
-    gc.wait_scene('Play')           # waits for the scene with this name
-    gc.push(1, 0, 40)               # the stick, for so many pictures; down is positive
-    gc.player(2).press('START')
-    gc.play_for(1)                  # a second
-    gc.step('A coin')               # a line in the report
-    gc.shot('coin')                 # a picture
+    send_form("/", "name=Ann");
+    wait(2);
+    expect(page().contains("Hello Ann")).to_be(true);
+});
 ```
 
-Also: `hold`, `release`, `stick(x, y, 'C')`, `trigger('L', .5)`, `dont_see`, `frames_(5)`, and `wait_log('words')` for a line that the program wrote with `log!`. A game whose files come from an SD card has a `card.py` with a function `files()`, and its card is made by itself; `games/music-player` is an example.
+## Next
 
-## Pictures that must stay the same
+A test on the Mac cannot say whether the picture is pretty, or whether the graphics chip agrees. For that, a test can [play the real program in Dolphin](dolphin-tests.md).
 
-A game that runs on never shows the same picture twice. With `still`, it holds after every press, and the same presses always lead to the same picture. This is a whole script, `flows/looks.py`:
-
-```python
-ARGS = {'still': '90', 'seed': '1'}     # how many updates run before it holds, and the dice
-
-def flow(gc):
-    gc.look('title')                    # compared with the approved picture
-    gc.tap('A'); gc.look('play')
-    gc.lean(1, 0); gc.look('later')     # the stick to the right, for 90 updates
-    gc.pull('R')                        # a trigger
-```
-
-The first run has nothing to compare with, and fails. Look at its pictures, then `./kit.sh approve NAME` keeps them as the right ones. Do the same after a change that you meant.
-
-## Mistakes that Dolphin forgives
-
-`./kit.sh check NAME` plays the scripts with approved pictures once more, in a Dolphin that behaves more like a console. It takes a little longer than usual, and it shows two kinds of mistakes:
-
-- The processor writes to its own fast memory first, and the graphics chip does not look there. A picture or mesh that was made while the game runs must be written out before the chip reads it. The kit does that for you. Your own code with `unsafe`, or a C library, may forget it.
-- Memory that nobody has used yet is full of zeros in Dolphin, and full of anything on a console.
-
-Both make the picture differ from the approved one, or stop the game. It does not find everything: how fast a real console is, and how real cards and discs behave, only a real console shows.
-
-## What a picture costs
-
-`./kit.sh perf NAME` measures a scene against the budgets in the game's `gcdev.toml`. `--flow play` measures while a script plays, for 2700 pictures or as many as `--frames` says. The script must be shorter than that.
+Look it up: [Testing](api/testing.md).

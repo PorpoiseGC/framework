@@ -46,9 +46,11 @@ impl Stream {
     pub fn is_over(&self) -> bool {
         sys::stream_waiting() <= 1
     }
+    /// How many samples a second has.
     pub fn rate(&self) -> u32 {
         self.rate
     }
+    /// Holds the sound where it is, or goes on.
     pub fn pause(&mut self, paused: bool) {
         sys::stream_pause(paused);
     }

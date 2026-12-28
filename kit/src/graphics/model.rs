@@ -72,6 +72,7 @@ impl Model {
             colours: None,
         }
     }
+    /// Larger or smaller: 2.0 is twice as large.
     pub fn scale(mut self, by: f32) -> Model {
         self.scale = self.scale * by;
         self
@@ -91,6 +92,7 @@ impl Model {
         self.turn.x += degrees;
         self
     }
+    /// Tipped over to its side.
     pub fn roll(mut self, degrees: f32) -> Model {
         self.turn.z += degrees;
         self
@@ -142,6 +144,7 @@ impl Model {
         self.blend = Blend::Normal;
         self
     }
+    /// Adds its light to what is behind it. Draw those last.
     pub fn glow(mut self) -> Model {
         self.blend = Blend::Glow;
         self.depth = Depth::SeeThrough;

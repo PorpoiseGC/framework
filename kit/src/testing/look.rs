@@ -34,6 +34,7 @@ pub fn see(words: impl Display) {
         panic!("\n\"{words}\" is not on the screen. This is:\n{}\n", screen());
     }
 }
+/// These words are not on the screen.
 #[track_caller]
 pub fn dont_see(words: impl Display) {
     let words = words.to_string();

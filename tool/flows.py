@@ -51,7 +51,7 @@ def check_command(arguments):
     names = arguments.names or approved_flows(game)
     has_tests = count_dolphin_tests(game) and not arguments.names
     if not names and not has_tests:
-        raise SystemExit(f'games/{game} has no approved pictures to compare with. docs/testing.md shows how to make them')
+        raise SystemExit(f'games/{game} has no approved pictures to compare with. docs/scripts.md shows how to make them')
     settings = dict(setting.split('=') for setting in LIKE_A_CONSOLE)
     if has_tests and not test_in_dolphin([game], settings=settings, args={'junk': 1}):
         raise SystemExit(1)

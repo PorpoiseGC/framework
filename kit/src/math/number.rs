@@ -25,6 +25,7 @@ const ALL_WHOLE: f32 = 8_388_608.0; // from here on an f32 has no places behind 
 
 /// What `core` leaves out: square roots, sines and friends.
 pub trait Decimal {
+    /// The square root.
     fn root(self) -> f32;
     /// The whole number at or below this: -0.5 becomes -1.
     fn floor(self) -> f32;
@@ -32,6 +33,7 @@ pub trait Decimal {
     fn round(self) -> f32;
     /// The sine of an angle in degrees.
     fn sine(self) -> f32;
+    /// The cosine of an angle in degrees.
     fn cosine(self) -> f32;
     /// Moves towards a goal by at most `step`.
     fn towards(self, goal: impl Number, step: impl Number) -> f32;
