@@ -3,6 +3,7 @@ mod audio;
 mod letters;
 mod model;
 mod obj;
+mod own;
 mod picture;
 mod pieces;
 mod sheet;
@@ -11,6 +12,7 @@ mod texture;
 
 pub use letters::fonts;
 pub use model::{Geometry, Triangle};
+pub use own::{Assets, Format, Letter, Texture};
 pub use shine::shine;
 
 use picture::Picture;
@@ -20,7 +22,6 @@ use std::{
     fs,
     path::{Path, PathBuf},
 };
-use texture::Format;
 
 pub(crate) type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
@@ -42,30 +43,6 @@ pub fn assets_and(make: impl FnOnce(&mut Assets) -> std::result::Result<(), Box<
     if let Err(problem) = code {
         println!("cargo::error={problem}");
         std::process::exit(1);
-    }
-}
-
-/// Where a game's own `build.rs` puts what it makes.
-pub struct Assets {
-    code: String,
-}
-
-impl Assets {
-    /// A model with this name, such as `HILLS`.
-    pub fn model(&mut self, name: &str, shape: Geometry) -> std::result::Result<(), Box<dyn std::error::Error>> {
-        model::write(&mut self.code, name, &[(shape, None)])
-    }
-    /// Colours to give to a model instead of its own: `CASE.colours(BLACK_CASE)`.
-    pub fn colours(&mut self, name: &str, colours: &[[u8; 4]]) -> std::result::Result<(), Box<dyn std::error::Error>> {
-        let mut bytes = colours.as_flattened().to_vec();
-        pad(&mut bytes);
-        data(&mut self.code, &format!("{name}_BYTES"), &bytes)?;
-        writeln!(self.code, "pub static {name}: ::kit::model::Colours = ::kit::model::Colours(&{name}_BYTES.0);")?;
-        Ok(())
-    }
-    /// Anything else, as Rust code.
-    pub fn code(&mut self, code: &str) {
-        self.code.push_str(code);
     }
 }
 
@@ -126,7 +103,7 @@ fn write_icon(code: &mut String, file: &Path) -> Result<()> {
     if (picture.width, picture.height) != (32, 32) {
         return Err(format!("{} must be 32×32: it is shown on the memory card screen", file.display()).into());
     }
-    data(code, "ICON_DATA", &texture::encode(&picture, Format::Rgb5a3))
+    data(code, "ICON_DATA", &texture::encode(&picture, texture::Format::Rgb5a3))
 }
 
 pub(crate) fn out() -> PathBuf {

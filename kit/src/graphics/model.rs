@@ -13,6 +13,8 @@ include!(concat!(env!("OUT_DIR"), "/room.rs"));
 pub struct Shape {
     pub parts: &'static [sys::Part],
     pub places: *const u8,
+    /// Only for shapes that bend.
+    pub normals: *const u8,
     pub reach: f32,
     pub scale: f32,
 }
@@ -20,8 +22,17 @@ pub struct Shape {
 unsafe impl Sync for Shape {}
 
 /// Other colours for a model, in the order of its own. They are made in the game's `build.rs`.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct Colours(pub &'static [u8]);
+
+/// What shines on things: a room seen from its middle, once sharp and once out of focus, for surfaces that are dull. Each is a round picture of all directions, with straight ahead in its middle.
+#[derive(Debug)]
+pub struct Room {
+    pub sharp: &'static Texture,
+    pub dull: &'static Texture,
+}
+
+static ROOM: Room = Room { sharp: &ROOM_TEXTURE, dull: &ROOM_TEXTURE };
 
 /// A model from the `assets` folder, and how it looks this time: `SHIP.turn(90.0).tint(RED)`.
 #[derive(Clone, Copy)]
@@ -31,7 +42,9 @@ pub struct Model {
     turn: Place,
     tint: Colour,
     highlight: Colour,
+    room: &'static Room,
     shine: f32,
+    glossy: bool,
     blend: Blend,
     depth: Depth,
     colours: Option<Colours>,
@@ -45,7 +58,9 @@ impl Model {
             turn: Place { x: 0.0, y: 0.0, z: 0.0 },
             tint: Colour::PLAIN,
             highlight: Colour(0),
+            room: &ROOM,
             shine: 0.0,
+            glossy: false,
             blend: Blend::Solid,
             depth: Depth::Solid,
             colours: None,
@@ -89,6 +104,17 @@ impl Model {
         self.shine = amount;
         self
     }
+    /// Another room to shine on it.
+    pub fn room(mut self, room: &'static Room) -> Model {
+        self.room = room;
+        self
+    }
+    /// Each colour has its own gloss: in `colours`, the fourth number says how much, and not how solid it is. Plastic is about 40 of 255, and metal 215.
+    pub fn glossy(mut self) -> Model {
+        self.glossy = true;
+        self
+    }
+    /// Its own colours, exchanged for others.
     pub fn colours(mut self, colours: Colours) -> Model {
         self.colours = Some(colours);
         self
@@ -100,6 +126,12 @@ impl Model {
             self.blend = Blend::Normal;
             self.depth = Depth::SeeThrough;
         }
+        self
+    }
+    /// Less than 1 lets you see through it, but not to its own inside: for something that goes away as a whole.
+    pub fn dissolve(mut self, amount: f32) -> Model {
+        self.tint = self.tint.fade(amount);
+        self.blend = Blend::Normal;
         self
     }
     pub fn glow(mut self) -> Model {
@@ -139,6 +171,7 @@ impl Model {
             let surface = sys::Surface {
                 texture: part.texture,
                 places: self.shape.places,
+                normals: self.shape.normals,
                 palette,
                 colour: part.colour,
                 kind: part.kind,
@@ -161,7 +194,8 @@ impl Model {
         sys::Look {
             tint: self.tint.0,
             highlight: self.highlight.0,
-            room: if self.shine > 0.0 { &ROOM_TEXTURE as *const Texture } else { core::ptr::null() },
+            room: if self.glossy || self.shine > 0.0 { self.room.sharp } else { core::ptr::null() },
+            dull: if self.glossy { self.room.dull } else { core::ptr::null() },
             shine,
             blend: self.blend,
             depth: self.depth,

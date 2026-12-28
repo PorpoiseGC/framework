@@ -6,22 +6,28 @@
 #define SOLID GX_VTXFMT1
 
 /* Bits of `kind`: PART_ as in engine.h, and these. */
-#define KIND_LETTERS 16
-#define KIND_SHINE 32
-#define KIND_HIGHLIGHT 64
+#define KIND_LETTERS 32
+#define KIND_SHINE 64
+#define KIND_GLOSS 128
+#define KIND_TINT 256
+#define KIND_HIGHLIGHT 512
 
 enum { NOTHING, FLAT_SPACE, DEEP_SPACE };
 
 /* What the chip has been told. */
 static struct {
 	int space, blend, kind, depth, cull;
-	const Texture *texture, *room;
-	const void *places, *palette;
+	const Texture *texture, *room, *dull;
+	const void *places, *normals, *palette;
 	uint32_t material, tint, highlight, shine;
 } now;
 
 static Mtx44 deep_projection;
-static Light light;
+static Lamp lamps[MOST_LAMPS];
+static int lamp_count;
+static uint32_t ambient;
+static f32 page = 640;
+static bool behind;
 
 static struct {
 	bool on;
@@ -32,8 +38,8 @@ static struct {
 void gfx_forget(void)
 {
 	memset(&now, 0xFF, sizeof now); /* -1 is no setting at all, so everything is sent again */
-	now.texture = now.room = NULL;
-	now.places = now.palette = NULL;
+	now.texture = now.room = now.dull = NULL;
+	now.places = now.normals = now.palette = NULL;
 	now.space = NOTHING;
 	now.material = now.tint = now.highlight = now.shine = 0;
 	GX_SetChanMatColor(GX_COLOR0A0, colour_of(0));
@@ -93,9 +99,10 @@ static void load_texture(const Texture *t, u8 slot)
 	bool levels = t->levels > 1;
 	u8 wrap = t->repeat ? GX_REPEAT : GX_CLAMP;
 	u8 near = t->smooth ? GX_LINEAR : GX_NEAR;
-	u8 far = levels ? GX_LIN_MIP_LIN : near;
+	u8 far = levels ? (t->quick ? GX_LIN_MIP_NEAR : GX_LIN_MIP_LIN) : near;
 	GX_InitTexObj(&object, (void *)t->pixels, t->width, t->height, t->format, wrap, wrap, levels);
-	GX_InitTexObjLOD(&object, far, near, 0, (f32)(t->levels - 1), 0, GX_FALSE, GX_FALSE, GX_ANISO_1);
+	f32 bias = (f32)t->sharper * -.1f;
+	GX_InitTexObjLOD(&object, far, near, 0, (f32)(t->levels - 1), bias, GX_FALSE, t->slanted > 0, t->slanted);
 	GX_LoadTexObj(&object, slot);
 }
 
@@ -114,13 +121,14 @@ static void set_corners(int kind)
 	GX_ClearVtxDesc();
 	GX_SetVtxDesc(GX_VA_POS, numbered ? GX_INDEX16 : GX_DIRECT);
 	if (normals)
-		GX_SetVtxDesc(GX_VA_NRM, GX_DIRECT);
+		GX_SetVtxDesc(GX_VA_NRM, kind & PART_NUMBERED_NORMALS ? GX_INDEX16 : GX_DIRECT);
 	if (colours)
 		GX_SetVtxDesc(GX_VA_CLR0, numbered ? GX_INDEX8 : GX_DIRECT);
 	if (kind & PART_TEXTURE)
 		GX_SetVtxDesc(GX_VA_TEX0, GX_DIRECT);
 	u8 source = colours ? GX_SRC_VTX : GX_SRC_REG;
-	GX_SetChanCtrl(GX_COLOR0, normals, GX_SRC_REG, source, GX_LIGHT0, GX_DF_CLAMP, GX_AF_NONE);
+	u8 lit = (u8)((GX_LIGHT0 << lamp_count) - GX_LIGHT0); /* the bits of the first ones */
+	GX_SetChanCtrl(GX_COLOR0, normals, GX_SRC_REG, source, lit, GX_DF_CLAMP, GX_AF_NONE);
 	GX_SetChanCtrl(GX_ALPHA0, GX_DISABLE, GX_SRC_REG, source, GX_LIGHTNULL, GX_DF_NONE, GX_AF_NONE);
 }
 
@@ -151,22 +159,44 @@ static void mix_more(u8 stage, u8 coordinate, u8 picture, u8 a, u8 b, u8 c, u8 d
 	GX_SetTevAlphaIn(stage, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_APREV);
 }
 
+/* Each colour says how glossy it is, where others say how solid. The room is mixed from out of focus to sharp by that, and added as strongly as that. */
+static u8 mix_gloss(void)
+{
+	GX_SetTexCoordGen(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_NRM, GX_TEXMTX0);
+	mix_more(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP2, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO, GX_CC_TEXC);
+	mix_more(GX_TEVSTAGE1, GX_TEXCOORD0, GX_TEXMAP1, GX_CC_CPREV, GX_CC_TEXC, GX_CC_RASA, GX_CC_ZERO);
+	mix_more(GX_TEVSTAGE2, GX_TEXCOORDNULL, GX_TEXMAP_NULL, GX_CC_ZERO, GX_CC_CPREV, GX_CC_RASA, GX_CC_RASC);
+	GX_SetTevOrder(GX_TEVSTAGE1, GX_TEXCOORD0, GX_TEXMAP1, GX_COLOR0A0);
+	GX_SetTevOrder(GX_TEVSTAGE2, GX_TEXCOORDNULL, GX_TEXMAP_NULL, GX_COLOR0A0);
+	GX_SetTevAlphaIn(GX_TEVSTAGE2, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_A0);
+	return 3;
+}
+
 static void set_kind(int kind)
 {
 	if (now.kind == kind)
 		return;
 	now.kind = kind;
 	set_corners(kind);
-	mix_surface(kind);
 	u8 stages = 1, coordinates = kind & PART_TEXTURE ? 1 : 0;
+	if (kind & KIND_GLOSS) {
+		stages = mix_gloss();
+		coordinates = 1;
+	} else {
+		mix_surface(kind);
+	}
+	if (kind & KIND_TINT) {
+		mix_more(stages, GX_TEXCOORDNULL, GX_TEXMAP_NULL, GX_CC_ZERO, GX_CC_CPREV, GX_CC_C0, GX_CC_ZERO);
+		GX_SetTevAlphaIn(stages++, GX_CA_ZERO, GX_CA_APREV, GX_CA_A0, GX_CA_ZERO);
+	}
 	if (kind & KIND_SHINE) {
 		/* what the room looks like in the direction this dot faces, times how much it shines */
 		GX_SetTexCoordGen(GX_TEXCOORD0 + coordinates, GX_TG_MTX2x4, GX_TG_NRM, GX_TEXMTX0);
 		GX_SetTevKColorSel(stages, GX_TEV_KCSEL_K0);
 		mix_more(stages++, GX_TEXCOORD0 + coordinates++, GX_TEXMAP1, GX_CC_ZERO, GX_CC_TEXC, GX_CC_KONST, GX_CC_CPREV);
-	} else if (coordinates) {
-		GX_SetTexCoordGen(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_IDENTITY);
 	}
+	if (kind & PART_TEXTURE)
+		GX_SetTexCoordGen(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_IDENTITY);
 	if (kind & KIND_HIGHLIGHT)
 		mix_more(stages++, GX_TEXCOORDNULL, GX_TEXMAP_NULL, GX_CC_CPREV, GX_CC_C1, GX_CC_A1, GX_CC_ZERO);
 	GX_SetNumTexGens(coordinates);
@@ -199,11 +229,15 @@ static void set_highlight(uint32_t colour)
 	GX_SetTevColor(GX_TEVREG1, colour_of(colour));
 }
 
-static void set_shine(const Texture *room, uint32_t amount)
+static void set_shine(const Texture *room, const Texture *dull, uint32_t amount)
 {
 	if (now.room != room) {
 		now.room = room;
 		load_texture(room, GX_TEXMAP1);
+	}
+	if (dull && now.dull != dull) {
+		now.dull = dull;
+		load_texture(dull, GX_TEXMAP2);
 	}
 	if (now.shine == amount)
 		return;
@@ -216,6 +250,10 @@ static void set_tables(const Part *part)
 	if (now.places != part->places) {
 		now.places = part->places;
 		GX_SetArray(GX_VA_POS, (void *)part->places, sizeof part->places[0]);
+	}
+	if (part->normals && now.normals != part->normals) {
+		now.normals = part->normals;
+		GX_SetArray(GX_VA_NRM, (void *)part->normals, sizeof part->normals[0]);
 	}
 	if (part->palette && now.palette != part->palette) {
 		now.palette = part->palette;
@@ -232,22 +270,42 @@ static void enter_flat(void)
 	now.space = FLAT_SPACE;
 	Mtx44 projection;
 	Mtx still;
-	guOrtho(projection, 0, 480, 0, 640, 0, 1);
+	guOrtho(projection, 0, 480, 0, page, 0, 1);
 	GX_LoadProjectionMtx(projection, GX_ORTHOGRAPHIC);
 	guMtxIdentity(still);
+	if (behind)
+		still[2][3] = -.99999f; /* as far away as it goes */
 	GX_LoadPosMtxImm(still, GX_PNMTX0);
 	if (fog.on)
 		GX_SetFog(GX_FOG_NONE, 0, 0, 0, 0, (GXColor){0, 0, 0, 0});
-	set_depth(DEPTH_OFF);
+	set_depth(behind ? DEPTH_LOOK_ONLY : DEPTH_OFF);
 	set_cull(GX_CULL_NONE);
 	GX_SetAlphaCompare(GX_ALWAYS, 0, GX_AOP_AND, GX_ALWAYS, 0);
+}
+
+void eng_page(float width)
+{
+	page = width;
+	now.space = NOTHING;
+}
+
+void eng_behind(int on)
+{
+	behind = on;
+	now.space = NOTHING;
+}
+
+/* Textures that only say how solid each dot is. */
+static int letters(const Texture *texture)
+{
+	return texture && (texture->format == GX_TF_I4 || texture->format == GX_TF_I8) ? KIND_LETTERS : 0;
 }
 
 void eng_flat(const Texture *texture, const Corner *corners, int count, int blend)
 {
 	enter_flat();
 	set_blend(blend);
-	set_kind(PART_COLOURS | PART_TEXTURE | (texture->format == GX_TF_I4 ? KIND_LETTERS : 0));
+	set_kind(PART_COLOURS | PART_TEXTURE | letters(texture));
 	set_texture(texture);
 	GX_Begin(GX_QUADS, FLAT, (u16)count);
 	const u32 *word = (const u32 *)corners; /* a corner is exactly three words */
@@ -261,12 +319,15 @@ void eng_flat(const Texture *texture, const Corner *corners, int count, int blen
 
 /* ---- the world with depth ---- */
 
-void eng_space(const float projection[4][4], const Light *with)
+void eng_space(const float projection[4][4], const Lamp *with, int count, uint32_t shade)
 {
 	memcpy(deep_projection, projection, sizeof deep_projection);
-	light = *with;
+	memcpy(lamps, with, (size_t)count * sizeof *with);
+	lamp_count = count;
+	ambient = shade;
 	fog.on = false;
 	now.space = NOTHING;
+	now.kind = -1; /* it knows how many lamps there are */
 }
 
 void eng_fog(float start, float end, float near, float far, uint32_t colour)
@@ -275,17 +336,18 @@ void eng_fog(float start, float end, float near, float far, uint32_t colour)
 	now.space = NOTHING;
 }
 
-/* The sun: a lamp so far away that its light comes from one direction. */
-static void set_light(void)
+static void set_lamps(void)
 {
-	const f32 far = 1e4f;
-	GXLightObj object;
-	memset(&object, 0, sizeof object);
-	GX_InitLightPos(&object, light.direction[0] * far, light.direction[1] * far, light.direction[2] * far);
-	GX_InitLightColor(&object, colour_of(light.colour));
-	GX_InitLightAttn(&object, 1, 0, 0, 1, 0, 0);
-	GX_LoadLightObj(&object, GX_LIGHT0);
-	GX_SetChanAmbColor(GX_COLOR0A0, colour_of(light.ambient));
+	for (int i = 0; i < lamp_count; i++) {
+		const Lamp *lamp = &lamps[i];
+		GXLightObj object;
+		memset(&object, 0, sizeof object);
+		GX_InitLightPos(&object, lamp->place[0], lamp->place[1], lamp->place[2]);
+		GX_InitLightColor(&object, colour_of(lamp->colour));
+		GX_InitLightAttn(&object, 1, 0, 0, 1, 0, 0);
+		GX_LoadLightObj(&object, (u8)(GX_LIGHT0 << i));
+	}
+	GX_SetChanAmbColor(GX_COLOR0A0, colour_of(ambient));
 }
 
 static void enter_deep(void)
@@ -294,10 +356,10 @@ static void enter_deep(void)
 		return;
 	now.space = DEEP_SPACE;
 	GX_LoadProjectionMtx(deep_projection, GX_PERSPECTIVE);
-	set_light();
+	set_lamps();
 	if (fog.on)
 		GX_SetFog(GX_FOG_PERSP_LIN, fog.start, fog.end, fog.near, fog.far, colour_of(fog.colour));
-	GX_SetAlphaCompare(GX_GREATER, 8, GX_AOP_AND, GX_ALWAYS, 0); /* holes in textures do not hide what is behind them */
+	GX_SetAlphaCompare(GX_GREATER, 3, GX_AOP_AND, GX_ALWAYS, 0); /* holes in textures do not hide what is behind them */
 }
 
 /* One colour times another, where 255 is one. */
@@ -339,7 +401,7 @@ void eng_model(const float place[3][4], const float normals[3][4], const Look *w
 	GX_LoadNrmMtxImm((MtxP)normals, GX_PNMTX0);
 	if (look.room) {
 		load_room_matrix(normals);
-		set_shine(look.room, look.shine);
+		set_shine(look.room, look.dull, look.shine);
 	}
 	if (look.highlight & 255)
 		set_highlight(look.highlight);
@@ -347,8 +409,17 @@ void eng_model(const float place[3][4], const float normals[3][4], const Look *w
 
 void eng_part(const Part *part, const Run *runs, int count)
 {
-	int extra = (look.highlight & 255 ? KIND_HIGHLIGHT : 0) | (look.room && part->kind & PART_NORMALS ? KIND_SHINE : 0);
-	set_kind((int)part->kind | extra);
+	int kind = (int)part->kind | letters(part->texture);
+	bool textured = part->texture != NULL;
+	if (look.highlight & 255)
+		kind |= KIND_HIGHLIGHT;
+	if (look.room && kind & PART_NORMALS)
+		kind |= look.dull && !textured ? KIND_GLOSS : KIND_SHINE;
+	if (textured && kind & PART_COLOURS && look.tint != 0xFFFFFFFFu)
+		kind |= KIND_TINT;
+	set_kind(kind);
+	if (kind & KIND_TINT)
+		set_tint(look.tint);
 	if (part->texture) {
 		set_texture(part->texture);
 		set_material(multiply(part->colour, look.tint));
@@ -369,7 +440,7 @@ void eng_board(const float corners[4][3], const uint16_t part[4], const Texture 
 	set_blend(blend);
 	set_depth(blend == BLEND_GLOW ? DEPTH_LOOK_ONLY : DEPTH_ON);
 	set_cull(GX_CULL_NONE);
-	set_kind(PART_COLOURS | PART_TEXTURE);
+	set_kind(PART_COLOURS | PART_TEXTURE | letters(texture));
 	set_texture(texture);
 	guMtxScale(still, 256, 256, 256); /* corners are seen from the camera already, and fit in 512 to each side */
 	GX_LoadPosMtxImm(still, GX_PNMTX0);
@@ -381,6 +452,53 @@ void eng_board(const float corners[4][3], const uint16_t part[4], const Texture 
 		GX_TexCoord2s16((s16)(across[i] / 32), (s16)(down[i] / 32));
 	}
 	GX_End();
+}
+
+/* ---- the picture so far, for smooth edges ---- */
+
+uint32_t eng_picture_bytes(void)
+{
+	return GX_GetTexBufferSize(640, 480, GX_TF_RGBA8, GX_FALSE, 0);
+}
+
+void eng_keep_picture(void *pixels)
+{
+	set_depth(DEPTH_LOOK_ONLY);
+	GX_SetTexCopySrc(0, 0, 640, 480);
+	GX_SetTexCopyDst(640, 480, GX_TF_RGBA8, GX_FALSE);
+	video_filter(false); /* dot by dot, or it would get softer each time */
+	GX_CopyTex(pixels, GX_FALSE);
+	GX_PixModeSync();
+	GX_InvalidateTexAll();
+	video_filter(true);
+}
+
+void eng_show_picture(const void *pixels, int share)
+{
+	const Texture kept = {pixels, 640, 480, GX_TF_RGBA8, .smooth = 0, .levels = 1};
+	const uint32_t colour = 0xFFFFFF00u | (uint32_t)share;
+	const s16 right = 640 * 16, down = 480 * 16;
+	const f32 width = page;
+	page = 640;
+	now.space = NOTHING;
+	enter_flat();
+	set_blend(share == 255 ? BLEND_SOLID : BLEND_NORMAL);
+	set_kind(PART_COLOURS | PART_TEXTURE);
+	load_texture(&kept, GX_TEXMAP0);
+	GX_SetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO, GX_CC_TEXC);
+	GX_SetTevAlphaIn(GX_TEVSTAGE0, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_RASA);
+	GX_Begin(GX_QUADS, FLAT, 4);
+	for (int i = 0; i < 4; i++) {
+		bool far = i == 1 || i == 2, low = i > 1;
+		GX_Position2s16(far ? right : 0, low ? down : 0);
+		GX_Color1u32(colour);
+		GX_TexCoord2u16(far ? 32768 : 0, low ? 32768 : 0);
+	}
+	GX_End();
+	page = width;
+	now.space = NOTHING;
+	now.kind = -1;
+	now.texture = NULL;
 }
 
 void gfx_before_copy(void)

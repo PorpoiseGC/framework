@@ -2,8 +2,38 @@
 use super::{
     colour::{Colour, rgb},
     queue::flush,
+    shapes::page_width,
 };
 use crate::{math::*, state::kit, sys};
+
+#[derive(Clone, Copy)]
+enum From {
+    /// Far away, so its light comes from one direction everywhere.
+    Far(Place),
+    /// A place in the world.
+    Near(Place),
+    /// Where the eye is.
+    Eye,
+}
+
+#[derive(Clone, Copy)]
+struct Lamp {
+    from: From,
+    colour: Colour,
+}
+
+impl Lamp {
+    const FAR: f32 = 1e4;
+
+    fn seen(&self, matrix: &Matrix) -> sys::Lamp {
+        let Place { x, y, z } = match self.from {
+            From::Far(way) => matrix.turn(way.direction()) * Lamp::FAR,
+            From::Near(at) => matrix.apply(at),
+            From::Eye => place(0, 0, Lamp::FAR),
+        };
+        sys::Lamp { place: [x, y, z], colour: self.colour.0 }
+    }
+}
 
 /// Where the eye is, what it looks at, and the light.
 #[derive(Clone, Copy)]
@@ -14,8 +44,8 @@ pub struct Camera {
     pub angle: f32,
     pub near: f32,
     pub far: f32,
-    pub light: Place,
-    pub sun: Colour,
+    lamps: [Lamp; sys::MOST_LAMPS],
+    lamp_count: usize,
     pub shade: Colour,
     pub fog: Option<(f32, f32, Colour)>,
     pub middle: Point,
@@ -30,11 +60,11 @@ impl Camera {
             angle: 45.0,
             near: 0.5,
             far: 200.0,
-            light: place(-0.45, 0.8, 0.45),
-            sun: rgb(255, 250, 235),
+            lamps: [Lamp { from: From::Far(place(-0.45, 0.8, 0.45)), colour: rgb(255, 250, 235) }; sys::MOST_LAMPS],
+            lamp_count: 1,
             shade: rgb(70, 74, 96),
             fog: None,
-            middle: point(320, 240),
+            middle: point(page_width() / 2.0, 240),
         }
     }
     pub fn angle(mut self, degrees: f32) -> Camera {
@@ -58,10 +88,32 @@ impl Camera {
         self
     }
     /// Which way the light comes from, its colour, and the colour of the shade.
-    pub fn light(mut self, from: Place, sun: Colour, shade: Colour) -> Camera {
-        self.light = from;
-        self.sun = sun;
+    pub fn light(self, from: Place, sun: Colour, shade: Colour) -> Camera {
+        self.dark(shade).sun(from, sun)
+    }
+    /// No light yet, only the colour of the shade. Then up to three of the lights below.
+    pub fn dark(mut self, shade: Colour) -> Camera {
         self.shade = shade;
+        self.lamp_count = 0;
+        self
+    }
+    /// A light from far away, which comes from this direction everywhere.
+    pub fn sun(self, from: Place, colour: Colour) -> Camera {
+        self.add(From::Far(from), colour)
+    }
+    /// A light at a place in the world. Across a large face it falls off.
+    pub fn lamp(self, at: Place, colour: Colour) -> Camera {
+        self.add(From::Near(at), colour)
+    }
+    /// A light that comes from the eye.
+    pub fn headlight(self, colour: Colour) -> Camera {
+        self.add(From::Eye, colour)
+    }
+    fn add(mut self, from: From, colour: Colour) -> Camera {
+        if self.lamp_count < sys::MOST_LAMPS {
+            self.lamps[self.lamp_count] = Lamp { from, colour };
+            self.lamp_count += 1;
+        }
         self
     }
 }
@@ -70,6 +122,7 @@ impl Camera {
 #[derive(Clone, Copy)]
 pub struct View {
     pub matrix: Matrix,
+    /// How many pixels something is wide and high that is as large as it is far away.
     zoom: Point,
     middle: Point,
     /// The four sides of what can be seen, as directions that point outwards. The eye is at 0.
@@ -83,7 +136,7 @@ impl Default for View {
     fn default() -> View {
         View {
             matrix: Matrix::STILL,
-            zoom: point(1, 1),
+            zoom: point(320, 240),
             middle: point(320, 240),
             sides: [place(0, 0, 0); 4],
             near: 0.5,
@@ -96,45 +149,60 @@ impl Default for View {
 /// Looks into the world. Models drawn after this are seen from here.
 pub fn camera(camera: Camera) {
     flush();
-    let Camera { near, far, .. } = camera;
-    let half = camera.angle / 2.0;
-    let zoom_y = half.cosine() / half.sine();
-    let zoom_x = zoom_y * 480.0 / 640.0;
-    let matrix = Matrix::looking(camera.eye, camera.at, camera.up);
-    // The middle of the picture, where -1 and 1 are the edges of the screen, and up is positive.
-    let (right, up) = (camera.middle.x / 320.0 - 1.0, 1.0 - camera.middle.y / 240.0);
-    let sides = [
-        place(zoom_x, 0, 1.0 - right),
-        place(-zoom_x, 0, 1.0 + right),
-        place(0, zoom_y, 1.0 - up),
-        place(0, -zoom_y, 1.0 + up),
-    ];
-    kit().view = View {
-        matrix,
-        zoom: point(zoom_x, zoom_y),
-        middle: camera.middle,
-        sides: sides.map(Place::direction),
-        near,
-        far,
-        ready: true,
-    };
-
+    let view = View::of(&camera);
+    let View { near, far, .. } = view;
+    let (zoom, middle) = view.in_halves();
     let depth = far - near;
     let projection = [
-        [zoom_x, 0.0, -right, 0.0],
-        [0.0, zoom_y, -up, 0.0],
+        [zoom.x, 0.0, -middle.x, 0.0],
+        [0.0, zoom.y, -middle.y, 0.0],
         [0.0, 0.0, -near / depth, -far * near / depth],
         [0.0, 0.0, -1.0, 0.0],
     ];
-    let light = matrix.turn(camera.light.direction());
-    let direction = [light.x, light.y, light.z];
-    sys::space(&projection, &sys::Light { direction, colour: camera.sun.0, ambient: camera.shade.0 });
+    let lamps = camera.lamps.map(|lamp| lamp.seen(&view.matrix));
+    sys::space(&projection, &lamps[..camera.lamp_count], camera.shade.0);
     if let Some((from, to, colour)) = camera.fog {
         sys::fog(from, to, near, far, colour.0);
     }
+    kit().view = view;
 }
 
 impl View {
+    pub fn of(camera: &Camera) -> View {
+        let half = camera.angle / 2.0;
+        let zoom = 240.0 * half.cosine() / half.sine();
+        // A wide TV stretches the page back, so there a pixel of the page is as wide as it is high too.
+        let mut view = View {
+            matrix: Matrix::looking(camera.eye, camera.at, camera.up),
+            zoom: point(zoom, zoom),
+            middle: camera.middle,
+            sides: [place(0, 0, 0); 4],
+            near: camera.near,
+            far: camera.far,
+            ready: true,
+        };
+        let (zoom, middle) = view.in_halves();
+        view.sides = [
+            place(zoom.x, 0, 1.0 - middle.x),
+            place(-zoom.x, 0, 1.0 + middle.x),
+            place(0, zoom.y, 1.0 - middle.y),
+            place(0, -zoom.y, 1.0 + middle.y),
+        ]
+        .map(Place::direction);
+        view
+    }
+
+    /// The zoom and the middle as the chip wants them: -1 and 1 are the edges of the screen, and up is positive.
+    fn in_halves(&self) -> (Point, Point) {
+        let wide = page_width() / 2.0;
+        (point(self.zoom.x / wide, self.zoom.y / 240.0), point(self.middle.x / wide - 1.0, 1.0 - self.middle.y / 240.0))
+    }
+
+    /// Where on the screen something is that is already seen from the camera, and in front of it.
+    pub(super) fn project(&self, seen: Place) -> Point {
+        self.middle + point(-seen.x / seen.z * self.zoom.x, seen.y / seen.z * self.zoom.y)
+    }
+
     /// Whether a ball could be in the picture. `at` is already seen from the camera.
     pub(crate) fn sees(&self, at: Place, reach: f32) -> bool {
         let ahead = -at.z;
@@ -146,8 +214,7 @@ impl View {
 pub fn on_screen(at: Place) -> Option<Point> {
     let view = &kit().view;
     let seen = view.matrix.apply(at);
-    let from_middle = point(-seen.x / seen.z * view.zoom.x * 320.0, seen.y / seen.z * view.zoom.y * 240.0);
-    (seen.z < -view.near).then(|| view.middle + from_middle)
+    (seen.z < -view.near).then(|| view.project(seen))
 }
 
 /// A straight line from somewhere into the world: what a shot or a pointer goes along. `way` is one long.
@@ -161,6 +228,6 @@ pub struct Ray {
 pub fn ray_through(at: Point) -> Ray {
     let view = &kit().view;
     let from_middle = at - view.middle;
-    let seen = place(from_middle.x / (view.zoom.x * 320.0), -from_middle.y / (view.zoom.y * 240.0), -1.0);
+    let seen = place(from_middle.x / view.zoom.x, -from_middle.y / view.zoom.y, -1.0);
     Ray { from: view.matrix.undo(place(0, 0, 0)), way: view.matrix.turn_back(seen).direction() }
 }

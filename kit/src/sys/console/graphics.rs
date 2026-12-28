@@ -1,7 +1,7 @@
 //! The TV and the graphics chip: `engine/video.c` and `engine/gfx.c`.
 use crate::{
     colour::Colour,
-    sys::{Blend, Corner, Light, Look, Run, Surface, Texture},
+    sys::{Blend, Corner, Lamp, Look, Run, Surface, Texture},
 };
 
 unsafe extern "C" {
@@ -9,10 +9,15 @@ unsafe extern "C" {
     fn eng_frame_end(background: u32);
     fn eng_tv(shown: *mut i32) -> i32;
     fn eng_flat(texture: *const Texture, corners: *const Corner, count: i32, blend: Blend);
-    fn eng_space(projection: *const [[f32; 4]; 4], light: *const Light);
+    fn eng_space(projection: *const [[f32; 4]; 4], lamps: *const Lamp, count: i32, ambient: u32);
     fn eng_fog(start: f32, end: f32, near: f32, far: f32, colour: u32);
     fn eng_model(place: *const [[f32; 4]; 3], normals: *const [[f32; 4]; 3], look: *const Look);
     fn eng_part(part: *const Surface, runs: *const Run, count: i32);
+    fn eng_page(width: f32);
+    fn eng_behind(on: i32);
+    fn eng_picture_bytes() -> u32;
+    fn eng_keep_picture(pixels: *mut u8);
+    fn eng_show_picture(pixels: *const u8, share: i32);
     fn eng_flush(memory: *const u8, bytes: u32);
     fn eng_wait_graphics();
     fn eng_board(
@@ -39,8 +44,29 @@ pub fn flat(texture: *const Texture, corners: &[Corner], blend: Blend) {
     unsafe { eng_flat(texture, corners.as_ptr(), corners.len() as i32, blend) }
 }
 
-pub fn space(projection: &[[f32; 4]; 4], light: &Light) {
-    unsafe { eng_space(projection, light) }
+pub fn space(projection: &[[f32; 4]; 4], lamps: &[Lamp], ambient: u32) {
+    unsafe { eng_space(projection, lamps.as_ptr(), lamps.len() as i32, ambient) }
+}
+
+pub fn page(width: f32) {
+    unsafe { eng_page(width) }
+}
+
+pub fn behind(on: bool) {
+    unsafe { eng_behind(on as i32) }
+}
+
+pub fn picture_bytes() -> usize {
+    unsafe { eng_picture_bytes() as usize }
+}
+
+/// Keeps the picture so far. The memory must be large enough and start at a multiple of 32.
+pub fn keep_picture(pixels: *mut u8) {
+    unsafe { eng_keep_picture(pixels) }
+}
+
+pub fn show_picture(pixels: *const u8, share: u8) {
+    unsafe { eng_show_picture(pixels, share as i32) }
 }
 
 pub fn fog(start: f32, end: f32, near: f32, far: f32, colour: u32) {

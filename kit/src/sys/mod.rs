@@ -31,6 +31,9 @@ pub enum Depth {
 
 /// The kinds of dots the graphics chip reads.
 pub mod format {
+    /// These two only say how solid each dot is, with 4 and with 8 bits.
+    pub const I4: u8 = 0;
+    pub const I8: u8 = 1;
     pub const RGB565: u8 = 4;
     pub const RGB5A3: u8 = 5;
 }
@@ -42,6 +45,8 @@ pub mod part {
     pub const TEXTURE: u32 = 4;
     /// Places and colours are numbers in a table.
     pub const NUMBERED: u32 = 8;
+    /// So are the ways the surface faces, in a shape that bends.
+    pub const NUMBERED_NORMALS: u32 = 16;
 }
 
 /// Work for `engine/files.c`.
@@ -92,9 +97,32 @@ pub struct Texture {
     pub repeat: u8,
     pub smooth: u8,
     pub levels: u8,
+    /// Tenths of a level: how much later the smaller copies are used.
+    pub sharper: i8,
+    /// 0 to 2: how much work goes into surfaces that are seen from the side.
+    pub slanted: u8,
+    /// Takes the nearest smaller copy, and mixes no two.
+    pub quick: u8,
+    pub unused: u8,
 }
 
 unsafe impl Sync for Texture {}
+
+impl Texture {
+    pub const PLAIN: Texture = Texture {
+        pixels: core::ptr::null(),
+        width: 0,
+        height: 0,
+        format: format::RGB565,
+        repeat: 0,
+        smooth: 1,
+        levels: 1,
+        sharper: 0,
+        slanted: 0,
+        quick: 0,
+        unused: 0,
+    };
+}
 
 /// A part of a model: everything in it has the same picture. This one stays in Rust, and the engine gets a `Surface` and what can be seen of the list.
 #[derive(Debug)]
@@ -130,6 +158,7 @@ pub struct Piece {
 pub struct Surface {
     pub texture: *const Texture,
     pub places: *const u8,
+    pub normals: *const u8,
     pub palette: *const u8,
     pub colour: u32,
     pub kind: u32,
@@ -150,16 +179,20 @@ pub struct Look {
     pub tint: u32,
     pub highlight: u32,
     pub room: *const Texture,
+    pub dull: *const Texture,
     pub shine: u32,
     pub blend: Blend,
     pub depth: Depth,
 }
 
+pub const MOST_LAMPS: usize = 3;
+
+/// The place is already seen from the camera.
 #[repr(C)]
-pub struct Light {
-    pub direction: [f32; 3],
+#[derive(Clone, Copy)]
+pub struct Lamp {
+    pub place: [f32; 3],
     pub colour: u32,
-    pub ambient: u32,
 }
 
 #[repr(C)]

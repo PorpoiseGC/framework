@@ -5,10 +5,17 @@ use std::collections::{BTreeSet, HashMap};
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Corner {
     pub place: u16,
-    pub normal: [i8; 3],
+    pub normal: Normal,
     pub colour: u8,
     pub uv: [i16; 2],
 }
+/// The way a corner faces: itself, 64 long, or its number in the table of a shape that bends.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Normal {
+    Way([i8; 3]),
+    Number(u16),
+}
+
 pub type Face = [Corner; 3];
 
 /// Faces that are drawn or left out together, and what the console needs to know to decide that.
@@ -43,6 +50,11 @@ pub fn cut(faces: &[Face], places: &[[f32; 3]]) -> Vec<Piece> {
     });
     groups.sort_by_key(|(key, _)| *key);
     flat.iter().chain(&join_small(groups)).map(|faces| piece(faces, places)).collect()
+}
+
+/// A shape that bends stays in one piece, because nobody knows which way its faces will turn.
+pub fn whole(faces: &[Face], places: &[[f32; 3]]) -> Piece {
+    piece(faces, places)
 }
 
 /// Many faces of a machine or a building face exactly one way. Together they are the easiest to leave out: the eye only has to be behind them. The second list has all other faces.
@@ -238,7 +250,7 @@ mod tests {
         }
         let corner = |ring: usize, step: usize| Corner {
             place: (ring * around + step % around) as u16,
-            normal: [0; 3],
+            normal: Normal::Way([0; 3]),
             colour: 0,
             uv: [0; 2],
         };

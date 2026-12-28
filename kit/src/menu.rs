@@ -3,7 +3,7 @@ use crate::{
     colour::*,
     input,
     math::Number,
-    shapes::rectangle,
+    shapes::{page_width, rectangle},
     sound::{Sound, play},
     text::{SMALL, write},
 };
@@ -211,7 +211,7 @@ impl Menu {
                 rectangle(120, y - 3.0, 400, HIGH - 2.0, WHITE.fade(0.1));
             }
             if value.is_empty() {
-                write(320, y, 0.5, &SMALL, colour, format_args!("{label}"));
+                write(page_width() / 2.0, y, 0.5, &SMALL, colour, format_args!("{label}"));
             } else {
                 write(140, y, 0.0, &SMALL, colour, format_args!("{label}"));
                 write(500, y, 1.0, &SMALL, colour, format_args!("{value}"));

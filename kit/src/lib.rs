@@ -22,7 +22,7 @@ pub mod sys;
 pub mod testing;
 
 pub(crate) use graphics::queue;
-pub use graphics::{camera, colour, image, mesh, model, picture, shapes, sparks, standing, text};
+pub use graphics::{bend, camera, colour, image, mesh, model, picture, shapes, smooth, sparks, standing, text};
 pub use sound::stream;
 pub use storage::{cards, files, save};
 

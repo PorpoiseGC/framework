@@ -73,7 +73,7 @@ fn draw_letters(font: &fontdue::Font, size: f32) -> Vec<Letter> {
             picture,
             size: (about.width, about.height),
             offset: (about.xmin, ascent - about.ymin - about.height as i32),
-            step: about.advance_width.round() as i32,
+            step: about.advance_width.round() as i32 * 64,
         }
     };
     (' '..='~').map(draw).collect()

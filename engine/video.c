@@ -31,6 +31,14 @@ static void start_tv(void)
 	shown = VIDEO_GetRetraceCount();
 }
 
+void video_filter(bool on)
+{
+	if (on)
+		GX_SetCopyFilter(mode->aa, mode->sample_pattern, GX_TRUE, mode->vfilter);
+	else
+		GX_SetCopyFilter(GX_FALSE, NULL, GX_FALSE, NULL);
+}
+
 static void start_graphics(void)
 {
 	void *fifo = memalign(32, FIFO_BYTES);
@@ -40,7 +48,7 @@ static void start_graphics(void)
 	GX_SetScissor(0, 0, mode->fbWidth, mode->efbHeight);
 	GX_SetDispCopySrc(0, 0, mode->fbWidth, mode->efbHeight);
 	GX_SetDispCopyDst(mode->fbWidth, GX_SetDispCopyYScale(GX_GetYScaleFactor(mode->efbHeight, mode->xfbHeight)));
-	GX_SetCopyFilter(mode->aa, mode->sample_pattern, GX_TRUE, mode->vfilter);
+	video_filter(true);
 	GX_SetFieldMode(mode->field_rendering, mode->viHeight == 2 * mode->xfbHeight ? GX_ENABLE : GX_DISABLE);
 	GX_SetPixelFmt(mode->aa ? GX_PF_RGB565_Z16 : GX_PF_RGB8_Z24, GX_ZC_LINEAR);
 	GX_InvVtxCache();

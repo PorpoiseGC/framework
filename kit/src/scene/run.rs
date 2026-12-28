@@ -9,7 +9,7 @@ use crate::{
     input::{self, Button},
     queue::flush,
     save,
-    shapes::rectangle,
+    shapes::{page_width, rectangle},
     sound,
     state::{self, Counts, kit},
     sys,
@@ -106,7 +106,7 @@ fn tell_player() {
     input::tell();
     let words = sys::note(); // from the Mac, for example that the new code has a mistake in it
     if !words.is_empty() {
-        rectangle(0, 444, 640, 36, rgb(150, 30, 40));
+        rectangle(0, 444, page_width(), 36, rgb(150, 30, 40));
         crate::text!(24, 450, "{words}");
     }
     flush();

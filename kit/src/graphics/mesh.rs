@@ -78,6 +78,16 @@ impl Mesh {
         }
     }
 
+    /// A face whose corners each have a colour and a spot on the picture, where 1 is its whole width. More than 1 repeats it, if its sides are 2, 4, 8, 16 and so on.
+    pub fn free_face(&mut self, corners: [(Place, Colour, Point); 4]) {
+        let places = corners.map(|(at, ..)| at);
+        let normal = (places[1] - places[0]).cross(places[2] - places[0]).direction();
+        let to_chip = |v: f32| (v * 1024.0) as i16;
+        for (at, colour, spot) in [0, 1, 2, 0, 2, 3].map(|i| corners[i]) {
+            self.corners.push(Corner { at, normal, colour, u: to_chip(spot.x), v: to_chip(spot.y) });
+        }
+    }
+
     /// A box between two opposite corners.
     pub fn block(&mut self, low: Place, high: Place, colour: Colour) {
         let (left, right) = (low.x, high.x);
@@ -126,6 +136,7 @@ impl Mesh {
         let shape = Box::new(Shape {
             parts: unsafe { &*(&*parts as *const [sys::Part]) },
             places: core::ptr::null(),
+            normals: core::ptr::null(),
             reach,
             scale,
         });

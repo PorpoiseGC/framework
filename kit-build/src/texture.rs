@@ -45,7 +45,8 @@ pub fn write(code: &mut String, name: &str, picture: &Picture, format: Format, o
     writeln!(
         code,
         "pub static {name}_TEXTURE: ::kit::sys::Texture = ::kit::sys::Texture {{ pixels: {name}_PIXELS.0.as_ptr(), \
-         width: {width}, height: {height}, format: {format}, repeat: {repeat}, smooth: 1, levels: {levels} }};"
+         width: {width}, height: {height}, format: {format}, repeat: {repeat}, levels: {levels}, \
+         ..::kit::sys::Texture::PLAIN }};"
     )?;
     Ok(())
 }

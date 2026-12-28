@@ -2,7 +2,7 @@
 use crate::{
     colour::rgb,
     math::{Point, point},
-    shapes::rectangle,
+    shapes::{page_width, rectangle},
     state::kit,
     sys,
 };
@@ -70,7 +70,7 @@ pub fn controller_trouble_is_mine() {
 /// The kit says it by itself, on top of everything.
 pub(crate) fn tell() {
     if !connected() && !kit().inputs.quiet {
-        rectangle(0, 0, 640, 40, rgb(150, 90, 20));
+        rectangle(0, 0, page_width(), 40, rgb(150, 90, 20));
         crate::center!(7, "Plug a controller into port 1");
     }
 }

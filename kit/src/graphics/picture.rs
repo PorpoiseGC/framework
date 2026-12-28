@@ -36,9 +36,7 @@ impl Picture {
                 width: across * 4,
                 height: down * 4,
                 format: format::RGB5A3,
-                repeat: 0,
-                smooth: 1,
-                levels: 1,
+                ..sys::Texture::PLAIN
             }),
             dots,
             size: (width, height),

@@ -1,6 +1,11 @@
 //! What stays when the console is off. Each value has a name: `save("best", 12)`, and later `load("best", 0)`.
 pub use super::keep::Keep;
-use crate::{colour::rgb, shapes::rectangle, state::kit, sys};
+use crate::{
+    colour::rgb,
+    shapes::{page_width, rectangle},
+    state::kit,
+    sys,
+};
 use alloc::{borrow::ToOwned, collections::BTreeMap, string::String, vec::Vec};
 
 const TELL: u16 = 240; // updates that trouble stays on the screen: four seconds
@@ -146,7 +151,7 @@ pub(crate) fn tell() {
     }
     saved.tell -= 1;
     if !saved.quiet {
-        rectangle(0, 444, 640, 36, rgb(150, 90, 20));
+        rectangle(0, 444, page_width(), 36, rgb(150, 90, 20));
         crate::center!(449, "{}", saved.card.trouble());
     }
 }

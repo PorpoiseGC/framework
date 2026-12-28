@@ -13,6 +13,12 @@ pub fn asked() -> u32 {
     unsafe { core::mem::take(&mut *(&raw mut ASKED)) }
 }
 
+/// Memory for something the game can do without.
+pub fn try_memory(bytes: usize) -> Option<*mut u8> {
+    let memory = unsafe { eng_memory(bytes as u32, 32) };
+    (!memory.is_null()).then_some(memory)
+}
+
 struct Memory;
 
 unsafe impl GlobalAlloc for Memory {

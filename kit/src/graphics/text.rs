@@ -13,15 +13,18 @@ use crate::{
 
 use core::fmt::{self, Arguments, Write};
 
+const STEPS: f32 = 64.0;
+
 #[derive(Clone, Copy)]
 pub struct Letter {
     pub part: [u16; 4],
     pub size: (u8, u8),
     pub offset: (i8, i8),
-    pub step: u8,
+    /// To the next letter, in parts of 64 of a pixel.
+    pub step: u16,
 }
 
-/// A font at one size. `letters` starts with the space and goes on to `~`.
+/// A font at one size. `letters` starts with the space and goes on in the order of Unicode, at least to `~`.
 pub struct Font {
     pub texture: &'static sys::Texture,
     pub height: u8,
@@ -32,13 +35,21 @@ include!(concat!(env!("OUT_DIR"), "/fonts.rs"));
 
 impl Font {
     #[inline]
-    fn letter(&self, c: char) -> &Letter {
+    pub fn letter(&self, c: char) -> &Letter {
         self.letters.get((c as usize).wrapping_sub(32)).unwrap_or(&self.letters['?' as usize - 32])
     }
     pub fn width(&self, words: Arguments) -> f32 {
         let mut ruler = Ruler { font: self, width: 0, widest: 0 };
         let _ = ruler.write_fmt(words);
-        ruler.width.max(ruler.widest) as f32
+        ruler.width.max(ruler.widest) as f32 / STEPS
+    }
+    /// Writes with this font, from the top left. Returns where the next letter would go.
+    pub fn write(&'static self, x: impl Number, y: impl Number, colour: Colour, words: &str) -> f32 {
+        #[cfg(not(target_os = "none"))]
+        sys::note_words(format_args!("{words}"));
+        let mut line = Line { font: self, start: x.float(), at: point(x, y), colour };
+        let _ = line.write_str(words);
+        line.at.x
     }
 }
 
@@ -89,11 +100,13 @@ impl Write for Line {
             }
             let letter = self.font.letter(c);
             if letter.size.0 > 0 {
-                let start = self.at + point(letter.offset.0, letter.offset.1);
+                // On whole pixels letters are sharpest.
+                let start =
+                    point((self.at.x + 0.5) as i32 + letter.offset.0 as i32, self.at.y as i32 + letter.offset.1 as i32);
                 let corners = upright(start, start + point(letter.size.0, letter.size.1));
                 quad(self.font.texture, Blend::Normal, corners, letter.part, self.colour);
             }
-            self.at.x += letter.step as f32;
+            self.at.x += letter.step as f32 / STEPS;
         }
         Ok(())
     }
@@ -126,7 +139,7 @@ pub fn paragraph(x: impl Number, y: impl Number, width: impl Number, words: &str
 /// How much of this fits on one line: whole words, but at least one.
 fn fitting(words: &str, width: f32) -> usize {
     let mut fits = 0;
-    let mut wide = 0;
+    let mut wide = 0.0;
     for (at, letter) in words.char_indices() {
         if letter == '\n' {
             return at.max(1);
@@ -134,8 +147,8 @@ fn fitting(words: &str, width: f32) -> usize {
         if letter == ' ' {
             fits = at;
         }
-        wide += SMALL.letter(letter).step as i32;
-        if wide as f32 > width && fits > 0 {
+        wide += SMALL.letter(letter).step as f32 / STEPS;
+        if wide > width && fits > 0 {
             return fits;
         }
     }
@@ -161,13 +174,13 @@ macro_rules! right {
 /// Words in the middle of the screen.
 #[macro_export]
 macro_rules! center {
-    ($y:expr, $($words:tt)+) => { $crate::small_words!(320, $y, 0.5, $($words)+) };
+    ($y:expr, $($words:tt)+) => { $crate::small_words!($crate::shapes::page_width() / 2.0, $y, 0.5, $($words)+) };
 }
 /// Large words in the middle of the screen.
 #[macro_export]
 macro_rules! title {
     ($y:expr, $($words:tt)+) => {
-        $crate::text::write(320, $y, 0.5, &$crate::text::BIG, $crate::prelude::GOLD, ::core::format_args!($($words)+))
+        $crate::text::write($crate::shapes::page_width() / 2.0, $y, 0.5, &$crate::text::BIG, $crate::prelude::GOLD, ::core::format_args!($($words)+))
     };
 }
 #[doc(hidden)]

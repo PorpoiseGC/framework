@@ -1,4 +1,5 @@
 //! Everything that ends up in the picture.
+pub mod bend;
 pub mod camera;
 pub mod colour;
 mod hit;
@@ -8,6 +9,7 @@ pub mod model;
 pub mod picture;
 pub(crate) mod queue;
 pub mod shapes;
+pub mod smooth;
 pub mod sparks;
 pub mod standing;
 pub mod text;

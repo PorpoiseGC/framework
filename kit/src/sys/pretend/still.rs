@@ -2,7 +2,7 @@
 use crate::{
     colour::Colour,
     scene::Scenes,
-    sys::{Blend, Corner, Light, Look, Network, Run, Surface, Texture},
+    sys::{Blend, Corner, Lamp, Look, Network, Run, Surface, Texture},
 };
 use std::string::String;
 
@@ -15,7 +15,14 @@ pub fn microseconds() -> u64 {
 pub fn frame_begin() {}
 pub fn frame_end(_: Colour) {}
 pub fn flat(_: *const Texture, _: &[Corner], _: Blend) {}
-pub fn space(_: &[[f32; 4]; 4], _: &Light) {}
+pub fn space(_: &[[f32; 4]; 4], _: &[Lamp], _: u32) {}
+pub fn page(_: f32) {}
+pub fn behind(_: bool) {}
+pub fn picture_bytes() -> usize {
+    32
+}
+pub fn keep_picture(_: *mut u8) {}
+pub fn show_picture(_: *const u8, _: u8) {}
 pub fn fog(_: f32, _: f32, _: f32, _: f32, _: u32) {}
 pub fn model(_: &[[f32; 4]; 3], _: &[[f32; 4]; 3], _: &Look) {}
 pub fn part(_: &Surface, _: &[Run]) {}
@@ -36,6 +43,10 @@ pub fn stream_room() -> usize {
 }
 pub fn stream_pause(_: bool) {}
 pub fn stream_volume(_: i32) {}
+
+pub fn try_memory(bytes: usize) -> Option<*mut u8> {
+    Some(std::boxed::Box::leak(std::vec![0; bytes].into_boxed_slice()).as_mut_ptr())
+}
 
 pub fn site_open(_: u16) {}
 pub fn site_close() {}

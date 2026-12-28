@@ -68,7 +68,11 @@ impl List<'_> {
     fn corner_bytes(&self) -> usize {
         let has = |bit: u32| self.part.kind & bit != 0;
         let (place, colour) = if has(part::NUMBERED) { (2, 1) } else { (6, 4) };
-        place + 3 * has(part::NORMALS) as usize + colour * has(part::COLOURS) as usize + 4 * has(part::TEXTURE) as usize
+        let normal = if has(part::NUMBERED_NORMALS) { 2 } else { 3 };
+        place
+            + normal * has(part::NORMALS) as usize
+            + colour * has(part::COLOURS) as usize
+            + 4 * has(part::TEXTURE) as usize
     }
 
     fn place(&self, corner: &[u8]) -> Place {

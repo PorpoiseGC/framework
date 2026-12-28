@@ -11,6 +11,8 @@ void gfx_start(void);
 /* Sends every setting again, for example after somebody else drew. */
 void gfx_forget(void);
 void gfx_before_copy(void);
+/* What softens the picture on its way to the TV. */
+void video_filter(bool on);
 void sound_start(void);
 
 /* Threads that talk to a card. The log goes over the same wires and is lost meanwhile, so its lines wait. */

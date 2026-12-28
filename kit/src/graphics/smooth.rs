@@ -1,0 +1,149 @@
+//! Smooth edges. Every picture is moved by less than a pixel and mixed with those before it. Once nothing moves, sixteen pictures are averaged, and from then on the result is shown again without drawing anything.
+use super::{
+    camera::{Camera, View, camera},
+    queue::flush,
+    shapes::page_width,
+};
+use crate::{math::*, state::kit, sys};
+use alloc::vec::Vec;
+
+const ENOUGH: u32 = 16; // pictures in the average
+const STILL: f32 = 0.03; // pixels; less than this is no movement
+const KEPT: f32 = 0.68; // of the past, when things hardly move
+
+#[derive(Default)]
+pub struct Smooth {
+    /// The picture that everything is mixed with, or nothing when there was no memory for it.
+    kept: Option<*mut u8>,
+    asked: bool,
+    before: Option<Before>,
+    still: u32,
+    pictures: u32,
+    /// For measuring: what stands still is drawn all the same.
+    always: bool,
+}
+
+struct Before {
+    view: View,
+    moved: Vec<f32>,
+    state: Vec<i32>,
+    update: u32,
+}
+
+/// Draws the part of the picture with depth, with smooth edges. What `draw` draws must not depend on anything that is not in the other three, or it will not be seen:
+///
+/// - `eye`: the camera. `draw` needs no other.
+/// - `moved`: everything that moves by itself, each as a number of pixels. The faster it goes, the less of the past is kept, or it would leave a trail.
+/// - `state`: everything else, such as what is chosen. When it changes, the past is dropped.
+pub fn smooth(eye: Camera, moved: &[f32], state: &[i32], draw: impl FnOnce()) {
+    flush();
+    let Some(kept) = memory() else {
+        camera(eye);
+        return draw();
+    };
+    let share = match share_of_the_past(&eye, moved, state) {
+        Past::Enough => return sys::show_picture(kept, 255),
+        Past::Share(share) => share,
+    };
+    camera(eye.middle(eye.middle + shake()));
+    draw();
+    flush();
+    if share > 0 {
+        sys::show_picture(kept, share);
+    }
+    sys::keep_picture(kept);
+}
+
+fn memory() -> Option<*mut u8> {
+    let smooth = &mut kit().smooth;
+    if !smooth.asked {
+        smooth.asked = true;
+        smooth.always = !sys::argument("perf").is_empty();
+        smooth.kept = sys::try_memory(sys::picture_bytes());
+    }
+    smooth.kept
+}
+
+enum Past {
+    /// Nothing moved for so long that the average is as good as it gets.
+    Enough,
+    /// How much of the past goes into the next picture, of 255.
+    Share(u8),
+}
+
+fn share_of_the_past(eye: &Camera, moved: &[f32], state: &[i32]) -> Past {
+    let kit = kit();
+    let update = kit.stage.updates;
+    let smooth = &mut kit.smooth;
+    let now = Before { view: View::of(eye), moved: moved.to_vec(), state: state.to_vec(), update };
+    smooth.pictures = smooth.pictures.wrapping_add(1);
+
+    let seen_lately = |before: &Before| update.wrapping_sub(before.update) < 12;
+    let Some(before) = smooth.before.as_mut().filter(|before| before.state == state && seen_lately(before)) else {
+        smooth.before = Some(now);
+        smooth.still = 0;
+        return Past::Share(0);
+    };
+    let far = distance(before, &now, eye);
+    if far < STILL {
+        before.update = update; // the rest stays, so that a very slow movement is noticed in the end
+        smooth.still += 1;
+        if smooth.still > ENOUGH && !smooth.always {
+            return Past::Enough;
+        }
+        let averaged = smooth.still.min(ENOUGH - 1);
+        return Past::Share((255 * averaged / (averaged + 1)) as u8);
+    }
+    smooth.before = Some(now);
+    smooth.still = 1;
+    let share = KEPT / (1.0 + 0.6 * far);
+    Past::Share(if share < 0.08 { 0 } else { (255.0 * share) as u8 })
+}
+
+/// How far the picture has moved, in pixels, about: whatever moves by itself, and a few points near the middle of the view.
+fn distance(before: &Before, now: &Before, eye: &Camera) -> f32 {
+    let by_itself = before.moved.iter().zip(&now.moved).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+    let size = (eye.eye - eye.at).length();
+    let around = [(0.0, 0.0, 0.0), (0.18, 0.0, 0.0), (-0.18, 0.0, 0.0), (0.0, 0.14, 0.12), (0.0, -0.1, -0.12)];
+    let points = around.map(|(x, y, z)| eye.at + place(x, y, z) * size);
+    let spot = |view: &View, at: Place| {
+        let mut seen = view.matrix.apply(at);
+        seen.z = seen.z.min(-4.0);
+        view.project(seen)
+    };
+    let step = |at: Place| {
+        let by = spot(&before.view, at) - spot(&now.view, at);
+        by.x.abs().max(by.y.abs())
+    };
+    points.into_iter().map(step).fold(by_itself, f32::max)
+}
+
+/// Less than a pixel, another way each time, and evenly spread wherever it stops.
+fn shake() -> Point {
+    let smooth = &kit().smooth;
+    let number = if smooth.still > 0 { smooth.still } else { smooth.pictures } % ENOUGH + 1;
+    point(-spread(number, 2) * page_width() / 640.0, spread(number, 3))
+}
+
+/// 1/2, 1/4, 3/4, 1/8 and so on, less a half.
+fn spread(mut number: u32, base: u32) -> f32 {
+    let (mut part, mut sum) = (1.0, 0.0);
+    while number > 0 {
+        part /= base as f32;
+        sum += part * (number % base) as f32;
+        number /= base;
+    }
+    sum - 0.5
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::*;
+
+    crate::testing::it!("spreads evenly", {
+        expect(spread(1, 2)).to_be(0.0);
+        expect(spread(2, 2)).to_be(-0.25);
+        expect(spread(3, 2)).to_be(0.25);
+    });
+}

@@ -25,7 +25,7 @@ pub(super) enum Change {
 pub struct Stage {
     pub(super) layers: Vec<Layer>,
     pub(super) changes: Vec<Change>,
-    pub(super) updates: u32,
+    pub(crate) updates: u32,
     /// The scene that comes after the dark, and how many updates are left until then.
     pub(super) fade: Option<(Layer, u8)>,
     /// How many updates are left until a new scene is fully bright.

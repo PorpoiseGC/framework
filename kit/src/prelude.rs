@@ -18,7 +18,10 @@ pub use crate::picture::Picture;
 pub use crate::random::{chance, random, random_seed};
 pub use crate::save::{load, save};
 pub use crate::scene::{Scene, close, every, fade_to, go, open, time};
-pub use crate::shapes::{background, dim, gradient, line, rectangle, scroll};
+pub use crate::shapes::{
+    background, behind, blend, dim, gradient, line, page_width, rectangle, scroll, shape, wide_screen,
+};
+pub use crate::smooth::smooth;
 pub use crate::sound::{Sound, music, music_volume, play, sound_volume, stop_music};
 pub use crate::sparks::Sparks;
 pub use crate::text::{BIG, Font, SMALL, ink, paragraph};

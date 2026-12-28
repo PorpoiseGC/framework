@@ -20,6 +20,10 @@ typedef struct {
 	const void *pixels;
 	uint16_t width, height;
 	uint8_t format, repeat, smooth, levels;
+	int8_t sharper; /* tenths of a level: how much later the smaller copies are used */
+	uint8_t slanted; /* 0 to 2: how much work goes into surfaces that are seen from the side */
+	uint8_t quick; /* takes the nearest smaller copy and mixes no two */
+	uint8_t unused;
 } Texture;
 
 /* Flat drawing: places in sixteenths of a pixel, four corners for each rectangle. */
@@ -30,14 +34,24 @@ typedef struct {
 } Corner;
 
 void eng_flat(const Texture *texture, const Corner *corners, int count, int blend);
+/* How wide the page is from here on, always for the whole screen. A wide TV stretches it. */
+void eng_page(float width);
+/* While this is on, flat drawing only shows where nothing with depth was drawn. */
+void eng_behind(int on);
+
+/* The picture so far, kept in memory of this size, and shown again: `share` of 255 is all of it. */
+uint32_t eng_picture_bytes(void);
+void eng_keep_picture(void *pixels);
+void eng_show_picture(const void *pixels, int share);
 
 /* Models are lists of commands made beforehand. `kind` says what each corner carries besides its place. */
-enum { PART_NORMALS = 1, PART_COLOURS = 2, PART_TEXTURE = 4, PART_NUMBERED = 8 };
+enum { PART_NORMALS = 1, PART_COLOURS = 2, PART_TEXTURE = 4, PART_NUMBERED = 8, PART_NUMBERED_NORMALS = 16 };
 
-/* With PART_NUMBERED, corners name their place and their colour by number, in these two tables. */
+/* With PART_NUMBERED, corners name their place and their colour by number, in these tables. Shapes that bend also name the way they face. */
 typedef struct {
 	const Texture *texture;
 	const int16_t (*places)[3];
+	const int8_t (*normals)[3];
 	const uint32_t *palette;
 	uint32_t colour;
 	uint32_t kind;
@@ -56,17 +70,20 @@ typedef struct {
 	uint32_t tint;
 	uint32_t highlight; /* a colour to mix in, as much as it is solid */
 	const Texture *room; /* what shines on it, or nothing */
+	const Texture *dull; /* the same out of focus. With this one, each colour says how glossy it is, and `shine` and the colour of the tint count for nothing */
 	uint32_t shine;
 	int32_t blend, depth;
 } Look;
 
-/* The direction is already seen from the camera. */
+/* The place is already seen from the camera. */
 typedef struct {
-	float direction[3];
-	uint32_t colour, ambient;
-} Light;
+	float place[3];
+	uint32_t colour;
+} Lamp;
 
-void eng_space(const float projection[4][4], const Light *light);
+enum { MOST_LAMPS = 3 };
+
+void eng_space(const float projection[4][4], const Lamp *lamps, int count, uint32_t ambient);
 void eng_fog(float start, float end, float near, float far, uint32_t colour);
 void eng_model(const float place[3][4], const float normals[3][4], const Look *look);
 void eng_part(const Part *part, const Run *runs, int count);
