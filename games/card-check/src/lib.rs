@@ -1,11 +1,18 @@
 //! Checks the memory card on the console itself. Run by tool/check_card.py, which also damages the file in between.
-use kit::{prelude::*, save::{card, save_over_damaged}, sys::argument};
+use kit::{
+    prelude::*,
+    save::{card, save_over_damaged},
+    sys::argument,
+};
 
 assets!();
 scenes!(Check);
 
 #[derive(Default)]
-struct Check { asked: bool, told: bool }
+struct Check {
+    asked: bool,
+    told: bool,
+}
 
 impl Scene for Check {
     fn update(&mut self) {
@@ -13,12 +20,19 @@ impl Scene for Check {
             self.asked = true;
             log!("card start {:?} runs {} big {}", card(), load("runs", 0), load("big", Vec::<u8>::new()).len());
             save("runs", load("runs", 0) + 1);
-            if argument("big") == "1" { save("big", vec![7u8; 20_000]); }
-            if argument("over") == "1" { save_over_damaged(); }
+            if argument("big") == "1" {
+                save("big", vec![7u8; 20_000]);
+            }
+            if argument("over") == "1" {
+                save_over_damaged();
+            }
         } else if !self.told && card() != kit::save::Card::Busy && every(3) {
             self.told = true;
             log!("card end {:?}", card());
         }
     }
-    fn draw(&self) { title!(180, "Card check"); center!(260, "Runs {}", load("runs", 0)); }
+    fn draw(&self) {
+        title!(180, "Card check");
+        center!(260, "Runs {}", load("runs", 0));
+    }
 }

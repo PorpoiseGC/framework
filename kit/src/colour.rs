@@ -3,7 +3,9 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Colour(pub u32);
 
-pub const fn rgb(red: u8, green: u8, blue: u8) -> Colour { Colour(u32::from_be_bytes([red, green, blue, 255])) }
+pub const fn rgb(red: u8, green: u8, blue: u8) -> Colour {
+    Colour(u32::from_be_bytes([red, green, blue, 255]))
+}
 
 pub const WHITE: Colour = rgb(242, 244, 255);
 pub const BLACK: Colour = rgb(0, 0, 0);

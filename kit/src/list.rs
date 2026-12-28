@@ -4,5 +4,9 @@ pub trait List<T> {
     fn remove_if(&mut self, question: impl FnMut(&T) -> bool) -> i32;
 }
 impl<T> List<T> for alloc::vec::Vec<T> {
-    fn remove_if(&mut self, mut question: impl FnMut(&T) -> bool) -> i32 { let before = self.len(); self.retain(|one| !question(one)); (before - self.len()) as i32 }
+    fn remove_if(&mut self, mut question: impl FnMut(&T) -> bool) -> i32 {
+        let before = self.len();
+        self.retain(|one| !question(one));
+        (before - self.len()) as i32
+    }
 }
