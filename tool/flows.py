@@ -10,6 +10,9 @@ from workspace import GAMES, choose_game
 
 from gcdev import cli
 
+PICTURES = 240                  # that perf measures
+PICTURES_WITH_FLOW = 2700       # 45 seconds
+
 # gcdev's commands expect everything that its own command line can set.
 GCDEV_OPTIONS = {
     'names': [],
@@ -23,7 +26,7 @@ GCDEV_OPTIONS = {
     'no_video': True,
     'speed': '1.0',
     'scene': None,
-    'frames': 240,
+    'frames': PICTURES,
     'warmup': 30,
     'hz': 1009,
     'flow': None,
@@ -46,10 +49,12 @@ def perf_command(arguments):
     game = choose_game(arguments.game)
     build(game)
     make_card(game)
+    pictures = arguments.frames or (PICTURES_WITH_FLOW if arguments.flow else PICTURES)
     run_gcdev(
         cli.cmd_perf, game,
-        flow=arguments.flow, frames=arguments.frames, save=arguments.save, scene=arguments.budget,
+        flow=arguments.flow, frames=pictures, save=arguments.save, scene=arguments.budget,
         set=settings_of_flow(game, arguments.flow),
+        arg=['see=1'] if arguments.flow else [],    # a script waits for words on the screen, and the game only tells them when asked
     )
 
 

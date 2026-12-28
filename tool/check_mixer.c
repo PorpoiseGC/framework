@@ -116,7 +116,7 @@ static void check_stream(void)
 	stream_finish();
 	mixer_mix(out, PAIRS);
 	check(waits && out[2 * 99] == 400 && out[2 * 100] == 0 && stream_heard() == 100 && stream_waiting() == 1,
-	      "a finished stream is heard to its last sample, and says so");
+	    "a finished stream is heard to its last sample, and says so");
 	stream_close();
 }
 

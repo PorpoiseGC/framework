@@ -49,3 +49,27 @@ Homebrew returns to a menu by jumping to 0x80001800, where the menu left a small
 ## Leaving a program is harder than starting one
 
 Three things went wrong between two programs. An interrupt could call the old program while the new one was written over it. The drive could still be busy with a file. And whoever kept holding START and Z restarted the launcher for ever. The loader now works without interrupts and first waits for the drive, and buttons that are down at the start do not count.
+
+## An open file on a memory card forgets how long it is
+
+The card manager copied only the first 8 KB of larger saves and said that all was well. libogc2 counts `file.len` down while it reads, so a loop that ends at `file.len` ends early. The kit keeps the length from before. A test that compares a whole copy found it; a test that looks for the name in the list had passed.
+
+## Meshes with touching edges showed gaps
+
+Corners are stored as whole numbers with a scale for each mesh. Two neighbours with different scales rounded the same edge to different places, and the sky shone through. Scales are now powers of two, so both round alike.
+
+## A test can be wrong about sound
+
+The check of the music player laid a recording over the song and found it 16% different after a jump. The sound was right: a steady tone looks the same one wave later, and the check had settled two waves off. It compares the places next to its first guess now, over the whole stretch.
+
+## Letters are not free
+
+Three sizes of letters with accents made each program 17 blocks larger. Accents are now only in the small sizes, where whole sentences are written, and the large ones show the plain letter.
+
+## A physics package is a large guest
+
+Pinball uses rapier and is 2.2 MB, far more than Luke's memory card has free. A table with a ball, two flippers and three bumpers can be done in about 120 lines of our own, for about an eighth of the work. A package is right when many things push each other, and `perf` tells what it costs.
+
+## Wishes come true faster when they are written down
+
+Each of the ten programs has a list of lines its author wished for. More than thirty were the same few things under other names: words beside a row, a list that scrolls, a second controller in tests. The kit has most of them now, and several games lost a file by it.

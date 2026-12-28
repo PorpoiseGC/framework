@@ -74,7 +74,7 @@ def add_dolphin_commands(commands):
     perf_help = 'count what each picture costs, against the budget in gcdev.toml'
     perf = add_command(commands, 'perf', flows.perf_command, perf_help)
     perf.add_argument('--flow')
-    perf.add_argument('--frames', type=int, default=240)
+    perf.add_argument('--frames', type=int, help='how many pictures: 240, or 2700 with a flow, which must end before that')
     perf.add_argument('--save', action='store_true')
     perf.add_argument('--budget')
 

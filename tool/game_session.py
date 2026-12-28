@@ -22,6 +22,7 @@ class Screen:
 class GameSession(session.Session):
     """What a flow can do with a game, on top of gcdev's own methods. A press lasts a number of the console's frames, not of the Mac's seconds, so a busy Mac never loses one."""
     stopped = None      # why the game stopped, once it has
+    limit = 150         # seconds of the Mac for a whole script, if it does not say so itself. A busy Mac is slow
     may_stop = False    # a flow sets this when it makes the game stop on purpose
 
     def __init__(self, *arguments, watch=(), args=None, **options):

@@ -2,8 +2,8 @@
 use crate::{
     colour::*,
     input,
-    math::Number,
-    shapes::{page_width, rectangle},
+    math::{Number, point},
+    shapes::{page_width, polygon, rectangle},
     sound::{Sound, play},
     text::{SMALL, write},
 };
@@ -11,6 +11,7 @@ use alloc::{string::String, vec::Vec};
 use core::fmt::{Display, Write};
 
 const HIGH: f32 = 34.0; // a row
+const ARROW: f32 = 6.0;
 const FIRST: f32 = 220.0; // where the first row is, unless the scene says otherwise
 const EDGE: f32 = 20.0; // between the side of the chosen row and its words
 
@@ -232,8 +233,23 @@ impl Menu {
         self.rows.get(number).is_some_and(|row| row.kind == Kind::Choice)
     }
 
+    /// Small arrows say that there are more rows above or below.
+    fn draw_arrows(&self, middle: f32) {
+        let arrow = |y: f32, towards: f32| {
+            let tip = point(middle, y + towards * ARROW);
+            polygon(&[tip, point(middle + ARROW, y), point(middle - ARROW, y)], GREY);
+        };
+        if self.first > 0 {
+            arrow(self.top - 6.0, -1.0);
+        }
+        if self.first + self.shown < self.rows.len() {
+            arrow(self.top + HIGH * self.shown as f32 - 2.0, 1.0);
+        }
+    }
+
     pub(crate) fn draw(&self) {
         let (left, width) = self.column.unwrap_or((120.0, 400.0));
+        self.draw_arrows(left + width / 2.0);
         let (start, end) = (left + EDGE, left + width - EDGE);
         for (number, row) in self.rows.iter().enumerate().skip(self.first).take(self.shown) {
             let y = self.top + HIGH * (number - self.first) as f32;

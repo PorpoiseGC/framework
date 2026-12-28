@@ -89,4 +89,4 @@ Also: `hold`, `release`, `stick(x, y, 'C')`, `trigger('L', .5)`, `dont_see`, `fr
 
 ## What a picture costs
 
-`./kit.sh perf NAME` measures a scene against the budgets in the game's `gcdev.toml`. `--flow play` measures while a script plays, and `--frames 2700` for how many pictures. The script must be shorter than that.
+`./kit.sh perf NAME` measures a scene against the budgets in the game's `gcdev.toml`. `--flow play` measures while a script plays, for 2700 pictures or as many as `--frames` says. The script must be shorter than that.
