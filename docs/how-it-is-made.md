@@ -60,6 +60,6 @@ cargo fmt --all && cargo clippy --lib --workspace
 python3 tool/check_docs.py
 ```
 
-After a change in `engine`, `sys` or `storage`, also run the parts that need Dolphin: `python3 tool/check_card.py`, `python3 tool/check_live.py` and for each game `./kit.sh flow` and `./kit.sh check`. The second one finds what Dolphin otherwise forgives. Look at the pictures. A passing script does not see a wrong colour.
+After a change in `engine`, `sys` or `storage`, also run the parts that need Dolphin: `python3 tool/check_card.py`, `python3 tool/check_live.py`, `python3 tool/check_visitors.py` and for each game `./kit.sh flow` and `./kit.sh check`. The second one finds what Dolphin otherwise forgives. Look at the pictures. A passing script does not see a wrong colour.
 
 C is formatted with `clang-format -i` and the `.clang-format` here, except for the gcdev files.
