@@ -1,6 +1,7 @@
 //! Everything that ends up in the picture.
 pub mod camera;
 pub mod colour;
+mod hit;
 pub mod image;
 pub mod mesh;
 pub mod model;
@@ -10,6 +11,7 @@ pub mod shapes;
 pub mod sparks;
 pub mod standing;
 pub mod text;
+mod visible;
 
 /// Whatever `draw` can put on the screen.
 #[diagnostic::on_unimplemented(

@@ -4,10 +4,14 @@ mod letters;
 mod model;
 mod obj;
 mod picture;
+mod pieces;
 mod sheet;
+mod shine;
 mod texture;
 
 pub use letters::fonts;
+pub use model::{Geometry, Triangle};
+pub use shine::shine;
 
 use picture::Picture;
 use std::{
@@ -24,11 +28,44 @@ const FOR_CHIPS: usize = 32; // the graphics and sound chips read in lines of th
 
 /// Everything in `assets/` becomes a name: `ship.png` is `SHIP`, `hit.wav` is `HIT`.
 pub fn assets() {
+    assets_and(|_| Ok(()));
+}
+
+/// The same, and then what the game makes itself while it is built.
+pub fn assets_and(make: impl FnOnce(&mut Assets) -> std::result::Result<(), Box<dyn std::error::Error>>) {
     println!("cargo::rerun-if-changed=assets");
-    let code = convert(Path::new("assets")).and_then(|code| Ok(fs::write(out().join("assets.rs"), code)?));
+    let code = convert(Path::new("assets")).and_then(|code| {
+        let mut assets = Assets { code };
+        make(&mut assets)?;
+        Ok(fs::write(out().join("assets.rs"), assets.code)?)
+    });
     if let Err(problem) = code {
         println!("cargo::error={problem}");
         std::process::exit(1);
+    }
+}
+
+/// Where a game's own `build.rs` puts what it makes.
+pub struct Assets {
+    code: String,
+}
+
+impl Assets {
+    /// A model with this name, such as `HILLS`.
+    pub fn model(&mut self, name: &str, shape: Geometry) -> std::result::Result<(), Box<dyn std::error::Error>> {
+        model::write(&mut self.code, name, &[(shape, None)])
+    }
+    /// Colours to give to a model instead of its own: `CASE.colours(BLACK_CASE)`.
+    pub fn colours(&mut self, name: &str, colours: &[[u8; 4]]) -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let mut bytes = colours.as_flattened().to_vec();
+        pad(&mut bytes);
+        data(&mut self.code, &format!("{name}_BYTES"), &bytes)?;
+        writeln!(self.code, "pub static {name}: ::kit::model::Colours = ::kit::model::Colours(&{name}_BYTES.0);")?;
+        Ok(())
+    }
+    /// Anything else, as Rust code.
+    pub fn code(&mut self, code: &str) {
+        self.code.push_str(code);
     }
 }
 
@@ -45,7 +82,7 @@ fn convert(folder: &Path) -> Result<String> {
             }
             "png" => pictures.push((name, picture::read(&file)?)),
             "wav" => audio::write(&mut code, &name, &file)?,
-            "obj" => model::write(&mut code, &name, &file)?,
+            "obj" => model::write_obj(&mut code, &name, &file)?,
             "txt" | "csv" => {
                 writeln!(code, "pub static {name}: &str = include_str!({:?});", file.canonicalize()?)?;
             }

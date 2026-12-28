@@ -1,26 +1,40 @@
-//! Models: things with depth. Their commands were made on the Mac, so the console only says where they go.
-use super::{Drawable, colour::Colour, queue::flush};
+//! Models: things with depth. Their commands were made on the Mac, so the console only says where they go and leaves out what nobody can see.
+use super::{Drawable, camera::Ray, colour::Colour, queue::flush, visible};
 use crate::{
     math::*,
     state::kit,
-    sys::{self, Blend},
+    sys::{self, Blend, Depth, Texture},
 };
 
-/// A model from the `assets` folder. `reach` is how far it goes from its middle.
+include!(concat!(env!("OUT_DIR"), "/room.rs"));
+
+/// The data of a model. `reach` is how far it goes from its middle.
 #[derive(Debug)]
 pub struct Shape {
     pub parts: &'static [sys::Part],
+    pub places: *const u8,
     pub reach: f32,
     pub scale: f32,
 }
 
+unsafe impl Sync for Shape {}
+
+/// Other colours for a model, in the order of its own. They are made in the game's `build.rs`.
+#[derive(Clone, Copy)]
+pub struct Colours(pub &'static [u8]);
+
+/// A model from the `assets` folder, and how it looks this time: `SHIP.turn(90.0).tint(RED)`.
 #[derive(Clone, Copy)]
 pub struct Model {
-    shape: &'static Shape,
-    scale: Place,
+    pub(super) shape: &'static Shape,
+    pub(super) scale: Place,
     turn: Place,
     tint: Colour,
+    highlight: Colour,
+    shine: f32,
     blend: Blend,
+    depth: Depth,
+    colours: Option<Colours>,
 }
 
 impl Model {
@@ -30,7 +44,11 @@ impl Model {
             scale: Place { x: 1.0, y: 1.0, z: 1.0 },
             turn: Place { x: 0.0, y: 0.0, z: 0.0 },
             tint: Colour::PLAIN,
+            highlight: Colour(0),
+            shine: 0.0,
             blend: Blend::Solid,
+            depth: Depth::Solid,
+            colours: None,
         }
     }
     pub fn scale(mut self, by: f32) -> Model {
@@ -56,42 +74,112 @@ impl Model {
         self.turn.z += degrees;
         self
     }
+    /// Its colours times this one, so only darker or more of one colour.
     pub fn tint(mut self, colour: Colour) -> Model {
         self.tint = colour;
+        self
+    }
+    /// Mixes a colour in, also a lighter one: `.highlight(WHITE.fade(0.5))` for something that was hit.
+    pub fn highlight(mut self, colour: Colour) -> Model {
+        self.highlight = colour;
+        self
+    }
+    /// How much a room shows on it: 0.1 for plastic, 0.5 for metal, 1 for a mirror.
+    pub fn shine(mut self, amount: f32) -> Model {
+        self.shine = amount;
+        self
+    }
+    pub fn colours(mut self, colours: Colours) -> Model {
+        self.colours = Some(colours);
         self
     }
     /// Less than 1 lets you see through it. Draw those last.
     pub fn fade(mut self, amount: f32) -> Model {
         self.tint = self.tint.fade(amount);
-        self.blend = if amount < 1.0 { Blend::Normal } else { Blend::Solid };
+        if amount < 1.0 {
+            self.blend = Blend::Normal;
+            self.depth = Depth::SeeThrough;
+        }
         self
     }
     pub fn glow(mut self) -> Model {
         self.blend = Blend::Glow;
+        self.depth = Depth::SeeThrough;
         self
     }
-}
+    /// Only drawn where something else hides it, to show where it is. Draw it after what is in front.
+    pub fn where_hidden(mut self) -> Model {
+        self.depth = Depth::Hidden;
+        self
+    }
 
-impl Drawable for Model {
-    type At = Place;
-    fn draw_at(self, at: Place) {
+    /// Where it stands when it is part of something else: `WHEEL.draw_on(&car)`, where `car` turns and moves the car.
+    pub fn draw_on(self, whole: &Matrix) {
         #[cfg(not(target_os = "none"))]
-        sys::note_model(self.shape as *const Shape as usize, at);
+        sys::note_model(self.shape as *const Shape as usize, whole.place());
         let kit = kit();
         if !kit.view.ready {
             sys::stop("There is no camera yet. Call camera(…) before drawing models", file!(), line!());
         }
         let Place { x, y, z } = self.scale;
         let reach = self.shape.reach * x.abs().max(y.abs()).max(z.abs());
-        if !kit.view.sees(kit.view.matrix.apply(at), reach) {
+        if !kit.view.sees(kit.view.matrix.apply(whole.place()), reach) {
             kit.counts.hidden += 1;
             return;
         }
         flush();
         kit.counts.models += self.shape.parts.len() as u32;
-        let turned = kit.view.matrix.after(&Matrix::turned(self.turn.x, self.turn.y, self.turn.z, at));
+        let turned = kit.view.matrix.after(&self.turned_in(whole));
         let places = turned.stretched(self.scale * self.shape.scale);
         let normals = turned.stretched(place(1.0 / x, 1.0 / y, 1.0 / z)); // so they stay one long: the chip does not do that by itself
-        sys::parts(&places.0, &normals.0, self.shape.parts, self.tint.0, self.blend);
+        sys::model(&places.0, &normals.0, &self.look());
+        let eye = visible::Eye::new(&turned, self.scale, &kit.view.sides);
+        for part in self.shape.parts {
+            let palette = self.colours.map_or(part.palette, |colours| colours.0.as_ptr());
+            let surface = sys::Surface {
+                texture: part.texture,
+                places: self.shape.places,
+                palette,
+                colour: part.colour,
+                kind: part.kind,
+            };
+            visible::each_run(part, &eye, |runs| sys::part(&surface, runs));
+        }
+    }
+
+    /// Its own turn, inside of what it is a part of.
+    pub(super) fn turned_in(&self, whole: &Matrix) -> Matrix {
+        let Place { x, y, z } = self.turn;
+        if (x, y, z) == (0.0, 0.0, 0.0) {
+            return *whole;
+        }
+        whole.after(&Matrix::turned(x, y, z, place(0, 0, 0)))
+    }
+
+    fn look(&self) -> sys::Look {
+        let shine = Colour::PLAIN.0 & 255 | ((self.shine * 255.0) as u32).min(255) * 0x0101_0100;
+        sys::Look {
+            tint: self.tint.0,
+            highlight: self.highlight.0,
+            room: if self.shine > 0.0 { &ROOM_TEXTURE as *const Texture } else { core::ptr::null() },
+            shine,
+            blend: self.blend,
+            depth: self.depth,
+        }
+    }
+
+    /// How far along a ray this model is hit, when it is drawn at this place. `None` for a miss.
+    pub fn hit(self, at: impl Into<Place>, ray: Ray) -> Option<f32> {
+        self.hit_on(&Matrix::turned(0.0, 0.0, 0.0, at.into()), ray)
+    }
+}
+
+impl Drawable for Model {
+    type At = Place;
+    fn draw_at(self, at: Place) {
+        let Place { x, y, z } = self.turn;
+        let mut plain = self;
+        plain.turn = place(0, 0, 0);
+        plain.draw_on(&Matrix::turned(x, y, z, at));
     }
 }

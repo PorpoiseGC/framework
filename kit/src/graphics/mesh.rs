@@ -116,12 +116,19 @@ impl Mesh {
             list: list.as_ptr() as *const u8,
             bytes: size_of_val(&*list) as u32,
             texture: texture.map_or(core::ptr::null(), |t| t as *const _),
+            palette: core::ptr::null(),
             colour: Colour::PLAIN.0,
             kind,
+            pieces: &[],
         };
         let parts: Box<[sys::Part]> = if self.is_empty() { Box::new([]) } else { Box::new([part]) };
         // The shape points at the parts and the parts at the list. All three are in this Solid, in boxes that never move.
-        let shape = Box::new(Shape { parts: unsafe { &*(&*parts as *const [sys::Part]) }, reach, scale });
+        let shape = Box::new(Shape {
+            parts: unsafe { &*(&*parts as *const [sys::Part]) },
+            places: core::ptr::null(),
+            reach,
+            scale,
+        });
         Solid { shape, _list: list, parts }
     }
 

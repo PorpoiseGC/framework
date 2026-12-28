@@ -1,7 +1,7 @@
 //! The TV and the graphics chip: `engine/video.c` and `engine/gfx.c`.
 use crate::{
     colour::Colour,
-    sys::{Blend, Corner, Light, Part, Texture},
+    sys::{Blend, Corner, Light, Look, Run, Surface, Texture},
 };
 
 unsafe extern "C" {
@@ -11,10 +11,8 @@ unsafe extern "C" {
     fn eng_flat(texture: *const Texture, corners: *const Corner, count: i32, blend: Blend);
     fn eng_space(projection: *const [[f32; 4]; 4], light: *const Light);
     fn eng_fog(start: f32, end: f32, near: f32, far: f32, colour: u32);
-    fn eng_parts(
-        place: *const [[f32; 4]; 3], normals: *const [[f32; 4]; 3], parts: *const Part, count: i32, tint: u32,
-        blend: Blend,
-    );
+    fn eng_model(place: *const [[f32; 4]; 3], normals: *const [[f32; 4]; 3], look: *const Look);
+    fn eng_part(part: *const Surface, runs: *const Run, count: i32);
     fn eng_flush(memory: *const u8, bytes: u32);
     fn eng_wait_graphics();
     fn eng_board(
@@ -49,8 +47,13 @@ pub fn fog(start: f32, end: f32, near: f32, far: f32, colour: u32) {
     unsafe { eng_fog(start, end, near, far, colour) }
 }
 
-pub fn parts(place: &[[f32; 4]; 3], normals: &[[f32; 4]; 3], parts: &[Part], tint: u32, blend: Blend) {
-    unsafe { eng_parts(place, normals, parts.as_ptr(), parts.len() as i32, tint, blend) }
+/// Where the next parts are, and how they look.
+pub fn model(place: &[[f32; 4]; 3], normals: &[[f32; 4]; 3], look: &Look) {
+    unsafe { eng_model(place, normals, look) }
+}
+
+pub fn part(part: &Surface, runs: &[Run]) {
+    unsafe { eng_part(part, runs.as_ptr(), runs.len() as i32) }
 }
 
 pub fn board(corners: &[[f32; 3]; 4], part: &[u16; 4], texture: *const Texture, tint: u32, blend: Blend) {

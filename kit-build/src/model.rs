@@ -1,121 +1,225 @@
 //! Models: lists of commands that the graphics chip reads by itself.
 use crate::{
     Result, data,
-    obj::{self, Group, Triangle},
-    pad, picture,
+    obj::{self, Group, Material},
+    pad,
+    picture::{self, Picture},
+    pieces::{self, Corner, Face, Piece},
     texture::{self, Format, Options},
 };
-use std::{fmt::Write, path::Path};
+use std::{collections::HashMap, fmt::Write, path::Path};
 
 /// What each corner carries besides its place, as in `engine/engine.h`.
 const NORMALS: u8 = 1;
 const COLOURS: u8 = 2;
 const TEXTURE: u8 = 4;
+const NUMBERED: u8 = 8;
 
-const TRIANGLES: u8 = 0x90 | 1; // the chip's command, with the layout for models
-const MOST: usize = 20_000; // triangles in one command
+const LAYOUT: u8 = 1; // the chip's layout for models
+const TRIANGLES: u8 = 0x90 | LAYOUT;
+const STRIP: u8 = 0x98 | LAYOUT;
+const MOST_CORNERS: usize = 60_000; // in one command; a multiple of three
 const WHITE: u32 = !0;
 
-/// One part of a model, which shares a texture.
-struct Part {
-    name: String,
-    texture: Option<String>,
-    colour: u32,
-    kind: u8,
+/// A shape as it comes from a file or from a game's own `build.rs`. Triangles are counter-clockwise when seen from their front, as in most 3D programs.
+#[derive(Default)]
+pub struct Geometry {
+    pub triangles: Vec<Triangle>,
+    /// Red, green, blue and how solid.
+    pub colours: Vec<[u8; 4]>,
+}
+#[derive(Clone, Copy)]
+pub struct Triangle {
+    pub places: [[f32; 3]; 3],
+    pub normals: [[f32; 3]; 3],
+    pub uvs: [[f32; 2]; 3],
+    /// The number of a colour.
+    pub colour: u8,
 }
 
 /// Writes a constant for an OBJ file.
-pub fn write(code: &mut String, name: &str, file: &Path) -> Result<()> {
-    let groups = obj::read(file)?;
-    let places = || groups.iter().flat_map(|group| group.triangles.iter().flatten()).map(|corner| corner.at);
-    let largest = places().flatten().fold(0.001f32, |most, v| most.max(v.abs()));
-    let scale = largest / 1.9999; // places are sent as numbers between -2 and 2
-    let reach = places().map(|at| at.iter().map(|v| v * v).sum::<f32>().sqrt()).fold(0.0, f32::max);
-
-    let (plain, pictured): (Vec<_>, Vec<_>) = groups.iter().partition(|group| group.material.picture.is_none());
+pub fn write_obj(code: &mut String, name: &str, file: &Path) -> Result<()> {
+    let (plain, pictured): (Vec<_>, Vec<_>) =
+        obj::read(file)?.into_iter().partition(|group| group.material.picture.is_none());
     let mut parts = Vec::new();
     if !plain.is_empty() {
-        parts.push(write_plain(code, name, &plain, scale)?);
+        parts.push((geometry_of(&plain)?, None));
     }
-    for (number, group) in pictured.into_iter().enumerate() {
-        parts.push(write_pictured(code, &format!("{name}_{number}"), group, file, scale)?);
+    for group in pictured {
+        let picture_file = file.with_file_name(group.material.picture.as_deref().unwrap_or_default());
+        println!("cargo::rerun-if-changed={}", picture_file.display());
+        parts.push((geometry_of(&[group])?, Some(picture::read(&picture_file)?)));
     }
+    write(code, name, &parts).map_err(|e| format!("{} {e}", file.display()).into())
+}
 
-    let parts: String = parts.iter().map(Part::code).collect();
+/// Each material becomes one colour. With a picture that is only what the picture is multiplied with.
+fn geometry_of(groups: &[Group]) -> Result<Geometry> {
+    let mut out = Geometry::default();
+    for group in groups {
+        let colour = bytes_of(&group.material);
+        let number = out.colours.iter().position(|other| *other == colour).unwrap_or_else(|| {
+            out.colours.push(colour);
+            out.colours.len() - 1
+        });
+        let colour = u8::try_from(number).map_err(|_| "has more than 256 colours")?;
+        out.triangles.extend(group.triangles.iter().map(|corners| Triangle {
+            places: corners.map(|corner| corner.at),
+            normals: corners.map(|corner| corner.normal),
+            uvs: corners.map(|corner| corner.uv),
+            colour,
+        }));
+    }
+    Ok(out)
+}
+
+fn bytes_of(material: &Material) -> [u8; 4] {
+    if material.picture.is_some() {
+        return [255; 4];
+    }
+    material.colour.map(|part| (part.clamp(0.0, 1.0) * 255.0).round() as u8)
+}
+
+/// Writes `NAME`, with a part for each picture. All parts share one table of places.
+pub fn write(code: &mut String, name: &str, parts: &[(Geometry, Option<Picture>)]) -> Result<()> {
+    let all = || parts.iter().flat_map(|(shape, _)| &shape.triangles).flat_map(|triangle| triangle.places);
+    let largest = all().flatten().fold(0.001f32, |most, v| most.max(v.abs()));
+    let scale = largest / 1.9999; // places are sent as numbers between -2 and 2
+    let reach = all().map(|at| at.iter().map(|v| v * v).sum::<f32>().sqrt()).fold(0.0, f32::max);
+
+    let mut table = Places { scale, numbers: HashMap::new(), places: Vec::new() };
+    let mut lines = String::new();
+    for (number, (shape, picture)) in parts.iter().enumerate() {
+        lines += &write_part(code, &format!("{name}_{number}"), shape, picture.as_ref(), &mut table)?;
+    }
+    let mut places: Vec<u8> = table.places.iter().flatten().flat_map(|v| v.to_be_bytes()).collect();
+    pad(&mut places);
+    data(code, &format!("{name}_PLACES"), &places)?;
     writeln!(
         code,
-        "pub static {name}_SHAPE: ::kit::model::Shape = ::kit::model::Shape {{ \
-         parts: &[{parts}], reach: {reach:?}, scale: {scale:?} }};\n\
+        "pub static {name}_SHAPE: ::kit::model::Shape = ::kit::model::Shape {{ parts: &[{lines}], \
+         places: {name}_PLACES.0.as_ptr(), reach: {reach:?}, scale: {scale:?} }};\n\
          pub static {name}: ::kit::model::Model = ::kit::model::Model::new(&{name}_SHAPE);"
     )?;
     Ok(())
 }
 
-/// Plain colours go in the corners, so a model with ten colours is still one part.
-fn write_plain(code: &mut String, name: &str, groups: &[&Group], scale: f32) -> Result<Part> {
-    let first = packed(groups[0].material.colour);
-    let one_colour = groups.iter().all(|group| packed(group.material.colour) == first);
-    let (kind, colour) = if one_colour { (NORMALS, first) } else { (NORMALS | COLOURS, WHITE) };
-    let triangles = groups.iter().flat_map(|group| {
-        let colour = packed(group.material.colour);
-        group.triangles.iter().map(move |triangle| (triangle, colour))
-    });
-    data(code, &format!("{name}_LIST"), &commands(triangles, kind, scale))?;
-    Ok(Part { name: name.into(), texture: None, colour, kind })
+/// Writes the data of one part, and returns the line that describes it.
+fn write_part(
+    code: &mut String, name: &str, shape: &Geometry, picture: Option<&Picture>, table: &mut Places,
+) -> Result<String> {
+    let mut kind = NORMALS | NUMBERED;
+    let mut texture = "::core::ptr::null()".to_string();
+    if let Some(picture) = picture {
+        // The chip only repeats, and only makes smaller, what has sides of 2, 4, 8, 16 and so on.
+        let even = picture.width.is_power_of_two() && picture.height.is_power_of_two();
+        let options = Options { repeat: even, smaller_copies: even };
+        texture::write(code, name, picture, Format::best([picture]), options)?;
+        texture = format!("&{name}_TEXTURE");
+        kind |= TEXTURE;
+    }
+    let colours: Vec<u32> = shape.colours.iter().map(|colour| u32::from_be_bytes(*colour)).collect();
+    let one_colour = colours.len() < 2;
+    let colour = if one_colour { colours.first().copied().unwrap_or(WHITE) } else { WHITE };
+    let mut palette = "::core::ptr::null()".to_string();
+    if !one_colour {
+        let mut bytes: Vec<u8> = colours.iter().flat_map(|colour| colour.to_be_bytes()).collect();
+        pad(&mut bytes);
+        data(code, &format!("{name}_COLOURS"), &bytes)?;
+        palette = format!("{name}_COLOURS.0.as_ptr()");
+        kind |= COLOURS;
+    }
+
+    let faces = shape.triangles.iter().map(|triangle| table.face(triangle, kind)).collect::<Result<Vec<Face>>>()?;
+    let mut list = Vec::new();
+    let mut pieces = String::new();
+    for piece in pieces::cut(&faces, &table.in_units()) {
+        let start = list.len();
+        add_commands(&mut list, &piece, kind);
+        pad(&mut list);
+        let (Piece { axis, near, lean, middle, radius, .. }, bytes) = (piece, list.len() - start);
+        write!(
+            pieces,
+            "::kit::sys::Piece {{ start: {start}, bytes: {bytes}, axis: {axis:?}, near: {near:?}, lean: {lean:?}, \
+             middle: {middle:?}, radius: {radius:?} }},"
+        )?;
+    }
+    data(code, &format!("{name}_LIST"), &list)?;
+    writeln!(code, "static {name}_PIECES: &[::kit::sys::Piece] = &[{pieces}];")?;
+    Ok(format!(
+        "::kit::sys::Part {{ list: {name}_LIST.0.as_ptr(), bytes: {name}_LIST.0.len() as u32, texture: {texture}, \
+         palette: {palette}, colour: {colour}, kind: {kind}, pieces: {name}_PIECES }},"
+    ))
 }
 
-fn write_pictured(code: &mut String, name: &str, group: &Group, file: &Path, scale: f32) -> Result<Part> {
-    let picture_file = file.with_file_name(group.material.picture.as_deref().unwrap_or_default());
-    println!("cargo::rerun-if-changed={}", picture_file.display());
-    let picture = picture::read(&picture_file)?;
-    // The chip only repeats, and only makes smaller, what has sides of 2, 4, 8, 16 and so on.
-    let even = picture.width.is_power_of_two() && picture.height.is_power_of_two();
-    let options = Options { repeat: even, smaller_copies: even };
-    texture::write(code, name, &picture, Format::best([&picture]), options)?;
-
-    let kind = NORMALS | TEXTURE;
-    let triangles = group.triangles.iter().map(|triangle| (triangle, WHITE));
-    data(code, &format!("{name}_LIST"), &commands(triangles, kind, scale))?;
-    Ok(Part { name: name.into(), texture: Some(format!("{name}_TEXTURE")), colour: WHITE, kind })
+/// The places of a shape, each once.
+struct Places {
+    scale: f32,
+    numbers: HashMap<[i16; 3], u16>,
+    places: Vec<[i16; 3]>,
 }
 
-impl Part {
-    fn code(&self) -> String {
-        let Part { name, colour, kind, .. } = self;
-        let texture = self.texture.as_ref().map_or("::core::ptr::null()".into(), |texture| format!("&{texture}"));
-        format!(
-            "::kit::sys::Part {{ list: {name}_LIST.0.as_ptr(), bytes: {name}_LIST.0.len() as u32, \
-             texture: {texture}, colour: {colour}, kind: {kind} }},"
-        )
+impl Places {
+    fn number(&mut self, at: [f32; 3]) -> Result<u16> {
+        let place = at.map(|v| (v / self.scale * 16384.0).round().clamp(-32768.0, 32767.0) as i16);
+        if let Some(number) = self.numbers.get(&place) {
+            return Ok(*number);
+        }
+        let number = u16::try_from(self.places.len()).map_err(|_| "has more than 65536 corners. Cut it in two")?;
+        self.numbers.insert(place, number);
+        self.places.push(place);
+        Ok(number)
+    }
+
+    /// The chip counts clockwise as the front, and 3D programs the other way round, so the last two corners change places.
+    fn face(&mut self, triangle: &Triangle, kind: u8) -> Result<Face> {
+        let mut corners = Vec::with_capacity(3);
+        for i in [0, 2, 1] {
+            let [u, v] = triangle.uvs[i];
+            let in_picture = [u, 1.0 - v].map(|t| (t * 1024.0) as i16); // pictures start at the top, and OBJ at the bottom
+            corners.push(Corner {
+                place: self.number(triangle.places[i])?,
+                normal: triangle.normals[i].map(|v| (v * 64.0).round() as i8),
+                colour: if kind & COLOURS != 0 { triangle.colour } else { 0 },
+                uv: if kind & TEXTURE != 0 { in_picture } else { [0; 2] },
+            });
+        }
+        Ok([corners[0], corners[1], corners[2]])
+    }
+
+    /// The places as they were, after rounding.
+    fn in_units(&self) -> Vec<[f32; 3]> {
+        self.places.iter().map(|place| place.map(|v| v as f32 / 16384.0 * self.scale)).collect()
     }
 }
 
-fn packed(colour: [f32; 4]) -> u32 {
-    u32::from_be_bytes(colour.map(|part| (part.clamp(0.0, 1.0) * 255.0).round() as u8))
-}
-
-/// The chip counts clockwise as the front, and OBJ files the other way round, so the last two corners change places.
-fn commands<'a>(triangles: impl Iterator<Item = (&'a Triangle, u32)>, kind: u8, scale: f32) -> Vec<u8> {
-    let place = |v: f32| (v / scale * 16384.0).round().clamp(-32768.0, 32767.0) as i16;
-    let triangles: Vec<_> = triangles.collect();
-    let mut out = Vec::new();
-    for some in triangles.chunks(MOST) {
-        out.push(TRIANGLES);
-        out.extend((some.len() as u16 * 3).to_be_bytes());
-        for (triangle, colour) in some {
-            for corner in [triangle[0], triangle[2], triangle[1]] {
-                out.extend(corner.at.iter().flat_map(|&v| place(v).to_be_bytes()));
-                out.extend(corner.normal.map(|v| (v * 64.0).round() as i8 as u8));
-                if kind & COLOURS != 0 {
-                    out.extend(colour.to_be_bytes());
-                }
-                if kind & TEXTURE != 0 {
-                    let [u, v] = [corner.uv[0], 1.0 - corner.uv[1]]; // pictures start at the top, and OBJ at the bottom
-                    out.extend([u, v].iter().flat_map(|&t| ((t * 1024.0) as i16).to_be_bytes()));
-                }
-            }
+/// Strips of one triangle go together in one command.
+fn add_commands(list: &mut Vec<u8>, piece: &Piece, kind: u8) {
+    let (long, single): (Vec<_>, Vec<_>) = piece.strips.iter().partition(|strip| strip.len() > 3);
+    for strip in long {
+        // The next command starts with the last two corners again, at an even place, so that the front stays the front.
+        let step = MOST_CORNERS - 2;
+        for start in (0..strip.len() - 2).step_by(step) {
+            add_command(list, STRIP, &strip[start..(start + MOST_CORNERS).min(strip.len())], kind);
         }
     }
-    pad(&mut out);
-    out
+    let single: Vec<Corner> = single.into_iter().flatten().copied().collect();
+    for corners in single.chunks(MOST_CORNERS) {
+        add_command(list, TRIANGLES, corners, kind);
+    }
+}
+
+fn add_command(list: &mut Vec<u8>, command: u8, corners: &[Corner], kind: u8) {
+    list.push(command);
+    list.extend((corners.len() as u16).to_be_bytes());
+    for corner in corners {
+        list.extend(corner.place.to_be_bytes());
+        list.extend(corner.normal.map(|v| v as u8));
+        if kind & COLOURS != 0 {
+            list.push(corner.colour);
+        }
+        if kind & TEXTURE != 0 {
+            list.extend(corner.uv.iter().flat_map(|v| v.to_be_bytes()));
+        }
+    }
 }

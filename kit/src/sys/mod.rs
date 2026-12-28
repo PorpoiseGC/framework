@@ -17,6 +17,18 @@ pub enum Blend {
     Solid = 2,
 }
 
+/// What a model does with the depth of what was drawn before. The same as DEPTH_ in `engine/engine.h`.
+#[repr(i32)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Depth {
+    /// Hides what is behind it.
+    Solid = 1,
+    /// Can be hidden, but hides nothing.
+    SeeThrough = 2,
+    /// Only drawn where something is in front of it.
+    Hidden = 3,
+}
+
 /// The kinds of dots the graphics chip reads.
 pub mod format {
     pub const RGB565: u8 = 4;
@@ -28,6 +40,8 @@ pub mod part {
     pub const NORMALS: u32 = 1;
     pub const COLOURS: u32 = 2;
     pub const TEXTURE: u32 = 4;
+    /// Places and colours are numbers in a table.
+    pub const NUMBERED: u32 = 8;
 }
 
 /// Work for `engine/files.c`.
@@ -82,17 +96,62 @@ pub struct Texture {
 
 unsafe impl Sync for Texture {}
 
-#[repr(C)]
+/// A part of a model: everything in it has the same picture. This one stays in Rust, and the engine gets a `Surface` and what can be seen of the list.
 #[derive(Debug)]
 pub struct Part {
     pub list: *const u8,
     pub bytes: u32,
     pub texture: *const Texture,
+    pub palette: *const u8,
+    pub colour: u32,
+    pub kind: u32,
+    /// How the list can be cut, or nothing for a list that is always drawn whole.
+    pub pieces: &'static [Piece],
+}
+
+unsafe impl Sync for Part {}
+
+/// Faces that lie together and face about the same way, in the model's own units. `kit-build/src/pieces.rs` explains the numbers.
+#[derive(Debug)]
+pub struct Piece {
+    pub start: u32,
+    pub bytes: u32,
+    pub axis: [f32; 3],
+    pub near: f32,
+    pub lean: f32,
+    pub middle: [f32; 3],
+    pub radius: f32,
+}
+
+/// `Part` in `engine/engine.h`.
+#[repr(C)]
+pub struct Surface {
+    pub texture: *const Texture,
+    pub places: *const u8,
+    pub palette: *const u8,
     pub colour: u32,
     pub kind: u32,
 }
 
-unsafe impl Sync for Part {}
+/// Some of a list.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Run {
+    pub list: *const u8,
+    pub bytes: u32,
+}
+
+/// How a model looks this time.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Look {
+    pub tint: u32,
+    pub highlight: u32,
+    pub room: *const Texture,
+    pub shine: u32,
+    pub blend: Blend,
+    pub depth: Depth,
+}
 
 #[repr(C)]
 pub struct Light {

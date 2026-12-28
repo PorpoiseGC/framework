@@ -2,7 +2,7 @@
 use crate::{
     colour::Colour,
     scene::Scenes,
-    sys::{Blend, Corner, Light, Network, Part, Texture},
+    sys::{Blend, Corner, Light, Look, Network, Run, Surface, Texture},
 };
 use std::string::String;
 
@@ -17,7 +17,8 @@ pub fn frame_end(_: Colour) {}
 pub fn flat(_: *const Texture, _: &[Corner], _: Blend) {}
 pub fn space(_: &[[f32; 4]; 4], _: &Light) {}
 pub fn fog(_: f32, _: f32, _: f32, _: f32, _: u32) {}
-pub fn parts(_: &[[f32; 4]; 3], _: &[[f32; 4]; 3], _: &[Part], _: u32, _: Blend) {}
+pub fn model(_: &[[f32; 4]; 3], _: &[[f32; 4]; 3], _: &Look) {}
+pub fn part(_: &Surface, _: &[Run]) {}
 pub fn board(_: &[[f32; 3]; 4], _: &[u16; 4], _: *const Texture, _: u32, _: Blend) {}
 pub fn flush_memory(_: *const u8, _: usize) {}
 pub fn wait_graphics() {}

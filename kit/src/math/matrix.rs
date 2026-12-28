@@ -26,6 +26,28 @@ impl Matrix {
         let row = |r: &[f32; 4]| r[0] * p.x + r[1] * p.y + r[2] * p.z;
         Place { x: row(&self.0[0]), y: row(&self.0[1]), z: row(&self.0[2]) }
     }
+    /// The opposite of `apply`, for a matrix that only turns and moves.
+    pub fn undo(&self, p: Place) -> Place {
+        self.turn_back(p - self.place())
+    }
+    /// The opposite of `turn`.
+    pub fn turn_back(&self, p: Place) -> Place {
+        let [a, b, c] = &self.0;
+        let column = |i: usize| a[i] * p.x + b[i] * p.y + c[i] * p.z;
+        Place { x: column(0), y: column(1), z: column(2) }
+    }
+    /// Where it moves things to.
+    pub fn place(&self) -> Place {
+        Place { x: self.0[0][3], y: self.0[1][3], z: self.0[2][3] }
+    }
+    /// From a turn as four numbers, as 3D programs write it.
+    pub fn from_quaternion([x, y, z, w]: [f32; 4], to: Place) -> Matrix {
+        Matrix([
+            [1.0 - 2.0 * (y * y + z * z), 2.0 * (x * y - z * w), 2.0 * (x * z + y * w), to.x],
+            [2.0 * (x * y + z * w), 1.0 - 2.0 * (x * x + z * z), 2.0 * (y * z - x * w), to.y],
+            [2.0 * (x * z - y * w), 2.0 * (y * z + x * w), 1.0 - 2.0 * (x * x + y * y), to.z],
+        ])
+    }
     /// Turns about z, then x, then y, in degrees, and then moves.
     pub fn turned(x: f32, y: f32, z: f32, to: Place) -> Matrix {
         let ((sx, cx), (sy, cy), (sz, cz)) = ((x.sine(), x.cosine()), (y.sine(), y.cosine()), (z.sine(), z.cosine()));

@@ -32,15 +32,33 @@ typedef struct {
 void eng_flat(const Texture *texture, const Corner *corners, int count, int blend);
 
 /* Models are lists of commands made beforehand. `kind` says what each corner carries besides its place. */
-enum { PART_NORMALS = 1, PART_COLOURS = 2, PART_TEXTURE = 4 };
+enum { PART_NORMALS = 1, PART_COLOURS = 2, PART_TEXTURE = 4, PART_NUMBERED = 8 };
 
+/* With PART_NUMBERED, corners name their place and their colour by number, in these two tables. */
 typedef struct {
-	const void *list;
-	uint32_t bytes;
 	const Texture *texture;
+	const int16_t (*places)[3];
+	const uint32_t *palette;
 	uint32_t colour;
 	uint32_t kind;
 } Part;
+
+/* A piece of a list. */
+typedef struct {
+	const void *list;
+	uint32_t bytes;
+} Run;
+
+/* How a model looks this time. DEPTH_HIDDEN draws only where something is in front. */
+enum { DEPTH_OFF, DEPTH_ON, DEPTH_LOOK_ONLY, DEPTH_HIDDEN };
+
+typedef struct {
+	uint32_t tint;
+	uint32_t highlight; /* a colour to mix in, as much as it is solid */
+	const Texture *room; /* what shines on it, or nothing */
+	uint32_t shine;
+	int32_t blend, depth;
+} Look;
 
 /* The direction is already seen from the camera. */
 typedef struct {
@@ -50,8 +68,8 @@ typedef struct {
 
 void eng_space(const float projection[4][4], const Light *light);
 void eng_fog(float start, float end, float near, float far, uint32_t colour);
-void eng_parts(
-    const float place[3][4], const float normals[3][4], const Part *parts, int count, uint32_t tint, int blend);
+void eng_model(const float place[3][4], const float normals[3][4], const Look *look);
+void eng_part(const Part *part, const Run *runs, int count);
 /* A picture that stands in the world. Its corners are already seen from the camera. */
 void eng_board(const float corners[4][3], const uint16_t part[4], const Texture *texture, uint32_t tint, int blend);
 
