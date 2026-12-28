@@ -97,6 +97,14 @@ pub fn push_stick(x: impl Number, y: impl Number) {
     });
 }
 
+/// Squeezes the shoulder buttons, each from 0 to 1.
+pub fn pull_triggers(left: impl Number, right: impl Number) {
+    console(|c| {
+        c.pads[0].l = (left.float() * 255.0) as u8;
+        c.pads[0].r = (right.float() * 255.0) as u8;
+    });
+}
+
 /// Switches the console off and on again. What was saved is still there.
 #[track_caller]
 pub fn restart(first: impl Scene) {

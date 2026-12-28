@@ -117,6 +117,7 @@ fn report() {
     let counts = kit().counts;
     sys::count("batches", counts.batches);
     sys::count("corners", counts.corners);
+    sys::count("triangles", counts.triangles);
     sys::count("models", counts.models);
     sys::count("hidden", counts.hidden);
     sys::count("memory", sys::asked());

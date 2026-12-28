@@ -116,6 +116,8 @@ unsafe impl Sync for Part {}
 pub struct Piece {
     pub start: u32,
     pub bytes: u32,
+    pub corners: u32,
+    pub triangles: u32,
     pub axis: [f32; 3],
     pub near: f32,
     pub lean: f32,

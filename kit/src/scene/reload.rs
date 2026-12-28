@@ -28,7 +28,7 @@ fn keep_values(stage: &mut Stage, new: &'static Scenes, open: Vec<Layer>) {
         // The size and the types were compared, so the old bytes are a scene of the new code too.
         let scene = unsafe { (entry.adopt)(Box::into_raw(old.scene) as *mut ()) };
         let same = Layer { scene, name: entry.name, size: entry.size, menu: old.menu, entered: old.entered };
-        stage.push(same);
+        stage.layers.push(same);
     }
 }
 
@@ -36,11 +36,11 @@ fn start_again(stage: &mut Stage, new: &'static Scenes, open: Vec<Layer>) {
     stage.bright = 0;
     for old in open {
         if let Some(entry) = new.find(old.name) {
-            stage.push(Layer::start(entry));
+            stage.layers.push(Layer::start(entry));
         }
         core::mem::forget(old.scene); // its clean-up belongs to code that may be gone
     }
     if stage.layers.is_empty() {
-        stage.push(Layer::start(&new.entries[0]));
+        stage.layers.push(Layer::start(&new.entries[0]));
     }
 }

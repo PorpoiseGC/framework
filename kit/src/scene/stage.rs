@@ -52,11 +52,15 @@ impl Layer {
         self.scene.menu(&mut self.menu);
         self.menu.end();
     }
-    fn update(&mut self) {
+    /// Before anything else is asked of a new scene. Its menu is there from the first picture on.
+    pub fn enter(&mut self) {
         if !self.entered {
             self.entered = true;
             self.scene.enter();
+            self.rows(false);
         }
+    }
+    fn update(&mut self) {
         self.scene.update();
         if kit().stage.changes.is_empty() {
             self.rows(true);
@@ -85,9 +89,9 @@ impl Stage {
         self.layers.last().map(|layer| &*layer.scene)
     }
 
-    /// Puts a scene on top. Its menu is there from the first picture on.
-    pub(super) fn push(&mut self, mut layer: Layer) {
-        layer.rows(false);
+    /// Puts a scene on top.
+    fn push(&mut self, mut layer: Layer) {
+        layer.enter();
         self.layers.push(layer);
     }
 
@@ -124,6 +128,7 @@ pub(crate) fn update_once() {
         stage.darken(); // nothing moves meanwhile
     } else {
         stage.bright = stage.bright.saturating_sub(1);
+        stage.layers.iter_mut().for_each(Layer::enter); // after a start or new code, nobody has yet
         if let Some(top) = stage.layers.last_mut() {
             top.update();
         }

@@ -1,11 +1,23 @@
 //! Rectangles and lines, and what holds for the whole picture.
-use super::{colour::*, image::upright, queue::quad, text::WHITE_DOT};
+use super::{
+    colour::*,
+    image::upright,
+    queue::{quad, quad_of},
+    text::WHITE_DOT,
+};
 use crate::{math::*, state::kit, sys::Blend};
 
 /// A filled rectangle, placed by its top left corner.
 pub fn rectangle(x: impl Number, y: impl Number, width: impl Number, height: impl Number, colour: Colour) {
     let start = point(x, y);
     fill(upright(start, start + point(width, height)), colour);
+}
+
+/// A rectangle that goes from one colour at the top to another at the bottom.
+pub fn gradient(x: impl Number, y: impl Number, width: impl Number, height: impl Number, top: Colour, bottom: Colour) {
+    let start = point(x, y);
+    let corners = upright(start, start + point(width, height));
+    quad_of(WHITE_DOT.texture, Blend::Normal, corners, WHITE_DOT.part, [top, top, bottom, bottom]);
 }
 
 /// A straight line.

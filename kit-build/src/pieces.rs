@@ -1,5 +1,5 @@
 //! Cuts a model into pieces that face about the same way and lie together, so that the console can leave out what nobody can see. Inside a piece, neighbours are joined into strips, which need one new corner for each triangle and not three.
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 /// A corner as the chip reads it: which place, the direction it faces, which colour, and the spot on the picture.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -36,16 +36,39 @@ pub fn cut(faces: &[Face], places: &[[f32; 3]]) -> Vec<Piece> {
     if faces.len() < WORTH_CUTTING {
         return vec![piece(&faces, places)];
     }
-    let mut groups: HashMap<(usize, [i32; 3]), Vec<Face>> = HashMap::new();
+    let (flat, bent) = by_flatness(&faces, places);
     let cell = cell_size(&faces, places);
-    for face in &faces {
-        let way = main_direction(direction(face, places));
-        let square = middle_of(face, places).map(|v| (v / cell).floor() as i32);
-        groups.entry((way, square)).or_default().push(*face);
-    }
-    let mut groups: Vec<_> = groups.into_iter().collect();
+    let mut groups = by_key(bent, |face| {
+        (main_direction(direction(face, places)), middle_of(face, places).map(|v| (v / cell).floor() as i32))
+    });
     groups.sort_by_key(|(key, _)| *key);
-    join_small(groups).iter().map(|faces| piece(faces, places)).collect()
+    flat.iter().chain(&join_small(groups)).map(|faces| piece(faces, places)).collect()
+}
+
+/// Many faces of a machine or a building face exactly one way. Together they are the easiest to leave out: the eye only has to be behind them. The second list has all other faces.
+fn by_flatness(faces: &[Face], places: &[[f32; 3]]) -> (Vec<Vec<Face>>, Vec<Face>) {
+    let mut groups = by_key(faces.to_vec(), |face| direction(face, places).map(|v| (v * 200.0).round() as i32));
+    groups.sort_by_key(|(way, _)| *way);
+    let (mut flat, mut bent) = (Vec::new(), Vec::new());
+    for (_, group) in groups {
+        if group.len() < TOO_FEW {
+            bent.extend(group);
+            continue;
+        }
+        let cell = 2.0 * cell_size(&group, places);
+        let mut squares = by_key(group, |face| middle_of(face, places).map(|v| (v / cell).floor() as i32));
+        squares.sort_by_key(|(square, _)| *square);
+        flat.extend(join_small(squares.into_iter().map(|(square, faces)| ((0, square), faces)).collect()));
+    }
+    (flat, bent)
+}
+
+fn by_key<K: Eq + std::hash::Hash>(faces: Vec<Face>, key: impl Fn(&Face) -> K) -> Vec<(K, Vec<Face>)> {
+    let mut groups: HashMap<K, Vec<Face>> = HashMap::new();
+    for face in faces {
+        groups.entry(key(&face)).or_default().push(face);
+    }
+    groups.into_iter().collect()
 }
 
 /// Small groups go together with others that face the same way.
@@ -93,7 +116,7 @@ fn piece(faces: &[Face], places: &[[f32; 3]]) -> Piece {
     }
 }
 
-/// Follows neighbours for as long as it can, from each of the three sides, and keeps the longest.
+/// Starts where the fewest neighbours are left, so that no face stays behind alone. From there it follows neighbours for as long as it can, from each of the three sides, and keeps the longest.
 fn strips(faces: &[Face]) -> Vec<Vec<Corner>> {
     let mut by_edge: HashMap<(Corner, Corner), Vec<usize>> = HashMap::new();
     for (number, face) in faces.iter().enumerate() {
@@ -101,18 +124,28 @@ fn strips(faces: &[Face]) -> Vec<Vec<Corner>> {
             by_edge.entry((face[side], face[(side + 1) % 3])).or_default().push(number);
         }
     }
+    let by_edge = &by_edge;
     let mut used = vec![false; faces.len()];
+    let neighbours = |number: usize| {
+        let face = faces[number];
+        (0..3).filter_map(move |side| by_edge.get(&(face[(side + 1) % 3], face[side]))).flatten().copied()
+    };
+    let mut waiting: BTreeSet<(usize, usize)> = (0..faces.len()).map(|n| (neighbours(n).count(), n)).collect();
+    let mut left: Vec<usize> = (0..faces.len()).map(|n| neighbours(n).count()).collect();
     let mut out = Vec::new();
-    for number in 0..faces.len() {
-        if used[number] {
-            continue;
-        }
+    while let Some(&(_, number)) = waiting.first() {
         let longest = (0..3)
-            .map(|side| follow(number, side, faces, &by_edge, &used))
+            .map(|side| follow(number, side, faces, by_edge, &used))
             .max_by_key(|(strip, _)| strip.len())
             .expect("a face has three sides");
         for face in longest.1 {
             used[face] = true;
+            waiting.remove(&(left[face], face));
+            for other in neighbours(face).filter(|other| !used[*other]) {
+                waiting.remove(&(left[other], other));
+                left[other] = left[other].saturating_sub(1);
+                waiting.insert((left[other], other));
+            }
         }
         out.push(longest.0);
     }
@@ -149,14 +182,11 @@ fn bounds(faces: &[Face], places: &[[f32; 3]]) -> ([f32; 3], [f32; 3]) {
     (low, high)
 }
 
-/// The nearest of the 6 sides and 8 corners of a cube.
+/// The nearest of 26: towards the sides, the edges and the corners of a cube.
 fn main_direction(way: [f32; 3]) -> usize {
-    let corner = 1.0 / 3f32.sqrt();
-    let all = (0..6)
-        .map(|i| std::array::from_fn(|k| if k == i / 2 { [1.0, -1.0][i % 2] } else { 0.0 }))
-        .chain((0..8).map(|i| std::array::from_fn(|k| if i >> k & 1 == 0 { corner } else { -corner })));
-    let best = all.enumerate().max_by(|a: &(usize, [f32; 3]), b| dot(a.1, way).total_cmp(&dot(b.1, way)));
-    best.expect("there are 14").0
+    let all = (0..27).filter(|i| *i != 13).map(|i| (i, one_long([i % 3, i / 3 % 3, i / 9].map(|v| v as f32 - 1.0))));
+    let best = all.max_by(|a, b| dot(a.1, way).total_cmp(&dot(b.1, way)));
+    best.expect("there are 26").0
 }
 
 fn direction(face: &Face, places: &[[f32; 3]]) -> [f32; 3] {

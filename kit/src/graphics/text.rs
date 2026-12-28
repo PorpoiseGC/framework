@@ -1,7 +1,7 @@
 //! Words. The letters were made on the Mac, so a line costs four corners a letter and no memory.
 
 use super::{
-    colour::Colour,
+    colour::{Colour, WHITE},
     image::{Image, upright},
     queue::quad,
 };
@@ -107,6 +107,39 @@ pub fn write(x: impl Number, y: impl Number, side: f32, font: &'static Font, usu
     let start = if side == 0.0 { x.float() } else { (x.float() - font.width(words) * side) as i32 as f32 };
     let colour = kit().pen.colour.unwrap_or(usual);
     let _ = Line { font, start, at: point(start, y), colour }.write_fmt(words);
+}
+
+/// Words on as many lines as they need, none wider than `width`. Returns where the next thing can go below them.
+pub fn paragraph(x: impl Number, y: impl Number, width: impl Number, words: &str) -> f32 {
+    let (x, width) = (x.float(), width.float());
+    let mut y = y.float();
+    let mut rest = words.trim_start();
+    while !rest.is_empty() {
+        let (line, after) = rest.split_at(fitting(rest, width));
+        write(x, y, 0.0, &SMALL, WHITE, format_args!("{}", line.trim_end()));
+        y += SMALL.height as f32;
+        rest = after.trim_start();
+    }
+    y
+}
+
+/// How much of this fits on one line: whole words, but at least one.
+fn fitting(words: &str, width: f32) -> usize {
+    let mut fits = 0;
+    let mut wide = 0;
+    for (at, letter) in words.char_indices() {
+        if letter == '\n' {
+            return at.max(1);
+        }
+        if letter == ' ' {
+            fits = at;
+        }
+        wide += SMALL.letter(letter).step as i32;
+        if wide as f32 > width && fits > 0 {
+            return fits;
+        }
+    }
+    words.len()
 }
 
 /// A line in the log on the Mac.

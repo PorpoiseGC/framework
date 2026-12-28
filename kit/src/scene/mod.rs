@@ -98,3 +98,43 @@ macro_rules! scenes {
         };
     };
 }
+
+#[cfg(test)]
+mod tests {
+
+    use crate::{prelude::*, testing::*};
+
+    #[derive(Default)]
+    struct Second {
+        ready: bool,
+    }
+    impl Scene for Second {
+        fn enter(&mut self) {
+            self.ready = true;
+        }
+        fn menu(&mut self, menu: &mut Menu) {
+            menu.note(if self.ready { "ready" } else { "asked too early" });
+        }
+        fn draw(&self) {
+            crate::text!(0, 0, "{}", if self.ready { "entered" } else { "drawn too early" });
+        }
+    }
+    struct First;
+    impl Scene for First {
+        fn update(&mut self) {
+            go(Second::default());
+        }
+        fn draw(&self) {}
+    }
+
+    it!("enters a scene before it is drawn or asked for its menu", {
+        start(Second::default());
+        see("entered");
+        see("ready");
+
+        start(First);
+        wait(1);
+        see("entered");
+        see("ready");
+    });
+}

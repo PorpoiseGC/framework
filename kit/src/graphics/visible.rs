@@ -1,6 +1,7 @@
 //! Decides which pieces of a model are worth sending to the graphics chip: not those that face away, and not those beside the picture.
 use crate::{
     math::*,
+    state::kit,
     sys::{Part, Piece, Run},
 };
 
@@ -42,13 +43,16 @@ fn place_of([x, y, z]: [f32; 3]) -> Place {
 
 /// Gives what can be seen of a part, some runs at a time. Neighbours are joined, so the chip is asked less often.
 pub fn each_run(part: &Part, eye: &Eye, mut draw: impl FnMut(&[Run])) {
+    let counts = &mut kit().counts;
     if part.pieces.len() < 2 || !eye.knows {
+        part.pieces.iter().for_each(|piece| counts.add(piece));
         return draw(&[Run { list: part.list, bytes: part.bytes }]);
     }
     let mut runs = [Run { list: core::ptr::null(), bytes: 0 }; AT_ONCE];
     let mut used = 0;
     let mut end = u32::MAX; // where the last run ends in the list
     for piece in part.pieces.iter().filter(|piece| eye.sees(piece)) {
+        counts.add(piece);
         if piece.start == end {
             runs[used - 1].bytes += piece.bytes;
         } else {

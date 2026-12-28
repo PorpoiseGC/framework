@@ -34,6 +34,13 @@ impl Queue {
 
 /// Adds a rectangle. Its corners go clockwise from the top left, and `part` is left, top, right and bottom in the picture.
 pub(crate) fn quad(texture: &'static Texture, blend: Blend, corners: [Point; 4], part: [u16; 4], colour: Colour) {
+    quad_of(texture, blend, corners, part, [colour; 4]);
+}
+
+/// The same with a colour for each corner.
+pub(crate) fn quad_of(
+    texture: &'static Texture, blend: Blend, corners: [Point; 4], part: [u16; 4], colours: [Colour; 4],
+) {
     let kit = kit();
     let queue = &mut kit.queue;
     if !core::ptr::eq(queue.texture, texture) || queue.blend != blend || queue.used == Queue::MOST {
@@ -44,7 +51,7 @@ pub(crate) fn quad(texture: &'static Texture, blend: Blend, corners: [Point; 4],
     let [left, top, right, bottom] = part;
     let in_picture = [(left, top), (right, top), (right, bottom), (left, bottom)];
     let slots = &mut queue.corners[queue.used..queue.used + 4];
-    for ((slot, corner), (u, v)) in slots.iter_mut().zip(corners).zip(in_picture) {
+    for (((slot, corner), (u, v)), colour) in slots.iter_mut().zip(corners).zip(in_picture).zip(colours) {
         let at = corner - kit.scroll;
         *slot = sys::Corner { x: sixteenths(at.x), y: sixteenths(at.y), colour: colour.0, u, v };
     }

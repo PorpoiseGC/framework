@@ -20,6 +20,9 @@ opt-level = 3
 [profile.dev.package.kit]
 opt-level = 3
 
+[profile.dev.build-override]
+opt-level = 3 # large models are cut up in build scripts
+
 [profile.release]
 panic = "abort"
 opt-level = 3

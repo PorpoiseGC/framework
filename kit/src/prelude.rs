@@ -18,10 +18,10 @@ pub use crate::picture::Picture;
 pub use crate::random::{chance, random, random_seed};
 pub use crate::save::{load, save};
 pub use crate::scene::{Scene, close, every, fade_to, go, open, time};
-pub use crate::shapes::{background, dim, line, rectangle, scroll};
+pub use crate::shapes::{background, dim, gradient, line, rectangle, scroll};
 pub use crate::sound::{Sound, music, music_volume, play, sound_volume, stop_music};
 pub use crate::sparks::Sparks;
-pub use crate::text::{BIG, Font, SMALL, ink};
+pub use crate::text::{BIG, Font, SMALL, ink, paragraph};
 pub use crate::{assets, center, log, right, scenes, text, title};
 pub use alloc::{
     borrow::ToOwned,

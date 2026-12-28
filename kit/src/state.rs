@@ -8,6 +8,7 @@ use crate::{
     save::Saved,
     scene::Stage,
     sound::Voices,
+    sys::Piece,
     text::Pen,
 };
 use alloc::boxed::Box;
@@ -30,9 +31,18 @@ pub struct Kit {
 #[derive(Default, Clone, Copy)]
 pub struct Counts {
     pub batches: u32,
+    /// Of pictures, words and models together.
     pub corners: u32,
+    pub triangles: u32,
     pub models: u32,
     pub hidden: u32,
+}
+
+impl Counts {
+    pub fn add(&mut self, piece: &Piece) {
+        self.corners += piece.corners;
+        self.triangles += piece.triangles;
+    }
 }
 
 impl Kit {

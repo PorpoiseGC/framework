@@ -123,10 +123,7 @@ fn write_part(
     let colour = if one_colour { colours.first().copied().unwrap_or(WHITE) } else { WHITE };
     let mut palette = "::core::ptr::null()".to_string();
     if !one_colour {
-        let mut bytes: Vec<u8> = colours.iter().flat_map(|colour| colour.to_be_bytes()).collect();
-        pad(&mut bytes);
-        data(code, &format!("{name}_COLOURS"), &bytes)?;
-        palette = format!("{name}_COLOURS.0.as_ptr()");
+        palette = format!("{}.0.as_ptr()", write_colours(code, name, &shape.colours)?);
         kind |= COLOURS;
     }
 
@@ -137,11 +134,13 @@ fn write_part(
         let start = list.len();
         add_commands(&mut list, &piece, kind);
         pad(&mut list);
+        let corners: usize = piece.strips.iter().map(Vec::len).sum();
+        let triangles = corners - 2 * piece.strips.len();
         let (Piece { axis, near, lean, middle, radius, .. }, bytes) = (piece, list.len() - start);
         write!(
             pieces,
-            "::kit::sys::Piece {{ start: {start}, bytes: {bytes}, axis: {axis:?}, near: {near:?}, lean: {lean:?}, \
-             middle: {middle:?}, radius: {radius:?} }},"
+            "::kit::sys::Piece {{ start: {start}, bytes: {bytes}, corners: {corners}, triangles: {triangles}, \
+             axis: {axis:?}, near: {near:?}, lean: {lean:?}, middle: {middle:?}, radius: {radius:?} }},"
         )?;
     }
     data(code, &format!("{name}_LIST"), &list)?;
@@ -150,6 +149,21 @@ fn write_part(
         "::kit::sys::Part {{ list: {name}_LIST.0.as_ptr(), bytes: {name}_LIST.0.len() as u32, texture: {texture}, \
          palette: {palette}, colour: {colour}, kind: {kind}, pieces: {name}_PIECES }},"
     ))
+}
+
+/// Models with the same colours share them. Returns the name of the data.
+fn write_colours(code: &mut String, name: &str, colours: &[[u8; 4]]) -> Result<String> {
+    let mark = format!("// the colours {colours:?} are ");
+    if let Some(at) = code.find(&mark) {
+        let name = code[at + mark.len()..].lines().next().unwrap_or_default();
+        return Ok(name.to_string());
+    }
+    let mut bytes = colours.as_flattened().to_vec();
+    pad(&mut bytes);
+    let name = format!("{name}_COLOURS");
+    data(code, &name, &bytes)?;
+    writeln!(code, "{mark}{name}")?;
+    Ok(name)
 }
 
 /// The places of a shape, each once.
