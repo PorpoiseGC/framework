@@ -7,6 +7,7 @@ from pathlib import Path
 
 from workspace import IN_COLOUR, ROOT, capture
 
+TESTED_RUST = '1.100'     # the build needs parts of Rust that may change with each version
 CONTAINER = 'gckit'
 CONTAINER_IMAGE = 'gcdev:1'
 CONTAINER_SECONDS = 12 * 60 * 60
@@ -16,7 +17,7 @@ CONTAINER_SCRIPTS = ROOT / 'tool/container'
 def build(game, release=False):
     """Returns the path of the ELF file and the size of the DOL file, in bytes."""
     with one_at_a_time(game):
-        print_warnings(succeed(compile_game(game, release)))
+        print_warnings(succeed(compile_game(game, release), hint_about_rust))
         start_container()
         linked = succeed(run_container_script('build.py', game, 'release' if release else 'dev'))
     print_warnings(linked)
@@ -74,10 +75,18 @@ def container_runs():
     return run_in_container('true').returncode == 0
 
 
-def succeed(result):
+def succeed(result, hint=lambda: ''):
     if result.returncode:
-        raise SystemExit(result.stderr)
+        raise SystemExit(result.stderr + hint())
     return result
+
+
+def hint_about_rust():
+    """A mistake in the game is the usual reason for a failed build. Another version of Rust is the one that nobody thinks of."""
+    version = capture(['rustc', '--version']).stdout.split()[1]
+    if version.startswith(f'{TESTED_RUST}.'):
+        return ''
+    return f'\nThis kit was tested with Rust {TESTED_RUST}, and you have {version}. If the messages above are not about your own code, that may be why.'
 
 
 def print_warnings(result):
