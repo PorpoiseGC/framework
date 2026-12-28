@@ -1,6 +1,15 @@
-# Porpoise
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/porpoise-dark.svg">
+  <img src="docs/pictures/porpoise-light.svg" height="72" alt="Porpoise">
+</picture>
 
-Makes GameCube games and programs in Rust. It aims to be friendly on the first day and to stay out of the way after that.
+# Make your own GameCube game
+
+Porpoise makes GameCube games and programs in Rust. It aims to be friendly on the first day, and to stay out of the way after that.
+
+![Star Catcher: a blue ship among falling stars and rocks](docs/pictures/star-catcher.png)
+
+This is a whole program. The ship follows the stick:
 
 ```rust
 use porpoise::prelude::*;
@@ -26,31 +35,48 @@ impl Scene for Play {
 }
 ```
 
+`SHIP` is the picture `assets/ship.png`. [Your first game](docs/first-game.md) goes on from here to the game in the picture.
+
+**An early preview.** Everything here was tried in Dolphin, the emulator, and nothing on a real console yet. Names may still change. The code, the docs and the art were made with AI, and a person directed the work and played the results.
+
 ## Start
 
-```bash
-porpoise new moon-lander
-```
+You need a Mac with [Rust](https://rustup.rs), [Docker](https://www.docker.com/products/docker-desktop/), Python 3.12 or later, and [gcdev](https://github.com/PorpoiseGC/gcdev), which builds the programs and plays them in Dolphin. Set gcdev up first, in the way its own page says. Then:
 
-```bash
-porpoise dev moon-lander
-```
+1. Get Porpoise, in the folder that also holds `gcdev`:
 
-A window opens with the game in it. Change `games/moon-lander/src/lib.rs`, save, and about a second later the running game has the change.
+   ```bash
+   git clone https://github.com/PorpoiseGC/porpoise
+   ```
+2. Make its command work everywhere:
+
+   ```bash
+   ln -s "$PWD/porpoise/porpoise" /opt/homebrew/bin/porpoise
+   ```
+3. Make a game, anywhere you like:
+
+   ```bash
+   porpoise new moon-lander
+   ```
+   ```bash
+   cd moon-lander
+   ```
+   ```bash
+   porpoise dev
+   ```
+
+A window opens with the game in it. Change `src/lib.rs`, save, and about a second later the running game has the change.
 
 | Command | What it does |
 |---|---|
 | `porpoise new NAME` | makes a small game that works |
-| `porpoise dev NAME` | plays it in a window, and changes it while it runs |
-| `porpoise samples` | plays all programs from one disc, with a launcher |
-| `porpoise test NAME` | runs its tests on the Mac, in about a second |
-| `porpoise flow NAME` | plays a script in Dolphin and takes pictures |
-| `porpoise approve NAME` | keeps the pictures of the last script as the right ones |
-| `porpoise check NAME` | looks for mistakes that Dolphin forgives and a console does not |
-| `porpoise perf NAME` | counts what each picture costs, against a budget |
-| `porpoise release NAME` | makes the program for the console |
+| `porpoise dev` | plays it in a window, and changes it while it runs |
+| `porpoise test` | runs its tests on the Mac, in about a second |
+| `porpoise flow` | plays a script in Dolphin and takes pictures |
+| `porpoise check` | looks for mistakes that Dolphin forgives and a console does not |
+| `porpoise release` | makes the program for the console |
 
-It needs Rust, Docker with the image `gcdev:1`, and the `gcdev` folder beside this one.
+[All commands](docs/commands.md) are on a page of their own.
 
 ## Read on
 
@@ -63,3 +89,9 @@ It needs Rust, Docker with the image `gcdev:1`, and the `gcdev` folder beside th
 - [API reference](docs/api/README.md): every function, made from the code.
 - [How it is made](docs/how-it-is-made.md): the parts, and the rules for changing them.
 - [What we learned](docs/lessons.md): ideas that turned out wrong, so that nobody has to find out twice.
+
+## Help, and the licence
+
+[Helping with Porpoise](CONTRIBUTING.md) says how. It is under the [MIT licence](LICENSE), and your game is yours. A finished program also contains work by others: [the notices](NOTICES.md) say what to put beside it.
+
+Porpoise is a project by fans. It has nothing to do with Nintendo, and nothing here comes from Nintendo.

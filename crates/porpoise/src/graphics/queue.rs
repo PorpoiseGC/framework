@@ -53,7 +53,8 @@ pub(crate) fn quad_of(
     let slots = &mut queue.corners[queue.used..queue.used + 4];
     for (((slot, corner), (u, v)), colour) in slots.iter_mut().zip(corners).zip(in_picture).zip(colours) {
         let at = corner - state.scroll;
-        *slot = sys::Corner { x: sixteenths(at.x), y: sixteenths(at.y), colour: colour.0, u, v };
+        *slot =
+            sys::Corner { x: sixteenths(at.x), y: sixteenths(at.y), colour: colour.or_accent(state.accent).0, u, v };
     }
     queue.used += 4;
 }

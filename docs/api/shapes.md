@@ -4,7 +4,7 @@
 
 Rectangles and lines, and what holds for the whole picture.
 
-From [`kit/src/graphics/shapes.rs`](../../kit/src/graphics/shapes.rs).
+From [`crates/porpoise/src/graphics/shapes.rs`](../../crates/porpoise/src/graphics/shapes.rs).
 
 ## `rectangle`
 
@@ -100,6 +100,14 @@ Darkens everything drawn so far, for a pause menu: 0 not at all, 1 to black.
 
 ```rust,ignore
 fn dim(amount: f32)
+```
+
+## `accent`
+
+The program's own colour, for titles and the chosen row of a menu, until it is changed again. It is gold at first. Use it elsewhere as `ACCENT`, or as `text-accent` in a view.
+
+```rust,ignore
+fn accent(colour: Colour)
 ```
 
 ## `background`

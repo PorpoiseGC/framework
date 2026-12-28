@@ -4,7 +4,7 @@
 
 What stays when the console is off. Each value has a name: `save("best", 12)`, and later `load("best", 0)`.
 
-From [`kit/src/storage/save.rs`](../../kit/src/storage/save.rs), [`kit/src/storage/keep.rs`](../../kit/src/storage/keep.rs).
+From [`crates/porpoise/src/storage/save.rs`](../../crates/porpoise/src/storage/save.rs), [`crates/porpoise/src/storage/keep.rs`](../../crates/porpoise/src/storage/keep.rs).
 
 ## `save`
 
@@ -78,7 +78,7 @@ fn trouble(self) -> &'static str
 
 ## `card`
 
-What the memory card said last. The kit already tells the player about trouble; ask this for a screen of your own.
+What the memory card said last. Porpoise already tells the player about trouble; ask this for a screen of your own.
 
 ```rust,ignore
 fn card() -> Card

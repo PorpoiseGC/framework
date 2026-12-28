@@ -84,6 +84,7 @@ circle(ship, 20, SKY);
 polygon(&[point(40, 90), point(90, 60), point(140, 90), point(90, 140)], RED); // without dents
 gradient(0, 0, 640, 480, NIGHT, BLUE);
 background(NIGHT);
+accent(PINK); // titles and chosen rows, gold at first
 ```
 
 There are three sizes of letters: `TINY`, `SMALL`, which is the usual one, and `BIG`.

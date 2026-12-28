@@ -4,7 +4,6 @@ import shutil
 import sys
 import tempfile
 from pathlib import Path
-from pathlib import Path
 
 from builder import capture
 from messages import MESSAGE_FORMAT, readable

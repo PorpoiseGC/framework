@@ -6,7 +6,7 @@ use super::{
 use std::sync::atomic::{AtomicU32, Ordering};
 
 /// The usual look of something that the controller can choose.
-const CHOOSE: &str = "px-5 h-[34] focus:bg-white/10 focus:text-gold disabled:text-grey/60";
+const CHOOSE: &str = "px-5 h-[34] focus:bg-white/10 focus:text-accent disabled:text-grey/60";
 
 struct Tag {
     name: &'static str,
@@ -26,7 +26,7 @@ const TAGS: &[Tag] = &[
     tag("stack", "stack", &[]),
     tag("space", "", &[]),
     tag("text", "", &[]),
-    tag("title", "text-4xl text-gold text-center", &[]),
+    tag("title", "text-4xl text-accent text-center", &[]),
     tag("image", "", &["src"]),
     tag("button", "flex-row items-center justify-center", &["@press", "disabled", "autofocus"]),
     tag("toggle", "flex-row items-center justify-between", &["value", "@change", "disabled", "autofocus"]),

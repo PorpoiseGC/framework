@@ -1,0 +1,29 @@
+# Everything that needs no Dolphin and no Docker. Before you push a change in the engine, also run the checks in docs/how-it-is-made.md that play programs.
+name: check
+on: [push, pull_request]
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: always
+jobs:
+  tests:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt --component clippy && rustup default 1.100.1
+      - run: cargo fmt --all --check
+      # The Console Explorer needs shapes that lie outside this repository.
+      - run: cargo clippy --lib --workspace --exclude console-explorer -- -D warnings
+      - run: cargo test --lib --workspace --exclude console-explorer
+      - run: python3 tool/check_mixer.py
+  docs:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: rustup toolchain install 1.100.1 --profile minimal && rustup default 1.100.1
+      - run: python3 tool/check_docs.py
+      - run: python3 tool/check_views.py
+      - run: python3 tool/api_docs.py --check

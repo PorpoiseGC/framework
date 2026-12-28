@@ -1,6 +1,6 @@
 """Checks that a visitor from the network cannot stop the launcher: opens the web panel from this Mac, goes on calling after it has closed, and looks whether other programs start and come back.
 
-Luke found this with a phone. The network adapter wanted attention for the phone's calls, and the launcher does not know what a network adapter is, so it stood still with a black picture."""
+A phone showed this first. The network adapter wanted attention for the phone's calls, and the launcher does not know what a network adapter is, so it stood still with a black picture."""
 import sys
 import tempfile
 import threading

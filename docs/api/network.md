@@ -4,7 +4,7 @@
 
 The network, through the broadband adapter: fetch a page, or be one.
 
-From [`kit/src/net/mod.rs`](../../kit/src/net/mod.rs).
+From [`crates/porpoise/src/net/mod.rs`](../../crates/porpoise/src/net/mod.rs).
 
 ## `fetch`
 

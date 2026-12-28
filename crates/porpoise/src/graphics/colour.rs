@@ -37,7 +37,15 @@ pub const PINK: Colour = rgb(255, 130, 190);
 
 pub const BROWN: Colour = rgb(154, 106, 72);
 
+/// The program's own colour, which `accent` chooses: titles and the chosen row of a menu have it. Works for everything flat, and with `fade`, but not in a mesh, a model or a `Picture`.
+pub const ACCENT: Colour = Colour(0x0102_03FF);
+
 impl Colour {
+    /// What to draw: itself, unless it stands for the colour that `accent` chose.
+    #[inline]
+    pub(crate) fn or_accent(self, accent: Colour) -> Colour {
+        if self.0 | 255 == ACCENT.0 { accent.fade((self.0 & 255) as f32 / 255.0) } else { self }
+    }
     /// How solid it is, in parts of a hundred, for `bg-white/10`.
     pub const fn percent(self, solid: u32) -> Colour {
         Colour((self.0 & !255) | ((self.0 & 255) * solid / 100))
@@ -51,5 +59,17 @@ impl Colour {
     pub fn mix(self, other: Colour, amount: f32) -> Colour {
         let (a, b, amount) = (self.0.to_be_bytes(), other.0.to_be_bytes(), amount.clamp(0.0, 1.0));
         Colour(u32::from_be_bytes(core::array::from_fn(|i| (a[i] as f32 + (b[i] as f32 - a[i] as f32) * amount) as u8)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_accent_stands_for_another_colour_and_can_fade() {
+        assert_eq!(ACCENT.or_accent(PINK), PINK);
+        assert_eq!(ACCENT.fade(0.5).or_accent(PINK), PINK.fade(0.5));
+        assert_eq!(GOLD.or_accent(PINK), GOLD);
     }
 }

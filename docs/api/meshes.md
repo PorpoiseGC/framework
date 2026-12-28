@@ -4,7 +4,7 @@
 
 Shapes built while the game runs: mazes, hills, worlds of blocks. Build them once, and draw them like a model.
 
-From [`kit/src/graphics/mesh.rs`](../../kit/src/graphics/mesh.rs).
+From [`crates/porpoise/src/graphics/mesh.rs`](../../crates/porpoise/src/graphics/mesh.rs).
 
 ## `Mesh`
 

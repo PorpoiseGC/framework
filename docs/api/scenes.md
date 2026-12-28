@@ -4,7 +4,7 @@
 
 Scenes: the title, the game, the pause menu. One is on top, and only that one is updated.
 
-From [`kit/src/scene/mod.rs`](../../kit/src/scene/mod.rs).
+From [`crates/porpoise/src/scene/mod.rs`](../../crates/porpoise/src/scene/mod.rs).
 
 ## `Scene`
 

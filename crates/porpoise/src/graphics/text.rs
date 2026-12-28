@@ -236,7 +236,7 @@ macro_rules! center_at {
 #[macro_export]
 macro_rules! title {
     ($y:expr, $($words:tt)+) => {
-        $crate::text::write($crate::shapes::page_width() / 2.0, $y, 0.5, &$crate::text::BIG, $crate::prelude::GOLD, ::core::format_args!($($words)+))
+        $crate::text::write($crate::shapes::page_width() / 2.0, $y, 0.5, &$crate::text::BIG, $crate::prelude::ACCENT, ::core::format_args!($($words)+))
     };
 }
 #[doc(hidden)]

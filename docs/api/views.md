@@ -2,9 +2,9 @@
 
 # Views
 
-Screens that are described and not placed: `view!(ui, <column class="p-4 gap-2">…</column>)`. A scene names its elements after every update, as it does with the rows of a menu. The kit finds their places, moves the focus and draws them.
+Screens that are described and not placed: `view!(ui, <column class="p-4 gap-2">…</column>)`. A scene names its elements after every update, as it does with the rows of a menu. Porpoise finds their places, moves the focus and draws them.
 
-From [`kit/src/view/mod.rs`](../../kit/src/view/mod.rs), [`kit/src/view/focus.rs`](../../kit/src/view/focus.rs).
+From [`crates/porpoise/src/view/mod.rs`](../../crates/porpoise/src/view/mod.rs), [`crates/porpoise/src/view/focus.rs`](../../crates/porpoise/src/view/focus.rs).
 
 ## `view!`
 

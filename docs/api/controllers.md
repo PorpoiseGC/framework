@@ -4,7 +4,7 @@
 
 Controllers. Buttons have the names printed on them.
 
-From [`kit/src/input.rs`](../../kit/src/input.rs).
+From [`crates/porpoise/src/input.rs`](../../crates/porpoise/src/input.rs).
 
 ## `Button`
 

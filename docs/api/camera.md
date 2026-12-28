@@ -4,7 +4,7 @@
 
 The eye: where it is, what it looks at, and what can be seen from there.
 
-From [`kit/src/graphics/camera.rs`](../../kit/src/graphics/camera.rs), [`kit/src/graphics/smooth.rs`](../../kit/src/graphics/smooth.rs).
+From [`crates/porpoise/src/graphics/camera.rs`](../../crates/porpoise/src/graphics/camera.rs), [`crates/porpoise/src/graphics/smooth.rs`](../../crates/porpoise/src/graphics/smooth.rs).
 
 ## `Camera`
 

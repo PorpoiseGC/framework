@@ -14,14 +14,14 @@ A game only sees the package `porpoise`. Everything below is for people who chan
 | `crates/porpoise/src/math` | points, places, numbers, matrices |
 | `crates/porpoise/src/testing` | what tests use: `press`, `see`, `expect`. `on_the_mac.rs` has a pretend console, and in `in_dolphin.rs` the program plays itself |
 | `crates/porpoise/src/sys` | the border with C. `console/` calls the engine; `pretend/` is a console on the Mac, for tests. Both have the same functions |
-| `engine` | the C code. Everything that needs a libogc2 header is here, and `engine.h` is all that Rust knows of it |
-| `engine/loader` | a program of its own, about 2 KB, that stays in memory, starts other programs from the disc, and draws while they load |
-| `porpoise-build` | turns the `assets` folder into data the chips read directly, while the game is built |
-| `porpoise-macros` | `it!`, and `view!` and `view_file!`, which turn tags into Rust code. `view/tags.rs` and `view/blade.rs` each read one way to write a view, and `view/code.rs` and `view/element.rs` write the code for both |
-| `tool` | the `porpoise` commands |
+| `crates/porpoise/engine` | the C code. Everything that needs a libogc2 header is here, and `engine.h` is all that Rust knows of it |
+| `crates/porpoise/engine/loader` | a program of its own, about 2 KB, that stays in memory, starts other programs from the disc, and draws while they load |
+| `crates/porpoise-build` | turns the `assets` folder into data the chips read directly, while the game is built |
+| `crates/porpoise-macros` | `it!`, and `view!` and `view_file!`, which turn tags into Rust code. `view/tags.rs` and `view/blade.rs` each read one way to write a view, and `view/code.rs` and `view/element.rs` write the code for both |
+| `porpoise`, `tool` | the command, and what it does |
 | `template` | what `porpoise new` copies |
 
-`crates/porpoise/engine/gcdev.c`, `gcdev.h` and `gcdev.mk` are a copy of gcdev's runtime. Do not tidy them here: take a new copy instead.
+`crates/porpoise/engine/gcdev.c`, `gcdev.h` and `gcdev.mk` come from [gcdev](https://github.com/PorpoiseGC/gcdev), and `gcdev.c` has additions for new code in a running game. Do not tidy them here: put what is new in gcdev into them.
 
 ## Rules
 

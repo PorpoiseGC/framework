@@ -4,7 +4,7 @@
 
 Memory cards as they are: every file of every game. For saves of your own use `save` and `load`.
 
-From [`kit/src/storage/cards.rs`](../../kit/src/storage/cards.rs).
+From [`crates/porpoise/src/storage/cards.rs`](../../crates/porpoise/src/storage/cards.rs).
 
 ## `Slot`
 

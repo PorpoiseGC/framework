@@ -2,6 +2,9 @@
 name = "porpoise-build"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Turns the pictures, sounds and models of a Porpoise game into data for the GameCube."
 
 [dependencies]
 fontdue = "0.9"

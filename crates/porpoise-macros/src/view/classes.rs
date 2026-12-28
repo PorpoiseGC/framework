@@ -68,8 +68,10 @@ const OTHER_WAYS: &[(&[&str], &str)] = &[
     (&["flex"], "<row> and <column> say it already"),
 ];
 
-const COLOURS: &[&str] =
-    &["white", "black", "grey", "night", "red", "orange", "gold", "green", "blue", "sky", "purple", "pink", "brown"];
+const COLOURS: &[&str] = &[
+    "white", "black", "grey", "night", "red", "orange", "gold", "green", "blue", "sky", "purple", "pink", "brown",
+    "accent",
+];
 
 /// The code of a list of `Class`.
 pub fn code(words: &str) -> Result<String, String> {

@@ -1,7 +1,7 @@
 //! The one record Porpoise keeps. A console has one of everything, so this is one thing too.
 use crate::{
     camera::View,
-    colour::{Colour, NIGHT},
+    colour::{Colour, GOLD, NIGHT},
     input::Inputs,
     math::Point,
     queue::Queue,
@@ -24,6 +24,7 @@ pub struct State {
     pub still: Still,
     pub scroll: Point,
     pub background: Colour,
+    pub accent: Colour,
     pub wide: bool,
     pub smooth: Smooth,
     pub saved: Store,
@@ -62,6 +63,7 @@ impl State {
             still: Still::default(),
             scroll: Point::default(),
             background: NIGHT,
+            accent: GOLD,
             wide: false,
             smooth: Smooth::default(),
             saved: Store::default(),

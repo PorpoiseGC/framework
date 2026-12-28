@@ -4,7 +4,7 @@
 
 Tests that read like the game. A test starts a scene, presses buttons, and looks at the screen.
 
-From [`kit/src/testing/mod.rs`](../../kit/src/testing/mod.rs), [`kit/src/testing/on_the_mac.rs`](../../kit/src/testing/on_the_mac.rs), [`kit/src/testing/world.rs`](../../kit/src/testing/world.rs), [`kit/src/testing/hands.rs`](../../kit/src/testing/hands.rs), [`kit/src/testing/look.rs`](../../kit/src/testing/look.rs), [`kit/src/testing/expect.rs`](../../kit/src/testing/expect.rs).
+From [`crates/porpoise/src/testing/mod.rs`](../../crates/porpoise/src/testing/mod.rs), [`crates/porpoise/src/testing/on_the_mac.rs`](../../crates/porpoise/src/testing/on_the_mac.rs), [`crates/porpoise/src/testing/world.rs`](../../crates/porpoise/src/testing/world.rs), [`crates/porpoise/src/testing/hands.rs`](../../crates/porpoise/src/testing/hands.rs), [`crates/porpoise/src/testing/look.rs`](../../crates/porpoise/src/testing/look.rs), [`crates/porpoise/src/testing/expect.rs`](../../crates/porpoise/src/testing/expect.rs).
 
 ## `it!`
 
@@ -68,7 +68,7 @@ fn with_file(path: &str, bytes: &[u8])
 
 ## `with_card_files`
 
-What is on a memory card, for programs that use `kit::cards`.
+What is on a memory card, for programs that use `porpoise::cards`.
 
 ```rust,ignore
 fn with_card_files(slot: Slot, blocks: u32, free: u32, files: &[(&str, &str, u32, &str)])

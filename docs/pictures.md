@@ -96,6 +96,8 @@ blend([point(60, 310), point(580, 310), point(580, 400), point(60, 400)], [RED, 
 
 Many colours have names, such as `GOLD` and `SKY`, and `rgb(255, 128, 0)` makes any other. `GOLD.fade(0.5)` is half see-through, and `GOLD.mix(RED, 0.3)` is a little redder.
 
+Titles and the chosen row of a menu have the **accent colour**, which is gold at first. `accent(PINK)` in `enter` of the first scene gives the whole program its own. Everything flat can use it too: `rectangle(40, 60, 200, 4, ACCENT)`, or `text-accent` in a [view](views.md).
+
 ## A picture that the game paints
 
 For an emulator, a map or a scope. Its dots can stay sharp when it is drawn larger.

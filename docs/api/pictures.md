@@ -4,7 +4,7 @@
 
 Everything that ends up in the picture.
 
-From [`kit/src/graphics/mod.rs`](../../kit/src/graphics/mod.rs), [`kit/src/graphics/image.rs`](../../kit/src/graphics/image.rs), [`kit/src/graphics/picture.rs`](../../kit/src/graphics/picture.rs), [`kit/src/graphics/standing.rs`](../../kit/src/graphics/standing.rs), [`kit/src/graphics/sparks.rs`](../../kit/src/graphics/sparks.rs).
+From [`crates/porpoise/src/graphics/mod.rs`](../../crates/porpoise/src/graphics/mod.rs), [`crates/porpoise/src/graphics/image.rs`](../../crates/porpoise/src/graphics/image.rs), [`crates/porpoise/src/graphics/picture.rs`](../../crates/porpoise/src/graphics/picture.rs), [`crates/porpoise/src/graphics/standing.rs`](../../crates/porpoise/src/graphics/standing.rs), [`crates/porpoise/src/graphics/sparks.rs`](../../crates/porpoise/src/graphics/sparks.rs).
 
 ## `draw`
 

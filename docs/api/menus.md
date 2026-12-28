@@ -2,9 +2,9 @@
 
 # Menus
 
-Menus: a list of rows, and a row is one line of code. The kit moves, repeats, dims and draws.
+Menus: a list of rows, and a row is one line of code. Porpoise moves, repeats, dims and draws.
 
-From [`kit/src/menu.rs`](../../kit/src/menu.rs).
+From [`crates/porpoise/src/menu.rs`](../../crates/porpoise/src/menu.rs).
 
 ## `Menu`
 

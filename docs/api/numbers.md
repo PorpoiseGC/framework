@@ -4,7 +4,7 @@
 
 Whole numbers and decimals, used alike.
 
-From [`kit/src/math/number.rs`](../../kit/src/math/number.rs), [`kit/src/math/point.rs`](../../kit/src/math/point.rs), [`kit/src/math/place.rs`](../../kit/src/math/place.rs), [`kit/src/random.rs`](../../kit/src/random.rs), [`kit/src/list.rs`](../../kit/src/list.rs).
+From [`crates/porpoise/src/math/number.rs`](../../crates/porpoise/src/math/number.rs), [`crates/porpoise/src/math/point.rs`](../../crates/porpoise/src/math/point.rs), [`crates/porpoise/src/math/place.rs`](../../crates/porpoise/src/math/place.rs), [`crates/porpoise/src/random.rs`](../../crates/porpoise/src/random.rs), [`crates/porpoise/src/list.rs`](../../crates/porpoise/src/list.rs).
 
 ## `Decimal`
 

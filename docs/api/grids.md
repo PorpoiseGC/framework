@@ -4,7 +4,7 @@
 
 Maps made of squares: levels, boards, puzzles.
 
-From [`kit/src/grid.rs`](../../kit/src/grid.rs).
+From [`crates/porpoise/src/grid.rs`](../../crates/porpoise/src/grid.rs).
 
 ## `Grid`
 

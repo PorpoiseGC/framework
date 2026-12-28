@@ -4,7 +4,7 @@
 
 Models: things with depth. Their commands were made on the Mac, so the console only says where they go and leaves out what nobody can see.
 
-From [`kit/src/graphics/model.rs`](../../kit/src/graphics/model.rs), [`kit/src/graphics/hit.rs`](../../kit/src/graphics/hit.rs).
+From [`crates/porpoise/src/graphics/model.rs`](../../crates/porpoise/src/graphics/model.rs), [`crates/porpoise/src/graphics/hit.rs`](../../crates/porpoise/src/graphics/hit.rs).
 
 ## `Model`
 

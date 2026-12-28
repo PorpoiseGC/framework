@@ -262,7 +262,7 @@ impl Menu {
             let (label, value) = (&self.words[row.label..row.value], &self.words[row.value..row.end]);
             let chosen = number == self.chosen && row.kind == Kind::Choice;
             let colour = match row.kind {
-                Kind::Choice if chosen => GOLD,
+                Kind::Choice if chosen => ACCENT,
                 Kind::Choice => WHITE,
                 Kind::Off => GREY.fade(0.6),
                 Kind::Note => GREY,

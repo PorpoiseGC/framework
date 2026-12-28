@@ -68,7 +68,7 @@ Three sizes of letters with accents made each program 17 blocks larger. Accents 
 
 ## A physics package is a large guest
 
-Pinball uses rapier and is 2.2 MB, far more than Luke's memory card has free. A table with a ball, two flippers and three bumpers can be done in about 120 lines of our own, for about an eighth of the work. A package is right when many things push each other, and `perf` tells what it costs.
+Pinball uses rapier and is 2.2 MB, far more than a memory card usually has free. A table with a ball, two flippers and three bumpers can be done in about 120 lines of our own, for about an eighth of the work. A package is right when many things push each other, and `perf` tells what it costs.
 
 ## Wishes come true faster when they are written down
 
@@ -98,13 +98,13 @@ Storm Harbour looked finished, and then a player of twenty lines played it for t
 
 ## What one program leaves behind can stop the next
 
-Luke went from the web panel to the console explorer and back, and the TV stayed black. The explorer had nothing to do with it. His phone still had the page open and went on calling, and the network adapter asked the console for attention. The launcher does not know what a network adapter is, so it never answered, and the adapter never stopped asking.
+The first player went from the web panel to the console explorer and back, and the TV stayed black. The explorer had nothing to do with it. A phone still had the page open and went on calling, and the network adapter asked the console for attention. The launcher does not know what a network adapter is, so it never answered, and the adapter never stopped asking.
 
 Dozens of runs without a network had all been fine. It showed at once when a pretend phone called during the whole run. So before one program starts another, it now tells every chip to be quiet, and the network adapter most of all.
 
 ## Test with the settings that people have
 
-Our scripts start Dolphin with settings that keep each picture in the console's memory. Dolphin's own settings do not: they write a loud purple there and keep the picture on the graphics card. The loading screen draws over the last picture, so Luke saw purple and our scripts never did. `porpoise dev` and `porpoise samples` now set this too, and Porpoise takes that purple for black.
+Our scripts start Dolphin with settings that keep each picture in the console's memory. Dolphin's own settings do not: they write a loud purple there and keep the picture on the graphics card. The loading screen draws over the last picture, so the first player saw purple and our scripts never did. `porpoise dev` and `porpoise samples` now set this too, and Porpoise takes that purple for black.
 
 ## Code from a macro needs lines of its own
 

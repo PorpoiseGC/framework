@@ -101,6 +101,11 @@ pub fn dim(amount: f32) {
     rectangle(0, 0, page_width(), 480, BLACK.fade(amount));
 }
 
+/// The program's own colour, for titles and the chosen row of a menu, until it is changed again. It is gold at first. Use it elsewhere as `ACCENT`, or as `text-accent` in a view.
+pub fn accent(colour: Colour) {
+    state().accent = colour;
+}
+
 /// The colour behind everything, until it is changed again.
 pub fn background(colour: Colour) {
     state().background = colour;

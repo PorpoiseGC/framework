@@ -92,7 +92,7 @@ Which one? A screen of its own reads best as a file: the scene then only has wha
 | `<row>` | its parts stand side by side |
 | `<stack>` | its parts lie on top of each other |
 | `<text>` | words with classes of their own. Words can also stand right in a box |
-| `<title>` | large golden words in the middle |
+| `<title>` | large words in the middle, in the accent colour |
 | `<image :src="LAMP" />` | a picture from `assets` |
 | `<space />` | nothing. With `flex-1` it pushes other things away, and with a name you can draw in it |
 | `<button>` | can be chosen, and `@press` says what happens then |
@@ -151,7 +151,7 @@ They are the words of Tailwind, for what a GameCube can do. Numbers are steps of
 | While it is chosen | `focus:bg-gold` |
 | While it is switched off | `disabled:text-red` |
 
-The colours are the ones of Porpoise: `white black grey night red orange gold green blue sky purple pink brown`. What is inside a box has the same letters and the same colour of words, until it says something else.
+The colours are the ones of Porpoise: `white black grey night red orange gold green blue sky purple pink brown`, and `accent`, the [program's own](pictures.md). What is inside a box has the same letters and the same colour of words, until it says something else.
 
 There are no margins: use `gap` on the box around it. A word that does not exist is a mistake, and the message says which one you may have meant.
 

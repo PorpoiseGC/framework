@@ -7,10 +7,14 @@ porpoise new star-fall
 ```
 
 ```bash
-porpoise dev star-fall
+cd star-fall
 ```
 
-Leave the window open. Each time you save `games/star-fall/src/lib.rs`, the running game changes.
+```bash
+porpoise dev
+```
+
+Leave the window open. Each time you save `src/lib.rs`, the running game changes.
 
 ## A scene
 
@@ -130,13 +134,13 @@ it!("gives a point for a star", {
 ```
 
 ```bash
-porpoise test star-fall
+porpoise test
 ```
 
 ## On the console
 
 ```bash
-porpoise release star-fall
+porpoise release
 ```
 
-This makes `out/star-fall/star-fall-release.dol`, which Swiss or another loader can start. The command also says how many memory card blocks it would take.
+This makes `out/star-fall-release.dol`, which Swiss or another loader can start. The command also says how many memory card blocks it would take.

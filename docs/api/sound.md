@@ -4,7 +4,7 @@
 
 Sounds and music.
 
-From [`kit/src/sound/mod.rs`](../../kit/src/sound/mod.rs), [`kit/src/sound/voice.rs`](../../kit/src/sound/voice.rs), [`kit/src/sound/stream.rs`](../../kit/src/sound/stream.rs).
+From [`crates/porpoise/src/sound/mod.rs`](../../crates/porpoise/src/sound/mod.rs), [`crates/porpoise/src/sound/voice.rs`](../../crates/porpoise/src/sound/voice.rs), [`crates/porpoise/src/sound/stream.rs`](../../crates/porpoise/src/sound/stream.rs).
 
 ## `Sound`
 

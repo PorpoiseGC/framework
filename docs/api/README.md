@@ -4,7 +4,7 @@
 
 Every function, type and macro that a game can use, made from the comments in the code. To learn how things go together, read the other pages first; come here to look something up.
 
-Everything here is ready after `use kit::prelude::*;`, except where a name starts with its module, such as `kit::net::fetch`. Tests start with `use kit::testing::*;`.
+Everything here is ready after `use porpoise::prelude::*;`, except where a name starts with its module, such as `porpoise::net::fetch`. Tests start with `use porpoise::testing::*;`.
 
 - [Scenes](scenes.md)
 - [Controllers](controllers.md)

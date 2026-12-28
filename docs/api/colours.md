@@ -4,7 +4,7 @@
 
 
 
-From [`kit/src/graphics/colour.rs`](../../kit/src/graphics/colour.rs).
+From [`crates/porpoise/src/graphics/colour.rs`](../../crates/porpoise/src/graphics/colour.rs).
 
 ## `Colour`
 
@@ -60,3 +60,4 @@ const fn rgb(red: u8, green: u8, blue: u8) -> Colour
 | `PURPLE` | rgb(180, 120, 255) |
 | `PINK` | rgb(255, 130, 190) |
 | `BROWN` | rgb(154, 106, 72) |
+| `ACCENT` | The program's own colour, which `accent` chooses: titles and the chosen row of a menu have it. Works for everything flat, and with `fade`, but not in a mesh, a model or a `Picture`. |

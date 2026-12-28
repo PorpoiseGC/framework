@@ -4,11 +4,11 @@
 
 Words. The letters were made on the Mac, so a line costs four corners a letter and no memory.
 
-From [`kit/src/graphics/text.rs`](../../kit/src/graphics/text.rs).
+From [`crates/porpoise/src/graphics/text.rs`](../../crates/porpoise/src/graphics/text.rs).
 
 ## `Font`
 
-A font at one size. `letters` starts with the space and goes on in the order of Unicode, at least to `~`. The kit's own fonts go to `ÿ`.
+A font at one size. `letters` starts with the space and goes on in the order of Unicode, at least to `~`. Porpoise's own fonts go to `ÿ`.
 
 ### `width`
 

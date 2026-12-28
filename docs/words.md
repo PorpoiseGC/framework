@@ -25,7 +25,7 @@ text!(340, 310, "{}", cut("A name that is much too long for this place", 240));
 | `right!(x, y, …)` | ends at a place, so numbers can grow to the left |
 | `center!(y, …)` | in the middle of the screen |
 | `center_at!(x, y, …)` | with its middle at a place, such as a button |
-| `title!(y, …)` | large, gold and in the middle |
+| `title!(y, …)` | large, in the middle, and in the accent colour |
 | `paragraph(x, y, width, words)` | on several lines; gives back where the next thing can go |
 
 All that end in `!` take values as Rust's own `println!` does: `text!(40, 30, "{:.1} m", height)`.

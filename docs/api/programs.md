@@ -2,9 +2,9 @@
 
 # Other programs
 
-Starting other programs from the disc, for a launcher. `./kit.sh disc` makes one.
+Starting other programs from the disc, for a launcher. `porpoise disc` makes one.
 
-From [`kit/src/storage/programs.rs`](../../kit/src/storage/programs.rs).
+From [`crates/porpoise/src/storage/programs.rs`](../../crates/porpoise/src/storage/programs.rs).
 
 ## `start_program`
 

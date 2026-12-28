@@ -4,7 +4,7 @@
 
 Files on an SD card. Reading goes on beside the game: ask for a file, and look for the answer in later updates.
 
-From [`kit/src/storage/files.rs`](../../kit/src/storage/files.rs).
+From [`crates/porpoise/src/storage/files.rs`](../../crates/porpoise/src/storage/files.rs).
 
 ## `NoFile`
 
