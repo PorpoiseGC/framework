@@ -14,13 +14,17 @@ CONTAINER_IMAGE = 'gcdev:1'
 CONTAINER_SECONDS = 12 * 60 * 60
 CONTAINER_SCRIPTS = ROOT / 'tool/container'
 
+DEV, RELEASE, TESTS = 'dev', 'release', 'tests'     # the third one plays itself, see dolphin_tests.py
+# Rust says `test` itself when it makes tests for the Mac, and warns when somebody else does. Tests for the Mac are left out here, and then nobody calls their helpers.
+WITH_TESTS = ['--cfg', 'test', '-Aexplicit-builtin-cfgs-in-flags', '-Adead-code', '-Aunused-imports']
 
-def build(game, release=False):
+
+def build(game, kind=DEV):
     """Returns the path of the ELF file and the size of the DOL file, in bytes."""
     with one_at_a_time(game):
-        print_warnings(succeed(compile_game(game, release), hint))
+        print_warnings(succeed(compile_game(game, kind), hint))
         start_container()
-        linked = succeed(run_container_script('build.py', game, 'release' if release else 'dev'))
+        linked = succeed(run_container_script('build.py', game, kind))
     print_warnings(linked)
     elf, size = linked.stdout.split()
     return Path(elf), int(size)
@@ -36,7 +40,7 @@ def one_at_a_time(game):
         yield
 
 
-def compile_game(game, release=False):
+def compile_game(game, kind=DEV):
     """Compiles a game and the kit to one library of PowerPC code. The caller looks at `returncode`."""
     # The console is not a target that Rust knows, so its core library is compiled here too. Stable Rust only allows that with RUSTC_BOOTSTRAP.
     environment = dict(os.environ, RUSTC_BOOTSTRAP='1', CARGO_TERM_COLOR='always' if IN_COLOUR else 'never')
@@ -44,9 +48,13 @@ def compile_game(game, release=False):
         'cargo', 'rustc', '-q', '-p', game, '--lib', '--crate-type', 'staticlib',
         '--target', ROOT / 'gamecube.json', '-Zbuild-std=core,alloc', '-Zjson-target-spec', MESSAGE_FORMAT,
     ]
-    if release:
+    if kind == RELEASE:
         command.append('--release')
+    if kind == TESTS:
+        command += ['--features', 'kit/in_dolphin']
     command += ['--', '-Zcrate-attr=no_std']
+    if kind == TESTS:
+        command += WITH_TESTS
     return readable(capture(command, cwd=ROOT, env=environment))
 
 

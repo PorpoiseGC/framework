@@ -37,7 +37,7 @@ PAGES = [
     ('programs', 'Other programs', ['storage/programs.rs'], ''),
     ('grids', 'Grids', ['grid.rs'], ''),
     ('numbers', 'Numbers, places and chance', ['math/number.rs', 'math/point.rs', 'math/place.rs', 'random.rs', 'list.rs'], 'Range Number'),
-    ('testing', 'Testing', ['testing/mod.rs', 'testing/hands.rs', 'testing/look.rs', 'testing/expect.rs'], ''),
+    ('testing', 'Testing', ['testing/mod.rs', 'testing/on_the_mac.rs', 'testing/world.rs', 'testing/hands.rs', 'testing/look.rs', 'testing/expect.rs'], ''),
 ]
 OTHER_PLACE = {'log': 'scenes', 'assets': 'pictures', 'it': 'testing', 'view': 'views', 'view_file': 'views'}
 SAME_AS = {'Sprite': 'Image'}     # so that the same twenty things are not listed twice

@@ -7,6 +7,10 @@ pub use console::*;
 mod pretend;
 #[cfg(not(target_os = "none"))]
 pub use pretend::*;
+#[cfg(watched)]
+mod watched;
+#[cfg(watched)]
+pub use watched::*;
 
 /// How something mixes with what is behind it.
 #[repr(i32)]

@@ -1,6 +1,8 @@
 # Scripts in Dolphin
 
-[Tests](testing.md) run on the Mac and are quick. A script plays the real program in Dolphin, without a window, and takes pictures. It is a Python file in the program's `flows` folder.
+For most things a [test in Dolphin](dolphin-tests.md) is easier: it is written like every other test, and can begin in the middle of the game. A script is for the program from its very start, with nothing changed: the loading, the first scene, and real controllers that are plugged in. Budgets and `perf` use scripts too.
+
+A script plays the real program in Dolphin, without a window, and takes pictures. It is a Python file in the program's `flows` folder.
 
 ```python
 """From the title to the first coin."""

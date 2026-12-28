@@ -208,6 +208,8 @@ void eng_site_answer(const void *data, uint32_t bytes);
 _Noreturn void eng_stop(const char *message, const char *file, int line);
 /* 0 if the work broke, with the reason in `problem`. Only development builds can come back from that. */
 int eng_try(void (*work)(void *), void *with, char *problem, int size);
+/* For work that takes longer than two seconds, now and then: it is not stuck. Only in a development build. */
+void eng_still_alive(void);
 
 /* ---- for development: development.c ---- */
 

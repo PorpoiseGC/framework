@@ -3,6 +3,10 @@ name = "kit"
 version.workspace = true
 edition.workspace = true
 
+[features]
+# The program is full of tests, which play it. Only `./kit.sh test` asks for this.
+in_dolphin = []
+
 [dependencies]
 kit-macros = { path = "../kit-macros" }
 

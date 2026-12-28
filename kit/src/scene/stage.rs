@@ -98,7 +98,11 @@ impl Stage {
     pub(crate) fn uis(&self) -> impl DoubleEndedIterator<Item = &Ui> {
         self.layers.iter().map(|layer| &layer.ui)
     }
-    #[cfg(not(target_os = "none"))]
+    #[cfg(watched)]
+    pub fn top_mut(&mut self) -> Option<&mut dyn Scene> {
+        self.layers.last_mut().map(|layer| &mut *layer.scene)
+    }
+    #[cfg(watched)]
     pub fn top(&self) -> Option<&dyn Scene> {
         self.layers.last().map(|layer| &*layer.scene)
     }
@@ -129,7 +133,7 @@ impl Stage {
 }
 
 /// The first scene of a test.
-#[cfg(not(target_os = "none"))]
+#[cfg(watched)]
 pub(crate) fn begin(first: impl Scene) {
     kit().stage.push(Layer::of(first));
 }

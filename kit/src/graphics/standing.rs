@@ -31,7 +31,7 @@ impl Drawable for Standing {
     type At = Place;
     fn draw_at(self, foot: Place) {
         let sprite = self.sprite;
-        #[cfg(not(target_os = "none"))]
+        #[cfg(watched)]
         sys::note_model(sprite.image.texture as *const sys::Texture as usize, foot);
         let high = self.high * sprite.size.y;
         let half_wide = self.high * sprite.size.x * sprite.image.width() / sprite.image.height() * 0.5;

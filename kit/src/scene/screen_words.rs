@@ -14,7 +14,7 @@ pub(super) fn begin() {
     kit().screen_words.wanted = !sys::argument("see").is_empty();
 }
 
-#[cfg(target_os = "none")] // tests have a list of their own
+#[cfg(not(watched))] // tests have a list of their own
 pub(crate) fn note(words: core::fmt::Arguments) {
     use core::fmt::Write;
 
