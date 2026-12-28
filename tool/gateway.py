@@ -8,7 +8,7 @@ import ipaddress
 import socket
 import tomllib
 
-from workspace import GAMES
+from workspace import home
 
 from gcdev import lan
 from gcdev.hw import my_ip
@@ -17,7 +17,7 @@ ANYBODY = '0.0.0.0'
 
 
 def port_for_visitors(game):
-    package = tomllib.loads((GAMES / game / 'Cargo.toml').read_text())['package']
+    package = tomllib.loads((home(game) / 'Cargo.toml').read_text())['package']
     return package.get('metadata', {}).get('visitors')
 
 

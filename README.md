@@ -1,9 +1,9 @@
-# The kit
+# Porpoise
 
 Makes GameCube games and programs in Rust. It aims to be friendly on the first day and to stay out of the way after that.
 
 ```rust
-use kit::prelude::*;
+use porpoise::prelude::*;
 
 assets!();
 scenes!(Play);
@@ -29,32 +29,32 @@ impl Scene for Play {
 ## Start
 
 ```bash
-./kit.sh new moon-lander
+porpoise new moon-lander
 ```
 
 ```bash
-./kit.sh play moon-lander
+porpoise dev moon-lander
 ```
 
 A window opens with the game in it. Change `games/moon-lander/src/lib.rs`, save, and about a second later the running game has the change.
 
 | Command | What it does |
 |---|---|
-| `./kit.sh new NAME` | makes a small game that works |
-| `./kit.sh play NAME` | plays it in a window, and changes it while it runs |
-| `./kit.sh samples` | plays all programs from one disc, with a launcher |
-| `./kit.sh test NAME` | runs its tests on the Mac, in about a second |
-| `./kit.sh flow NAME` | plays a script in Dolphin and takes pictures |
-| `./kit.sh approve NAME` | keeps the pictures of the last script as the right ones |
-| `./kit.sh check NAME` | looks for mistakes that Dolphin forgives and a console does not |
-| `./kit.sh perf NAME` | counts what each picture costs, against a budget |
-| `./kit.sh build NAME --release` | makes the program for the console |
+| `porpoise new NAME` | makes a small game that works |
+| `porpoise dev NAME` | plays it in a window, and changes it while it runs |
+| `porpoise samples` | plays all programs from one disc, with a launcher |
+| `porpoise test NAME` | runs its tests on the Mac, in about a second |
+| `porpoise flow NAME` | plays a script in Dolphin and takes pictures |
+| `porpoise approve NAME` | keeps the pictures of the last script as the right ones |
+| `porpoise check NAME` | looks for mistakes that Dolphin forgives and a console does not |
+| `porpoise perf NAME` | counts what each picture costs, against a budget |
+| `porpoise release NAME` | makes the program for the console |
 
 It needs Rust, Docker with the image `gcdev:1`, and the `gcdev` folder beside this one.
 
 ## Read on
 
-- [What is in the box](docs/features.md): everything the kit does, on one page.
+- [What is in the box](docs/features.md): everything Porpoise does, on one page.
 - [Your first game](docs/first-game.md): from an empty scene to a game with a score, sound and a save.
 - [Sample programs](docs/samples.md): games and tools to play, read and change.
 - [How do I…?](docs/how-do-i.md): short answers with code.

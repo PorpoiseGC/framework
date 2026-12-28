@@ -3,11 +3,11 @@
 You make a game where you catch falling stars. The finished one is in `games/star-catcher`. You need to know a little programming, but nothing about the GameCube.
 
 ```bash
-./kit.sh new star-fall
+porpoise new star-fall
 ```
 
 ```bash
-./kit.sh play star-fall
+porpoise dev star-fall
 ```
 
 Leave the window open. Each time you save `games/star-fall/src/lib.rs`, the running game changes.
@@ -82,7 +82,7 @@ if caught > 0 {
 
 ## Keeping the best score
 
-`save` keeps a value on the memory card and `load` gets it back. The second word of `load` is what you get when nothing was saved yet. You do not wait for the card, and the kit tells the player when there is none.
+`save` keeps a value on the memory card and `load` gets it back. The second word of `load` is what you get when nothing was saved yet. You do not wait for the card, and Porpoise tells the player when there is none.
 
 ```rust,in=update
 if self.score > load("best", 0) {
@@ -130,13 +130,13 @@ it!("gives a point for a star", {
 ```
 
 ```bash
-./kit.sh test star-fall
+porpoise test star-fall
 ```
 
 ## On the console
 
 ```bash
-./kit.sh build star-fall --release
+porpoise release star-fall
 ```
 
 This makes `out/star-fall/star-fall-release.dol`, which Swiss or another loader can start. The command also says how many memory card blocks it would take.

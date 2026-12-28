@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import workspace  # noqa: F401, first because it tells Python where gcdev is
 from samples import LAUNCHER, make_disc, samples
-from workspace import GAMES, ROOT
+from workspace import home, output
 
 from gcdev import media
 from gcdev.project import Project
@@ -33,8 +33,8 @@ class Round:
         self.disc = disc
 
     def run(self):
-        elf = ROOT / 'out' / LAUNCHER / f'{LAUNCHER}-release.elf'
-        self.dolphin = DiscDolphin(Project(GAMES / LAUNCHER), elf, label=self.label, video=False)
+        elf = output(LAUNCHER) / f'{LAUNCHER}-release.elf'
+        self.dolphin = DiscDolphin(Project(home(LAUNCHER)), elf, label=self.label, video=False)
         self.dolphin.program = self.disc
         self.dolphin.limit = 60 + 40 * len(self.mine)
         return self.dolphin.run(self.flow)

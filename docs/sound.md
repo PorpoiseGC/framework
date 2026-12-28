@@ -60,7 +60,7 @@ drums.volume(1.0); // now
 A decoder, an emulator or an instrument pushes samples into a stream.
 
 ```rust
-let mut stream = kit::stream::Stream::open(32_000); // samples in a second
+let mut stream = porpoise::stream::Stream::open(32_000); // samples in a second
 let samples = [0i16; 512];
 if stream.room() >= samples.len() {
     stream.push(&samples); // or push_stereo, with left and right in pairs

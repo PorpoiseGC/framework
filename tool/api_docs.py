@@ -1,4 +1,4 @@
-"""Writes docs/api from the comments in the kit's code. `--check` only says whether the pages are out of date.
+"""Writes docs/api from the comments in Porpoise's code. `--check` only says whether the pages are out of date.
 
 Rust itself reads the code and lists everything public with its comment. This decides which page each thing goes on, and leaves out what a game has no use for. A comment starts with `///` and stands above the thing it is about; `//!` at the top of a file introduces the page.
 """
@@ -45,12 +45,12 @@ WITHOUT_FIELDS = {'Image', 'Model', 'Sound', 'Font', 'Port'}
 
 
 def read_code():
-    """Everything in the kit, as Rust sees it."""
-    command = ['cargo', 'rustdoc', '-q', '-p', 'kit', '--lib', '--target-dir', TARGET, '--', '-Z', 'unstable-options', '--output-format', 'json']
+    """Everything in Porpoise, as Rust sees it."""
+    command = ['cargo', 'rustdoc', '-q', '-p', 'porpoise', '--lib', '--target-dir', TARGET, '--', '-Z', 'unstable-options', '--output-format', 'json']
     result = subprocess.run(command, cwd=ROOT, env=os.environ | {'RUSTC_BOOTSTRAP': '1'}, capture_output=True, text=True)
     if result.returncode:
         sys.exit(result.stderr[-4000:])
-    return json.loads((TARGET / 'doc/kit.json').read_text())['index']
+    return json.loads((TARGET / 'doc/porpoise.json').read_text())['index']
 
 
 def kind_of(item):
@@ -58,7 +58,7 @@ def kind_of(item):
 
 
 def type_name(kind):
-    """A type in words, only for the few functions that a macro in the kit writes."""
+    """A type in words, only for the few functions that a macro in Porpoise writes."""
     if kind is None:
         return ''
     (what, inner), = kind.items()
@@ -140,14 +140,14 @@ def constants(items):
 
 
 def macros_of_other_crate():
-    """`it!` and its friends live in kit-macros, where Rust lists them apart from the kit."""
-    code = (ROOT / 'kit-macros/src/lib.rs').read_text()
+    """`it!` and its friends live in porpoise-macros, where Rust lists them apart from Porpoise."""
+    code = (ROOT / 'crates/porpoise-macros/src/lib.rs').read_text()
     for words, name in re.findall(r'((?:^///.*\n)+)#\[proc_macro\]\npub fn (\w+)', code, re.M):
         yield {'name': name, 'docs': re.sub(r'^/// ?', '', words, flags=re.M)}
 
 
 def page(index, name, title, files, leave_out):
-    paths = [f'kit/src/{file}' for file in files if (ROOT / 'kit/src' / file).exists()]
+    paths = [f'crates/porpoise/src/{file}' for file in files if (ROOT / 'crates/porpoise/src' / file).exists()]
     if not paths:
         return None
     leave_out = set(leave_out.split())
@@ -207,7 +207,7 @@ def pages(index):
     made = {file: text for file, text in made.items() if text} | {'scripts.md': script_page()}
     titles = {f'{name}.md': title for name, title, *_ in PAGES} | {'scripts.md': 'Script functions'}
     listed = ''.join(f'- [{titles[file]}]({file})\n' for file in made)
-    intro = 'Every function, type and macro that a game can use, made from the comments in the code. To learn how things go together, read the other pages first; come here to look something up.\n\nEverything here is ready after `use kit::prelude::*;`, except where a name starts with its module, such as `kit::net::fetch`. Tests start with `use kit::testing::*;`.'
+    intro = 'Every function, type and macro that a game can use, made from the comments in the code. To learn how things go together, read the other pages first; come here to look something up.\n\nEverything here is ready after `use porpoise::prelude::*;`, except where a name starts with its module, such as `porpoise::net::fetch`. Tests start with `use porpoise::testing::*;`.'
     return {'README.md': f'{MADE}# API reference\n\n{intro}\n\n{listed}', **made}
 
 

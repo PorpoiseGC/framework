@@ -1,5 +1,5 @@
 use super::*;
-use kit::testing::*;
+use porpoise::testing::*;
 
 it!("moves with the stick", {
     start(Play::default());

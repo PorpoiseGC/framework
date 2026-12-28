@@ -65,14 +65,14 @@ impl Scene for Reader {
 
 When the program was started from a disc, files that are not on the card come from the disc.
 
-`read_folder("music")` gives the names in a folder, where folders end in `/`. `write_file` keeps the old file whole until the new one is. For a file that is larger than the memory, `kit::files::read_part(path, from, bytes)` reads a piece.
+`read_folder("music")` gives the names in a folder, where folders end in `/`. `write_file` keeps the old file whole until the new one is. For a file that is larger than the memory, `porpoise::files::read_part(path, from, bytes)` reads a piece.
 
 ## The files on a memory card
 
 For saves of your own use `save` and `load`. This is for tools that work with the saves of every game.
 
 ```rust,scene
-use kit::cards::{CardList, Slot, copy_to_other_slot, read_card};
+use porpoise::cards::{CardList, Slot, copy_to_other_slot, read_card};
 
 #[derive(Default)]
 struct Card {
@@ -101,17 +101,17 @@ impl Scene for Card {
 }
 ```
 
-`kit::cards::delete` deletes a file for good, so ask the player first.
+`porpoise::cards::delete` deletes a file for good, so ask the player first.
 
 ## Start another program
 
-`start_program("programs/pinball/program.dol")` from `kit::programs` ends this program and starts one from the disc. That one comes back when it ends, or when the player holds START and Z. While it loads, the TV keeps the last picture that this program drew, and a block hops along below its middle as the program comes in. So draw the name of the program first, and leave the lines from 330 to 422 empty. `last_program()` tells which one it was. The whole launcher is in `games/launcher`, and `./kit.sh samples` plays it.
+`start_program("programs/pinball/program.dol")` from `porpoise::programs` ends this program and starts one from the disc. That one comes back when it ends, or when the player holds START and Z. While it loads, the TV keeps the last picture that this program drew, and a block hops along below its middle as the program comes in. So draw the name of the program first, and leave the lines from 330 to 422 empty. `last_program()` tells which one it was. The whole launcher is in `games/launcher`, and `porpoise samples` plays it.
 
 ## A page that a browser can open
 
 ```rust,scene
 struct Server {
-    site: kit::net::Site,
+    site: porpoise::net::Site,
     visits: i32,
 }
 
@@ -135,7 +135,7 @@ impl Scene for Server {
 A form on the page sends what was filled in. An `.html` file in `assets` is text, as a `.txt` file is.
 
 ```rust
-let mut site = kit::net::Site::open(80); // with 80 the address needs no number at its end
+let mut site = porpoise::net::Site::open(80); // with 80 the address needs no number at its end
 if let Some(visit) = site.visit() {
     match visit.path.as_str() {
         "/say" => {
@@ -146,19 +146,19 @@ if let Some(visit) = site.visit() {
         _ => visit.not_found(),
     }
 }
-let safe = kit::net::html_words("a < b"); // what a stranger typed must stay words
+let safe = porpoise::net::html_words("a < b"); // what a stranger typed must stay words
 ```
 
-A page from another machine comes as a file does: `kit::net::fetch("http://192.168.1.10/news.txt")`. Only addresses with numbers work.
+A page from another machine comes as a file does: `porpoise::net::fetch("http://192.168.1.10/news.txt")`. Only addresses with numbers work.
 
-Dolphin's own network lets nobody visit the console. Tell the kit that your program wants visitors, with the port in its `Cargo.toml`:
+Dolphin's own network lets nobody visit the console. Tell Porpoise that your program wants visitors, with the port in its `Cargo.toml`:
 
 ```toml
 [package.metadata]
 visitors = 8080
 ```
 
-Then `./kit.sh play` and `./kit.sh samples` open that port on this Mac, and a phone on the same Wi-Fi can open the address that the TV shows. macOS may ask whether Python may take calls from outside: allow it. Such a program can call this Mac, and nobody else. With `visitors`, use a port above 1023, because others on the Mac often have 80. Your router needs no change, and neither does a real console, which has an address of its own.
+Then `porpoise dev` and `porpoise samples` open that port on this Mac, and a phone on the same Wi-Fi can open the address that the TV shows. macOS may ask whether Python may take calls from outside: allow it. Such a program can call this Mac, and nobody else. With `visitors`, use a port above 1023, because others on the Mac often have 80. Your router needs no change, and neither does a real console, which has an address of its own.
 
 ## How much memory is left
 
@@ -170,4 +170,4 @@ There are 24 MB for everything: the program, its pictures and sounds, and what i
 
 ## Come to an end
 
-`kit::scene::quit()` goes back to where the program was started from. The player can hold START and Z for the same.
+`porpoise::scene::quit()` goes back to where the program was started from. The player can hold START and Z for the same.

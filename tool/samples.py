@@ -1,4 +1,4 @@
-"""`kit samples`: every program on one disc, with a launcher that starts them.
+"""`porpoise samples`: every program on one disc, with a launcher that starts them.
 
 The disc holds `programs/list.txt`, and a folder for each program with its DOL file and its picture. A program's name, words and picture come from its Cargo.toml and picture.png. What a program wants on its SD card is on the disc too, because Dolphin for the Mac has no SD card slot."""
 import contextlib
@@ -12,25 +12,26 @@ from pathlib import Path
 
 from builder import RELEASE, build
 from gateway import gateway, port_for_visitors
-from play import DOLPHIN, say, write_settings
+from play import play_in_window, say, write_settings
 from sd_card import files_for_card
-from workspace import GAMES, ROOT, games
+from workspace import games, home, output, short
 
 from gcdev import pack
 from gcdev.project import Project
 
 LAUNCHER = 'launcher'
-DISC = ROOT / 'out' / LAUNCHER / 'samples.iso'
 PICTURE_SIZE = (288, 216)
 SECTOR = 2048
 DISC_BYTES = 1_459_978_240
 AT_ONCE = 3     # builds
-LOADING_PICTURE = 0x80000000 + 0x1780000 - 1280 * 576      # LOADER_SCREEN in engine/loader/loader.h
+LOADING_PICTURE = 0x80000000 + 0x1780000 - 1280 * 576      # LOADER_SCREEN in crates/porpoise/engine/loader/loader.h
 SECTIONS = 18       # of a DOL file, and after their starts, addresses and sizes come the address and size of the memory that begins empty
 PLACE_OF_LIST = 0x424       # in the header: where the list of files is, its size, and the most it can be
 
 
 def samples_command(arguments):
+    if LAUNCHER not in games():
+        raise SystemExit('This project has no launcher. The sample programs have one')
     disc = make_disc()
     if not arguments.only_disc:
         play_disc(disc)
@@ -38,7 +39,7 @@ def samples_command(arguments):
 
 def samples():
     """The programs that have a picture to show."""
-    return [game for game in games() if (GAMES / game / 'picture.png').exists()]
+    return [game for game in games() if (home(game) / 'picture.png').exists()]
 
 
 def make_disc():
@@ -52,9 +53,14 @@ def make_disc():
         content |= files_for_card(name)
     disc = Disc(empty_disc(programs[LAUNCHER]))
     disc.add(content)
-    DISC.write_bytes(disc.finish())
-    say(f'Made {DISC.relative_to(ROOT)}, {DISC.stat().st_size / 1e6:.0f} MB')
-    return DISC
+    file = disc_file()
+    file.write_bytes(disc.finish())
+    say(f'Made {short(file)}, {file.stat().st_size / 1e6:.0f} MB')
+    return file
+
+
+def disc_file():
+    return output(LAUNCHER) / 'samples.iso'
 
 
 def release_of(game):
@@ -78,7 +84,7 @@ def list_of(names):
 
 
 def words_of(name):
-    package = tomllib.loads((GAMES / name / 'Cargo.toml').read_text())['package']
+    package = tomllib.loads((home(name) / 'Cargo.toml').read_text())['package']
     title = package.get('metadata', {}).get('title', name.replace('-', ' ').title())
     return name, title, package['description']
 
@@ -86,7 +92,7 @@ def words_of(name):
 def picture_of(name):
     """RGB565 in blocks of 4 by 4, as the graphics chip reads it."""
     width, height = PICTURE_SIZE
-    command = ['magick', GAMES / name / 'picture.png', '-resize', f'{width}x{height}!', '-depth', '8', 'rgb:-']
+    command = ['magick', home(name) / 'picture.png', '-resize', f'{width}x{height}!', '-depth', '8', 'rgb:-']
     dots = subprocess.run(command, capture_output=True, check=True).stdout
     blocks = bytearray()
     for top in range(0, height, 4):
@@ -100,12 +106,12 @@ def picture_of(name):
 
 def empty_disc(launcher):
     """gcdev makes a disc that starts with one program and has only a banner on it."""
-    project = Project(GAMES / LAUNCHER)
+    project = Project(home(LAUNCHER))
     with tempfile.TemporaryDirectory() as folder:
         picture = Path(folder) / 'banner.png'
-        pack.make_picture(picture, 'gckit', 96, 32)
-        banner = pack.banner(picture, 'gckit samples', 'gckit', 'Every program that was made with the kit')
-    return pack.disc(project, launcher, banner, 'gckit samples', 'NTSC-U', 'ZGK')
+        pack.make_picture(picture, 'Porpoise', 96, 32)
+        banner = pack.banner(picture, 'Porpoise samples', 'Porpoise', 'Every sample program')
+    return pack.disc(project, launcher, banner, 'Porpoise samples', 'NTSC-U', 'ZPP')
 
 
 class Disc:
@@ -146,27 +152,22 @@ class Disc:
 
 
 def play_disc(disc):
-    home = Path(tempfile.mkdtemp(prefix='kit', dir='/tmp'))
+    folder = Path(tempfile.mkdtemp(prefix='porpoise', dir='/tmp'))
     say(
         '\nChoose with the stick or the arrow keys, and A or X starts a program.\n'
         'Hold START and Z together to come back; on the keyboard Return and S.\n'
         'Close the window to end.\n'
     )
     try:
-        with visitors(home) as (settings, _):
-            write_settings(home, LAUNCHER, keyboard=False, network=settings)
-            dolphin = subprocess.Popen([DOLPHIN, '-b', '-u', home, '-e', disc], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            try:
-                dolphin.wait()
-            except KeyboardInterrupt:
-                dolphin.terminate()
-                dolphin.wait(10)
+        with visitors(folder) as (settings, _):
+            write_settings(folder, LAUNCHER, keyboard=False, network=settings)
+            play_in_window(folder, disc)
     finally:
-        shutil.rmtree(home, ignore_errors=True)
+        shutil.rmtree(folder, ignore_errors=True)
 
 
-def visitors(home):
+def visitors(folder):
     """Opens the door for the one program that wants visitors. All programs run in the same Dolphin, so they would have to share a port."""
     ports = {port for name in samples() if (port := port_for_visitors(name))}
     assert len(ports) <= 1, 'the programs on one disc must use the same port for visitors'
-    return gateway(home, ports.pop()) if ports else contextlib.nullcontext(({}, None))
+    return gateway(folder, ports.pop()) if ports else contextlib.nullcontext(({}, None))

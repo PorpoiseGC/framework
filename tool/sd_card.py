@@ -1,11 +1,11 @@
 """Makes an SD card for Dolphin: a FAT32 image with the folders and long names that a game asks for.
 
-A game that wants a card has a file `card.py` with a function `files()`. It returns a dictionary of names and bytes, and a dictionary inside it is a folder. `kit flow` and `kit perf` make the card before they start."""
+A game that wants a card has a file `card.py` with a function `files()`. It returns a dictionary of names and bytes, and a dictionary inside it is a folder. `porpoise flow` and `porpoise perf` make the card before they start."""
 import importlib.util
 import struct
 import sys
 
-from workspace import GAMES, ROOT
+from workspace import home, output
 
 MEGABYTES = 64
 SECTOR = 512            # a cluster is one sector, because FAT32 needs at least 65525 of them
@@ -16,12 +16,12 @@ DATE = (2026 - 1980) << 9 | 1 << 5 | 1
 
 
 def card_image(game):
-    return ROOT / 'out' / game / 'sd.img'
+    return output(game) / 'sd.img'
 
 
 def files_for_card(game):
     """What the game's own card.py puts on the card, or nothing when it has none."""
-    source = GAMES / game / 'card.py'
+    source = home(game) / 'card.py'
     if not source.exists():
         return {}
     sys.path.append(str(source.parent))     # it may import a file beside it, but the tools come first
@@ -36,7 +36,7 @@ def files_for_card(game):
 
 def make_card(game):
     """Writes the image when the game has a card.py that is newer."""
-    source, image = GAMES / game / 'card.py', card_image(game)
+    source, image = home(game) / 'card.py', card_image(game)
     if not source.exists() or (image.exists() and image.stat().st_mtime > source.stat().st_mtime):
         return
     card = Card(MEGABYTES)
@@ -81,10 +81,10 @@ class Card:
         start = RESERVED + 2 * self.table_sectors
         assert start * SECTOR + len(self.data) <= self.sectors * SECTOR, 'the files do not fit'
         boot = bytearray(SECTOR)
-        boot[:11] = b'\xeb\x58\x90GCKIT   '
+        boot[:11] = b'\xeb\x58\x90PORPOISE'
         struct.pack_into('<HBHBHHBHHHII', boot, 11, SECTOR, 1, RESERVED, 2, 0, 0, 0xF8, 0, 63, 255, 0, self.sectors)
         struct.pack_into('<IHHIHH', boot, 36, self.table_sectors, 0, 0, root, 1, 6)
-        boot[64:90] = b'\x80\0\x29' + b'gkit' + b'GCKIT      ' + b'FAT32   '
+        boot[64:90] = b'\x80\0\x29' + b'porp' + b'PORPOISE   ' + b'FAT32   '
         info = bytearray(SECTOR)
         info[:4], info[484:488] = b'RRaA', b'rrAa'
         struct.pack_into('<II', info, 488, 0xFFFFFFFF, 0xFFFFFFFF)

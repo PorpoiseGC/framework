@@ -29,7 +29,7 @@ impl Scene for Shop {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kit::testing::*;
+    use porpoise::testing::*;
 
     it!("keeps the coins on the memory card", in_dolphin, {
         start(Shop { coins: 11 });
@@ -45,7 +45,7 @@ mod tests {
 ```
 
 ```bash
-./kit.sh test star-catcher --dolphin
+porpoise test star-catcher --dolphin
 ```
 
 Everything from ordinary tests works here too: `start` with the values you want, `the::<Shop>().coins`, `expect`, all four controllers. The test is a part of the program and runs inside it, so it can look at everything.
@@ -65,7 +65,7 @@ All tests of a program share one start of Dolphin, which takes 2 to 5 seconds. I
 `looks_like("name")` compares the screen with a picture that you approved. The first time there is none, so the test fails and says where the new picture is. Look at it, and then:
 
 ```bash
-./kit.sh approve star-catcher
+porpoise approve star-catcher
 ```
 
 It goes into the program's folder `looks`. Commit it. After a change that you meant, do the same again.
@@ -93,7 +93,7 @@ If the game itself breaks, that test fails, and the next one begins fresh.
 Every test in Dolphin is also the script for a film:
 
 ```bash
-./kit.sh film star-catcher "best score"
+porpoise film star-catcher "best score"
 ```
 
 It has sound, the words of the test below the picture, and the button that is pressed at the right. `step("A rock hits the ship")` in the test changes the words. On the Mac and in an ordinary run, `step` does nothing.
@@ -110,7 +110,7 @@ A film waits a moment before each button, so that people can follow. The game do
 ## What is different from the Mac
 
 - `with_card(Card::Missing)` works. A pretend file, `with_file`, does not: the SD card is real here, and has what the program's `card.py` puts on it. The network is not there. A test that asks for these fails, and says so.
-- Reading and saving take no time in the game, as on the Mac. The kit waits for the card between two updates.
+- Reading and saving take no time in the game, as on the Mac. Porpoise waits for the card between two updates.
 - `restart` starts your scene again and reads the card. It does not start the whole program again; a [script](scripts.md) does that.
-- `./kit.sh check` also plays these tests in a Dolphin that is stricter, more like a console.
+- `porpoise check` also plays these tests in a Dolphin that is stricter, more like a console.
 - They have not run on a real console yet.

@@ -4,17 +4,17 @@ Every command works on one program in the `games` folder. Inside that program's 
 
 | Command | What it does |
 |---|---|
-| `./kit.sh new NAME` | makes a small game that works, with a test and a script |
-| `./kit.sh play NAME` | plays it in a window, and [changes it while it runs](live.md) |
-| `./kit.sh test NAME` | runs its [tests](testing.md) on the Mac, in about a second. Without a name, all of them |
-| `./kit.sh test NAME --dolphin` | also runs those that [play the real program](dolphin-tests.md) |
-| `./kit.sh film NAME "best score"` | [films a test](dolphin-tests.md#films), with sound |
-| `./kit.sh flow NAME` | plays its [scripts](scripts.md) in Dolphin and takes pictures |
-| `./kit.sh approve NAME` | keeps the pictures of the last script as the right ones |
-| `./kit.sh check NAME` | looks for [mistakes that Dolphin forgives](scripts.md#mistakes-that-dolphin-forgives) |
-| `./kit.sh perf NAME` | counts [what each picture costs](scripts.md#what-a-picture-costs), against a budget |
-| `./kit.sh build NAME` | makes the program, and says how large it is |
-| `./kit.sh samples` | plays all programs from one disc, with a launcher |
+| `porpoise new NAME` | makes a small game that works, with a test and a script |
+| `porpoise dev NAME` | plays it in a window, and [changes it while it runs](live.md) |
+| `porpoise test NAME` | runs its [tests](testing.md) on the Mac, in about a second. Without a name, all of them |
+| `porpoise test NAME --dolphin` | also runs those that [play the real program](dolphin-tests.md) |
+| `porpoise film NAME "best score"` | [films a test](dolphin-tests.md#films), with sound |
+| `porpoise flow NAME` | plays its [scripts](scripts.md) in Dolphin and takes pictures |
+| `porpoise approve NAME` | keeps the pictures of the last script as the right ones |
+| `porpoise check NAME` | looks for [mistakes that Dolphin forgives](scripts.md#mistakes-that-dolphin-forgives) |
+| `porpoise perf NAME` | counts [what each picture costs](scripts.md#what-a-picture-costs), against a budget |
+| `porpoise build NAME` | makes the program, and says how large it is |
+| `porpoise samples` | plays all programs from one disc, with a launcher |
 
 ## More to say
 
@@ -32,7 +32,7 @@ Every command works on one program in the `games` folder. Inside that program's 
 ## A new program
 
 ```bash
-./kit.sh new moon-lander
+porpoise new moon-lander
 ```
 
 ```text
@@ -51,12 +51,12 @@ Screens in files of their own go into a folder `views` beside `src`: see [views]
 ## For the console
 
 ```bash
-./kit.sh build moon-lander --release
+porpoise release moon-lander
 ```
 
 This makes `out/moon-lander/moon-lander-release.dol`, which Swiss or another loader can start. It also says how many blocks the program would take on a memory card.
 
-No program made with the kit has run on a real console yet.
+No program made with Porpoise has run on a real console yet.
 
 ## What it needs
 

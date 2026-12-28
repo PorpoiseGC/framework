@@ -1,5 +1,5 @@
 name = "card-check"
-elf = "../../out/card-check/card-check.elf"
+elf = "out/card-check.elf"
 build = "true"
 
 [budget.default]

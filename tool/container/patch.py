@@ -1,7 +1,6 @@
-"""Runs inside the build container: patch.py ROOT GAME ADDRESS NUMBER. Links only the game's own code, at ADDRESS, against the program that is running. Prints how large it is.
+"""Runs inside the build container: patch.py ENGINE OBJECTS LIBRARIES OUTPUT GAME ADDRESS NUMBER, where the first four are folders. Links only the game's own code, at ADDRESS, against the program that is running. Prints how large it is.
 
 The running program keeps its variables, so the new code must use those and not bring its own. This script finds the address of everything that is already in the console's memory, and tells the linker."""
-import os
 import shutil
 import sys
 from pathlib import Path
@@ -9,18 +8,17 @@ from pathlib import Path
 from elf_symbols import ElfSymbols
 from toolchain import LIBOGC, PROGRAMS, library_name, run
 
-# New code brings its own copy of these: they are the way in to it. See engine/entry.c.
+# New code brings its own copy of these: they are the way in to it. See crates/porpoise/engine/entry.c.
 ENTRY_NAMES = ('game_scenes', 'game_patch')
 SMALLEST_SHARED_CONTENT = 512       # bytes; looking for smaller pictures and sounds is not worth it
 LIBRARIES = [f'-L{LIBOGC}/lib', '-lbba', '-logc', '-lm']
 
 
 def main():
-    root, game, address, number = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3], 16), sys.argv[4]
-    os.chdir(root)
-    output = root / 'out' / game
+    engine, engine_objects, libraries, output = map(Path, sys.argv[1:5])
+    game, address, number = sys.argv[5], int(sys.argv[6], 16), sys.argv[7]
     work = output / 'live'
-    library = root / f'target/gamecube/debug/lib{library_name(game)}.a'
+    library = libraries / f'debug/lib{library_name(game)}.a'
 
     objects = extract_game_code(library, library_name(game), work / 'objects')
     ledger = Ledger(work / 'ledger')
@@ -30,7 +28,7 @@ def main():
 
     fixed_names = assemble_addresses(running.fixed_addresses(), work)
     elf = work / f'{number}.elf'
-    link(elf, address, [fixed_names, root / 'target/engine/dev/entry.o', *objects, library])
+    link(elf, engine / 'patch.lds', address, [fixed_names, engine_objects / 'dev/entry.o', *objects, library])
     binary = elf.with_suffix('.bin')
     run(PROGRAMS + 'objcopy', '-O', 'binary', '-j', '.patch', elf, binary)
 
@@ -41,7 +39,7 @@ def main():
 
 
 def extract_game_code(library, crate, folder):
-    """Takes the game's own object files out of the library, which also has the kit and Rust's core."""
+    """Takes the game's own object files out of the library, which also has Porpoise and Rust's core."""
     names = run(PROGRAMS + 'ar', 't', library).splitlines()
     own_names = [name for name in names if name.startswith((f'{crate}-', f'{crate}.'))]
     shutil.rmtree(folder, ignore_errors=True)
@@ -159,11 +157,11 @@ def assemble_addresses(addresses, work):
     return target
 
 
-def link(elf, address, parts):
+def link(elf, layout, address, parts):
     """The addresses must be the first part: a name may be defined twice, and then the first one counts."""
     run(
         PROGRAMS + 'gcc', '-nostdlib', '-nostartfiles',
-        f'-Wl,--defsym=PATCH_AT=0x{address:x}', '-Wl,-T,engine/patch.lds',
+        f'-Wl,--defsym=PATCH_AT=0x{address:x}', f'-Wl,-T,{layout}',
         '-Wl,--allow-multiple-definition,--no-warn-rwx-segments,--gc-sections,-z,noexecstack,--no-warn-execstack',
         *parts, *LIBRARIES, '-o', elf,
     )

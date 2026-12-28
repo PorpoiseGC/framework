@@ -5,7 +5,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from messages import MESSAGE_FORMAT, readable, views_in
-from workspace import BOLD, DIM, END, GREEN, RED, ROOT, capture
+from workspace import BOLD, DIM, END, GREEN, RED, cargo
 
 PACKAGES_AT_ONCE = 4
 LONGEST = 120       # seconds for the tests of one package; after that one of them never ends
@@ -31,24 +31,24 @@ def run_tests(packages, only=None):
 
 def compile_tests(packages):
     """Compiles all packages with one command, because Cargo lets only one run at a time anyway."""
-    command = ['cargo', 'test', '-q', '--lib', '--no-run', MESSAGE_FORMAT]
+    options = ['-q', '--lib', '--no-run', MESSAGE_FORMAT]
     for package in packages:
-        command += ['-p', package]
-    compiled = readable(capture(command, cwd=ROOT))
+        options += ['-p', package]
+    compiled = readable(cargo('test', *options))
     if compiled.stderr:
         print(compiled.stderr)
     return compiled.returncode == 0
 
 
 def test_package(package, only):
-    command = ['cargo', 'test', '-q', '-p', package, '--lib', '--', '--format', 'pretty']
+    options = ['-q', '-p', package, '--lib', '--', '--format', 'pretty']
     if only:
-        command.append(only)
+        options.append(only)
     try:
-        return capture(command, cwd=ROOT, timeout=LONGEST)
+        return cargo('test', *options, timeout=LONGEST)
     except subprocess.TimeoutExpired as late:
         finished = (late.stdout or b'').decode()
-        return subprocess.CompletedProcess(command, 1, '', finished + f'\nA test did not end within {LONGEST} seconds. It is one that is not in this list.\n')
+        return subprocess.CompletedProcess(options, 1, '', finished + f'\nA test did not end within {LONGEST} seconds. It is one that is not in this list.\n')
 
 
 def print_package(package, result):

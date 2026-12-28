@@ -1,4 +1,4 @@
-"""Runs inside the build container: build.py ROOT GAME KIND, where KIND is dev, release or tests. Compiles the engine when it changed, and links it with the game's library. Prints the path of the ELF file and the size of the DOL file."""
+"""Runs inside the build container: build.py ENGINE OBJECTS LIBRARIES OUTPUT GAME KIND, where the first four are folders and KIND is dev, release or tests. Compiles the engine when it changed, and links it with the game's library. Prints the path of the ELF file and the size of the DOL file."""
 import fcntl
 import os
 import re
@@ -10,36 +10,33 @@ from pathlib import Path
 from elf_symbols import ElfSymbols
 from toolchain import ELF_TO_DOL, LIBOGC, PROGRAMS, library_name, run
 
-ENGINE = Path('engine')
 FILES_AT_ONCE = 4
 MOMENTS = 30         # tenths of a second to wait for a new file
 SPACES_FOR_NEW_CODE = [4 << 20, 2 << 20, 1 << 20, 1 << 19]      # bytes
 MOST_IN_USE = 20 << 20      # of the console's 24 MB. The rest is for pictures of the TV, and for what the game asks for
 MACHINE = ['-DGEKKO', '-mogc', '-mcpu=750', '-meabi', '-mhard-float', '-g']
 COMPILE = [
-    *MACHINE, '-O2', '-Wall', '-Wextra', '-ffunction-sections', '-fdata-sections', '-Iengine', f'-I{LIBOGC}/include',
+    *MACHINE, '-O2', '-Wall', '-Wextra', '-ffunction-sections', '-fdata-sections', f'-I{LIBOGC}/include',
 ]
 LIBRARIES = [f'-L{LIBOGC}/lib', '-lfat', '-lbba', '-logc', '-lm']
 
 
 def main():
-    root, game, kind = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+    engine, objects, libraries, output = map(Path, sys.argv[1:5])
+    game, kind = sys.argv[5:]
     is_dev = kind != 'release'
-    os.chdir(root)
 
-    engine = root / 'target/engine' / ('dev' if is_dev else 'release')
-    objects = make_engine(engine, is_dev)
-    library = root / 'target/gamecube' / ('debug' if is_dev else 'release') / f'lib{library_name(game)}.a'
-    output = root / 'out' / game
-    output.mkdir(parents=True, exist_ok=True)
+    objects = make_engine(engine, objects / ('dev' if is_dev else 'release'), is_dev)
+    library = libraries / ('debug' if is_dev else 'release') / f'lib{library_name(game)}.a'
     wait_for(library)
     elf = output / (f'{game}.elf' if kind == 'dev' else f'{game}-{kind}.elf')
     if kind == 'tests':
         library = f'-Wl,--whole-archive,{library},--no-whole-archive'     # nothing calls a test by name
+    hooks = gcdev_hooks(engine) if is_dev else []
     if is_dev:
-        link(elf, objects, library, is_dev, '-Wl,--defsym=gcdev_arena=0,--defsym=gcdev_arena_end=0')
+        link(elf, objects, library, hooks, is_dev, '-Wl,--defsym=gcdev_arena=0,--defsym=gcdev_arena_end=0')
         objects.append(space_for_new_code(elf, output))
-    link(elf, objects, library, is_dev)
+    link(elf, objects, library, hooks, is_dev)
 
     dol = elf.with_suffix('.dol')
     run(ELF_TO_DOL, elf, dol)
@@ -55,17 +52,17 @@ def wait_for(file):
         time.sleep(0.1)
 
 
-def make_engine(folder, is_dev):
+def make_engine(engine, folder, is_dev):
     """All games share these files, so only one build at a time may write them."""
     folder.mkdir(parents=True, exist_ok=True)
     with open(folder / 'building.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        return [*compile_engine(folder, is_dev), make_loader(folder)]
+        return [*compile_engine(engine, folder, is_dev), make_loader(engine / 'loader', folder)]
 
 
-def compile_engine(folder, is_dev):
+def compile_engine(engine, folder, is_dev):
     """Compiles the C files that changed, and returns the object files of all of them."""
-    newest_header = max(header.stat().st_mtime for header in ENGINE.rglob('*.h'))
+    newest_header = max(header.stat().st_mtime for header in engine.rglob('*.h'))
 
     def compile_when_changed(source):
         target = folder / f'{source.stem}.o'
@@ -74,17 +71,17 @@ def compile_engine(folder, is_dev):
         return target
 
     with ThreadPoolExecutor(FILES_AT_ONCE) as pool:
-        return list(pool.map(compile_when_changed, sorted(ENGINE.glob('*.c'))))
+        return list(pool.map(compile_when_changed, sorted(engine.glob('*.c'))))
 
 
-def make_loader(folder):
+def make_loader(loader, folder):
     """The loader runs at an address of its own, so it is linked by itself and carried along as data."""
-    source, target = ENGINE / 'loader/loader.c', folder / 'loader.o'
-    if target.exists() and target.stat().st_mtime > max(file.stat().st_mtime for file in source.parent.iterdir()):
+    source, target = loader / 'loader.c', folder / 'loader.o'
+    if target.exists() and target.stat().st_mtime > max(file.stat().st_mtime for file in loader.iterdir()):
         return target
     elf, binary, wrapper = (folder / f'loader.{kind}' for kind in ('elf', 'bin', 's'))
     alone = ['-ffreestanding', '-nostdlib', '-msoft-float', '-mno-sdata', '-Os', '-Wall', '-Wextra']
-    run(PROGRAMS + 'gcc', '-mcpu=750', '-meabi', *alone, '-T', ENGINE / 'loader/loader.lds', source, '-lgcc', '-o', elf)
+    run(PROGRAMS + 'gcc', '-mcpu=750', '-meabi', *alone, '-T', loader / 'loader.lds', source, '-lgcc', '-o', elf)
     run(PROGRAMS + 'objcopy', '-O', 'binary', '--set-section-flags', '.all=alloc,load,contents', elf, binary)
     wrapper.write_text(
         '.section .rodata.loader, "a"\n.balign 32\n.globl loader_begin, loader_end\n'
@@ -95,7 +92,7 @@ def make_loader(folder):
 
 
 def compile_file(source, target, is_dev):
-    options = list(COMPILE)
+    options = [*COMPILE, f'-I{source.parent}']
     if is_dev:
         options.append('-DGCDEV')
     if source.stem == 'gcdev':
@@ -122,8 +119,8 @@ def print_without_decimals():
     return [f'-Wl,--defsym={name}printf_r={name}iprintf_r' for name in ('_vf', '_svf')]
 
 
-def link(elf, objects, library, is_dev, *more):
-    hooks = [f'-Wl,--wrap={function}' for function in gcdev_hooks()] if is_dev else []
+def link(elf, objects, library, hooks, is_dev, *more):
+    hooks = [f'-Wl,--wrap={function}' for function in hooks]
     prints = [] if is_dev else print_without_decimals()
     # A development build keeps code that nothing calls, because a patch may call it later.
     unused_code = '-Wl,--no-gc-sections' if is_dev else '-Wl,--gc-sections'
@@ -133,9 +130,9 @@ def link(elf, objects, library, is_dev, *more):
     )
 
 
-def gcdev_hooks():
+def gcdev_hooks(engine):
     """The library functions that gcdev puts its own code around."""
-    makefile = (ENGINE / 'gcdev.mk').read_text()
+    makefile = (engine / 'gcdev.mk').read_text()
     return re.search(r'GCDEV_HOOKS := (.*)', makefile)[1].split()
 
 

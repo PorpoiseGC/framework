@@ -5,14 +5,14 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FILES = ['engine/mixer.c', 'engine/stream.c', 'tool/check_mixer.c']
+FILES = ['crates/porpoise/engine/mixer.c', 'crates/porpoise/engine/stream.c', 'tool/check_mixer.c']
 
 
 def main():
     with tempfile.TemporaryDirectory() as folder:
         program = Path(folder) / 'check'
         warnings = ['-Wall', '-Wextra', '-Werror', '-fsanitize=address,undefined']
-        subprocess.run(['cc', '-O1', *warnings, '-Iengine', *FILES, '-o', program], cwd=ROOT, check=True)
+        subprocess.run(['cc', '-O1', *warnings, '-Icrates/porpoise/engine', *FILES, '-o', program], cwd=ROOT, check=True)
         sys.exit(subprocess.run([program]).returncode)
 
 

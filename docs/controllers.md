@@ -29,10 +29,10 @@ Players are counted from 1.
 
 ```rust
 for number in 1..=4 {
-    let pad = kit::input::player(number);
+    let pad = porpoise::input::player(number);
     if pad.connected() && pad.pressed(START) {
         log!("player {number} joins");
-        kit::input::rumble_player(number, 0.5, 20);
+        porpoise::input::rumble_player(number, 0.5, 20);
     }
     ship += pad.stick * 5;
 }
@@ -42,10 +42,10 @@ for number in 1..=4 {
 
 ## Nobody is there
 
-The kit tells the player when port 1 is empty. A program that does not need a controller there says so once:
+Porpoise tells the player when port 1 is empty. A program that does not need a controller there says so once:
 
 ```rust
-kit::input::controller_trouble_is_mine();
+porpoise::input::controller_trouble_is_mine();
 ```
 
 ## A button that opens a scene

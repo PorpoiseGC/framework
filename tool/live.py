@@ -4,14 +4,14 @@ import re
 import shutil
 from typing import NamedTuple
 
-from builder import build, compile_game, run_container_script, run_in_container
+from builder import build, compile_game, folders, run_container_script, run_in_container
 from messages import views_in
-from workspace import GAMES, ROOT
+from workspace import home, output, project
 
 from gcdev.elf import Elf
 
 ADDR2LINE = '/opt/devkitpro/devkitPPC/bin/powerpc-eabi-addr2line'
-PLACE_IN_GAME = re.compile(r'games/[\w-]+/(?:src|views)/([\w/-]+\.(?:rs|blade)):(\d+)')
+PLACE = re.compile(r'^(\S+\.(?:rs|blade)):(\d+)', re.MULTILINE)
 SPACE_TO_SPARE = 1 << 18        # bytes
 TYPE_DECLARATION = re.compile(
     r'\b(?:struct|enum|union|type|const)\s+\w+[^;{]*(?:;|\{(?:[^{}]|\{[^{}]*\})*\})'
@@ -39,8 +39,8 @@ class Live:
 
     def __init__(self, game):
         self.game = game
-        self.folder = GAMES / game
-        self.patches = ROOT / 'out' / game / 'live'
+        self.folder = home(game)
+        self.patches = output(game) / 'live'
         self.elf, _ = build(game)
         shutil.rmtree(self.patches, ignore_errors=True)
         self.latest_elf = self.elf
@@ -85,7 +85,7 @@ class Live:
 
         self.patch_count += 1
         address = self.next_address
-        linked = run_container_script('patch.py', self.game, hex(address), self.patch_count)
+        linked = run_container_script('patch.py', *folders(self.game), self.game, hex(address), self.patch_count)
         if linked.returncode:
             raise PatchFailed(linked.stderr)
 
@@ -102,9 +102,10 @@ class Live:
         """Where in the game's code this address is, or nothing. The newest patch is the most likely place."""
         for elf in (self.latest_elf, self.elf):
             found = run_in_container(ADDR2LINE, '-i', '-e', elf, address)
-            place = PLACE_IN_GAME.search(views_in(found.stdout, self.game))
-            if place:
-                return f'{place[1]} line {place[2]}'
+            for file, line in PLACE.findall(views_in(found.stdout, self.game)):
+                for folder in ('src', 'views'):
+                    if (file := project() / file).is_relative_to(self.folder / folder):
+                        return f'{file.relative_to(self.folder / folder)} line {line}'
         return ''
 
 

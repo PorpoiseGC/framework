@@ -1,7 +1,7 @@
 # Changes while it runs
 
 ```bash
-./kit.sh play star-catcher
+porpoise dev star-catcher
 ```
 
 A window opens with the game in it. Change the code, save, and about a second later the running game has the change. The ship stays where it was, and so does the score.
@@ -15,7 +15,7 @@ It works for code, for [views](views.md) and for everything in `assets`: draw a 
 
 ## What stays, and what starts again
 
-The kit keeps the scenes that are named in `scenes!`, with everything in them. When you add a field to a `struct` or change its type, the old values no longer fit, and the scene starts again. Everything else, such as numbers, rules and drawing, changes under the player's hands.
+Porpoise keeps the scenes that are named in `scenes!`, with everything in them. When you add a field to a `struct` or change its type, the old values no longer fit, and the scene starts again. Everything else, such as numbers, rules and drawing, changes under the player's hands.
 
 ## When you make a mistake
 
@@ -48,6 +48,6 @@ Dolphin uses the controller that you set up there, and the keyboard is player 2.
 
 ## How it works
 
-Only your game's own code is compiled again. It goes to the running program over the network, to a free place in memory, and the next update runs it. The old code stays, because something may still use it. When that space is full, after very many changes, the kit asks you to start the game once more.
+Only your game's own code is compiled again. It goes to the running program over the network, to a free place in memory, and the next update runs it. The old code stays, because something may still use it. When that space is full, after very many changes, Porpoise asks you to start the game once more.
 
 This works in Dolphin. It has not been tried on a real console.

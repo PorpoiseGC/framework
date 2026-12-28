@@ -50,7 +50,7 @@ impl Scene for Countdown {
 scenes!(Title, Play);
 ```
 
-Scenes in this list need a `Default`, because the kit starts them itself. They also keep going when [new code arrives](live.md). A scene that needs something to begin with, such as the file that a question is about, can stay out of the list:
+Scenes in this list need a `Default`, because Porpoise starts them itself. They also keep going when [new code arrives](live.md). A scene that needs something to begin with, such as the file that a question is about, can stay out of the list:
 
 ```rust,scene
 struct Question {
@@ -97,7 +97,7 @@ impl Scene for Pause {
             close();
         }
         if menu.button("Leave the game") {
-            kit::scene::quit();
+            porpoise::scene::quit();
         }
     }
 
@@ -119,6 +119,6 @@ if every(60) {
 let blink = time() / 30 % 2 == 0; // on for half a second, off for half a second
 ```
 
-`time()` counts updates, and 60 of them are a second. A television in Europe may show only 50 pictures a second. The kit then runs some updates in pairs, so the game is as fast there as everywhere else.
+`time()` counts updates, and 60 of them are a second. A television in Europe may show only 50 pictures a second. Porpoise then runs some updates in pairs, so the game is as fast there as everywhere else.
 
 Look it up: [Scenes](api/scenes.md).

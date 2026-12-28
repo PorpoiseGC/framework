@@ -2,14 +2,17 @@
 import re
 import shutil
 import sys
+import tempfile
+from pathlib import Path
 from pathlib import Path
 
 from builder import capture
 from messages import MESSAGE_FORMAT, readable
+from new import make
 from workspace import ROOT
 
 HOME = ROOT / 'target/views-check'
-PROGRAM = '''use kit::prelude::*;
+PROGRAM = '''use porpoise::prelude::*;
 assets!();
 scenes![Page];
 
@@ -64,23 +67,13 @@ MISTAKES = (
 
 def prepare():
     shutil.rmtree(HOME / 'src', ignore_errors=True)
-    for folder in ('src', 'views', 'assets'):
-        (HOME / folder).mkdir(parents=True, exist_ok=True)
-    shutil.copy(ROOT / 'template/build.rs', HOME)
+    with tempfile.TemporaryDirectory() as folder:
+        fresh = Path(folder) / HOME.name
+        make(fresh)
+        shutil.copytree(fresh, HOME, dirs_exist_ok=True)     # what was compiled last time stays
+    (HOME / 'views').mkdir(exist_ok=True)
+    (HOME / 'src/tests.rs').unlink()
     (HOME / 'src/lib.rs').write_text(PROGRAM)
-    (HOME / 'Cargo.toml').write_text(f'''[package]
-name = "views-check"
-version = "0.1.0"
-edition = "2024"
-
-[dependencies]
-kit = {{ path = "{ROOT}/kit" }}
-
-[build-dependencies]
-kit-build = {{ path = "{ROOT}/kit-build" }}
-
-[workspace]
-''')
 
 
 def compile_with(view):

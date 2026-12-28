@@ -1,14 +1,21 @@
 """What the other tools share: where things are, which games there are, and how to run another program.
 
+A *project* is what Cargo calls a workspace: one game with a Cargo.toml of its own, or a folder that holds several. It is the one around the current folder. Every game in it keeps what was made from it in its own folder `out`.
+
 Import this before anything from gcdev, because it tells Python where gcdev is."""
+import functools
+import json
 import os
 import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-GAMES = ROOT / 'games'
+ROOT = Path(__file__).resolve().parent.parent       # of Porpoise itself
+CRATES = ROOT / 'crates'
+TEMPLATE = ROOT / 'template'
 GCDEV = Path(os.environ.get('GCDEV', ROOT.parent / 'gcdev'))
+CARGO_SETTINGS = ROOT / 'tool/cargo.toml'
+LIBRARY = 'porpoise'
 
 IN_COLOUR = sys.stdout.isatty()
 GREEN, RED, YELLOW, BLUE, DIM, BOLD, END = (
@@ -24,22 +31,86 @@ def capture(command, **options):
     return subprocess.run([str(part) for part in command], text=True, capture_output=True, **options)
 
 
+def cargo(what, *arguments, **options):
+    """Runs Cargo on the project, with the settings that a program for the console needs."""
+    return capture(['cargo', what, '--config', CARGO_SETTINGS, *arguments], cwd=project(), **options)
+
+
+@functools.cache
+def project():
+    """The folder of the project we are in. Outside of any, it is Porpoise's own, with its samples."""
+    found = capture(['cargo', 'locate-project', '--workspace', '--message-format', 'plain'])
+    return Path(found.stdout.strip()).parent if found.returncode == 0 else ROOT
+
+
+def use_project(folder):
+    """For the checks: go on in another project, for example one that they made themselves."""
+    project.cache_clear()
+    read_project.cache_clear()
+    library_folder.cache_clear()
+    os.chdir(folder)
+
+
+@functools.cache
+def read_project():
+    """What Cargo knows about the packages of the project."""
+    read = capture(['cargo', 'metadata', '--no-deps', '--format-version', '1'], cwd=project())
+    if read.returncode:
+        raise SystemExit(read.stderr)
+    return json.loads(read.stdout)
+
+
+def target_folder():
+    return Path(read_project()['target_directory'])
+
+
+@functools.cache
+def library_folder():
+    """The folder of the package `porpoise` that the games use. It has the C code too, and may be one that Cargo downloaded."""
+    packages = read_project()['packages']
+    if not any(package['name'] == LIBRARY for package in packages):
+        read = capture(['cargo', 'metadata', '--format-version', '1'], cwd=project())
+        if read.returncode:
+            raise SystemExit(read.stderr)
+        packages = json.loads(read.stdout)['packages']
+    return next(Path(package['manifest_path']).parent for package in packages if package['name'] == LIBRARY)
+
+
 def games():
-    return sorted(manifest.parent.name for manifest in GAMES.glob('*/Cargo.toml'))
+    """The packages that use Porpoise, by name."""
+    return sorted(package['name'] for package in read_project()['packages'] if uses_porpoise(package))
+
+
+def uses_porpoise(package):
+    return any(needed['name'] == LIBRARY and needed['kind'] is None for needed in package['dependencies'])
+
+
+def home(game):
+    """The folder of a game."""
+    return next(Path(package['manifest_path']).parent for package in read_project()['packages'] if package['name'] == game)
+
+
+def output(game):
+    """Where everything goes that is made from a game."""
+    return home(game) / 'out'
+
+
+def short(path):
+    """A path as a person in this project would write it."""
+    path = Path(path)
+    return path.relative_to(project()) if path.is_relative_to(project()) else path
 
 
 def choose_game(name):
-    """The game that was named, also as a path, or else the one whose folder we are in."""
+    """The game that was named, also as a path, or else the one whose folder we are in, or the only one."""
+    known = games()
+    if not known:
+        raise SystemExit('There is no game here. Go to the folder of your game, or make one: porpoise new moon-lander')
     if name:
         name = Path(name).name
     else:
-        name = game_around(Path.cwd().resolve())
-    if name not in games():
-        raise SystemExit(f'Which game? One of: {", ".join(games())}')
+        here = Path.cwd().resolve()
+        name = next((game for game in known if here.is_relative_to(home(game))), known[0] if len(known) == 1 else None)
+    if name not in known:
+        raise SystemExit(f'Which game? One of: {", ".join(known)}')
     return name
-
-
-def game_around(folder):
-    if GAMES not in folder.parents:
-        return None
-    return folder.relative_to(GAMES).parts[0]

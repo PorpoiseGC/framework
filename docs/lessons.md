@@ -1,6 +1,6 @@
 # What we learned
 
-Ideas that turned out wrong, and traps that cost time. Newest last. Each says what we thought, what is true, and what the kit does now.
+Ideas that turned out wrong, and traps that cost time. Newest last. Each says what we thought, what is true, and what Porpoise does now.
 
 ## The two languages do not agree on returned structs
 
@@ -16,11 +16,11 @@ Letters were stored with colour and how solid they are, and smoothing mixed in t
 
 ## A picture can be cleared wrongly by the last thing drawn
 
-The clear that happens while a finished picture is copied obeys the depth switches. After a flat drawing they are off, and the next picture kept old depths. The kit switches them on before each copy.
+The clear that happens while a finished picture is copied obeys the depth switches. After a flat drawing they are off, and the next picture kept old depths. Porpoise switches them on before each copy.
 
 ## Log lines vanish while a card works
 
-In Dolphin the log goes over the same wires as the memory card and the SD card. Lines written meanwhile are lost, and test scripts waited for ever. The kit keeps lines until the card is quiet.
+In Dolphin the log goes over the same wires as the memory card and the SD card. Lines written meanwhile are lost, and test scripts waited for ever. Porpoise keeps lines until the card is quiet.
 
 ## A larger save cannot simply grow
 
@@ -28,7 +28,7 @@ A file on a memory card has a fixed size, and we planned to write a new file and
 
 ## The network library is smaller than it looks
 
-libbba has no `net_poll` and no name lookup. The kit uses `net_select`, and `fetch` only takes addresses in numbers for now.
+libbba has no `net_poll` and no name lookup. Porpoise uses `net_select`, and `fetch` only takes addresses in numbers for now.
 
 ## Music took the voice of a stream
 
@@ -36,11 +36,11 @@ libbba has no `net_poll` and no name lookup. The kit uses `net_select`, and `fet
 
 ## Same numbers in two languages drift apart
 
-While the kit was tidied, Rust began to send 0, 1 and 2 for list, copy and delete while C still waited for 10 and 11, and took anything else for delete. It was found by reading, before it ran on a card. Both sides now have named numbers in the same order.
+While Porpoise was tidied, Rust began to send 0, 1 and 2 for list, copy and delete while C still waited for 10 and 11, and took anything else for delete. It was found by reading, before it ran on a card. Both sides now have named numbers in the same order.
 
 ## Dense code is not short code
 
-The first version of the kit had few lines because each held a lot. Formatted the usual way it was half as long again, and only then was it clear which functions did three things. Count lines after formatting, or not at all.
+The first version of Porpoise had few lines because each held a lot. Formatted the usual way it was half as long again, and only then was it clear which functions did three things. Count lines after formatting, or not at all.
 
 ## Dolphin has something at the usual place for a loader
 
@@ -52,7 +52,7 @@ Three things went wrong between two programs. An interrupt could call the old pr
 
 ## An open file on a memory card forgets how long it is
 
-The card manager copied only the first 8 KB of larger saves and said that all was well. libogc2 counts `file.len` down while it reads, so a loop that ends at `file.len` ends early. The kit keeps the length from before. A test that compares a whole copy found it; a test that looks for the name in the list had passed.
+The card manager copied only the first 8 KB of larger saves and said that all was well. libogc2 counts `file.len` down while it reads, so a loop that ends at `file.len` ends early. Porpoise keeps the length from before. A test that compares a whole copy found it; a test that looks for the name in the list had passed.
 
 ## Meshes with touching edges showed gaps
 
@@ -72,7 +72,7 @@ Pinball uses rapier and is 2.2 MB, far more than Luke's memory card has free. A 
 
 ## Wishes come true faster when they are written down
 
-Each of the ten programs has a list of lines its author wished for. More than thirty were the same few things under other names: words beside a row, a list that scrolls, a second controller in tests. The kit has most of them now, and several games lost a file by it.
+Each of the ten programs has a list of lines its author wished for. More than thirty were the same few things under other names: words beside a row, a list that scrolls, a second controller in tests. Porpoise has most of them now, and several games lost a file by it.
 
 ## A game that holds still can be compared
 
@@ -80,7 +80,7 @@ A script presses buttons in the Mac's time and the game moves in its own, so no 
 
 ## A check must be seen to fail
 
-The first try of `./kit.sh check` passed every program, also with the kit broken on purpose: the line that hands new pictures to the graphics chip was taken out, but the two programs we tried make no pictures while they run. The maze and the CHIP-8 machine do, and there it showed at once: 39% and 12% of the picture was wrong, and normal Dolphin had said nothing.
+The first try of `porpoise check` passed every program, also with Porpoise broken on purpose: the line that hands new pictures to the graphics chip was taken out, but the two programs we tried make no pictures while they run. The maze and the CHIP-8 machine do, and there it showed at once: 39% and 12% of the picture was wrong, and normal Dolphin had said nothing.
 
 ## One word can bring 21 KB
 
@@ -104,7 +104,7 @@ Dozens of runs without a network had all been fine. It showed at once when a pre
 
 ## Test with the settings that people have
 
-Our scripts start Dolphin with settings that keep each picture in the console's memory. Dolphin's own settings do not: they write a loud purple there and keep the picture on the graphics card. The loading screen draws over the last picture, so Luke saw purple and our scripts never did. `./kit.sh play` and `./kit.sh samples` now set this too, and the kit takes that purple for black.
+Our scripts start Dolphin with settings that keep each picture in the console's memory. Dolphin's own settings do not: they write a loud purple there and keep the picture on the graphics card. The loading screen draws over the last picture, so Luke saw purple and our scripts never did. `porpoise dev` and `porpoise samples` now set this too, and Porpoise takes that purple for black.
 
 ## Code from a macro needs lines of its own
 

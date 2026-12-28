@@ -1,13 +1,10 @@
 [package]
 name = "NAME"
-version.workspace = true
-edition.workspace = true
+version = "0.1.0"
+edition = "2024"
 
 [dependencies]
-kit.workspace = true
+porpoise = { path = "PORPOISE" }
 
 [build-dependencies]
-kit-build.workspace = true
-
-[lints]
-workspace = true
+porpoise-build = { path = "PORPOISE-build" }

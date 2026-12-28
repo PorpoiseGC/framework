@@ -1,4 +1,4 @@
-"""Makes the names that Rust gives its functions readable: `_RNvNtNtCsgYRg_3kit8graphics5queue7quad_of` is `kit::graphics::queue::quad_of`. Types between angle brackets are left out."""
+"""Makes the names that Rust gives its functions readable: `_RNvNtNtCsgYRg_3kit8graphics5queue7quad_of` is `porpoise::graphics::queue::quad_of`. Types between angle brackets are left out."""
 import re
 
 LONGEST_PATH = 5

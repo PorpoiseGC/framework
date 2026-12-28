@@ -1,4 +1,4 @@
-"""Plays a game in Dolphin's window, and sends every saved change to the game while it runs."""
+"""Plays a game in Dolphin's window. `porpoise dev` also sends every saved change to the game while it runs, and `porpoise play` shows it as the console will get it."""
 import contextlib
 import re
 import shutil
@@ -11,9 +11,10 @@ import threading
 import time
 from pathlib import Path
 
+from builder import RELEASE, build
 from gateway import gateway, port_for_visitors
 from live import Live, PatchFailed, short_error
-from workspace import ROOT, choose_game
+from workspace import choose_game, home, output, short
 
 from gcdev.elf import Elf
 from gcdev.hw import my_ip
@@ -71,21 +72,21 @@ XFBToTextureEnable = False
 '''
 
 
-def play_command(arguments):
+def dev_command(arguments):
     say('Building. The first time takes longest.')
     live = Live(choose_game(arguments.game))
     # Being told to stop must also close Dolphin, so it becomes an exception that reaches `finally`.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
     server = socket.create_server(('', 0))
     server.settimeout(SECONDS_TO_CALL_BACK)
-    home = Path(tempfile.mkdtemp(prefix='kit', dir='/tmp'))
+    folder = Path(tempfile.mkdtemp(prefix='porpoise', dir='/tmp'))
     port = port_for_visitors(live.game)
-    network = gateway(home, port) if port else contextlib.nullcontext(({}, None))
+    network = gateway(folder, port) if port else contextlib.nullcontext(({}, None))
     dolphin = None
     try:
         with network as (settings, mac):
-            write_settings(home, live.game, arguments.keyboard, settings)
-            dolphin = start_dolphin(home, live.elf, mac or my_ip(None), server.getsockname()[1])
+            write_settings(folder, live.game, arguments.keyboard, settings)
+            dolphin = start_dolphin(folder, live.elf, mac or my_ip(None), server.getsockname()[1])
             connection, _ = server.accept()
             RunningGame(live, connection).follow(dolphin)
     except (KeyboardInterrupt, BrokenPipeError):
@@ -97,7 +98,28 @@ def play_command(arguments):
             if dolphin.poll() is None:
                 dolphin.terminate()
             dolphin.wait(10)
-        shutil.rmtree(home, ignore_errors=True)
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def play_command(arguments):
+    say('Building. The first time takes longest.')
+    game = choose_game(arguments.game)
+    elf, _ = build(game, RELEASE)
+    port = port_for_visitors(game)
+    with tempfile.TemporaryDirectory(prefix='porpoise', dir='/tmp') as folder, gateway(Path(folder), port) if port else contextlib.nullcontext(({}, None)) as (settings, _):
+        write_settings(Path(folder), game, arguments.keyboard, settings)
+        say('\nPlay with your controller, or the arrow keys, X for A and Return for START.\nClose the game window to end.\n')
+        play_in_window(folder, elf.with_suffix('.dol'))
+
+
+def play_in_window(folder, program):
+    """Until the window is closed, or somebody presses Control and C."""
+    dolphin = subprocess.Popen([DOLPHIN, '-b', '-u', folder, '-e', program], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        dolphin.wait()
+    except KeyboardInterrupt:
+        dolphin.terminate()
+        dolphin.wait(10)
 
 
 class RunningGame:
@@ -115,7 +137,7 @@ class RunningGame:
         threading.Thread(target=self.listen, daemon=True).start()
         say(
             '\nPlay with your controller, or the arrow keys, X for A and Return for START.\n'
-            f'Change something in games/{self.live.game}/src or assets, and save.\n'
+            f'Change something in {short(home(self.live.game) / "src")} or assets, and save.\n'
             'Close the game window to end.\n'
         )
         while dolphin.poll() is None:
@@ -155,12 +177,12 @@ class RunningGame:
             say('  ' + line.rstrip())
 
 
-def write_settings(home, game, keyboard, network=None):
+def write_settings(folder, game, keyboard, network=None):
     """Dolphin gets a settings folder of its own, so the player's settings stay as they are. `network` is what a gateway asks for."""
     lines = ''.join(f'{name} = {value}\n' for name, value in (network or OWN_NETWORK).items())
-    card = ROOT / 'out' / game / 'card'
+    card = output(game) / 'card'
     card.mkdir(exist_ok=True)
-    config = home / 'Config'
+    config = folder / 'Config'
     config.mkdir()
     (config / 'GCPadNew.ini').write_text(controllers(keyboard))
     (config / 'Dolphin.ini').write_text(DOLPHIN_SETTINGS.format(card=card, network=lines))
@@ -176,11 +198,11 @@ def controllers(keyboard):
     return own_controller[0] + '\n' + KEYBOARD_AS_CONTROLLER.format(number=2)
 
 
-def start_dolphin(home, elf, mac, port):
+def start_dolphin(folder, elf, mac, port):
     """Starts the game with our address written into it, so that it can call back."""
-    program = home / 'game.elf'
+    program = folder / 'game.elf'
     program.write_bytes(Elf(elf).with_args({'host': f'{mac}:{port}'}))
-    command = [DOLPHIN, '-b', '-u', home, '-e', program]
+    command = [DOLPHIN, '-b', '-u', folder, '-e', program]
     return subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 

@@ -1,4 +1,4 @@
-"""gcdev's sessions, with what the kit's games add: presses that last a number of frames, and a message when the game itself has stopped."""
+"""gcdev's sessions, with what Porpoise's games add: presses that last a number of frames, and a message when the game itself has stopped."""
 import dataclasses
 import os
 
@@ -9,7 +9,7 @@ from gcdev import session
 from gcdev.elf import Elf
 
 FRAMES_PER_SECOND = 60
-FRAME_COUNTER = 'kit_frame'     # a variable in engine/video.c
+FRAME_COUNTER = 'porpoise_frame'     # a variable in crates/porpoise/engine/video.c
 NORMAL_CONTROLLER = '6'     # among Dolphin's settings
 STAND_IN_LABEL = 'rehearsal-machine'
 

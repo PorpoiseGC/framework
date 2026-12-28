@@ -1,0 +1,17 @@
+[package]
+name = "porpoise"
+version.workspace = true
+edition.workspace = true
+
+[features]
+# The program is full of tests, which play it. Only `porpoise test` asks for this.
+in_dolphin = []
+
+[dependencies]
+porpoise-macros.workspace = true
+
+[build-dependencies]
+porpoise-build.workspace = true
+
+[lints]
+workspace = true

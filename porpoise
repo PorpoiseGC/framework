@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+"""The `porpoise` command. Put a link to this file in a folder of your PATH, and it works from the folder of any game."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'tool'))
+
+from commands import main  # noqa: E402
+
+main()

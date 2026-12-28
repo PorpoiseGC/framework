@@ -5,13 +5,13 @@ Small programs, all playable, all with their code. Take one apart, or change it 
 Play them all from one disc, with a list to choose from. Hold START and Z to come back to the list:
 
 ```bash
-./kit.sh samples
+porpoise samples
 ```
 
 Or play one, and change it as you play:
 
 ```bash
-./kit.sh play platformer
+porpoise dev platformer
 ```
 
 They have run in the Dolphin emulator, and not yet on a real GameCube. The number of lines is without tests.
@@ -70,11 +70,11 @@ Collect ten crystals in time, and mind the rocks.
 
 ### Number puzzles
 
-![Number puzzles](../games/picross/picture.png)
+![Number puzzles](../games/number-puzzles/picture.png)
 
 Six picture puzzles. Every board is kept while you are away.
 
-**Read it for:** a cursor on a grid, small text, saving a list. About 680 lines. **[More about the number puzzles](../games/picross/README.md)** · [Source code](../games/picross/src)
+**Read it for:** a cursor on a grid, small text, saving a list. About 680 lines. **[More about the number puzzles](../games/number-puzzles/README.md)** · [Source code](../games/number-puzzles/src)
 
 ### Maze Shooter
 

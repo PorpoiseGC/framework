@@ -33,7 +33,7 @@ it!("opens with A", {
 ```
 
 ```bash
-./kit.sh test star-catcher
+porpoise test star-catcher
 ```
 
 ```text
@@ -170,9 +170,9 @@ it!("keeps the best score", {
 What rarely happens on your desk happens to players. Each of these is one line. Put it in before `start`:
 
 ```rust,check
-with_card(kit::testing::Card::Full); // the card for `save`: also Missing, Damaged and NotACard
+with_card(porpoise::testing::Card::Full); // the card for `save`: also Missing, Damaged and NotACard
 with_file("music/song.wav", b"RIFF"); // an SD card; without any file there is no card
-with_card_files(Slot::A, 59, 55, &[("DKITHB", "kites", 4, "Paper Kites")]); // a memory card with 59 blocks, for kit::cards
+with_card_files(Slot::A, 59, 55, &[("DKITHB", "kites", 4, "Paper Kites")]); // a memory card with 59 blocks, for porpoise::cards
 with_card_work_failing(NoFile::Full); // copies and deletes go wrong
 with_page("http://192.168.1.10/news.txt", b"News"); // the network
 without_network();
@@ -185,21 +185,21 @@ without_controller();
 
 ```rust,tests
 struct Greeter {
-    site: kit::net::Site,
+    site: porpoise::net::Site,
 }
 
 impl Scene for Greeter {
     fn update(&mut self) {
         if let Some(visit) = self.site.visit() {
             let name = visit.field("name").unwrap_or("stranger".to_string());
-            visit.show(&format!("<h1>Hello {}</h1>", kit::net::html_words(&name)));
+            visit.show(&format!("<h1>Hello {}</h1>", porpoise::net::html_words(&name)));
         }
     }
     fn draw(&self) {}
 }
 
 it!("greets whoever visits", {
-    start(Greeter { site: kit::net::Site::open(80) });
+    start(Greeter { site: porpoise::net::Site::open(80) });
 
     send_form("/", "name=Ann");
     wait(2);

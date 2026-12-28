@@ -51,8 +51,8 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 name = "block-world"
 version = "0.1.0"
 dependencies = [
- "kit",
- "kit-build",
+ "porpoise",
+ "porpoise-build",
 ]
 
 [[package]]
@@ -65,16 +65,16 @@ checksum = "95832e849adfb21180ccb6826a99da14e5d266ae5c2e668e1602cf234f153797"
 name = "card-check"
 version = "0.1.0"
 dependencies = [
- "kit",
- "kit-build",
+ "porpoise",
+ "porpoise-build",
 ]
 
 [[package]]
 name = "card-manager"
 version = "0.1.0"
 dependencies = [
- "kit",
- "kit-build",
+ "porpoise",
+ "porpoise-build",
 ]
 
 [[package]]
@@ -87,32 +87,32 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 name = "chip-8"
 version = "0.1.0"
 dependencies = [
- "kit",
- "kit-build",
+ "porpoise",
+ "porpoise-build",
 ]
 
 [[package]]
 name = "comet-courier"
 version = "0.1.0"
 dependencies = [
- "kit",
- "kit-build",
+ "porpoise",
+ "porpoise-build",
 ]
 
 [[package]]
 name = "console-explorer"
 version = "0.1.0"
 dependencies = [
- "kit",
- "kit-build",
+ "porpoise",
+ "porpoise-build",
 ]
 
 [[package]]
 name = "controller-tester"
 version = "0.1.0"
 dependencies = [
- "kit",
- "kit-build",
+ "porpoise",
+ "porpoise-build",
 ]
 
 [[package]]
@@ -149,8 +149,8 @@ checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 name = "elements"
 version = "0.1.0"
 dependencies = [
- "kit",
- "kit-build",
+ "porpoise",
+ "porpoise-build",
 ]
 
 [[package]]
@@ -246,31 +246,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "kit"
-version = "0.1.0"
-dependencies = [
- "kit-build",
- "kit-macros",
-]
-
-[[package]]
-name = "kit-build"
-version = "0.1.0"
-dependencies = [
- "fontdue",
- "png",
-]
-
-[[package]]
-name = "kit-macros"
-version = "0.1.0"
-
-[[package]]
 name = "launcher"
 version = "0.1.0"
 dependencies = [
- "kit",
- "kit-build",
+ "porpoise",
+ "porpoise-build",
 ]
 
 [[package]]
@@ -289,8 +269,8 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 name = "maze-shooter"
 version = "0.1.0"
 dependencies = [
- "kit",
- "kit-build",
+ "porpoise",
+ "porpoise-build",
 ]
 
 [[package]]
@@ -317,8 +297,8 @@ dependencies = [
 name = "music-player"
 version = "0.1.0"
 dependencies = [
- "kit",
- "kit-build",
+ "porpoise",
+ "porpoise-build",
 ]
 
 [[package]]
@@ -398,6 +378,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "number-puzzles"
+version = "0.1.0"
+dependencies = [
+ "porpoise",
+ "porpoise-build",
+]
+
+[[package]]
 name = "ordered-float"
 version = "5.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -430,19 +418,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "picross"
-version = "0.1.0"
-dependencies = [
- "kit",
- "kit-build",
-]
-
-[[package]]
 name = "pinball"
 version = "0.1.0"
 dependencies = [
- "kit",
- "kit-build",
+ "porpoise",
+ "porpoise-build",
  "rapier2d",
 ]
 
@@ -450,8 +430,8 @@ dependencies = [
 name = "platformer"
 version = "0.1.0"
 dependencies = [
- "kit",
- "kit-build",
+ "porpoise",
+ "porpoise-build",
 ]
 
 [[package]]
@@ -466,6 +446,26 @@ dependencies = [
  "flate2",
  "miniz_oxide 0.8.9",
 ]
+
+[[package]]
+name = "porpoise"
+version = "0.1.0"
+dependencies = [
+ "porpoise-build",
+ "porpoise-macros",
+]
+
+[[package]]
+name = "porpoise-build"
+version = "0.1.0"
+dependencies = [
+ "fontdue",
+ "png",
+]
+
+[[package]]
+name = "porpoise-macros"
+version = "0.1.0"
 
 [[package]]
 name = "proc-macro2"
@@ -594,16 +594,16 @@ checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 name = "spinning-cube"
 version = "0.1.0"
 dependencies = [
- "kit",
- "kit-build",
+ "porpoise",
+ "porpoise-build",
 ]
 
 [[package]]
 name = "star-catcher"
 version = "0.1.0"
 dependencies = [
- "kit",
- "kit-build",
+ "porpoise",
+ "porpoise-build",
 ]
 
 [[package]]
@@ -680,8 +680,8 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 name = "web-panel"
 version = "0.1.0"
 dependencies = [
- "kit",
- "kit-build",
+ "porpoise",
+ "porpoise-build",
 ]
 
 [[package]]

@@ -12,13 +12,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+from new import make
+
 ROOT = Path(__file__).resolve().parent.parent
 HOME = ROOT / 'target' / 'docs-check'
-ASSETS = {
-    'ship.png': 'star-catcher', 'star.png': 'star-catcher', 'coin.wav': 'star-catcher',
-    'walk.png=star.png': 'star-catcher', 'tune.wav=coin.wav': 'star-catcher', 'boulder.obj=rock.obj': 'comet-courier',
-    'rock.mtl': 'comet-courier', 'textures': 'comet-courier',
-}
+ASSETS = ROOT / 'docs/assets'
+MORE_NAMES = {'walk.png': 'star.png', 'tune.wav': 'coin.wav', 'boulder.obj': 'rock.obj'}      # that the examples use
 TUTORIAL = ROOT / 'docs/first-game.md'
 RECIPES = [ROOT / 'README.md', *sorted(set((ROOT / 'docs').glob('*.md')) - {TUTORIAL})]
 VIEW_SCENE = '''#[derive(Default)]
@@ -30,7 +29,7 @@ LINES = '''fn example_{number}() {{
     let (mut ship, mut score) = (point(0, 0), 0);
     {code}
 }}'''
-IN_TESTS = 'use kit::{cards::Slot, testing::*};\n'
+IN_TESTS = 'use porpoise::{cards::Slot, testing::*};\n'
 
 
 def write_views(home):
@@ -53,7 +52,7 @@ def blocks(file):
 
 
 def module(name, code, first=''):
-    return f'mod {name} {{\n    #![allow(unused)]\n    use kit::prelude::*;\n    use crate::*;\n{first}{code}\n}}\n'
+    return f'mod {name} {{\n    #![allow(unused)]\n    use porpoise::prelude::*;\n    use crate::*;\n{first}{code}\n}}\n'
 
 
 def tutorial():
@@ -67,30 +66,27 @@ def tutorial():
             parts[where.removeprefix('in=')] += code
     game = game.replace('self.ship.keep_on_screen();\n', 'self.ship.keep_on_screen();\n' + parts['update'])
     game = game.replace('draw(SHIP, self.ship);\n', 'draw(SHIP, self.ship);\n' + parts['draw'])
-    tests = f'#[cfg(test)]\nmod tests {{\nuse super::*;\nuse kit::testing::*;\n{parts["test"]}}}\n'
+    tests = f'#[cfg(test)]\nmod tests {{\nuse super::*;\nuse porpoise::testing::*;\n{parts["test"]}}}\n'
     return module('first_game', game + parts['scene'] + tests)
+
+
+def copy_assets(home):
+    """The pictures, sounds and models that the examples use."""
+    shutil.copytree(ASSETS, home / 'assets', dirs_exist_ok=True)
+    for name, source in MORE_NAMES.items():
+        shutil.copy(ASSETS / source, home / 'assets' / name)
 
 
 def write():
     shutil.rmtree(HOME, ignore_errors=True)
-    (HOME / 'src').mkdir(parents=True)
-    (HOME / 'assets').mkdir()
-    for names, game in ASSETS.items():
-        name, _, source = names.partition('=')
-        source = ROOT / 'games' / game / 'assets' / (source or name)
-        (shutil.copytree if source.is_dir() else shutil.copy)(source, HOME / 'assets' / name)
+    make(HOME)
+    copy_assets(HOME)
     (HOME / 'assets/level.txt').write_text('#..#\n####\n')
-    shutil.copy(ROOT / 'template/build.rs', HOME)
-    cargo = (ROOT / 'template/Cargo.toml').read_text().replace('NAME', 'docs-check')
-    cargo = re.sub(r'(\w+)\.workspace = true', lambda m: {'version': 'version = "0.1.0"', 'edition': 'edition = "2024"'}[m[1]], cargo, count=2)
-    cargo = cargo.replace('kit.workspace = true', f'kit = {{ path = "{ROOT}/kit" }}')
-    cargo = cargo.replace('kit-build.workspace = true', f'kit-build = {{ path = "{ROOT}/kit-build" }}')
-    (HOME / 'Cargo.toml').write_text(cargo.split('[lints]')[0] + '\n[workspace]\n')
 
-    out = ['#![allow(dead_code)]\nuse kit::prelude::*;\nassets!();\n', tutorial(), *write_views(HOME)]
+    out = ['#![allow(dead_code)]\nuse porpoise::prelude::*;\nassets!();\n', tutorial(), *write_views(HOME)]
     recipes = [(kind, code) for file in RECIPES for kind, code in blocks(file)]
     for number, (kind, code) in enumerate(recipes):
-        code = code.replace('use kit::prelude::*;\n', '').replace('assets!();\n', '')
+        code = code.replace('use porpoise::prelude::*;\n', '').replace('assets!();\n', '')
         whole = kind == 'scene' or 'impl Scene' in code
         code = code if whole else LINES.format(number=number, code=code)
         in_test = kind in ('tests', 'check')

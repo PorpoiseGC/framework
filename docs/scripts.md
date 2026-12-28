@@ -18,7 +18,7 @@ def flow(gc):
 ```
 
 ```bash
-./kit.sh flow star-catcher
+porpoise flow star-catcher
 ```
 
 It runs all scripts of the program and saves the pictures. Look at them: a script does not see a wrong colour.
@@ -54,7 +54,7 @@ def flow(gc):
 The first run has nothing to compare with, and fails. Look at its pictures, and then keep them as the right ones:
 
 ```bash
-./kit.sh approve star-catcher
+porpoise approve star-catcher
 ```
 
 Do the same after a change that you meant.
@@ -62,12 +62,12 @@ Do the same after a change that you meant.
 ## Mistakes that Dolphin forgives
 
 ```bash
-./kit.sh check star-catcher
+porpoise check star-catcher
 ```
 
 This plays the scripts with approved pictures once more, in a Dolphin that behaves more like a console. It takes a little longer than usual, and it shows two kinds of mistakes:
 
-- The processor writes to its own fast memory first, and the graphics chip does not look there. A picture or mesh that was made while the game runs must be written out before the chip reads it. The kit does that for you. Your own code with `unsafe`, or a C library, may forget it.
+- The processor writes to its own fast memory first, and the graphics chip does not look there. A picture or mesh that was made while the game runs must be written out before the chip reads it. Porpoise does that for you. Your own code with `unsafe`, or a C library, may forget it.
 - Memory that nobody has used yet is full of zeros in Dolphin, and full of anything on a console.
 
 Both make the picture differ from the approved one, or stop the game. It does not find everything: how fast a real console is, and how real cards and discs behave, only a real console shows.
@@ -75,7 +75,7 @@ Both make the picture differ from the approved one, or stop the game. It does no
 ## What a picture costs
 
 ```bash
-./kit.sh perf star-catcher
+porpoise perf star-catcher
 ```
 
 It measures a scene against the budget in the game's `gcdev.toml`, and fails when a picture costs more:

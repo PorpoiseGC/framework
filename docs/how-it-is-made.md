@@ -1,31 +1,31 @@
-# How the kit is made
+# How Porpoise is made
 
-A game only sees `kit`. Everything below is for people who change the kit itself.
+A game only sees the package `porpoise`. Everything below is for people who change Porpoise itself.
 
 ## The parts
 
 | Folder | What is in it |
 |---|---|
-| `kit/src/graphics` | pictures, words, shapes, models, the camera. All drawing goes through `queue.rs`, which joins neighbours that share a texture |
-| `kit/src/scene` | scenes and the loop that runs them, and taking over new code while the game runs |
-| `kit/src/view` | screens from tags: what the classes mean, where everything goes, the focus, drawing |
-| `kit/src/storage` | saves, SD card files, whole memory cards |
-| `kit/src/sound` | voices, music, streams |
-| `kit/src/math` | points, places, numbers, matrices |
-| `kit/src/testing` | what tests use: `press`, `see`, `expect`. `on_the_mac.rs` has a pretend console, and in `in_dolphin.rs` the program plays itself |
-| `kit/src/sys` | the border with C. `console/` calls the engine; `pretend/` is a console on the Mac, for tests. Both have the same functions |
+| `crates/porpoise/src/graphics` | pictures, words, shapes, models, the camera. All drawing goes through `queue.rs`, which joins neighbours that share a texture |
+| `crates/porpoise/src/scene` | scenes and the loop that runs them, and taking over new code while the game runs |
+| `crates/porpoise/src/view` | screens from tags: what the classes mean, where everything goes, the focus, drawing |
+| `crates/porpoise/src/storage` | saves, SD card files, whole memory cards |
+| `crates/porpoise/src/sound` | voices, music, streams |
+| `crates/porpoise/src/math` | points, places, numbers, matrices |
+| `crates/porpoise/src/testing` | what tests use: `press`, `see`, `expect`. `on_the_mac.rs` has a pretend console, and in `in_dolphin.rs` the program plays itself |
+| `crates/porpoise/src/sys` | the border with C. `console/` calls the engine; `pretend/` is a console on the Mac, for tests. Both have the same functions |
 | `engine` | the C code. Everything that needs a libogc2 header is here, and `engine.h` is all that Rust knows of it |
 | `engine/loader` | a program of its own, about 2 KB, that stays in memory, starts other programs from the disc, and draws while they load |
-| `kit-build` | turns the `assets` folder into data the chips read directly, while the game is built |
-| `kit-macros` | `it!`, and `view!` and `view_file!`, which turn tags into Rust code. `view/tags.rs` and `view/blade.rs` each read one way to write a view, and `view/code.rs` and `view/element.rs` write the code for both |
-| `tool` | the `kit.sh` commands |
-| `template` | what `kit.sh new` copies |
+| `porpoise-build` | turns the `assets` folder into data the chips read directly, while the game is built |
+| `porpoise-macros` | `it!`, and `view!` and `view_file!`, which turn tags into Rust code. `view/tags.rs` and `view/blade.rs` each read one way to write a view, and `view/code.rs` and `view/element.rs` write the code for both |
+| `tool` | the `porpoise` commands |
+| `template` | what `porpoise new` copies |
 
-`engine/gcdev.c`, `gcdev.h` and `gcdev.mk` are a copy of gcdev's runtime. Do not tidy them here: take a new copy instead.
+`crates/porpoise/engine/gcdev.c`, `gcdev.h` and `gcdev.mk` are a copy of gcdev's runtime. Do not tidy them here: take a new copy instead.
 
 ## Rules
 
-**The game's code comes first.** Write the line you wish you could write in a game, and then make it work. If a game needs a comment to explain a kit function, the function has the wrong name.
+**The game's code comes first.** Write the line you wish you could write in a game, and then make it work. If a game needs a comment to explain a function, the function has the wrong name.
 
 **Simple as possible, no simpler.** Add something when a real program needed it, not before. Two programs that write the same helper are a reason to add it.
 
@@ -54,19 +54,19 @@ cargo fmt --all && cargo clippy --lib --workspace
 ```
 
 ```bash
-./kit.sh test
+porpoise test
 ```
 
 ```bash
 python3 tool/check_docs.py
 ```
 
-After a change in `kit-macros` or `tool/messages.py`:
+After a change in `porpoise-macros` or `tool/messages.py`:
 
 ```bash
 python3 tool/check_views.py
 ```
 
-After a change in `engine`, `sys` or `storage`, also run the parts that need Dolphin: `python3 tool/check_card.py`, `python3 tool/check_live.py`, `python3 tool/check_visitors.py` and for each game `./kit.sh flow` and `./kit.sh check`. The second one finds what Dolphin otherwise forgives. Look at the pictures. A passing script does not see a wrong colour.
+After a change in `engine`, `sys` or `storage`, also run the parts that need Dolphin: `python3 tool/check_card.py`, `python3 tool/check_live.py`, `python3 tool/check_visitors.py` and for each game `porpoise flow` and `porpoise check`. The second one finds what Dolphin otherwise forgives. Look at the pictures. A passing script does not see a wrong colour.
 
 C is formatted with `clang-format -i` and the `.clang-format` here, except for the gcdev files.

@@ -10,14 +10,14 @@ from builder import TESTS, build
 from dolphin_tests import TestSession, count_dolphin_tests
 from sd_card import make_card
 from unit_tests import print_test
-from workspace import GAMES, ROOT, capture, choose_game
+from workspace import CRATES, ROOT, capture, choose_game, home, output, project, short, target_folder
 
 from gcdev.session import slug
 
 PICTURES_A_SECOND = 60000 / 1001
 WIDTH, HEIGHT, BAR = 640, 480, 44
 BAR_COLOUR = '#0f1115'
-FONT = ROOT / 'fonts/Roboto-Regular.ttf'
+FONT = CRATES / 'porpoise/fonts/Roboto-Regular.ttf'
 PRESS_SHOWN = .6        # seconds
 SOUND = 48000
 FILM_LINE = re.compile(r'@film (\d+) (\w+) ?(.*)')
@@ -26,18 +26,18 @@ FILM_LINE = re.compile(r'@film (\d+) (\w+) ?(.*)')
 def film_command(arguments):
     game = choose_game(arguments.game)
     if not count_dolphin_tests(game):
-        raise SystemExit(f'games/{game} has no test that says in_dolphin. docs/testing.md shows how to write one')
+        raise SystemExit(f'{short(home(game))} has no test that says in_dolphin. docs/testing.md shows how to write one')
     session = FilmSession(game, arguments.sentence)
     session.play()
     if not session.results:
         raise SystemExit(f'No test in Dolphin has "{arguments.sentence}" in its sentence')
-    folder = Path(arguments.to) if arguments.to else GAMES / game / '.gcdev/films'
+    folder = Path(arguments.to) if arguments.to else home(game) / '.gcdev/films'
     folder.mkdir(parents=True, exist_ok=True)
     for result, scene in zip(session.results, scenes(session.moments)):
         file = folder / f'{slug(result.sentence)}.mp4'
         cut(session, scene, result.sentence, file, clean=arguments.clean)
         print_test(result.sentence, result.passed, result.explanation())
-        print(f'      {file}')
+        print(f'      {short(file)}')
         if arguments.before:
             compare(game, result.sentence, arguments.before, file)
     session.throw_away()
@@ -51,7 +51,7 @@ class FilmSession(TestSession):
         make_card(game)
         self.moments = []       # the picture, the kind and the words
         super().__init__(game, elf, 'film', args={'only': sentence.replace(' ', '_'), 'film': 1})
-        self.folder = ROOT / 'out' / game / 'film'
+        self.folder = output(game) / 'film'
         shutil.rmtree(self.folder, ignore_errors=True)
 
     def before_dolphin_starts(self):
@@ -146,11 +146,12 @@ def write_words(words, file):
 
 def compare(game, sentence, commit, after):
     """The same test with the code of an older commit, side by side. The test itself is today's."""
-    old = checkout(commit)
-    tests = Path('games') / game / 'src/tests.rs'
-    shutil.copy(ROOT / tests, old / tests)
+    top = Path(succeed(['git', '-C', project(), 'rev-parse', '--show-toplevel']).stdout.strip())
+    top = Path(succeed(['git', '-C', project(), 'rev-parse', '--show-toplevel']).stdout.strip())
+    old = checkout(top, commit) / home(game).relative_to(top)
+    shutil.copy(home(game) / 'src/tests.rs', old / 'src/tests.rs')
     before = after.with_name('before')
-    made = capture(['python3', old / 'tool/kit.py', 'film', game, sentence, '--to', before])
+    made = capture([ROOT / 'porpoise', 'film', game, sentence, '--to', before.resolve()], cwd=old)
     file = before / after.name
     if not file.exists():
         raise SystemExit(f'The film of {commit} could not be made. That commit may be older than this command.\n{made.stdout}{made.stderr}')
@@ -160,16 +161,16 @@ def compare(game, sentence, commit, after):
         '-i', file, '-i', after, '-filter_complex', f'[0:v]{longest}[l];[1:v]{longest}[r];[l][r]hstack[v]', '-map', '[v]', '-map', '1:a',
         '-t', max(length(file), length(after)), '-c:v', 'libx264', '-crf', 18, '-pix_fmt', 'yuv420p', '-c:a', 'copy', both,
     )
-    print(f'      {commit} at the left, now at the right: {both}')
+    print(f'      {commit} at the left, now at the right: {short(both)}')
 
 
-def checkout(commit):
+def checkout(top, commit):
     """One folder for all old commits, so that the next build is quick."""
-    folder = ROOT / 'out/before'
+    folder = target_folder() / 'before'
     if folder.exists():
         succeed(['git', '-C', folder, 'checkout', '--force', '--detach', commit])
     else:
-        succeed(['git', '-C', ROOT, 'worktree', 'add', '--detach', folder, commit])
+        succeed(['git', '-C', top, 'worktree', 'add', '--detach', folder, commit])
     return folder
 
 

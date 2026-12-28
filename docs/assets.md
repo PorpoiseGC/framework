@@ -39,11 +39,11 @@ assets/ship.png and assets/ship.wav would both be called SHIP. Rename one of the
 
 ## Change them while the game runs
 
-Save a picture or a sound during `./kit.sh play`, and the running game has it. See [changes while it runs](live.md).
+Save a picture or a sound during `porpoise dev`, and the running game has it. See [changes while it runs](live.md).
 
 ## Shapes and pictures from your own code
 
-`build.rs` runs on the Mac when the game is built. With `kit_build::assets_and` it can add shapes, textures, letters and sounds that it makes itself. The [spinning cube](programs.md) and `games/console-explorer/build.rs` do this for formats that the kit does not know.
+`build.rs` runs on the Mac when the game is built. With `porpoise_build::assets_and` it can add shapes, textures, letters and sounds that it makes itself. The [spinning cube](programs.md) and `games/console-explorer/build.rs` do this for formats that Porpoise does not know.
 
 ## Too large for the program
 

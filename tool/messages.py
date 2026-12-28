@@ -1,18 +1,18 @@
 """Makes the compiler's messages about a view file readable. The compiler sees the Rust code that a view became, and a person wants to see the line of the view that they wrote.
 
-`kit-macros/src/view/shown.rs` ends each line of that code with the place it came from: `ui.close(); // views/browse.blade:12`."""
+`crates/porpoise-macros/src/view/shown.rs` ends each line of that code with the place it came from: `ui.close(); // views/browse.blade:12`."""
 import json
 import re
 import subprocess
 from pathlib import Path
 
-from workspace import BLUE, BOLD, END, GAMES, IN_COLOUR, RED, YELLOW
+from workspace import BLUE, BOLD, END, IN_COLOUR, RED, YELLOW, home, short
 
 MADE_FROM_VIEW = re.compile(r'\S*?/build/[^:\s]*?/out/views/[^:\s]+\.rs')
 PLACE_IN_VIEW = re.compile(r'// (views/\S+\.blade):(\d+)$')
 COLOUR_OF = {'error': RED, 'warning': YELLOW}
 MESSAGE_FORMAT = '--message-format=json-diagnostic-rendered-ansi'
-NOT_RUST = 'is not Rust'        # from kit-macros
+NOT_RUST = 'is not Rust'        # from porpoise-macros
 ANSI = re.compile(r'\x1b\[[0-9;]*m')
 
 
@@ -75,7 +75,7 @@ def show(place, span, words):
 
 
 def wrong_words(message, span):
-    """What the compiler marks. For a mistake that the kit found itself, it is what the message names first."""
+    """What the compiler marks. For a mistake that Porpoise found itself, it is what the message names first."""
     if span['text'] and 'compile_error!' in span['text'][0]['text']:
         named = re.search(r'`([^`]+)`', message['message'])
         return named[1] if named else ''
@@ -111,11 +111,7 @@ def place_in_view(file, line, package):
 def views_in(text, game):
     """The same text, with places in views instead of places in the code they became."""
     def place(match):
-        found = place_in_view(match[1], int(match[2]), GAMES / game)
+        found = place_in_view(match[1], int(match[2]), home(game))
         return f'{short(found[0])}:{found[1]}' if found else match[0]
     return re.sub(rf'({MADE_FROM_VIEW.pattern}):(\d+)', place, text)
 
-
-def short(file):
-    file = Path(file)
-    return file.relative_to(GAMES.parent) if file.is_relative_to(GAMES.parent) else file

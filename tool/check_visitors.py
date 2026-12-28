@@ -10,15 +10,15 @@ from pathlib import Path
 import workspace  # noqa: F401, first because it tells Python where gcdev is
 from check_samples import DiscDolphin
 from gateway import gateway, port_for_visitors
-from samples import DISC, LAUNCHER, make_disc, samples
-from workspace import GAMES, ROOT
+from samples import LAUNCHER, disc_file, make_disc, samples
+from workspace import home, output
 
 from gcdev import media
 from gcdev.hw import my_ip
 from gcdev.project import Project
 
 VISITED = 'web-panel'
-AFTER_IT = ('picross', 'star-catcher')
+AFTER_IT = ('number-puzzles', 'star-catcher')
 SECONDS_TO_FIND_A_NETWORK = 30
 BETWEEN_CALLS = .2
 FEWEST_COLOURS = 1000       # the launcher has many, because of the picture of the chosen program, and a stopped one has one
@@ -74,12 +74,12 @@ def main():
         make_disc()
     port = port_for_visitors(VISITED)
     phone = Phone(port)
-    elf = ROOT / 'out' / LAUNCHER / f'{LAUNCHER}-release.elf'
-    with tempfile.TemporaryDirectory(prefix='kit', dir='/tmp') as home, gateway(Path(home), port) as (settings, mac):
+    elf = output(LAUNCHER) / f'{LAUNCHER}-release.elf'
+    with tempfile.TemporaryDirectory(prefix='porpoise', dir='/tmp') as folder, gateway(Path(folder), port) as (settings, mac):
         assert mac, 'close what uses the port, such as another samples disc'
-        dolphin = DiscDolphin(Project(GAMES / LAUNCHER), elf, label='visitors', video=False)
+        dolphin = DiscDolphin(Project(home(LAUNCHER)), elf, label='visitors', video=False)
         dolphin.settings = dolphin.settings | settings
-        dolphin.program = DISC
+        dolphin.program = disc_file()
         report = dolphin.run(lambda dolphin: visit_all(dolphin, phone))
         phone.gone.set()
     print('PASS' if report['pass'] else 'FAIL', report['error'] or '', report['folder'])

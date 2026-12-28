@@ -1,6 +1,6 @@
 # Views
 
-A view describes a screen with tags, and the kit finds the place for everything, moves between the buttons and draws it. If you know Blade and Tailwind, you know most of it already. The sample `elements` shows every tag, and `card-manager` and `music-player` are whole programs that use them.
+A view describes a screen with tags, and Porpoise finds the place for everything, moves between the buttons and draws it. If you know Blade and Tailwind, you know most of it already. The sample `elements` shows every tag, and `card-manager` and `music-player` are whole programs that use them.
 
 ![A page named Buttons with five of them: Right is chosen and has a light bar, and Open the door is grey](../games/elements/flows/approved/looks/buttons.png)
 
@@ -46,7 +46,7 @@ impl Scene for Songs {
 }
 ```
 
-The kit asks for the view after each update, so it always shows how things are now. Nothing has to be told that a value changed.
+Porpoise asks for the view after each update, so it always shows how things are now. Nothing has to be told that a value changed.
 
 What stands in `{{ }}`, in `@if ( )` and after `:name=` is Rust, and it can use everything that the scene can: `self`, and also the names that you made with `let` before `view_file!`. For your editor, let `*.blade` be HTML. In VS Code: `"files.associations": { "*.blade": "html" }`.
 
@@ -151,7 +151,7 @@ They are the words of Tailwind, for what a GameCube can do. Numbers are steps of
 | While it is chosen | `focus:bg-gold` |
 | While it is switched off | `disabled:text-red` |
 
-The colours are the ones of the kit: `white black grey night red orange gold green blue sky purple pink brown`. What is inside a box has the same letters and the same colour of words, until it says something else.
+The colours are the ones of Porpoise: `white black grey night red orange gold green blue sky purple pink brown`. What is inside a box has the same letters and the same colour of words, until it says something else.
 
 There are no margins: use `gap` on the box around it. A word that does not exist is a mistake, and the message says which one you may have meant.
 
@@ -237,7 +237,7 @@ impl Scene for Radio {
 
 ## While you work
 
-`./kit.sh play NAME` also looks at the folder `views`. Save a view, and less than a second later the running program shows it, on the same screen and with the same values.
+`porpoise dev NAME` also looks at the folder `views`. Save a view, and less than a second later the running program shows it, on the same screen and with the same values.
 
 A mistake is shown where you made it, also in a view file:
 

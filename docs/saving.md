@@ -5,7 +5,7 @@ save("best", score);
 let best = load("best", 0); // 0 when nothing was saved yet
 ```
 
-That is all. The kit makes the file, reads it at the start and writes it beside the game, so the picture never waits for the card.
+That is all. Porpoise makes the file, reads it at the start and writes it beside the game, so the picture never waits for the card.
 
 ## What can be kept
 
@@ -48,20 +48,20 @@ A row of a [menu](menus.md#options-that-remember-themselves) can take such a val
 
 ## When something is wrong with the card
 
-A missing card, a full card, a damaged save: the kit tells the player in a line at the bottom. The game goes on, and what it saves is remembered until the console is switched off.
+A missing card, a full card, a damaged save: Porpoise tells the player in a line at the bottom. The game goes on, and what it saves is remembered until the console is switched off.
 
 For a screen of your own, take that over and ask what is wrong:
 
 ```rust
-kit::save::card_trouble_is_mine();
-let trouble = kit::save::card().trouble(); // "The memory card is full. Nothing is kept"
+porpoise::save::card_trouble_is_mine();
+let trouble = porpoise::save::card().trouble(); // "The memory card is full. Nothing is kept"
 if !trouble.is_empty() {
     center!(400, "{trouble}");
 }
 if pressed(X) {
-    kit::save::save_again(); // the player put a card in
+    porpoise::save::save_again(); // the player put a card in
 }
-let still_writing = kit::save::card_is_busy(); // now is a bad moment to switch off
+let still_writing = porpoise::save::card_is_busy(); // now is a bad moment to switch off
 ```
 
 A damaged save is left as it is. Ask the player before you call `save_over_damaged()`.

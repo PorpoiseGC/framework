@@ -1,0 +1,21 @@
+# How Cargo builds a game. The `porpoise` commands use these settings, so a game's own Cargo.toml does not need them.
+
+[profile.dev]
+panic = "abort"
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.dev.package.porpoise]
+opt-level = 3
+
+[profile.dev.build-override]
+opt-level = 3 # large models are cut up in build scripts
+
+[profile.release]
+panic = "abort"
+opt-level = 3
+lto = true
+codegen-units = 1
+debug = 1

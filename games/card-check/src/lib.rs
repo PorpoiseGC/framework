@@ -1,5 +1,5 @@
 //! Checks the memory card on the console itself. Run by tool/check_card.py, which also damages the file in between.
-use kit::{
+use porpoise::{
     prelude::*,
     save::{card, save_over_damaged},
     sys::argument,
@@ -26,7 +26,7 @@ impl Scene for Check {
             if argument("over") == "1" {
                 save_over_damaged();
             }
-        } else if !self.told && card() != kit::save::Card::Busy && every(3) {
+        } else if !self.told && card() != porpoise::save::Card::Busy && every(3) {
             self.told = true;
             log!("card end {:?}", card());
         }

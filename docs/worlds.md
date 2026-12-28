@@ -13,7 +13,7 @@ if let Some(at) = on_screen(place(2, 1, -3)) {
 
 ![A grey rock and a star that stand in a dark world, and a second star over the rock](pictures/world.png)
 
-Models hide each other by how far away they are, in any order. What you can see through comes last. What nobody can see is left out by the kit.
+Models hide each other by how far away they are, in any order. What you can see through comes last. What nobody can see is left out by Porpoise.
 
 ## The look of a model
 

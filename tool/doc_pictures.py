@@ -2,22 +2,22 @@
 
     python3 tool/doc_pictures.py [NAME ...]
 
-So a picture always shows what the code above it does. The program is made in games/doc-pictures and taken away afterwards."""
+So a picture always shows what the code above it does. The program is made in target/doc-pictures."""
 import re
 import shutil
 import sys
 
 import builder
-from check_docs import ASSETS, RECIPES, module, write_views
-from workspace import GAMES, ROOT, capture
+from check_docs import RECIPES, copy_assets, module, write_views
+from new import make
+from workspace import ROOT, capture, use_project
 
 import flows
 
 GAME = 'doc-pictures'
-HOME = GAMES / GAME
+HOME = ROOT / 'target' / GAME
 PICTURES = ROOT / 'docs/pictures'
-CONTAINER = 'gckit-doc-pictures'    # its own, so that nobody else's build waits for this
-START = '''use kit::prelude::*;
+START = '''use porpoise::prelude::*;
 assets!();
 scenes!(Start);
 
@@ -39,7 +39,7 @@ impl Scene for Below {
 impl Scene for Start {
     fn update(&mut self) {
         background(rgb(20, 24, 60));
-        match kit::sys::argument("page").as_str() {
+        match porpoise::sys::argument("page").as_str() {
 %s            other => panic!("no page {other}"),
         }
     }
@@ -76,15 +76,10 @@ def as_module(name, kind, code):
 
 
 def write(chosen):
-    shutil.copytree(ROOT / 'template', HOME)
-    shutil.rmtree(HOME / 'flows')
-    shutil.rmtree(HOME / 'src')
-    for folder in ('flows', 'src'):
-        (HOME / folder).mkdir()
-    for names, game in ASSETS.items():
-        name, _, source = names.partition('=')
-        source = GAMES / game / 'assets' / (source or name)
-        (shutil.copytree if source.is_dir() else shutil.copy)(source, HOME / 'assets' / name)
+    shutil.rmtree(HOME, ignore_errors=True)
+    make(HOME)
+    (HOME / 'flows/play.py').unlink()
+    copy_assets(HOME)
     (HOME / 'assets/level.txt').write_text('#')
     write_views(HOME)
     code = START % ''.join(f'            "{name}" => {name}::show(),\n' for name, *_ in chosen)
@@ -94,15 +89,12 @@ def write(chosen):
         if asset:
             (HOME / 'assets' / asset[0]).write_text(asset[1])
     (HOME / 'src/lib.rs').write_text('#![allow(dead_code)]\n' + code)
-    for file in ('Cargo.toml', 'gcdev.toml'):
-        (HOME / file).write_text((HOME / file).read_text().replace('NAME', GAME).replace('TITLE', GAME))
 
 
 def take(chosen):
-    builder.CONTAINER = CONTAINER
-    lock = (ROOT / 'Cargo.lock').read_text()
+    write(chosen)
+    use_project(HOME)
     try:
-        write(chosen)
         builder.build(GAME)
         flows.run_gcdev(flows.cli.cmd_flow, GAME)
     except SystemExit as end:
@@ -113,15 +105,11 @@ def take(chosen):
         for name, *_ in chosen:
             for picture in sorted(HOME.glob(f'.gcdev/**/*-{name}.png'))[-1:]:
                 capture(['magick', picture, '-strip', '-define', 'png:compression-level=9', PICTURES / f'{name}.png'])
-        shutil.rmtree(HOME)
-        (ROOT / 'Cargo.lock').write_text(lock)
-        capture(['docker', 'rm', '-f', CONTAINER])
+        builder.stop_container()
 
 
 def main():
     chosen = [example for example in examples() if not sys.argv[1:] or example[0] in sys.argv[1:]]
-    if HOME.exists():
-        raise SystemExit(f'games/{GAME} is there already. Take it away first')
     take(chosen)
     print(f'{len(chosen)} pictures in docs/pictures')
 

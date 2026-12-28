@@ -6,13 +6,12 @@ import json
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
 from builder import TESTS, build
 from game_session import GameDolphin
 from sd_card import make_card
 from unit_tests import print_test, print_total
-from workspace import BOLD, DIM, END, GAMES, ROOT
+from workspace import BOLD, DIM, END, home, short
 
 from gcdev.project import Project
 
@@ -20,7 +19,7 @@ AS_FAST_AS_IT_CAN = '0'     # Dolphin's setting for the speed
 LONGEST_TEST = 60           # seconds of the Mac
 AT_ONCE = 3                 # Dolphins
 MOST_IN_A_ROUND = 8         # tests with pictures in one Dolphin. A setting has room for 63 letters
-FAILURE = '@failure'        # as in kit/src/testing/in_dolphin.rs
+FAILURE = '@failure'        # as in crates/porpoise/src/testing/in_dolphin.rs
 MARK = re.compile(r'\bin_dolphin\s*,\s*\{')
 
 
@@ -41,12 +40,9 @@ class Result:
         return at + [line for line in self.trouble if line] + picture
 
 
-def short(path):
-    return Path(path).relative_to(ROOT)
-
 
 def count_dolphin_tests(game):
-    return sum(len(MARK.findall(file.read_text())) for file in (GAMES / game / 'src').rglob('*.rs'))
+    return sum(len(MARK.findall(file.read_text())) for file in (home(game) / 'src').rglob('*.rs'))
 
 
 def test_in_dolphin(games, only=None, **options):
@@ -117,7 +113,7 @@ class TestSession(GameDolphin):
     limit = 600
 
     def __init__(self, game, elf, label, args, settings=None, pictures=False, **options):
-        project = Project(GAMES / game)
+        project = Project(home(game))
         self.results = []
         self.is_over = False
         self.wanted = None      # the picture that a test waits for
@@ -206,7 +202,7 @@ class TestSession(GameDolphin):
 
 def write_last(game, reports):
     """`approve` looks here for new pictures."""
-    folder = GAMES / game / '.gcdev'
+    folder = home(game) / '.gcdev'
     folder.mkdir(exist_ok=True)
     last = {'kind': 'in dolphin', 'when': time.strftime('%Y-%m-%d %H:%M'), 'results': reports}
     (folder / 'last.json').write_text(json.dumps(last, indent=1))

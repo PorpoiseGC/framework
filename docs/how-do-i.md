@@ -17,15 +17,15 @@ More players, counted from 1:
 
 ```rust
 for number in 1..=4 {
-    let pad = kit::input::player(number);
+    let pad = porpoise::input::player(number);
     if pad.connected() && pad.pressed(START) {
         log!("player {number} joins");
-        kit::input::rumble_player(number, 0.5, 20);
+        porpoise::input::rumble_player(number, 0.5, 20);
     }
 }
 ```
 
-`pad` also has `stick`, `c_stick`, `left` and `right`, and in `raw` exactly what the controller says. The kit tells the player when port 1 is empty. A program that does not need a controller there says `kit::input::controller_trouble_is_mine()` once.
+`pad` also has `stick`, `c_stick`, `left` and `right`, and in `raw` exactly what the controller says. Porpoise tells the player when port 1 is empty. A program that does not need a controller there says `porpoise::input::controller_trouble_is_mine()` once.
 
 A button that opens a scene is still `held` in that scene. It is not `pressed` there.
 
@@ -42,7 +42,7 @@ draw(SHIP.size(64.0, 48.0), ship); // exactly this large
 draw(STAR.glow(), ship); // adds its light to what is behind it
 ```
 
-Everything lies in the order in which you draw it. The kit sends neighbours from the same sheet to the chip in one piece, so first all pictures and then all words is quicker than turn by turn.
+Everything lies in the order in which you draw it. Porpoise sends neighbours from the same sheet to the chip in one piece, so first all pictures and then all words is quicker than turn by turn.
 
 ## Sparks
 
@@ -100,7 +100,7 @@ Letters with marks, such as é and ñ, are in `TINY` and `SMALL`. `BIG` shows th
 
 ## A menu
 
-Write one line for each row. The kit draws them and moves between them.
+Write one line for each row. Porpoise draws them and moves between them.
 
 ```rust,scene
 const MUSIC_ON: Saved<bool> = Saved::new("music", true); // its name on the card, and what it is at first
@@ -189,7 +189,7 @@ engine.sides(1.0, 0.2); // left and right
 Sounds that are made while they play, such as a decoder or an emulator:
 
 ```rust
-let mut stream = kit::stream::Stream::open(32_000);
+let mut stream = porpoise::stream::Stream::open(32_000);
 let samples = [0i16; 512];
 if stream.room() >= samples.len() {
     stream.push(&samples); // or push_stereo, with left and right in pairs
@@ -207,12 +207,12 @@ if stream.is_over() {
 save("best", score);
 let best = load("best", 0);
 save("names", vec!["Ann".to_string()]); // lists, maps, words and arrays too
-let left = kit::save::card_is_busy(); // true until it is on the card
+let left = porpoise::save::card_is_busy(); // true until it is on the card
 ```
 
 Used in more than one place? Then write the name and the first value once: `const BEST: Saved<i32> = Saved::new("best", 0);`, and `BEST.load()` and `BEST.save(score)` everywhere.
 
-The kit tells the player when there is no card or no room. For a screen of your own there is `kit::save::card_trouble_is_mine()`, and `kit::save::card()` says what is wrong.
+Porpoise tells the player when there is no card or no room. For a screen of your own there is `porpoise::save::card_trouble_is_mine()`, and `porpoise::save::card()` says what is wrong.
 
 ## A level from text
 
@@ -260,14 +260,14 @@ random_seed(7); // the same game every time, for a test
 
 ## Find out what is slow
 
-`./kit.sh perf NAME` counts what each picture costs. The usual reasons are too many large see-through pictures over each other (*overdraw*), and work in `draw` or `update` that could be done once. Counts are exact in Dolphin, but its times are not those of a console.
+`porpoise perf NAME` counts what each picture costs. The usual reasons are too many large see-through pictures over each other (*overdraw*), and work in `draw` or `update` that could be done once. Counts are exact in Dolphin, but its times are not those of a console.
 
 ## More than one file
 
-`mod enemies;` in `lib.rs` takes in `src/enemies.rs`. Start that file with one line, which brings your own names, your pictures and the kit:
+`mod enemies;` in `lib.rs` takes in `src/enemies.rs`. Start that file with one line, which brings your own names, your pictures and Porpoise:
 
 ```rust,ignore
 use crate::*;
 ```
 
-When you give something a name that the kit also has, such as `START`, yours wins. The kit's button is then `Button::START`. Do not add `use kit::prelude::*;` in such a file: with both lines neither name wins, and the compiler says that it is ambiguous.
+When you give something a name that Porpoise also has, such as `START`, yours wins. Porpoise's button is then `Button::START`. Do not add `use porpoise::prelude::*;` in such a file: with both lines neither name wins, and the compiler says that it is ambiguous.

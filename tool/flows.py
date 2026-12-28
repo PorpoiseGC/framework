@@ -7,7 +7,7 @@ from builder import build
 from dolphin_tests import count_dolphin_tests, test_in_dolphin
 from game_session import use_game_sessions
 from sd_card import make_card
-from workspace import GAMES, choose_game
+from workspace import choose_game, home, short
 
 from gcdev import cli
 
@@ -51,7 +51,7 @@ def check_command(arguments):
     names = arguments.names or approved_flows(game)
     has_tests = count_dolphin_tests(game) and not arguments.names
     if not names and not has_tests:
-        raise SystemExit(f'games/{game} has no approved pictures to compare with. docs/scripts.md shows how to make them')
+        raise SystemExit(f'{short(home(game))} has no approved pictures to compare with. docs/scripts.md shows how to make them')
     settings = dict(setting.split('=') for setting in LIKE_A_CONSOLE)
     if has_tests and not test_in_dolphin([game], settings=settings, args={'junk': 1}):
         raise SystemExit(1)
@@ -63,7 +63,7 @@ def check_command(arguments):
 
 
 def approved_flows(game):
-    folders = (GAMES / game / 'flows/approved').glob('*/')
+    folders = (home(game) / 'flows/approved').glob('*/')
     return sorted(folder.name for folder in folders)
 
 
@@ -88,12 +88,12 @@ def settings_of_flow(game, flow):
     """The settings for Dolphin at the top of a flow. gcdev only looks at them when it runs the flow as a test."""
     if not flow:
         return []
-    settings = cli.load(GAMES / game / 'flows' / f'{flow}.py').get('DOLPHIN', {})
+    settings = cli.load(home(game) / 'flows' / f'{flow}.py').get('DOLPHIN', {})
     return [f'{name}={value}' for name, value in settings.items()]
 
 
 def run_gcdev(command, game, **options):
     """Runs one of gcdev's commands in the game's folder, where it looks for gcdev.toml, and ends with its exit code."""
     use_game_sessions()
-    with contextlib.chdir(GAMES / game):
+    with contextlib.chdir(home(game)):
         sys.exit(command(argparse.Namespace(**(GCDEV_OPTIONS | options))))

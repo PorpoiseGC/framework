@@ -1,6 +1,6 @@
 # What is in the box
 
-Everything here works after `use kit::prelude::*;`. There is nothing to set up, nothing to wire together and no engine to learn first.
+Everything here works after `use porpoise::prelude::*;`. There is nothing to set up, nothing to wire together and no engine to learn first.
 
 ## For every program
 
@@ -56,6 +56,6 @@ Some of the work is only noticed when it is missing.
 - When the controller is pulled out, the player reads that too.
 - A stick that rests a little off its middle does not move anything.
 - START and Z together go back to where the program was started from.
-- When your code breaks during `./kit.sh play`, the TV shows the file and the line, and waits for the repair.
+- When your code breaks during `porpoise dev`, the TV shows the file and the line, and waits for the repair.
 
 All of this can be looked up, function by function, in the [API reference](api/README.md). To see it all at work, play the [sample programs](samples.md).

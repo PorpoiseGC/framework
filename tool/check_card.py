@@ -9,7 +9,7 @@ from pathlib import Path
 
 from builder import build
 from game_session import GameDolphin
-from workspace import GAMES
+from workspace import ROOT, home, use_project
 
 from gcdev.project import Project
 
@@ -55,7 +55,7 @@ class CardCheck:
             dolphin.shot(what)
 
         dolphin = GameDolphin(
-            Project(GAMES / GAME), self.elf, label=re.sub(r'\W+', '-', what), args=settings,
+            Project(home(GAME)), self.elf, label=re.sub(r'\W+', '-', what), args=settings,
             video=False, quiet=True, settings=self.dolphin_settings(has_card),
         )
         report = dolphin.run(flow)
@@ -95,7 +95,8 @@ def copies_oldest_first(content):
 
 
 def main():
-    card = Path(tempfile.mkdtemp(prefix='kitcard', dir='/tmp'))
+    use_project(ROOT)
+    card = Path(tempfile.mkdtemp(prefix='card', dir='/tmp'))
     check = CardCheck(card)
     check.run_all()
     shutil.rmtree(card)

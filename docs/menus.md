@@ -1,6 +1,6 @@
 # Menus
 
-Write one line for each row. The kit draws them, moves between them, repeats while the stick is held, and calls you back by returning `true`. There are no rows to create, no events to connect and no positions to work out.
+Write one line for each row. Porpoise draws them, moves between them, repeats while the stick is held, and calls you back by returning `true`. There are no rows to create, no events to connect and no positions to work out.
 
 ```rust,scene,show=options
 const MUSIC: Saved<bool> = Saved::new("music", true); // its name on the memory card, and its first value
