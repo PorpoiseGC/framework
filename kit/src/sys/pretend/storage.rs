@@ -96,3 +96,10 @@ fn list(files: &BTreeMap<String, Vec<u8>>, folder: &str) -> Answer {
     names.dedup();
     if names.is_empty() { Err(NoFile::Missing) } else { Ok(names.join("\n").into_bytes()) }
 }
+
+pub fn start_program(path: &str) {
+    console(|c| c.started = Some(path.into()));
+}
+pub fn last_program() -> String {
+    console(|c| c.last_program.clone())
+}

@@ -1,20 +1,12 @@
-"""Makes an SD card image for Dolphin with songs of our own: python3 make_card.py. It goes to out/music-player/sd.img, which Git ignores.
+"""Makes an SD card for Dolphin: a FAT32 image with the folders and long names that a game asks for.
 
-gcdev can also make a card, but only with short names and without folders, so the FAT32 file system is written here."""
-import array
-import io
-import math
+A game that wants a card has a file `card.py` with a function `files()`. It returns a dictionary of names and bytes, and a dictionary inside it is a folder. `kit flow` and `kit perf` make the card before they start."""
+import importlib.util
 import struct
 import sys
-import wave
-from pathlib import Path
 
-HERE = Path(__file__).parent
-KIT = HERE.parents[1]
-sys.path.insert(0, str(KIT / 'tool'))
-from art import mix, notes
+from workspace import GAMES, ROOT
 
-IMAGE = KIT / 'out/music-player/sd.img'
 MEGABYTES = 64
 SECTOR = 512            # a cluster is one sector, because FAT32 needs at least 65525 of them
 RESERVED = 32
@@ -22,68 +14,33 @@ LAST = 0x0FFFFFFF       # the end of a file in the table
 FOLDER, FILE, LONG_NAME = 0x10, 0x20, 0x0F
 DATE = (2026 - 1980) << 9 | 1 << 5 | 1
 
-CLIMB_SECONDS = 180
-CLIMB_RATE = 44100
+
+def card_image(game):
+    return ROOT / 'out' / game / 'sd.img'
 
 
-def climb_pitch(second):
-    """Each second of Slow Climb has a pitch of its own, so the sound itself says which place in the song it is."""
-    return 300 + 5 * second
+def files_for_card(game):
+    """What the game's own card.py puts on the card, or nothing when it has none."""
+    source = GAMES / game / 'card.py'
+    if not source.exists():
+        return {}
+    sys.path.insert(0, str(source.parent))      # it may import a file beside it
+    try:
+        spec = importlib.util.spec_from_file_location(f'card_of_{game}', source)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.files()
+    finally:
+        sys.path.remove(str(source.parent))
 
 
-def wav(samples, rate, channels=1, bits=16):
-    file = io.BytesIO()
-    with wave.open(file, 'wb') as out:
-        out.setnchannels(channels)
-        out.setsampwidth(bits // 8)
-        out.setframerate(rate)
-        out.writeframes(bytes(samples) if bits == 8 else array.array('h', samples).tobytes())
-    return file.getvalue()
-
-
-def slow_climb():
-    """Three minutes in two channels: 32 MB, more than the memory of the console. The right channel is quieter."""
-    turns = 0
-    samples = array.array('h')
-    for second in range(CLIMB_SECONDS):
-        step = climb_pitch(second) / CLIMB_RATE * math.tau
-        for i in range(CLIMB_RATE):
-            turns += step
-            value = math.sin(turns) * (9000 + 6000 * math.sin(i / CLIMB_RATE * math.tau * 2))
-            samples.append(int(value))
-            samples.append(int(value / 2))
-    return wav(samples, CLIMB_RATE, channels=2)
-
-
-def with_picture_before_the_sound(file):
-    """Music programs put covers and names in front of the samples. A player must step over them."""
-    extra = b'LIST' + struct.pack('<I', 20_001) + b'x' * 20_002     # an odd size, so there is a byte to fill up
-    body = file[12:36] + extra + file[36:]
-    return b'RIFF' + struct.pack('<I', len(body) + 4) + b'WAVE' + body
-
-
-def songs():
-    """What is on the card. A dictionary is a folder."""
-    walk = mix(
-        notes('C4 E4 G4 E4 A4 G4 E4:2 D4 F4 A4 F4 G4 E4 C4:2 C4 E4 G4 C5 B4 G4 E4:2 F4 A4 G4 F4 E4 D4 C4:2', beat=.22, rate=32000),
-        notes('C3:4 A3:4 D3:4 C3:4 C3:4 G3:4 F3:4 C3:4', beat=.22, rate=32000),
-    )
-    rain = notes('A4 C5 E5 C5 A4 C5 E5 C5 F4 A4 C5 A4 E4 G4 B4 G4', beat=.3, rate=22050, shape='sine', loud=.5)
-    hello = notes('G4 C5 E5 G5:2', beat=.2, rate=32000, loud=.5)
-    many = {f'Song {n:02}.wav': wav(notes(f'{note}4:2', beat=.4), 16000) for n, note in enumerate('CDEFGABAGFEDCDEFGA', 1)}
-    return {
-        'Hello.wav': wav(hello, 32000),
-        'notes.txt': b'This is not a song, so the player leaves it out.',
-        'Tunes': {
-            'Morning Walk.wav': wav(walk, 32000),
-            'Rainy Window.wav': with_picture_before_the_sound(wav([side for value in rain for side in (value, value)], 22050, channels=2)),
-            'The song with a name that is much too long for one line on any television.wav': wav(hello, 32000),
-        },
-        'Long': {'Slow Climb.wav': slow_climb()},
-        'Many': many,
-        'Empty': {},
-        'Trouble': {'Eight bits.wav': wav([128] * 8000, 8000, bits=8), 'Not a song.wav': b'Just words. ' * 40},
-    }
+def make_card(game):
+    """Writes the image when the game has a card.py that is newer."""
+    source, image = GAMES / game / 'card.py', card_image(game)
+    if not source.exists() or (image.exists() and image.stat().st_mtime > source.stat().st_mtime):
+        return
+    card = Card(MEGABYTES)
+    card.save(image, card.folder(files_for_card(game), is_root=True))
 
 
 class Card:
@@ -162,13 +119,3 @@ def named_entry(name, number, kind, first, size):
         order = place | (0x40 if place == len(parts) else 0)
         entries += bytes([order]) + part[:10] + bytes([LONG_NAME, 0, check]) + part[10:22] + b'\0\0' + part[22:]
     return entries + entry(short, kind, first, size)
-
-
-def main():
-    card = Card(MEGABYTES)
-    card.save(IMAGE, card.folder(songs(), is_root=True))
-    print(f'Made {IMAGE}')
-
-
-if __name__ == '__main__':
-    main()

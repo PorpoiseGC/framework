@@ -43,5 +43,12 @@ typedef int Worker(Work *work);
 
 enum { USES_CARDS, USES_NETWORK };
 
+/* Files on the disc: disc.c. The first one says whether there is a disc, and must come before the others. */
+bool disc_open(void);
+int disc_read(Work *work, u32 from, s32 most);
+int disc_list(Work *work);
+bool is_loader_there(void); /* so a launcher started this program */
+void jump_to_loader(void);
+
 Job *job_start(Worker *worker, int uses, int kind, const char *what, const void *input, u32 bytes);
 #endif

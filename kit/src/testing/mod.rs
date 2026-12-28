@@ -28,11 +28,14 @@ use std::{
 
 const LABEL: Label = Label { file: "test", title: "Test", icon: None };
 
-/// Switches a fresh console on and shows a scene.
+/// Switches a fresh console on and shows a scene. Files and cards can be put in before this.
 #[track_caller]
 pub fn start(first: impl Scene) {
     console(|c| {
-        *c = Pretend::new();
+        if c.is_on {
+            *c = Pretend::new();
+        }
+        c.is_on = true;
     });
     state::start();
     begin(first);
@@ -168,4 +171,13 @@ pub fn with_page(address: &str, bytes: &[u8]) {
 /// Pulls the controller out.
 pub fn without_controller() {
     console(|c| c.pads[0].connected = 0);
+}
+
+/// Another program ran before this one, for launchers.
+pub fn came_back_from(path: &str) {
+    console(|c| c.last_program = path.to_string());
+}
+/// The program that was started with `start_program`.
+pub fn started_program() -> Option<String> {
+    console(|c| c.started.clone())
 }

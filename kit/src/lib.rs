@@ -24,7 +24,7 @@ pub mod testing;
 pub(crate) use graphics::queue;
 pub use graphics::{bend, camera, colour, image, mesh, model, picture, shapes, smooth, sparks, standing, text};
 pub use sound::stream;
-pub use storage::{cards, files, save};
+pub use storage::{cards, files, programs, save};
 
 /// Brings in the names of everything in the `assets` folder.
 #[macro_export]

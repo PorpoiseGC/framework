@@ -2,4 +2,5 @@
 pub mod cards;
 pub mod files;
 mod keep;
+pub mod programs;
 pub mod save;

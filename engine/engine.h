@@ -108,6 +108,10 @@ void eng_pads(Pad pads[4]);
 void eng_motor(int port, int on);
 /* Back to where the program was started from. */
 void eng_quit(void);
+/* Another program on the disc. It only comes back when there is none with that name. */
+int eng_start_program(const char *path);
+/* The one that ran before this program, or nothing. */
+const char *eng_last_program(void);
 void *eng_memory(uint32_t bytes, uint32_t align);
 void eng_free(void *memory);
 

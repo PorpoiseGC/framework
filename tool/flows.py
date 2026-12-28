@@ -5,6 +5,7 @@ import sys
 
 from builder import build
 from game_session import use_game_sessions
+from sd_card import make_card
 from workspace import GAMES, choose_game
 
 from gcdev import cli
@@ -33,6 +34,7 @@ GCDEV_OPTIONS = {
 def flow_command(arguments):
     game = choose_game(arguments.game)
     build(game)
+    make_card(game)
     run_gcdev(cli.cmd_flow, game, names=arguments.names, no_video=not arguments.video)
 
 
@@ -43,6 +45,7 @@ def approve_command(arguments):
 def perf_command(arguments):
     game = choose_game(arguments.game)
     build(game)
+    make_card(game)
     run_gcdev(
         cli.cmd_perf, game,
         flow=arguments.flow, frames=arguments.frames, save=arguments.save, scene=arguments.budget,

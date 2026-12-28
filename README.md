@@ -42,6 +42,7 @@ A window opens with the game in it. Change `games/moon-lander/src/lib.rs`, save,
 |---|---|
 | `./kit.sh new NAME` | makes a small game that works |
 | `./kit.sh play NAME` | plays it in a window, and changes it while it runs |
+| `./kit.sh samples` | plays all programs from one disc, with a launcher |
 | `./kit.sh test NAME` | runs its tests on the Mac, in about a second |
 | `./kit.sh flow NAME` | plays a script in Dolphin and takes pictures |
 | `./kit.sh perf NAME` | counts what each picture costs, against a budget |

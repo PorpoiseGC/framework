@@ -5,9 +5,9 @@ use crate::{
     save::{Card, Label},
     sys::{CardWork, FileWork},
 };
-use alloc::vec::Vec;
+use alloc::{string::String, vec::Vec};
 use core::{
-    ffi::{c_char, c_void},
+    ffi::{CStr, c_char, c_void},
     ptr::{null, null_mut},
 };
 
@@ -21,6 +21,18 @@ unsafe extern "C" {
     fn eng_card_start(work: CardWork, what: *const c_char) -> *mut c_void;
     fn eng_file_state(job: *mut c_void, data: *mut *const u8, bytes: *mut u32) -> i32;
     fn eng_file_end(job: *mut c_void);
+    fn eng_start_program(path: *const c_char) -> i32;
+    fn eng_last_program() -> *const c_char;
+}
+
+pub fn start_program(path: &str) {
+    unsafe {
+        eng_start_program(CText::of(path).c());
+    }
+}
+
+pub fn last_program() -> String {
+    unsafe { CStr::from_ptr(eng_last_program()) }.to_string_lossy().into_owned()
 }
 
 pub fn card_read(label: &Label, into: &mut Vec<u8>) -> Card {

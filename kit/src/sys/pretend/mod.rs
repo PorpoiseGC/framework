@@ -23,6 +23,8 @@ use std::{
 /// What goes into this console, and what comes out of it.
 #[derive(Default)]
 pub struct Pretend {
+    /// Whether it was switched on. What is put in before that stays.
+    pub is_on: bool,
     pub pads: [Pad; 4],
     pub motor: [bool; 4],
 
@@ -34,6 +36,9 @@ pub struct Pretend {
     pub sounds: Vec<(&'static str, f32)>,
     pub stream: Vec<i16>,
     pub log: Vec<String>,
+    /// The program that this one started, and the one that ran before it.
+    pub started: Option<String>,
+    pub last_program: String,
 
     /// The save on the memory card, how the card is, and what it says next.
     pub card: Vec<u8>,
@@ -51,7 +56,7 @@ pub struct Pretend {
     pub web: BTreeMap<String, Vec<u8>>,
 }
 
-std::thread_local! { static CONSOLE: RefCell<Pretend> = RefCell::new(Pretend::default()); }
+std::thread_local! { static CONSOLE: RefCell<Pretend> = RefCell::new(Pretend::new()); }
 
 impl Pretend {
     pub fn new() -> Pretend {

@@ -52,12 +52,17 @@ def add_dolphin_commands(commands):
     try:
         import flows
         from play import play_command
+        from samples import samples_command
     except ImportError as error:
         print(error)
         return
 
     play = add_command(commands, 'play', play_command, 'play it in a window, and change it while it runs')
     play.add_argument('--keyboard', action='store_true', help='the keyboard is controller 1')
+
+    samples = commands.add_parser('samples', help='play all programs from one disc, with a launcher')
+    samples.add_argument('--only-disc', action='store_true', help='make the disc and do not play it')
+    samples.set_defaults(action=samples_command)
 
     flow = add_command(commands, 'flow', flows.flow_command, 'play a script in Dolphin and take pictures')
     flow.add_argument('names', nargs='*')

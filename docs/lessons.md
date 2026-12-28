@@ -41,3 +41,11 @@ While the kit was tidied, Rust began to send 0, 1 and 2 for list, copy and delet
 ## Dense code is not short code
 
 The first version of the kit had few lines because each held a lot. Formatted the usual way it was half as long again, and only then was it clear which functions did three things. Count lines after formatting, or not at all.
+
+## Dolphin has something at the usual place for a loader
+
+Homebrew returns to a menu by jumping to 0x80001800, where the menu left a small loader, and libogc2 does this by itself when it finds the word STUBHAXX there. Our loader was at that place, and each start of a program closed Dolphin without a message. Dolphin puts that word there itself, and takes a jump to that address as a wish to stop. Our loader now lives at 0x80001900.
+
+## Leaving a program is harder than starting one
+
+Three things went wrong between two programs. An interrupt could call the old program while the new one was written over it. The drive could still be busy with a file. And whoever kept holding START and Z restarted the launcher for ever. The loader now works without interrupts and first waits for the drive, and buttons that are down at the start do not count.

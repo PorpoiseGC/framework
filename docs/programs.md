@@ -1,5 +1,7 @@
 # Ten programs that test the kit
 
+Play all of them, and the first four, from one disc: `./kit.sh samples`. Hold START and Z to come back to the list.
+
 The kit grows out of real programs. These ten are the kinds of thing people make for the GameCube, each chosen because it leans on a different part. The code and the art are our own.
 
 | Program | What it is | What it tests in the kit |

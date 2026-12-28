@@ -189,6 +189,12 @@ impl Scene for Reader {
 }
 ```
 
+When the program was started from a disc, files that are not on the card come from the disc.
+
+## Start another program
+
+`start_program("programs/pinball/program.dol")` from `kit::programs` ends this program and starts one from the disc. That one comes back when it ends, or when the player holds START and Z. `last_program()` tells which one it was. The whole launcher is in `games/launcher`, and `./kit.sh samples` plays it.
+
 ## A page that a browser can open
 
 ```rust,scene

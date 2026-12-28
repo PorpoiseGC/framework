@@ -1,4 +1,5 @@
 """Runs inside the build container: build.py ROOT GAME KIND, where KIND is dev or release. Compiles the engine when it changed, and links it with the game's library. Prints the path of the ELF file and the size of the DOL file."""
+import fcntl
 import os
 import re
 import sys
@@ -24,7 +25,8 @@ def main():
     is_dev = kind == 'dev'
     os.chdir(root)
 
-    objects = compile_engine(root / 'target/engine' / kind, is_dev)
+    engine = root / 'target/engine' / kind
+    objects = make_engine(engine, is_dev)
     library = root / 'target/gamecube' / ('debug' if is_dev else 'release') / f'lib{library_name(game)}.a'
     output = root / 'out' / game
     output.mkdir(parents=True, exist_ok=True)
@@ -39,10 +41,17 @@ def main():
     print(f'{elf} {dol.stat().st_size}')
 
 
+def make_engine(folder, is_dev):
+    """All games share these files, so only one build at a time may write them."""
+    folder.mkdir(parents=True, exist_ok=True)
+    with open(folder / 'building.lock', 'w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return [*compile_engine(folder, is_dev), make_loader(folder)]
+
+
 def compile_engine(folder, is_dev):
     """Compiles the C files that changed, and returns the object files of all of them."""
-    folder.mkdir(parents=True, exist_ok=True)
-    newest_header = max(header.stat().st_mtime for header in ENGINE.glob('*.h'))
+    newest_header = max(header.stat().st_mtime for header in ENGINE.rglob('*.h'))
 
     def compile_when_changed(source):
         target = folder / f'{source.stem}.o'
@@ -52,6 +61,23 @@ def compile_engine(folder, is_dev):
 
     with ThreadPoolExecutor(FILES_AT_ONCE) as pool:
         return list(pool.map(compile_when_changed, sorted(ENGINE.glob('*.c'))))
+
+
+def make_loader(folder):
+    """The loader runs at an address of its own, so it is linked by itself and carried along as data."""
+    source, target = ENGINE / 'loader/loader.c', folder / 'loader.o'
+    if target.exists() and target.stat().st_mtime > max(file.stat().st_mtime for file in source.parent.iterdir()):
+        return target
+    elf, binary, wrapper = (folder / f'loader.{kind}' for kind in ('elf', 'bin', 's'))
+    alone = ['-ffreestanding', '-nostdlib', '-msoft-float', '-mno-sdata', '-Os', '-Wall', '-Wextra']
+    run(PROGRAMS + 'gcc', '-mcpu=750', '-meabi', *alone, '-T', ENGINE / 'loader/loader.lds', source, '-o', elf)
+    run(PROGRAMS + 'objcopy', '-O', 'binary', '--set-section-flags', '.all=alloc,load,contents', elf, binary)
+    wrapper.write_text(
+        '.section .rodata.loader, "a"\n.balign 32\n.globl loader_begin, loader_end\n'
+        f'loader_begin: .incbin "{binary}"\nloader_end:\n'
+    )
+    run(PROGRAMS + 'as', '-o', target, wrapper)
+    return target
 
 
 def compile_file(source, target, is_dev):

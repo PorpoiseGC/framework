@@ -1,4 +1,4 @@
-/* Files on an SD card. The first card found is used: serial port 2, then slot B. */
+/* Files on an SD card, or else on the disc that the program was started from. The first card found is used: serial port 2, then slot B. */
 #include "internal.h"
 #include <dirent.h>
 #include <errno.h>
@@ -92,10 +92,8 @@ static int write_file(const Work *work, const char *path)
 	return rename(beside, path) == 0 ? JOB_FINE : JOB_FAILED;
 }
 
-static int file_work(Work *work)
+static int work_on_card(Work *work)
 {
-	if (!mount())
-		return JOB_NO_CARD;
 	Path path;
 	snprintf(path, sizeof path, "sd:/%s", work->what);
 	switch (work->kind) {
@@ -110,6 +108,30 @@ static int file_work(Work *work)
 		default:
 			return read_file(work, path, 0, -1);
 	}
+}
+
+static int work_on_disc(Work *work)
+{
+	const u32 *range = (const u32 *)work->input;
+	switch (work->kind) {
+		case FILE_LIST:
+			return disc_list(work);
+		case FILE_READ_PART:
+			return disc_read(work, range[0], (s32)range[1]);
+		case FILE_READ:
+			return disc_read(work, 0, -1);
+		default:
+			return JOB_NO_CARD; /* a disc cannot be written */
+	}
+}
+
+static int file_work(Work *work)
+{
+	int answer = mount() ? work_on_card(work) : JOB_NO_CARD;
+	bool found = answer != JOB_NO_CARD && answer != JOB_MISSING;
+	if (found || work->kind == FILE_WRITE || !disc_open())
+		return answer;
+	return work_on_disc(work);
 }
 
 Job *eng_file_start(int work, const char *path, const void *data, uint32_t bytes)

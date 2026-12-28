@@ -12,6 +12,7 @@ use core::fmt::{Display, Write};
 
 const HIGH: f32 = 34.0; // a row
 const FIRST: f32 = 220.0; // where the first row is, unless the scene says otherwise
+const EDGE: f32 = 20.0; // between the side of the chosen row and its words
 
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
@@ -34,10 +35,15 @@ pub struct Menu {
     words: String,
     chosen: usize,
     top: f32,
+    /// The left side and the width, when the scene chose them. The labels then start at the left.
+    column: Option<(f32, f32)>,
+    /// How many rows are on the screen at once, and which one is the first of them.
+    shown: usize,
+    first: usize,
     sounds: Option<(Sound, Sound)>,
     /// Whether the rows listen to the controller this time.
     live: bool,
-    /// Whether the menu was never shown before.
+    /// Whether the menu never had rows before.
     new: bool,
     /// Left or right, and A, for the chosen row.
     side: i32,
@@ -51,6 +57,9 @@ impl Default for Menu {
             words: String::new(),
             chosen: 0,
             top: FIRST,
+            column: None,
+            shown: usize::MAX,
+            first: 0,
             sounds: None,
             live: false,
             new: true,
@@ -124,6 +133,14 @@ impl Menu {
     pub fn top(&mut self, y: impl Number) {
         self.top = y.float();
     }
+    /// Puts the rows in a column, with their words at its left side.
+    pub fn column(&mut self, left: impl Number, width: impl Number) {
+        self.column = Some((left.float(), width.float()));
+    }
+    /// Shows only so many rows at once. The others scroll into view.
+    pub fn show(&mut self, rows: usize) {
+        self.shown = rows.max(1);
+    }
     /// What moving and choosing sound like.
     pub fn sounds(&mut self, step: Sound, choose: Sound) {
         self.sounds = Some((step, choose));
@@ -187,18 +204,29 @@ impl Menu {
 
     /// After the scene named its rows. The chosen one may have gone, or have been switched off.
     pub(crate) fn end(&mut self) {
-        self.new = false;
+        self.new &= self.rows.is_empty(); // rows may come later, from a file
         if !self.is_choice(self.chosen) {
             self.chosen = self.rows.iter().position(|row| row.kind == Kind::Choice).unwrap_or(0);
         }
+        self.scroll();
+    }
+    /// Keeps the chosen row on the screen, with the next one beside it where there is one.
+    fn scroll(&mut self) {
+        let last_first = self.rows.len().saturating_sub(self.shown);
+        let beside = (self.shown > 2) as usize;
+        let lowest = (self.chosen + beside + 1).saturating_sub(self.shown);
+        let highest = self.chosen.saturating_sub(beside);
+        self.first = self.first.max(lowest).min(highest).min(last_first);
     }
     fn is_choice(&self, number: usize) -> bool {
         self.rows.get(number).is_some_and(|row| row.kind == Kind::Choice)
     }
 
     pub(crate) fn draw(&self) {
-        for (number, row) in self.rows.iter().enumerate() {
-            let y = self.top + HIGH * number as f32;
+        let (left, width) = self.column.unwrap_or((120.0, 400.0));
+        let (start, end) = (left + EDGE, left + width - EDGE);
+        for (number, row) in self.rows.iter().enumerate().skip(self.first).take(self.shown) {
+            let y = self.top + HIGH * (number - self.first) as f32;
             let (label, value) = (&self.words[row.label..row.value], &self.words[row.value..row.end]);
             let chosen = number == self.chosen && row.kind == Kind::Choice;
             let colour = match row.kind {
@@ -208,13 +236,13 @@ impl Menu {
                 Kind::Note => GREY,
             };
             if chosen {
-                rectangle(120, y - 3.0, 400, HIGH - 2.0, WHITE.fade(0.1));
+                rectangle(left, y - 3.0, width, HIGH - 2.0, WHITE.fade(0.1));
             }
-            if value.is_empty() {
+            if value.is_empty() && self.column.is_none() {
                 write(page_width() / 2.0, y, 0.5, &SMALL, colour, format_args!("{label}"));
             } else {
-                write(140, y, 0.0, &SMALL, colour, format_args!("{label}"));
-                write(500, y, 1.0, &SMALL, colour, format_args!("{value}"));
+                write(start, y, 0.0, &SMALL, colour, format_args!("{label}"));
+                write(end, y, 1.0, &SMALL, colour, format_args!("{value}"));
             }
         }
     }
