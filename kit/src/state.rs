@@ -1,5 +1,15 @@
 //! The one record the kit keeps. A console has one of everything, so this is one thing too.
-use crate::{colour::*, input::Inputs, model::View, scene::Stage, sys, text::Pen};
+use crate::{
+    camera::View,
+    colour::{Colour, NIGHT},
+    input::Inputs,
+    math::Point,
+    queue::Queue,
+    save::Saved,
+    scene::Stage,
+    sound::Voices,
+    text::Pen,
+};
 use alloc::boxed::Box;
 
 pub struct Kit {
@@ -8,11 +18,11 @@ pub struct Kit {
     pub queue: Queue,
     pub view: View,
     pub pen: Pen,
-    pub scroll: crate::math::Point,
-    pub saved: crate::save::Saved,
-    pub dice: u32,
+    pub scroll: Point,
     pub background: Colour,
-    pub voices: crate::sound::Voices,
+    pub saved: Saved,
+    pub voices: Voices,
+    pub dice: u32,
     pub counts: Counts,
 }
 
@@ -25,63 +35,57 @@ pub struct Counts {
     pub hidden: u32,
 }
 
-/// Rectangles that share a picture and a blend are sent together.
-pub struct Queue {
-    pub corners: [sys::Corner; Queue::MOST],
-    pub used: usize,
-    pub texture: *const sys::Texture,
-    pub blend: i32,
-}
-impl Queue {
-    pub const MOST: usize = 4 * 256;
-}
-
 impl Kit {
     fn new() -> Kit {
         Kit {
             stage: Stage::default(),
             inputs: Inputs::default(),
+            queue: Queue::new(),
             view: View::default(),
             pen: Pen::default(),
-            scroll: Default::default(),
-            voices: Default::default(),
-            saved: Default::default(),
-            counts: Counts::default(),
-            queue: Queue {
-                corners: [sys::Corner::default(); Queue::MOST],
-                used: 0,
-                texture: core::ptr::null(),
-                blend: 0,
-            },
-            dice: 0x2F6E_2B17,
+            scroll: Point::default(),
             background: NIGHT,
+            saved: Saved::default(),
+            voices: Voices::default(),
+            dice: 0x2F6E_2B17,
+            counts: Counts::default(),
         }
     }
 }
 
+pub use place::{kit, start};
+
+/// Only one thread ever runs game code, and nothing holds on to the record between calls.
 #[cfg(target_os = "none")]
-static mut KIT: *mut Kit = core::ptr::null_mut();
-/// Only one thread ever runs game code, and nothing holds on to this between calls.
-#[cfg(target_os = "none")]
-#[inline]
-pub fn kit() -> &'static mut Kit {
-    unsafe { &mut *KIT }
-}
-#[cfg(target_os = "none")]
-pub fn start() {
-    unsafe { KIT = Box::leak(Box::new(Kit::new())) }
+mod place {
+    use super::*;
+    static mut KIT: *mut Kit = core::ptr::null_mut();
+
+    #[inline]
+    pub fn kit() -> &'static mut Kit {
+        unsafe { &mut *KIT }
+    }
+    pub fn start() {
+        unsafe { KIT = Box::leak(Box::new(Kit::new())) }
+    }
 }
 
+/// On the Mac every test has a thread, and so a record, of its own.
 #[cfg(not(target_os = "none"))]
-std::thread_local! { static KIT: core::cell::Cell<*mut Kit> = const { core::cell::Cell::new(core::ptr::null_mut()) }; }
-#[cfg(not(target_os = "none"))]
-pub fn kit() -> &'static mut Kit {
-    if KIT.get().is_null() {
-        start();
+mod place {
+    use super::*;
+    use core::cell::Cell;
+    std::thread_local! {
+        static KIT: Cell<*mut Kit> = const { Cell::new(core::ptr::null_mut()) };
     }
-    unsafe { &mut *KIT.get() }
-}
-#[cfg(not(target_os = "none"))]
-pub fn start() {
-    KIT.set(Box::leak(Box::new(Kit::new())))
+
+    pub fn kit() -> &'static mut Kit {
+        if KIT.get().is_null() {
+            start();
+        }
+        unsafe { &mut *KIT.get() }
+    }
+    pub fn start() {
+        KIT.set(Box::leak(Box::new(Kit::new())));
+    }
 }

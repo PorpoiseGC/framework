@@ -5,13 +5,37 @@
 #include "engine.h"
 #include "gcdev.h"
 
+GXColor colour_of(uint32_t rgba);
+
 void gfx_start(void);
-void gfx_forget(void);                                         /* sends every setting again, for example after somebody else drew */
+/* Sends every setting again, for example after somebody else drew. */
+void gfx_forget(void);
 void gfx_before_copy(void);
 void sound_start(void);
-extern volatile int cards_in_use;                              /* threads that talk to a card. The log goes over the same wires, and is lost meanwhile */
-typedef int Worker(int kind, const char *what, u8 **data, u32 *bytes);
-Job *start_other(Worker *work, int kind, const char *what);
+
+/* Threads that talk to a card. The log goes over the same wires and is lost meanwhile, so its lines wait. */
+extern volatile int cards_in_use;
 void say_waiting(void);
-GXColor colour_of(uint32_t rgba);
+
+/* Below the game's own 64, so drawing goes first. */
+#define BESIDE_THE_GAME 40
+
+/* Finds the card, also one that was just put in, and opens it. */
+s32 card_mount(int slot, void *area, s32 *sector);
+
+/* Work for a thread of its own. It gives a JOB_ answer, and data that are freed with the job. The caller names the function, so a program that never uses the network does not carry it. */
+typedef struct {
+	int kind;
+	char what[256];
+	const u8 *input;
+	u32 input_bytes;
+	u8 *data;
+	u32 bytes;
+} Work;
+
+typedef int Worker(Work *work);
+
+enum { USES_CARDS, USES_NETWORK };
+
+Job *job_start(Worker *worker, int uses, int kind, const char *what, const void *input, u32 bytes);
 #endif

@@ -1,0 +1,66 @@
+//! The TV and the graphics chip: `engine/video.c` and `engine/gfx.c`.
+use crate::{
+    colour::Colour,
+    sys::{Blend, Corner, Light, Part, Texture},
+};
+
+unsafe extern "C" {
+    fn eng_frame_begin();
+    fn eng_frame_end(background: u32);
+    fn eng_tv(shown: *mut i32) -> i32;
+    fn eng_flat(texture: *const Texture, corners: *const Corner, count: i32, blend: Blend);
+    fn eng_space(projection: *const [[f32; 4]; 4], light: *const Light);
+    fn eng_fog(start: f32, end: f32, near: f32, far: f32, colour: u32);
+    fn eng_parts(
+        place: *const [[f32; 4]; 3], normals: *const [[f32; 4]; 3], parts: *const Part, count: i32, tint: u32,
+        blend: Blend,
+    );
+    fn eng_flush(memory: *const u8, bytes: u32);
+    fn eng_wait_graphics();
+    fn eng_board(
+        corners: *const [[f32; 3]; 4], part: *const [u16; 4], texture: *const Texture, tint: u32, blend: Blend,
+    );
+}
+
+/// How many pictures the TV shows in a second, and how many it showed since the last call.
+pub fn tv() -> (i32, i32) {
+    let mut shown = 0;
+    let hz = unsafe { eng_tv(&mut shown) };
+    (hz, shown)
+}
+
+pub fn frame_begin() {
+    unsafe { eng_frame_begin() }
+}
+
+pub fn frame_end(background: Colour) {
+    unsafe { eng_frame_end(background.0) }
+}
+
+pub fn flat(texture: *const Texture, corners: &[Corner], blend: Blend) {
+    unsafe { eng_flat(texture, corners.as_ptr(), corners.len() as i32, blend) }
+}
+
+pub fn space(projection: &[[f32; 4]; 4], light: &Light) {
+    unsafe { eng_space(projection, light) }
+}
+
+pub fn fog(start: f32, end: f32, near: f32, far: f32, colour: u32) {
+    unsafe { eng_fog(start, end, near, far, colour) }
+}
+
+pub fn parts(place: &[[f32; 4]; 3], normals: &[[f32; 4]; 3], parts: &[Part], tint: u32, blend: Blend) {
+    unsafe { eng_parts(place, normals, parts.as_ptr(), parts.len() as i32, tint, blend) }
+}
+
+pub fn board(corners: &[[f32; 3]; 4], part: &[u16; 4], texture: *const Texture, tint: u32, blend: Blend) {
+    unsafe { eng_board(corners, part, texture, tint, blend) }
+}
+
+pub fn flush_memory(at: *const u8, bytes: usize) {
+    unsafe { eng_flush(at, bytes as u32) }
+}
+
+pub fn wait_graphics() {
+    unsafe { eng_wait_graphics() }
+}

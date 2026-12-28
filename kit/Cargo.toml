@@ -8,3 +8,6 @@ kit-macros = { path = "../kit-macros" }
 
 [build-dependencies]
 kit-build = { path = "../kit-build" }
+
+[lints]
+workspace = true

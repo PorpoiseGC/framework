@@ -6,3 +6,6 @@ edition.workspace = true
 [dependencies]
 fontdue = "0.9"
 png = "0.18"
+
+[lints]
+workspace = true

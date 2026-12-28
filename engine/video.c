@@ -10,7 +10,7 @@ static GXRModeObj *mode;
 static void *screens[2];
 static int back;
 static uint32_t shown;
-volatile uint32_t kit_frame;                                   /* scripted runs watch this, so that a press lasts a number of frames */
+volatile uint32_t kit_frame; /* scripted runs watch this, so that a press lasts a number of frames */
 
 static void start_tv(void)
 {
@@ -25,7 +25,8 @@ static void start_tv(void)
 	VIDEO_SetBlack(FALSE);
 	VIDEO_Flush();
 	VIDEO_WaitVSync();
-	if (mode->viTVMode & VI_NON_INTERLACE) VIDEO_WaitVSync();
+	if (mode->viTVMode & VI_NON_INTERLACE)
+		VIDEO_WaitVSync();
 	back = 1;
 	shown = VIDEO_GetRetraceCount();
 }
@@ -47,13 +48,19 @@ static void start_graphics(void)
 	gfx_start();
 }
 
-GXColor colour_of(uint32_t c) { return (GXColor){c >> 24, c >> 16, c >> 8, c}; }
+GXColor colour_of(uint32_t c)
+{
+	return (GXColor){c >> 24, c >> 16, c >> 8, c};
+}
 
-void eng_frame_begin(void) { gfx_forget(); }
+void eng_frame_begin(void)
+{
+	gfx_forget();
+}
 
 void eng_frame_end(uint32_t background)
 {
-	gfx_before_copy();                                          /* the clear that comes with the copy obeys the write switches */
+	gfx_before_copy();
 	GX_SetCopyClear(colour_of(background), GX_MAX_Z24);
 	GX_CopyDisp(screens[back], GX_TRUE);
 	gc_gpu("picture");
@@ -75,9 +82,12 @@ int eng_tv(int *pictures)
 	return (mode->viTVMode >> 2) == VI_PAL ? 50 : 60;
 }
 
-uint64_t eng_microseconds(void) { return ticks_to_microsecs(gettime()); }
+uint64_t eng_microseconds(void)
+{
+	return ticks_to_microsecs(gettime());
+}
 
-extern const void *const game_patch;                           /* the table of scenes, see tool/entry.c */
+extern const void *const game_patch; /* the table of scenes, see entry.c */
 void kit_main(const void *scenes);
 
 int main(void)

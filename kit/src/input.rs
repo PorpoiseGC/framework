@@ -1,6 +1,8 @@
 //! Controllers. Buttons have the names printed on them.
 use crate::{
+    colour::rgb,
     math::{Point, point},
+    shapes::rectangle,
     state::kit,
     sys,
 };
@@ -25,6 +27,7 @@ pub enum Button {
 
 const DEAD: f32 = 15.0; // what a resting stick may show
 const FULL: f32 = 72.0; // what a worn stick still reaches
+const PUSHED: f32 = 180.0; // what a shoulder button reaches
 const MENU: f32 = 0.6; // how far a stick goes to count as a direction
 const FIRST: u8 = 23; // 0.38 s until a held direction repeats
 const AGAIN: u8 = 7; // then every 0.11 s
@@ -67,7 +70,7 @@ pub fn controller_trouble_is_mine() {
 /// The kit says it by itself, on top of everything.
 pub(crate) fn tell() {
     if !connected() && !kit().inputs.quiet {
-        crate::draw::rectangle(0, 0, 640, 40, crate::colour::rgb(150, 90, 20));
+        rectangle(0, 0, 640, 40, rgb(150, 90, 20));
         crate::center!(7, "Plug a controller into port 1");
     }
 }
@@ -101,20 +104,7 @@ fn even(x: i8, y: i8) -> Point {
 impl Inputs {
     pub(crate) fn update(&mut self, pads: &[sys::Pad; 4]) {
         for (number, (port, pad)) in self.ports.iter_mut().zip(pads).enumerate() {
-            port.silent = if pad.connected != 0 { 0 } else { port.silent.saturating_add(1) };
-            port.was = port.held;
-            port.held = pad.held as u16;
-            port.stick = even(pad.x, pad.y);
-            port.c_stick = even(pad.cx, pad.cy);
-            port.left = (pad.l as f32 / 180.0).min(1.0);
-            port.right = (pad.r as f32 / 180.0).min(1.0);
-            let towards = |low: u16, high: u16, stick: f32| {
-                (port.held & high != 0 || stick > MENU) as i8 - (port.held & low != 0 || stick < -MENU) as i8
-            };
-            let across = towards(Button::LEFT as u16, Button::RIGHT as u16, port.stick.x);
-            let down = towards(Button::UP as u16, Button::DOWN as u16, port.stick.y);
-            port.repeat[0].step(across);
-            port.repeat[1].step(down);
+            port.update(pad);
             port.rumble.step(number);
         }
     }
@@ -145,6 +135,23 @@ impl Rumble {
     }
 }
 impl Port {
+    fn update(&mut self, pad: &sys::Pad) {
+        self.silent = if pad.connected != 0 { 0 } else { self.silent.saturating_add(1) };
+        self.was = self.held;
+        self.held = pad.held as u16;
+        self.stick = even(pad.x, pad.y);
+        self.c_stick = even(pad.cx, pad.cy);
+        self.left = (pad.l as f32 / PUSHED).min(1.0);
+        self.right = (pad.r as f32 / PUSHED).min(1.0);
+        let across = self.direction(Button::LEFT, Button::RIGHT, self.stick.x);
+        let down = self.direction(Button::UP, Button::DOWN, self.stick.y);
+        self.repeat[0].step(across);
+        self.repeat[1].step(down);
+    }
+    /// -1, 0 or 1 from a pair of buttons and the stick together.
+    fn direction(&self, low: Button, high: Button, stick: f32) -> i8 {
+        (self.held(high) || stick > MENU) as i8 - (self.held(low) || stick < -MENU) as i8
+    }
     pub fn pressed(&self, button: Button) -> bool {
         self.held & !self.was & button as u16 != 0
     }

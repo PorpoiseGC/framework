@@ -1,0 +1,100 @@
+//! Scenes: the title, the game, the pause menu. One is on top, and only that one is updated.
+mod reload;
+mod run;
+mod stage;
+
+pub use run::run;
+pub use stage::Stage;
+#[cfg(not(target_os = "none"))]
+pub(crate) use stage::{begin, draw_all, update_once};
+
+use crate::{menu::Menu, save::Label, state::kit};
+use alloc::boxed::Box;
+use core::any::Any;
+use stage::{Change, Layer};
+
+/// A screen of the game. `update` runs 60 times for each second of play, on every TV; `draw` shows the result.
+pub trait Scene: Any {
+    /// Once, when the scene opens.
+    fn enter(&mut self) {}
+    fn update(&mut self) {}
+    fn draw(&self);
+    /// The rows of a menu, if this scene has one: `if menu.button("Play") { … }`.
+    fn menu(&mut self, menu: &mut Menu) {
+        let _ = menu;
+    }
+    /// See-through scenes, such as a pause menu, are drawn over the one below.
+    fn see_through(&self) -> bool {
+        false
+    }
+}
+
+/// Goes to another scene, after this update. What was open before is gone.
+pub fn go(scene: impl Scene) {
+    change(Change::Go(Layer::of(scene)));
+}
+/// The same, but the picture goes dark in between.
+pub fn fade_to(scene: impl Scene) {
+    change(Change::Fade(Layer::of(scene)));
+}
+/// Opens a scene on top. The one below waits.
+pub fn open(scene: impl Scene) {
+    change(Change::Open(Layer::of(scene)));
+}
+/// Closes the scene on top, and the one below goes on.
+pub fn close() {
+    change(Change::Close);
+}
+fn change(change: Change) {
+    kit().stage.changes.push(change);
+}
+
+/// True once in so many updates: `every(60)` is once a second.
+pub fn every(updates: u32) -> bool {
+    kit().stage.updates.is_multiple_of(updates.max(1))
+}
+
+/// How many updates there have been.
+pub fn time() -> u32 {
+    kit().stage.updates
+}
+
+pub struct Scenes {
+    pub entries: &'static [Entry],
+    pub label: Label,
+}
+
+/// One line of `scenes!`: a name, how to start it, and how to pick it up again after new code arrived.
+pub struct Entry {
+    pub name: &'static str,
+    pub size: usize,
+    pub start: fn() -> Box<dyn Scene>,
+    pub adopt: unsafe fn(*mut ()) -> Box<dyn Scene>,
+}
+
+impl Scenes {
+    fn find(&self, name: &str) -> Option<&'static Entry> {
+        self.entries.iter().find(|entry| entry.name == name)
+    }
+}
+
+/// The list of scenes; the first one is where the game starts. Each needs `Default` or `#[derive(Default)]`.
+#[macro_export]
+macro_rules! scenes {
+    ($($scene:ident),+ $(,)?) => {
+        #[unsafe(no_mangle)]
+        pub static game_scenes: $crate::scene::Scenes = $crate::scene::Scenes {
+            label: $crate::save::Label {
+                file: ::core::env!("CARGO_PKG_NAME"),
+                title: ::core::env!("CARGO_PKG_NAME"),
+                icon: CARD_ICON,
+            },
+            entries: &[$($crate::scene::Entry {
+                name: ::core::stringify!($scene),
+                size: ::core::mem::size_of::<$scene>(),
+                start: || $crate::prelude::Box::new(<$scene as ::core::default::Default>::default()),
+                adopt: |old| unsafe { $crate::prelude::Box::from_raw(old as *mut $scene) },
+            }),+],
+        };
+    };
+}

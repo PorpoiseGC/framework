@@ -1,0 +1,95 @@
+//! Memory cards and SD cards: `engine/card.c`, `engine/cards.c` and `engine/files.c`.
+use super::{CText, eng_free};
+use crate::{
+    files::NoFile,
+    save::{Card, Label},
+    sys::{CardWork, FileWork},
+};
+use alloc::vec::Vec;
+use core::{
+    ffi::{c_char, c_void},
+    ptr::{null, null_mut},
+};
+
+unsafe extern "C" {
+    fn eng_card_read(file: *const c_char, out: *mut *mut u8, bytes: *mut u32) -> i32;
+    fn eng_card_write(
+        file: *const c_char, title: *const c_char, icon: *const u8, data: *const u8, bytes: u32, anyway: i32,
+    );
+    fn eng_card_state() -> i32;
+    fn eng_file_start(work: FileWork, path: *const c_char, data: *const u8, bytes: u32) -> *mut c_void;
+    fn eng_card_start(work: CardWork, what: *const c_char) -> *mut c_void;
+    fn eng_file_state(job: *mut c_void, data: *mut *const u8, bytes: *mut u32) -> i32;
+    fn eng_file_end(job: *mut c_void);
+}
+
+pub fn card_read(label: &Label, into: &mut Vec<u8>) -> Card {
+    let (mut data, mut bytes) = (null_mut(), 0);
+    let answer = unsafe { eng_card_read(CText::of(label.file).c(), &mut data, &mut bytes) };
+    if !data.is_null() {
+        unsafe {
+            into.extend_from_slice(core::slice::from_raw_parts(data, bytes as usize));
+            eng_free(data);
+        }
+    }
+    card_says(answer)
+}
+
+pub fn card_write(label: &Label, data: &[u8], anyway: bool) {
+    unsafe {
+        eng_card_write(
+            CText::of(label.file).c(),
+            CText::of(label.title).c(),
+            label.icon.map_or(null(), |icon| icon.as_ptr()),
+            data.as_ptr(),
+            data.len() as u32,
+            anyway as i32,
+        )
+    }
+}
+
+pub fn card_state() -> Card {
+    card_says(unsafe { eng_card_state() })
+}
+
+/// The order is that of the answers in `engine/card.c`.
+fn card_says(answer: i32) -> Card {
+    match answer {
+        0 => Card::Fine,
+        1 => Card::NoSave,
+        2 => Card::Missing,
+        3 => Card::Full,
+        4 => Card::Damaged,
+        5 => Card::NotACard,
+        7 => Card::Busy,
+        _ => Card::Failed,
+    }
+}
+
+/// Work that goes on beside the game. Dropping it is fine while it is still busy.
+pub struct Job(pub(super) *mut c_void);
+
+impl Drop for Job {
+    fn drop(&mut self) {
+        unsafe { eng_file_end(self.0) }
+    }
+}
+
+pub fn card_start(work: CardWork, what: &str) -> Job {
+    Job(unsafe { eng_card_start(work, CText::of(what).c()) })
+}
+pub fn file_start(work: FileWork, path: &str, data: &[u8]) -> Job {
+    Job(unsafe { eng_file_start(work, CText::of(path).c(), data.as_ptr(), data.len() as u32) })
+}
+/// The answer, or nothing while it is still busy.
+pub fn file_state(job: &Job) -> Option<Result<Vec<u8>, NoFile>> {
+    let (mut data, mut bytes) = (null(), 0);
+    match unsafe { eng_file_state(job.0, &mut data, &mut bytes) } {
+        0 if data.is_null() => Some(Ok(Vec::new())),
+        0 => Some(Ok(unsafe { core::slice::from_raw_parts(data, bytes as usize) }.to_vec())),
+        1 => Some(Err(NoFile::NoCard)),
+        2 => Some(Err(NoFile::Missing)),
+        3 => Some(Err(NoFile::Failed)),
+        _ => None,
+    }
+}

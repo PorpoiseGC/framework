@@ -1,0 +1,152 @@
+//! What stays when the console is off. Each value has a name: `save("best", 12)`, and later `load("best", 0)`.
+pub use super::keep::Keep;
+use crate::{colour::rgb, shapes::rectangle, state::kit, sys};
+use alloc::{borrow::ToOwned, collections::BTreeMap, string::String, vec::Vec};
+
+const TELL: u16 = 240; // updates that trouble stays on the screen: four seconds
+
+/// Keeps a value under a name.
+pub fn save<T: Keep>(name: &str, value: T) {
+    let mut bytes = Vec::new();
+    value.write(&mut bytes);
+    let saved = &mut kit().saved;
+    if saved.values.get(name) != Some(&bytes) {
+        saved.values.insert(name.to_owned(), bytes);
+        saved.changed = true;
+    }
+}
+
+/// The value with this name, or the second one if nothing was saved yet.
+pub fn load<T: Keep>(name: &str, otherwise: T) -> T {
+    kit().saved.values.get(name).and_then(|bytes| T::read(&mut bytes.as_slice())).unwrap_or(otherwise)
+}
+
+/// What the memory card said last.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(i32)]
+pub enum Card {
+    Fine,
+    #[default]
+    NoSave,
+    Missing,
+    Full,
+    Damaged,
+    NotACard,
+    Failed,
+    Busy,
+}
+
+impl Card {
+    /// What to tell the player, or nothing when all is well.
+    pub fn trouble(self) -> &'static str {
+        match self {
+            Card::Fine | Card::NoSave | Card::Busy => "",
+            Card::Missing => "No memory card in slot A. Nothing is kept",
+            Card::Full => "The memory card is full. Nothing is kept",
+            Card::Damaged => "The save is damaged. It is left as it is",
+            Card::NotACard => "Slot A does not hold a memory card",
+            Card::Failed => "The memory card did not answer. Nothing is kept",
+        }
+    }
+}
+
+/// Everything that is kept, and how the memory card is doing.
+#[derive(Default)]
+pub struct Saved {
+    values: BTreeMap<String, Vec<u8>>,
+    card: Card,
+    changed: bool,
+    read_again: bool,
+    over_damaged: bool,
+    tell: u16,
+    quiet: bool,
+}
+
+/// What the console shows about the save in its own menu.
+pub struct Label {
+    pub file: &'static str,
+    pub title: &'static str,
+    pub icon: Option<&'static [u8]>,
+}
+
+/// What the memory card said last. The kit already tells the player about trouble; ask this for a screen of your own.
+pub fn card() -> Card {
+    kit().saved.card
+}
+
+/// Leaves telling the player to the game.
+pub fn card_trouble_is_mine() {
+    kit().saved.quiet = true;
+}
+
+/// True while the card is being read or written, or is about to be.
+pub fn card_is_busy() -> bool {
+    let saved = &kit().saved;
+    saved.changed || saved.read_again || saved.card == Card::Busy
+}
+
+/// Tries to save again, for example after the player put a card in.
+pub fn save_again() {
+    kit().saved.changed = true;
+}
+
+/// Reads the card again. What was not saved yet is lost.
+pub fn read_again() {
+    let saved = &mut kit().saved;
+    saved.read_again = true;
+    saved.changed = false;
+}
+
+/// Writes over a damaged save. Ask the player first.
+pub fn save_over_damaged() {
+    kit().saved.over_damaged = true;
+    kit().saved.changed = true;
+}
+
+pub(crate) fn read(label: &Label) {
+    let saved = &mut kit().saved;
+    let mut bytes = Vec::new();
+    saved.values.clear();
+    saved.card = sys::card_read(label, &mut bytes);
+    if saved.card == Card::Fine {
+        match Keep::read(&mut bytes.as_slice()) {
+            Some(values) => saved.values = values,
+            None => saved.card = Card::Damaged,
+        }
+    }
+}
+
+/// Once each picture: listens for the card's answer, and starts the next work when it is free.
+pub(crate) fn look(label: &Label) {
+    let saved = &mut kit().saved;
+    if saved.card == Card::Busy {
+        saved.card = sys::card_state();
+        if !saved.card.trouble().is_empty() {
+            saved.tell = TELL;
+        }
+    }
+    if saved.card == Card::Busy {
+        return;
+    }
+    if core::mem::take(&mut saved.read_again) {
+        read(label);
+    } else if core::mem::take(&mut saved.changed) {
+        let mut bytes = Vec::new();
+        saved.values.write(&mut bytes);
+        sys::card_write(label, &bytes, core::mem::take(&mut saved.over_damaged));
+        saved.card = Card::Busy;
+    }
+}
+
+/// A line at the bottom for a few seconds, so trouble never passes in silence.
+pub(crate) fn tell() {
+    let saved = &mut kit().saved;
+    if saved.tell == 0 {
+        return;
+    }
+    saved.tell -= 1;
+    if !saved.quiet {
+        rectangle(0, 444, 640, 36, rgb(150, 90, 20));
+        crate::center!(449, "{}", saved.card.trouble());
+    }
+}

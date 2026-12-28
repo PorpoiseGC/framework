@@ -1,92 +1,172 @@
-/* Whole memory cards: what is on them, copying and deleting. Each answer is as in files.c. */
+/* Whole memory cards: what is on them, copying and deleting. */
 #include "internal.h"
 #include <malloc.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-enum { FINE, NO_CARD, MISSING, FAILED };
+#define FOR_THE_CARD_ITSELF 5 /* blocks */
+#define LINE 32
+#define SMALLEST_READ 512
+
 static u8 areas[2][CARD_WORKAREA] __attribute__((aligned(32)));
 
-static int explain(s32 error) { return error >= 0 ? FINE : error == CARD_ERROR_NOCARD || error == CARD_ERROR_WRONGDEVICE ? NO_CARD : error == CARD_ERROR_NOFILE ? MISSING : FAILED; }
-static s32 mount(int slot, s32 *sector)
+static int explain(s32 error)
 {
-	s32 size = 0, error = CARD_ERROR_BUSY;
-	CARD_Init(NULL, NULL);
-	for (int i = 0; i < 60 && error == CARD_ERROR_BUSY; i++) if ((error = CARD_ProbeEx(slot, &size, sector)) == CARD_ERROR_BUSY) VIDEO_WaitVSync();
-	return error < 0 ? error : CARD_Mount(slot, areas[slot], NULL);
+	if (error >= 0)
+		return JOB_FINE;
+	if (error == CARD_ERROR_NOCARD || error == CARD_ERROR_WRONGDEVICE)
+		return JOB_NO_CARD;
+	return error == CARD_ERROR_NOFILE ? JOB_MISSING : JOB_FAILED;
 }
-static void clean(char *text, int most) { for (int i = 0; i < most && text[i]; i++) if ((u8)text[i] < 32) text[i] = ' '; }
 
-static int list(int slot, u8 **data, u32 *bytes)
+/* Tabs and line ends separate the parts of the answer, so they cannot be in a name. */
+static void clean(char *text)
 {
-	s32 sector = 8192, error = mount(slot, &sector);
-	if (error < 0) return explain(error);
-	size_t used = 0;
-	s32 whole = 0;
-	CARD_ProbeEx(slot, &whole, NULL);
-	card_dir at;
-	s32 blocks = whole * 1048576 / 8 / sector - 5, room = blocks;                       /* five are for the card's own notes */
-	for (s32 more = CARD_FindFirst(slot, &at, true); more >= 0; more = CARD_FindNext(&at)) room -= (s32)(at.filelen / sector);
-	FILE *out = open_memstream((char **)data, &used);
-	fprintf(out, "%d\t%d\n", (int)blocks, (int)room);
-	u8 *part = memalign(32, 512);
-	for (s32 more = CARD_FindFirst(slot, &at, true); more >= 0; more = CARD_FindNext(&at)) {
-		card_file file;
-		card_stat about;
-		char name[33] = "", title[33] = "", comment[33] = "";
-		memcpy(name, at.filename, 32);
-		if (CARD_OpenEntry(slot, &at, &file) >= 0) {
-			if (CARD_GetStatus(slot, file.filenum, &about) >= 0 && about.comment_addr != 0xFFFFFFFF && about.comment_addr + 64 <= about.len) {
-				u32 from = about.comment_addr & ~511u, in = about.comment_addr - from;
-				if (in <= 448 && CARD_Read(&file, part, 512, from) >= 0) { memcpy(title, part + in, 32); memcpy(comment, part + in + 32, 32); }
-			}
-			CARD_Close(&file);
-		}
-		clean(name, 32); clean(title, 32); clean(comment, 32);
-		fprintf(out, "%.4s%.2s\t%s\t%u\t%s\t%s\n", at.gamecode, at.company, name, (unsigned)(at.filelen / sector), title, comment);
-	}
-	free(part);
-	fclose(out);
-	*bytes = (u32)used;
-	CARD_Unmount(slot);
-	return FINE;
+	for (; *text; text++)
+		if ((u8)*text < ' ')
+			*text = ' ';
 }
-static s32 copy(int from, int to, const char *name)
+
+/* The two lines that the console's own menu shows for a file. */
+static void read_title(int slot, card_dir *entry, char title[LINE + 1], char comment[LINE + 1])
 {
-	s32 sector = 8192, other = 8192, error = mount(from, &sector);
-	if (error < 0) return error;
-	card_file in, out;
+	card_file file;
 	card_stat about;
-	if ((error = CARD_Open(from, name, &in)) < 0) { CARD_Unmount(from); return error; }
-	if ((error = mount(to, &other)) >= 0) {
-		u8 *part = memalign(32, sector);
-		if (sector != other) error = CARD_ERROR_BROKEN;
-		else if ((error = CARD_Create(to, name, in.len, &out)) >= 0) {
-			for (s32 at = 0; at < in.len && error >= 0; at += sector) if ((error = CARD_Read(&in, part, sector, at)) >= 0) error = CARD_Write(&out, part, sector, at);
-			if (error >= 0 && (error = CARD_GetStatus(from, in.filenum, &about)) >= 0) error = CARD_SetStatus(to, out.filenum, &about);
-			CARD_Close(&out);
-			if (error < 0) CARD_Delete(to, name);                                            /* half a copy is worse than none */
+	if (CARD_OpenEntry(slot, entry, &file) < 0)
+		return;
+	if (CARD_GetStatus(slot, file.filenum, &about) >= 0 && about.comment_addr + 2 * LINE <= about.len &&
+	    about.comment_addr < about.len) {
+		u32 inside = about.comment_addr % SMALLEST_READ;
+		u8 *part = memalign(32, 2 * SMALLEST_READ);
+		if (CARD_Read(&file, part, 2 * SMALLEST_READ, about.comment_addr - inside) >= 0) {
+			memcpy(title, part + inside, LINE);
+			memcpy(comment, part + inside + LINE, LINE);
 		}
 		free(part);
+	}
+	CARD_Close(&file);
+}
+
+static void list_file(FILE *out, int slot, card_dir *entry, s32 sector)
+{
+	char name[LINE + 1] = "", title[LINE + 1] = "", comment[LINE + 1] = "";
+	memcpy(name, entry->filename, LINE);
+	read_title(slot, entry, title, comment);
+	clean(name);
+	clean(title);
+	clean(comment);
+	unsigned blocks = entry->filelen / (u32)sector;
+	fprintf(out, "%.4s%.2s\t%s\t%u\t%s\t%s\n", entry->gamecode, entry->company, name, blocks, title, comment);
+}
+
+/* A line for the card, with its blocks and the free ones, and then a line for each file. */
+static int list(Work *work, int slot)
+{
+	s32 sector = 8192, megabits = 0;
+	s32 error = card_mount(slot, areas[slot], &sector);
+	if (error < 0)
+		return explain(error);
+	CARD_ProbeEx(slot, &megabits, NULL);
+	s32 blocks = megabits * (1024 * 1024 / 8) / sector - FOR_THE_CARD_ITSELF;
+	s32 free_blocks = blocks;
+	card_dir entry;
+	for (s32 more = CARD_FindFirst(slot, &entry, true); more >= 0; more = CARD_FindNext(&entry))
+		free_blocks -= (s32)(entry.filelen / (u32)sector);
+
+	size_t size = 0;
+	FILE *out = open_memstream((char **)&work->data, &size);
+	fprintf(out, "%d\t%d\n", (int)blocks, (int)free_blocks);
+	for (s32 more = CARD_FindFirst(slot, &entry, true); more >= 0; more = CARD_FindNext(&entry))
+		list_file(out, slot, &entry, sector);
+	fclose(out);
+	work->bytes = (u32)size;
+	CARD_Unmount(slot);
+	return JOB_FINE;
+}
+
+static s32 copy_data(card_file *from, card_file *to, s32 sector)
+{
+	u8 *part = memalign(32, sector);
+	s32 error = CARD_ERROR_READY;
+	for (s32 at = 0; at < from->len && error >= 0; at += sector) {
+		error = CARD_Read(from, part, sector, at);
+		if (error >= 0)
+			error = CARD_Write(to, part, sector, at);
+	}
+	free(part);
+	return error;
+}
+
+/* Both cards are open. */
+static s32 copy_file(int from, int to, const char *name, s32 sector)
+{
+	card_file old, new;
+	card_stat about;
+	s32 error = CARD_Open(from, name, &old);
+	if (error < 0)
+		return error;
+	error = CARD_Create(to, name, old.len, &new);
+	if (error >= 0) {
+		error = copy_data(&old, &new, sector);
+		if (error >= 0)
+			error = CARD_GetStatus(from, old.filenum, &about);
+		if (error >= 0)
+			error = CARD_SetStatus(to, new.filenum, &about);
+		CARD_Close(&new);
+		if (error < 0)
+			CARD_Delete(to, name); /* half a copy is worse than none */
+	}
+	CARD_Close(&old);
+	return error;
+}
+
+static s32 copy(int from, int to, const char *name)
+{
+	s32 sector = 8192, other_sector = 8192;
+	s32 error = card_mount(from, areas[from], &sector);
+	if (error < 0)
+		return error;
+	error = card_mount(to, areas[to], &other_sector);
+	if (error >= 0) {
+		error = sector == other_sector ? copy_file(from, to, name, sector) : CARD_ERROR_BROKEN;
 		CARD_Unmount(to);
 	}
-	CARD_Close(&in);
 	CARD_Unmount(from);
 	return error;
 }
-/* `what` is the slot, then for one file its game code, company and name */
-static int cards_work(int kind, const char *what, u8 **data, u32 *bytes)
+
+static s32 delete(int slot, const char *name)
 {
-	int slot = what[0] == 'B';
-	if (kind == 10) return list(slot, data, bytes);
+	s32 sector = 8192;
+	s32 error = card_mount(slot, areas[slot], &sector);
+	if (error < 0)
+		return error;
+	error = CARD_Delete(slot, name);
+	CARD_Unmount(slot);
+	return error;
+}
+
+static int card_work(Work *work)
+{
+	int slot = work->what[0] == 'B' ? CARD_SLOTB : CARD_SLOTA;
+	if (work->kind == CARD_WORK_LIST)
+		return list(work, slot);
+
+	/* The library only opens files of the game that it is told to be. */
 	char game[5] = "", company[3] = "";
-	memcpy(game, what + 1, 4); memcpy(company, what + 5, 2);
-	s32 sector, error;
-	CARD_SetGamecode(game); CARD_SetCompany(company);
-	if (kind == 11) error = copy(slot, !slot, what + 7);
-	else if ((error = mount(slot, &sector)) >= 0) { error = CARD_Delete(slot, what + 7); CARD_Unmount(slot); }
-	CARD_SetGamecode("KITG"); CARD_SetCompany("HB");
+	memcpy(game, work->what + 1, 4);
+	memcpy(company, work->what + 5, 2);
+	const char *name = work->what + 7;
+	CARD_SetGamecode(game);
+	CARD_SetCompany(company);
+	s32 error = work->kind == CARD_WORK_COPY ? copy(slot, !slot, name) : delete(slot, name);
+	CARD_SetGamecode("KITG");
+	CARD_SetCompany("HB");
 	return explain(error);
 }
-Job *eng_card_start(int kind, const char *what) { return start_other(cards_work, kind, what); }
+
+Job *eng_card_start(int work, const char *what)
+{
+	return job_start(card_work, USES_CARDS, work, what, NULL, 0);
+}

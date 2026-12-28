@@ -1,0 +1,102 @@
+/* What only development needs: the log, settings and new code from the Mac, and numbers for the profiler. In a release most of it does nothing. */
+#include "internal.h"
+#include <stdio.h>
+#include <string.h>
+
+/* ---- the log ---- */
+
+volatile int cards_in_use;
+static char waiting[4096];
+static size_t used;
+
+void eng_say(const char *line)
+{
+	size_t length = strlen(line);
+	if (used + length + 2 > sizeof waiting)
+		return;
+	memcpy(waiting + used, line, length);
+	used += length;
+	waiting[used++] = '\n';
+	waiting[used] = 0;
+}
+
+void say_waiting(void)
+{
+	if (cards_in_use || !used)
+		return;
+	for (char *line = strtok(waiting, "\n"); line; line = strtok(NULL, "\n")) {
+#ifdef GCDEV
+		printf("%s\n", line);
+#else
+		SYS_Report("%s\n", line);
+#endif
+	}
+	used = 0;
+}
+
+int eng_argument(const char *key, char *out, int size)
+{
+	(void)key; /* in a release nothing ever has a value */
+	const char *value = gc_arg(key);
+	snprintf(out, (size_t)size, "%s", value ? value : "");
+	return value != NULL;
+}
+
+/* ---- new code and numbers ---- */
+
+#ifdef GCDEV
+extern vu32 gcdev_new_code, gcdev_fresh;
+extern char gcdev_say[];
+vu32 kit_reloads; /* scripts count these */
+
+const void *eng_new_code(int *fresh)
+{
+	if (!gcdev_new_code)
+		return NULL;
+	const void *table = *(const void *const *)gcdev_new_code;
+	*fresh = (int)gcdev_fresh;
+	gcdev_new_code = 0;
+	gcdev_say[0] = 0;
+	kit_reloads++;
+	printf("@gc code live %u\n", (unsigned)kit_reloads);
+	return table;
+}
+
+const char *eng_note(void)
+{
+	return gcdev_say;
+}
+
+void eng_count(const char *name, int value)
+{
+	gc_count(name, value);
+}
+
+void eng_zone(const char *name, int begin)
+{
+	gc_event(begin ? 'B' : 'E', gc_zone_id(name));
+}
+#else
+const void *eng_new_code(int *fresh)
+{
+	(void)fresh;
+	return NULL;
+}
+
+const char *eng_note(void)
+{
+	return "";
+}
+
+void eng_count(const char *name, int value)
+{
+	(void)name;
+	(void)value;
+}
+
+void eng_zone(const char *name, int begin)
+{
+	(void)name;
+	(void)begin;
+}
+#endif

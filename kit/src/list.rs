@@ -1,3 +1,5 @@
+//! Lists.
+
 /// What game code often wants from a list.
 pub trait List<T> {
     /// Takes out everything that fits the question, and says how many that were.

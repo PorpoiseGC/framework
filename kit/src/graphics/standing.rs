@@ -1,0 +1,51 @@
+//! Flat pictures that stand in the world: trees, enemies, signs.
+use super::{
+    Drawable,
+    image::{Image, Sprite},
+    queue::flush,
+};
+use crate::{math::*, state::kit, sys};
+
+/// A picture that stands in the world and always looks at you: `draw(TREE.standing(3), place(…))` is 3 high, with its foot on the place.
+#[derive(Clone, Copy)]
+pub struct Standing {
+    sprite: Sprite,
+    high: f32,
+}
+
+impl Image {
+    pub fn standing(self, high: impl Number) -> Standing {
+        Sprite::from(self).standing(high)
+    }
+}
+
+impl Sprite {
+    pub fn standing(self, high: impl Number) -> Standing {
+        Standing { sprite: self, high: high.float() }
+    }
+}
+
+impl Drawable for Standing {
+    type At = Place;
+    fn draw_at(self, foot: Place) {
+        let sprite = self.sprite;
+        #[cfg(not(target_os = "none"))]
+        sys::note_model(sprite.image.texture as *const sys::Texture as usize, foot);
+        let high = self.high * sprite.size.y;
+        let half_wide = self.high * sprite.size.x * sprite.image.width() / sprite.image.height() * 0.5;
+
+        // It stands upright in the world, and its width always lies across the screen.
+        let kit = kit();
+        let foot = kit.view.matrix.apply(foot);
+        let up = kit.view.matrix.turn(place(0, high, 0));
+        if !kit.view.sees(foot + up * 0.5, high.max(half_wide.abs() * 2.0)) {
+            kit.counts.hidden += 1;
+            return;
+        }
+        flush();
+        kit.counts.batches += 1;
+        let (top, side) = (foot + up, place(half_wide, 0, 0));
+        let corners = [top - side, top + side, foot + side, foot - side].map(|corner| [corner.x, corner.y, corner.z]);
+        sys::board(&corners, &sprite.image.part, sprite.image.texture, sprite.tint.0, sprite.blend);
+    }
+}

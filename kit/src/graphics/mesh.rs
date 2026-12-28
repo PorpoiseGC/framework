@@ -1,0 +1,191 @@
+//! Shapes built while the game runs: mazes, hills, worlds of blocks. Build them once, and draw them like a model.
+use super::{
+    Drawable,
+    colour::Colour,
+    image::Image,
+    model::{Model, Shape},
+    queue::flush,
+};
+use crate::{
+    math::*,
+    sys::{self, part},
+};
+use alloc::{boxed::Box, vec::Vec};
+
+const TRIANGLES: u8 = 0x90 | 1; // the chip's command, with the layout for models
+const MOST_CORNERS: usize = 60_000; // in one command; a multiple of three
+
+struct Corner {
+    at: Place,
+    normal: Place,
+    colour: Colour,
+    u: i16,
+    v: i16,
+}
+
+/// Collects faces. `Mesh::new()` has plain colours, `Mesh::with(BRICKS)` a picture.
+pub struct Mesh {
+    corners: Vec<Corner>,
+    image: Option<Image>,
+    lit: bool,
+}
+
+/// A finished shape. It is drawn with `draw(&self.maze, place)`, or as `self.maze.model().turn(20)`.
+pub struct Solid {
+    shape: Box<Shape>,
+    _list: Vec<Line>,
+    parts: Box<[sys::Part]>,
+}
+
+#[repr(C, align(32))]
+#[derive(Clone, Copy)]
+struct Line([u8; 32]);
+
+impl Default for Mesh {
+    fn default() -> Mesh {
+        Mesh::new()
+    }
+}
+
+impl Mesh {
+    pub fn new() -> Mesh {
+        Mesh { corners: Vec::new(), image: None, lit: true }
+    }
+
+    /// Faces show a picture, or a part of one.
+    pub fn with(image: Image) -> Mesh {
+        Mesh { image: Some(image), ..Mesh::new() }
+    }
+
+    /// Shows colours as they are, without light and shade.
+    pub fn unlit(mut self) -> Mesh {
+        self.lit = false;
+        self
+    }
+
+    /// A face with four corners, counter-clockwise as seen from its front. The picture stands upright when they start at the bottom left.
+    pub fn face(&mut self, corners: [Place; 4], colour: Colour) {
+        self.face_with(corners, colour, self.image);
+    }
+
+    /// The same with another part of the same sheet: `mesh.face_with(…, WHITE, Some(TILES.frame(3, 4, 4)))`.
+    pub fn face_with(&mut self, corners: [Place; 4], colour: Colour, image: Option<Image>) {
+        let normal = (corners[1] - corners[0]).cross(corners[2] - corners[0]).direction();
+        let in_picture = image.map_or([(0, 0); 4], corners_in_picture);
+        for i in [0, 1, 2, 0, 2, 3] {
+            let (u, v) = in_picture[i];
+            self.corners.push(Corner { at: corners[i], normal, colour, u, v });
+        }
+    }
+
+    /// A box between two opposite corners.
+    pub fn block(&mut self, low: Place, high: Place, colour: Colour) {
+        let (left, right) = (low.x, high.x);
+        let (floor, top) = (low.y, high.y);
+        let (back, front) = (low.z, high.z);
+        let sides = [
+            [(left, floor, front), (right, floor, front), (right, top, front), (left, top, front)],
+            [(right, floor, back), (left, floor, back), (left, top, back), (right, top, back)],
+            [(right, floor, front), (right, floor, back), (right, top, back), (right, top, front)],
+            [(left, floor, back), (left, floor, front), (left, top, front), (left, top, back)],
+            [(left, top, front), (right, top, front), (right, top, back), (left, top, back)],
+            [(left, floor, back), (right, floor, back), (right, floor, front), (left, floor, front)],
+        ];
+        for side in sides {
+            self.face(side.map(|(x, y, z)| place(x, y, z)), colour);
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.corners.is_empty()
+    }
+
+    /// Turns the faces into a list that the graphics chip reads by itself. This costs some time, so not in every update.
+    pub fn build(self) -> Solid {
+        let largest = |most: f32, c: &Corner| most.max(c.at.x.abs()).max(c.at.y.abs()).max(c.at.z.abs());
+        let scale = self.corners.iter().fold(0.001, largest) / 1.9999; // places are sent as numbers between -2 and 2
+        let reach = self.corners.iter().map(|c| c.at.length()).fold(0.0, f32::max);
+        let list = in_lines(&self.commands(scale));
+        sys::flush_memory(list.as_ptr() as *const u8, size_of_val(&*list));
+
+        let texture = self.image.map(|image| image.texture);
+        let kind = part::COLOURS
+            | if self.lit { part::NORMALS } else { 0 }
+            | if texture.is_some() { part::TEXTURE } else { 0 };
+        let part = sys::Part {
+            list: list.as_ptr() as *const u8,
+            bytes: size_of_val(&*list) as u32,
+            texture: texture.map_or(core::ptr::null(), |t| t as *const _),
+            colour: Colour::PLAIN.0,
+            kind,
+        };
+        let parts: Box<[sys::Part]> = if self.is_empty() { Box::new([]) } else { Box::new([part]) };
+        // The shape points at the parts and the parts at the list. All three are in this Solid, in boxes that never move.
+        let shape = Box::new(Shape { parts: unsafe { &*(&*parts as *const [sys::Part]) }, reach, scale });
+        Solid { shape, _list: list, parts }
+    }
+
+    fn commands(&self, scale: f32) -> Vec<u8> {
+        let to_chip = |v: f32| ((v / scale * 16384.0) as i16).to_be_bytes();
+        let mut out = Vec::with_capacity(self.corners.len() * 17 + 64);
+        for some in self.corners.chunks(MOST_CORNERS) {
+            out.push(TRIANGLES);
+            out.extend((some.len() as u16).to_be_bytes());
+            // The chip takes clockwise as the front, so the last two corners change places.
+            for corner in some.chunks_exact(3).flat_map(|three| [&three[0], &three[2], &three[1]]) {
+                out.extend([corner.at.x, corner.at.y, corner.at.z].map(to_chip).as_flattened());
+                if self.lit {
+                    out.extend([corner.normal.x, corner.normal.y, corner.normal.z].map(|v| (v * 64.0) as i8 as u8));
+                }
+                out.extend(corner.colour.0.to_be_bytes());
+                if self.image.is_some() {
+                    out.extend(corner.u.to_be_bytes());
+                    out.extend(corner.v.to_be_bytes());
+                }
+            }
+        }
+        out
+    }
+}
+
+/// From the bottom left, counter-clockwise. One step inside the edge, so that no neighbour on the sheet shines through.
+fn corners_in_picture(image: Image) -> [(i16, i16); 4] {
+    let [left, top, right, bottom] = image.part.map(|v| (v / 32) as i16); // a whole texture is 32768 there, and 1024 in models
+    let (left, top, right, bottom) = (left + 1, top + 1, right - 1, bottom - 1);
+    [(left, bottom), (right, bottom), (right, top), (left, top)]
+}
+
+/// The chip reads lists in lines of 32 bytes, and skips zeros at the end.
+fn in_lines(bytes: &[u8]) -> Vec<Line> {
+    let line = |some: &[u8]| {
+        let mut line = Line([0; 32]);
+        line.0[..some.len()].copy_from_slice(some);
+        line
+    };
+    bytes.chunks(32).map(line).collect()
+}
+
+impl Solid {
+    pub fn model(&self) -> Model {
+        Model::new(unsafe { &*(&*self.shape as *const Shape) })
+    }
+    pub fn is_empty(&self) -> bool {
+        self.parts.is_empty()
+    }
+}
+
+impl Drop for Solid {
+    fn drop(&mut self) {
+        flush();
+        sys::wait_graphics();
+    }
+}
+
+impl Drawable for &Solid {
+    type At = Place;
+    fn draw_at(self, at: Place) {
+        if !self.is_empty() {
+            self.model().draw_at(at)
+        }
+    }
+}
