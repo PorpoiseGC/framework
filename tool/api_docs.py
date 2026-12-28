@@ -194,7 +194,7 @@ SCRIPT_FUNCTIONS = 'press push play_for frames_ see dont_see wait_scene wait_res
 def script_page():
     """What a script in Dolphin can do. It is Python, so Python reads it."""
     code = (ROOT / 'tool/game_session.py').read_text()
-    methods = {node.name: node for node in ast.walk(ast.parse(code)) if isinstance(node, ast.FunctionDef)}
+    methods = {node.name: node for kind in ast.parse(code).body if getattr(kind, 'name', '') == 'GameSession' for node in kind.body if isinstance(node, ast.FunctionDef)}
     out = f'{MADE}# Script functions\n\nWhat a [script in Dolphin](../scripts.md) can do with `gc`.\n\nFrom [`tool/game_session.py`](../../tool/game_session.py).\n\n'
     for name in SCRIPT_FUNCTIONS:
         arguments = ast.unparse(methods[name].args).removeprefix('self, ').removeprefix('self')

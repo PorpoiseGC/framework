@@ -94,7 +94,7 @@ blend([point(60, 310), point(580, 310), point(580, 400), point(60, 400)], [RED, 
 
 ![An orange box, a blue circle, a green triangle, a gold line, and a band in which four colours flow into each other](pictures/shapes.png)
 
-There are thirteen colours with names, such as `GOLD` and `SKY`, and `rgb(255, 128, 0)` makes any other. `GOLD.fade(0.5)` is half see-through, and `GOLD.mix(RED, 0.3)` is a little redder.
+Many colours have names, such as `GOLD` and `SKY`, and `rgb(255, 128, 0)` makes any other. `GOLD.fade(0.5)` is half see-through, and `GOLD.mix(RED, 0.3)` is a little redder.
 
 ## A picture that the game paints
 

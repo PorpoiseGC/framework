@@ -8,7 +8,7 @@ From [`tool/game_session.py`](../../tool/game_session.py).
 
 ## `press`
 
-None
+Presses a button for so many frames, and lets go.
 
 ```python
 gc.press(button, hold=5)
