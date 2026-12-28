@@ -4,6 +4,7 @@ import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+from messages import MESSAGE_FORMAT, readable, views_in
 from workspace import BOLD, DIM, END, GREEN, RED, ROOT, capture
 
 PACKAGES_AT_ONCE = 4
@@ -28,11 +29,14 @@ def run_tests(packages, only=None):
 
 
 def compile_tests(packages):
-    """Compiles all packages with one command, because Cargo lets only one run at a time anyway. Mistakes in the code go straight to the screen."""
-    command = ['cargo', 'test', '-q', '--lib', '--no-run']
+    """Compiles all packages with one command, because Cargo lets only one run at a time anyway."""
+    command = ['cargo', 'test', '-q', '--lib', '--no-run', MESSAGE_FORMAT]
     for package in packages:
         command += ['-p', package]
-    return subprocess.run(command, cwd=ROOT).returncode == 0
+    compiled = readable(capture(command, cwd=ROOT))
+    if compiled.stderr:
+        print(compiled.stderr)
+    return compiled.returncode == 0
 
 
 def test_package(package, only):
@@ -57,7 +61,7 @@ def print_package(package, result):
         return 0, 1
     # Failures come last, so they are next to the total.
     for name, outcome in sorted(tests, key=lambda test: test[1] != 'ok'):
-        print_test(name, outcome, result.stdout)
+        print_test(name, outcome, views_in(result.stdout, package))
     outcomes = [outcome for _, outcome in tests]
     return outcomes.count('ok'), outcomes.count('FAILED')
 

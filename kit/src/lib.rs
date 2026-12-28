@@ -20,6 +20,7 @@ mod storage;
 pub mod sys;
 #[cfg(not(target_os = "none"))]
 pub mod testing;
+pub mod view;
 
 pub(crate) use graphics::queue;
 pub use graphics::{bend, camera, colour, image, mesh, model, picture, shapes, smooth, sparks, standing, text};

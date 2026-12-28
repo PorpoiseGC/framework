@@ -84,18 +84,21 @@ impl Font {
     }
     /// Words that fit in this width. When they are too long, their end becomes dots.
     pub fn cut(&self, words: &str, width: impl Number) -> String {
-        let width = width.float();
+        let (words, dots) = self.fit(words, width.float());
+        String::from(words) + dots
+    }
+    /// The same without asking for memory: what fits, and the dots that come after it.
+    pub(crate) fn fit<'a>(&self, words: &'a str, width: f32) -> (&'a str, &'static str) {
         if self.width(format_args!("{words}")) <= width {
-            return words.into();
+            return (words, "");
         }
         let mut left = width - self.width(format_args!("..."));
-        let fits = |letter: &char| {
+        let too_wide = |(_, letter): &(usize, char)| {
             left -= self.letter(*letter).step as f32 / STEPS;
-            left >= 0.0
+            left < 0.0
         };
-        let mut short: String = words.chars().take_while(fits).collect();
-        short.truncate(short.trim_end().len());
-        short + "..."
+        let end = words.char_indices().find(too_wide).map_or(words.len(), |(at, _)| at);
+        (words[..end].trim_end(), "...")
     }
     /// Writes with this font, from the top left. Returns where the next letter would go.
     pub fn write(&'static self, x: impl Number, y: impl Number, colour: Colour, words: &str) -> f32 {

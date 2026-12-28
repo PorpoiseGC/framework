@@ -1,6 +1,6 @@
 //! Which scenes are open, and how one gives way to another.
 use super::{Entry, Scene};
-use crate::{math::Point, menu::Menu, queue::flush, shapes::dim, state::kit, text::Pen};
+use crate::{math::Point, menu::Menu, queue::flush, shapes::dim, state::kit, text::Pen, view::Ui};
 use alloc::{boxed::Box, string::String, vec::Vec};
 
 const DARK: u8 = 15; // updates that a fade takes each way: a quarter of a second
@@ -11,6 +11,7 @@ pub(super) struct Layer {
     pub name: &'static str,
     pub size: usize,
     pub menu: Menu,
+    pub ui: Ui,
     pub entered: bool,
 }
 
@@ -36,7 +37,7 @@ pub struct Stage {
 
 impl Layer {
     pub fn new(scene: Box<dyn Scene>, name: &'static str, size: usize) -> Layer {
-        Layer { scene, name, size, menu: Menu::default(), entered: false }
+        Layer { scene, name, size, menu: Menu::default(), ui: Ui::default(), entered: false }
     }
     pub fn of<S: Scene>(scene: S) -> Layer {
         let name = core::any::type_name::<S>().rsplit("::").next().unwrap_or("");
@@ -51,6 +52,16 @@ impl Layer {
         self.menu.begin(live);
         self.scene.menu(&mut self.menu);
         self.menu.end();
+        self.elements(live);
+    }
+    fn elements(&mut self, live: bool) {
+        self.ui.begin(live);
+        self.scene.view(&mut self.ui);
+        if self.ui.end() {
+            self.ui.begin(false);
+            self.scene.view(&mut self.ui);
+            self.ui.end();
+        }
     }
     /// Before anything else is asked of a new scene. Its menu is there from the first picture on.
     pub fn enter(&mut self) {
@@ -68,6 +79,7 @@ impl Layer {
     }
     fn draw(&self) {
         fresh_pen();
+        self.ui.draw();
         self.scene.draw();
         fresh_pen();
         self.menu.draw();
@@ -82,6 +94,9 @@ fn fresh_pen() {
 impl Stage {
     pub fn name(&self) -> &'static str {
         self.layers.last().map_or("", |layer| layer.name)
+    }
+    pub(crate) fn uis(&self) -> impl DoubleEndedIterator<Item = &Ui> {
+        self.layers.iter().map(|layer| &layer.ui)
     }
     #[cfg(not(target_os = "none"))]
     pub fn top(&self) -> Option<&dyn Scene> {

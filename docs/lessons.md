@@ -105,3 +105,13 @@ Dozens of runs without a network had all been fine. It showed at once when a pre
 ## Test with the settings that people have
 
 Our scripts start Dolphin with settings that keep each picture in the console's memory. Dolphin's own settings do not: they write a loud purple there and keep the picture on the graphics card. The loading screen draws over the last picture, so Luke saw purple and our scripts never did. `./kit.sh play` and `./kit.sh samples` now set this too, and the kit takes that purple for black.
+
+## Code from a macro needs lines of its own
+
+The first view files worked, and every mistake in one was shown at `view_file!` in the Rust file, with no word about the line. Rust gives code from a macro no other place. So the macro now writes the code of a view into a file, and each line of it ends with the line of the view it came from. The compiler shows that file, and `tool/messages.py` turns the message back into the view and the line that the person wrote.
+
+Sixteen wrong views are built by `tool/check_views.py`, because a message that helps is a feature and can break like any other.
+
+## Know a button by its name, not by its number
+
+The focus was first kept as a number: the third button. When a door before it was unlocked, or a row came in above it, the third button was another one, and A pressed the wrong thing. Now each button is known by the place in the program that names it. The sample `elements` found this in a minute, and no test had thought of it.

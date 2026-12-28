@@ -5,6 +5,7 @@ import os
 import sys
 from pathlib import Path
 
+from messages import MESSAGE_FORMAT, readable
 from workspace import IN_COLOUR, ROOT, capture
 
 TESTED_RUST = '1.100'     # the build needs parts of Rust that may change with each version
@@ -41,12 +42,12 @@ def compile_game(game, release=False):
     environment = dict(os.environ, RUSTC_BOOTSTRAP='1', CARGO_TERM_COLOR='always' if IN_COLOUR else 'never')
     command = [
         'cargo', 'rustc', '-q', '-p', game, '--lib', '--crate-type', 'staticlib',
-        '--target', ROOT / 'gamecube.json', '-Zbuild-std=core,alloc', '-Zjson-target-spec',
+        '--target', ROOT / 'gamecube.json', '-Zbuild-std=core,alloc', '-Zjson-target-spec', MESSAGE_FORMAT,
     ]
     if release:
         command.append('--release')
     command += ['--', '-Zcrate-attr=no_std']
-    return capture(command, cwd=ROOT, env=environment)
+    return readable(capture(command, cwd=ROOT, env=environment))
 
 
 def run_in_container(*command):
