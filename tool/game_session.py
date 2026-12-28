@@ -3,8 +3,10 @@ import dataclasses
 import os
 
 import workspace  # noqa: F401, first because it tells Python where gcdev is
+from rust_names import readable
 
 from gcdev import session
+from gcdev.elf import Elf
 
 FRAMES_PER_SECOND = 60
 FRAME_COUNTER = 'kit_frame'     # a variable in engine/video.c
@@ -198,6 +200,9 @@ class GameConsole(GameSession, session.Console):
 
 
 def use_game_sessions():
-    """Makes gcdev's own commands use the classes above. gcdev has no setting for this, but it looks these two names up each time it starts a session."""
+    """Makes gcdev's own commands use the classes above, and names of Rust functions that people can read. gcdev has no setting for this, but it looks these up each time it starts a session."""
     session.Dolphin = GameDolphin
     session.Console = GameConsole
+
+    function_at = Elf.function
+    Elf.function = lambda elf, address: readable(function_at(elf, address))
