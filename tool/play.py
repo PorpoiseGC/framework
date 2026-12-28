@@ -14,12 +14,11 @@ from pathlib import Path
 from builder import RELEASE, build
 from gateway import gateway, port_for_visitors
 from live import Live, PatchFailed, short_error
-from workspace import choose_game, home, output, short
+from workspace import DOLPHIN, choose_game, home, output, short
 
 from gcdev.elf import Elf
 from gcdev.hw import my_ip
 
-DOLPHIN = '/Applications/Dolphin.app/Contents/MacOS/Dolphin'
 OWN_CONTROLLERS = Path.home() / 'Library/Application Support/Dolphin/Config/GCPadNew.ini'
 SECONDS_TO_CALL_BACK = 60
 SECONDS_BETWEEN_LOOKS = .1

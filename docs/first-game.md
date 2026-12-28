@@ -1,6 +1,8 @@
 # Your first game
 
-You make a game where you catch falling stars. The finished one is in `games/star-catcher`. You need to know a little programming, but nothing about the GameCube.
+You make a game where you catch falling stars. The finished one is in [star-catcher](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/star-catcher). You need to know a little programming, but nothing about the GameCube.
+
+First [install what it needs](../README.md#start). Then:
 
 ```bash
 porpoise new star-fall

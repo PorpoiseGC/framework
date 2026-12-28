@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 
 from builder import DEV, RELEASE, build
+from doctor import doctor_command
 from new import new_command
 from unit_tests import run_tests
 from workspace import LIBRARY, choose_game, games, library_folder, project, short
@@ -15,7 +16,7 @@ MEMORY_CARD_BLOCK = 8192
 
 def test_command(arguments):
     here = Path.cwd().resolve()
-    if arguments.game or (here != project() and here != library_folder()):
+    if arguments.game or here not in (project().resolve(), library_folder()):
         packages = [choose_game(arguments.game)]
     else:
         packages = ([LIBRARY] if library_folder().is_relative_to(project()) else []) + games()
@@ -66,7 +67,10 @@ def add_mac_commands(commands):
     """These work without gcdev. A new command goes here, in the order that --help should show it. One that does not work on a game that exists uses commands.add_parser itself."""
     new = commands.add_parser('new', help='make a small game that works, to change into your own')
     new.add_argument('name', help='for example moon-lander')
+    new.add_argument('--path', action='store_true', help='use this copy of Porpoise on your disk, also when it came from GitHub')
     new.set_defaults(action=new_command)
+
+    commands.add_parser('doctor', help='say whether everything is there that Porpoise needs').set_defaults(action=doctor_command)
 
     test = add_command(commands, 'test', test_command, 'run the tests')
     test.add_argument('--only', help='a part of the sentence')
@@ -89,8 +93,10 @@ def add_dolphin_commands(commands):
         from play import dev_command, play_command
         from samples import samples_command
     except ImportError as error:
-        print(error)
-        return
+        if error.name and error.name.split('.')[0] == 'gcdev':
+            print('gcdev was not found, so only some commands work. This says what to do: porpoise doctor\n', file=sys.stderr)
+            return
+        raise
 
     dev = add_command(commands, 'dev', dev_command, 'play it in a window, and change it while it runs')
     play = add_command(commands, 'play', play_command, 'play it as the console will get it')

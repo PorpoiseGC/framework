@@ -1,6 +1,6 @@
 # Helping with Porpoise
 
-Thank you for looking. Porpoise is young, so the most useful thing is to hear where it was hard. Make something small with it, and [tell us](https://github.com/PorpoiseGC/porpoise/issues) what you tried, what you expected and what happened.
+Thank you for looking. Porpoise is young, so the most useful thing is to hear where it was hard. Make something small with it, and [tell us](https://github.com/PorpoiseGC/framework/issues) what you tried, what you expected and what happened.
 
 **Do you have a GameCube that starts homebrew?** Nothing made with Porpoise has run on one yet. Even "the picture was black" is worth a lot. Say which loader, which TV and which program.
 

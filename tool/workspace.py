@@ -6,6 +6,7 @@ Import this before anything from gcdev, because it tells Python where gcdev is."
 import functools
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -13,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent       # of Porpoise itself
 CRATES = ROOT / 'crates'
 TEMPLATE = ROOT / 'template'
-GCDEV = Path(os.environ.get('GCDEV', ROOT.parent / 'gcdev'))
+DOLPHIN = '/Applications/Dolphin.app/Contents/MacOS/Dolphin'
 CARGO_SETTINGS = ROOT / 'tool/cargo.toml'
 LIBRARY = 'porpoise'
 
@@ -22,13 +23,26 @@ GREEN, RED, YELLOW, BLUE, DIM, BOLD, END = (
     ('\033[32m', '\033[31m', '\033[33m', '\033[34m', '\033[2m', '\033[1m', '\033[0m') if IN_COLOUR else ('',) * 7
 )
 
+
+def find_gcdev():
+    """Where you say, or beside Porpoise, or where the command `gcdev` leads to."""
+    beside, command = ROOT.parent / 'gcdev', shutil.which('gcdev')
+    if 'GCDEV' in os.environ:
+        return Path(os.environ['GCDEV'])
+    return Path(command).resolve().parent.parent if command and not beside.exists() else beside
+
+
+GCDEV = find_gcdev()
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(GCDEV))
 
 
 def capture(command, **options):
     """Runs a program and keeps what it prints. The caller looks at `returncode`."""
-    return subprocess.run([str(part) for part in command], text=True, capture_output=True, **options)
+    try:
+        return subprocess.run([str(part) for part in command], text=True, capture_output=True, **options)
+    except FileNotFoundError:
+        raise SystemExit(f'{command[0]} is not installed. This says what is missing: porpoise doctor') from None
 
 
 def cargo(what, *arguments, **options):
@@ -101,9 +115,13 @@ def short(path):
     return path.relative_to(project()) if path.is_relative_to(project()) else path
 
 
+def is_in_project():
+    return Path.cwd().resolve().is_relative_to(project().resolve())
+
+
 def choose_game(name):
     """The game that was named, also as a path, or else the one whose folder we are in, or the only one."""
-    known = games()
+    known = games() if is_in_project() else []
     if not known:
         raise SystemExit('There is no game here. Go to the folder of your game, or make one: porpoise new moon-lander')
     if name:

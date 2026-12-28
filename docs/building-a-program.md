@@ -10,7 +10,7 @@ For whoever builds a program from [programs.md](programs.md), person or agent.
 
 **Make it feel like a finished small program.** A title or a clear first screen, words that say what the buttons do, sound where it helps, and a sensible answer when the card, the file or the controller is missing.
 
-**Your own art and sound.** Make them with a small `art.py` in the program's folder, as `games/star-catcher/art.py` does. Copy nothing from another project, and nothing that belongs to a company. Only packages with an MIT, Apache, BSD or similar licence.
+**Your own art and sound.** Make them with a small `art.py` in the program's folder, as [star-catcher/art.py](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/star-catcher/art.py) does. Copy nothing from another project, and nothing that belongs to a company. Only packages with an MIT, Apache, BSD or similar licence.
 
 **Check it.**
 

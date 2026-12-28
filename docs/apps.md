@@ -105,7 +105,7 @@ impl Scene for Card {
 
 ## Start another program
 
-`start_program("programs/pinball/program.dol")` from `porpoise::programs` ends this program and starts one from the disc. That one comes back when it ends, or when the player holds START and Z. While it loads, the TV keeps the last picture that this program drew, and a block hops along below its middle as the program comes in. So draw the name of the program first, and leave the lines from 330 to 422 empty. `last_program()` tells which one it was. The whole launcher is in `games/launcher`, and `porpoise samples` plays it.
+`start_program("programs/pinball/program.dol")` from `porpoise::programs` ends this program and starts one from the disc. That one comes back when it ends, or when the player holds START and Z. While it loads, the TV keeps the last picture that this program drew, and a block hops along below its middle as the program comes in. So draw the name of the program first, and leave the lines from 330 to 422 empty. `last_program()` tells which one it was. The whole launcher is in [launcher](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/launcher), and `porpoise samples` plays it.
 
 ## A page that a browser can open
 

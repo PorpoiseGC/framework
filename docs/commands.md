@@ -4,6 +4,7 @@ A command works on the project around the current folder: one program alone, or 
 
 | Command | What it does |
 |---|---|
+| `porpoise doctor` | says whether everything is there, and what to do about what is not |
 | `porpoise new NAME` | makes a small game that works, with a test and a script |
 | `porpoise dev NAME` | plays it in a window, and [changes it while it runs](live.md) |
 | `porpoise test NAME` | runs its [tests](testing.md) on the Mac, in about a second. Without a name, all of them |
@@ -50,15 +51,17 @@ moon-lander
 
 This is a project of its own, and it can lie anywhere. In a folder with several programs, whose `Cargo.toml` names Porpoise under `[workspace.dependencies]`, `new` adds one more beside the others.
 
-Porpoise is named by its place on this computer at first. Before you share a program, name the repository, so that it builds elsewhere too:
+Its `Cargo.toml` names Porpoise by its address and an exact version, so the game builds on every computer, and an update of Porpoise does not change it until you say so:
 
 ```toml
 [dependencies]
-porpoise = { git = "https://github.com/PorpoiseGC/porpoise" }
+porpoise = { git = "https://github.com/PorpoiseGC/framework", rev = "…" }
 
 [build-dependencies]
-porpoise-build = { git = "https://github.com/PorpoiseGC/porpoise" }
+porpoise-build = { git = "https://github.com/PorpoiseGC/framework", rev = "…" }
 ```
+
+After you update Porpoise, put the new commit in both lines. If you change Porpoise itself, `porpoise new NAME --path` names the copy on your disk instead, and only you can build that game.
 
 Screens in files of their own go into a folder `views` beside `src`: see [views](views.md).
 
@@ -74,4 +77,4 @@ No program made with Porpoise has run on a real console yet.
 
 ## What it needs
 
-A Mac with Rust, Docker with the image `gcdev:1`, Dolphin, and [gcdev](https://github.com/PorpoiseGC/gcdev) in a folder beside Porpoise. If gcdev lies elsewhere, set `GCDEV` to its folder.
+The [README](../README.md#start) has the list, and `porpoise doctor` says what is missing. gcdev is looked for beside Porpoise, then through the command `gcdev`. If it lies elsewhere, set `GCDEV` to its folder.

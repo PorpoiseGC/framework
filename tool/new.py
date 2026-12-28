@@ -1,15 +1,16 @@
 """`porpoise new NAME`: a small game that already works, to change into your own.
 
-Alone it is a project of its own. In a project that holds several games and shares its packages, it becomes one more of them."""
+Alone it is a project of its own, which names Porpoise by its address, so that others can build it too. In a project that holds several games and shares its packages, it becomes one more of them."""
 import re
 import shutil
 import tomllib
 from pathlib import Path
 
-from workspace import CRATES, LIBRARY, TEMPLATE, games, home, project, short
+from workspace import CRATES, LIBRARY, ROOT, TEMPLATE, capture, games, home, is_in_project, project, short
 
 TAKEN = ('porpoise', 'porpoise-macros', 'porpoise-build', 'core', 'alloc', 'std', 'test')
 OWN_PACKAGE = re.compile(r'(\S+) = \{ path = "PORPOISE\S*" \}')
+ADDRESS = 'https://github.com/PorpoiseGC/framework'
 IGNORED = 'target/\nout/\n.gcdev/\n__pycache__/\n'
 
 
@@ -23,7 +24,7 @@ def new_command(arguments):
     folder = (home(beside[0]).parent if beside else Path.cwd()) / name
     if folder.exists():
         raise SystemExit(f'{short(folder)} is there already')
-    make(folder, is_alone=not beside)
+    make(folder, is_alone=not beside, commit=None if beside or arguments.path else public_commit())
     go_there = '' if beside else f'\n  cd {name}'
     which = f' {name}' if beside else ''
     print(f'''{short(folder)} is ready.
@@ -36,10 +37,19 @@ def new_command(arguments):
 def shares_packages():
     """Whether the project around this folder says once for all its games where Porpoise is."""
     file = project() / 'Cargo.toml'
-    return LIBRARY in tomllib.loads(file.read_text()).get('workspace', {}).get('dependencies', {}) and Path.cwd().is_relative_to(project())
+    return LIBRARY in tomllib.loads(file.read_text()).get('workspace', {}).get('dependencies', {}) and is_in_project()
 
 
-def make(folder, is_alone=True):
+def public_commit():
+    """The commit of this copy of Porpoise, if it came from GitHub and everybody can get it there."""
+    git = ['git', '-C', ROOT]
+    if ADDRESS.removeprefix('https://github.com/') not in capture([*git, 'remote', '-v']).stdout:
+        return None
+    is_public = capture([*git, 'branch', '--remotes', '--contains', 'HEAD']).stdout.strip()
+    return capture([*git, 'rev-parse', 'HEAD']).stdout.strip() if is_public else None
+
+
+def make(folder, is_alone=True, commit=None):
     shutil.copytree(TEMPLATE, folder)
     name = folder.name
     title = name.replace('-', ' ').title()
@@ -48,7 +58,10 @@ def make(folder, is_alone=True):
             file.write_text(file.read_text().replace('NAME', name).replace('TITLE', title))
     cargo = folder / 'Cargo.toml'
     if is_alone:
-        cargo.write_text(cargo.read_text().replace('PORPOISE', str(CRATES / LIBRARY)) + '\n[workspace]\n')
+        text = cargo.read_text()
+        if commit:
+            text = OWN_PACKAGE.sub(rf'\1 = {{ git = "{ADDRESS}", rev = "{commit}" }}', text)
+        cargo.write_text(text.replace('PORPOISE', str(CRATES / LIBRARY)) + '\n[workspace]\n')
         (folder / '.gitignore').write_text(IGNORED)
     else:
         text = OWN_PACKAGE.sub(r'\1.workspace = true', cargo.read_text())

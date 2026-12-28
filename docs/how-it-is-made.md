@@ -19,6 +19,7 @@ A game only sees the package `porpoise`. Everything below is for people who chan
 | `crates/porpoise-build` | turns the `assets` folder into data the chips read directly, while the game is built |
 | `crates/porpoise-macros` | `it!`, and `view!` and `view_file!`, which turn tags into Rust code. `view/tags.rs` and `view/blade.rs` each read one way to write a view, and `view/code.rs` and `view/element.rs` write the code for both |
 | `porpoise`, `tool` | the command, and what it does |
+| `checks` | programs that only test Porpoise |
 | `template` | what `porpoise new` copies |
 
 `crates/porpoise/engine/gcdev.c`, `gcdev.h` and `gcdev.mk` come from [gcdev](https://github.com/PorpoiseGC/gcdev), and `gcdev.c` has additions for new code in a running game. Do not tidy them here: put what is new in gcdev into them.

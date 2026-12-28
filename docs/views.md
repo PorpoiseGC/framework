@@ -2,7 +2,7 @@
 
 A view describes a screen with tags, and Porpoise finds the place for everything, moves between the buttons and draws it. If you know Blade and Tailwind, you know most of it already. The sample `elements` shows every tag, and `card-manager` and `music-player` are whole programs that use them.
 
-![A page named Buttons with five of them: Right is chosen and has a light bar, and Open the door is grey](../games/elements/flows/approved/looks/buttons.png)
+![A page named Buttons with five of them: Right is chosen and has a light bar, and Open the door is grey](pictures/view-buttons.png)
 
 A view can stand in the Rust file or in a file of its own. Both can do the same, and one program can use both.
 
@@ -126,7 +126,7 @@ A call such as `self.open(number)` waits until the whole view is done, so it may
 </column>
 ```
 
-![A page with a toggle, a slider and a pick, each with its value](../games/elements/flows/approved/looks/values.png)
+![A page with a toggle, a slider and a pick, each with its value](pictures/view-values.png)
 
 Left and right change them, and A does too for a toggle and a pick. `value` is a `bool`, an `i32` and a `usize`. Give it a `Saved` value, such as `MUSIC_ON`, and the memory card remembers it.
 

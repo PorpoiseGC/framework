@@ -35,7 +35,7 @@ ARGS = {'seed': '1'}                # the same chance every time
 DOLPHIN = {'SIDevice1': '6'}        # a second controller
 ```
 
-A program whose files come from an SD card has a `card.py` with a function `files()`, and its card is made by itself. `games/music-player` is an example.
+A program whose files come from an SD card has a `card.py` with a function `files()`, and its card is made by itself. [music-player](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/music-player) is an example.
 
 ## Pictures that must stay the same
 

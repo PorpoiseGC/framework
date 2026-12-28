@@ -47,6 +47,9 @@ def count_dolphin_tests(game):
 
 def test_in_dolphin(games, only=None, **options):
     """Runs and prints the tests of these games. Returns whether everything passed."""
+    if not any(map(count_dolphin_tests, games)):
+        print('\n  No test here plays the real program in Dolphin. How to write one: https://gamecube.guide/porpoise/docs/dolphin-tests/')
+        return True
     started = time.time()
     passed = failed = 0
     for game in games:

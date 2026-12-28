@@ -41,19 +41,32 @@ impl Scene for Play {
 
 ## Start
 
-You need a Mac with [Rust](https://rustup.rs), [Docker](https://www.docker.com/products/docker-desktop/), Python 3.12 or later, and [gcdev](https://github.com/PorpoiseGC/gcdev), which builds the programs and plays them in Dolphin. Set gcdev up first, in the way its own page says. Then:
+You need a Mac, and these on it:
 
-1. Get Porpoise, in the folder that also holds `gcdev`:
+| | |
+|---|---|
+| [Rust](https://rustup.rs) 1.100 | with its own source: `rustup component add rust-src`. Rust from Homebrew has it already |
+| [Docker](https://www.docker.com/products/docker-desktop/) | it must be running. The C compiler for the GameCube lives in it, and the first build gets that |
+| [Dolphin](https://dolphin-emu.org) | in Applications, to play in a window |
+| Python 3.12 or later, ImageMagick, ffmpeg | `brew install python imagemagick ffmpeg` |
+| [gcdev](https://github.com/PorpoiseGC/gcdev) | plays your game from a script. Get it into the same folder as Porpoise, and run its `gcdev setup-dolphin` as its page says |
+
+1. Get Porpoise:
 
    ```bash
-   git clone https://github.com/PorpoiseGC/porpoise
+   git clone https://github.com/PorpoiseGC/framework
    ```
 2. Make its command work everywhere:
 
    ```bash
-   ln -s "$PWD/porpoise/porpoise" /opt/homebrew/bin/porpoise
+   ln -s "$PWD/framework/porpoise" /opt/homebrew/bin/porpoise
    ```
-3. Make a game, anywhere you like:
+3. Ask whether anything is missing. It says what to do about it:
+
+   ```bash
+   porpoise doctor
+   ```
+4. Make a game, anywhere you like:
 
    ```bash
    porpoise new moon-lander
@@ -69,6 +82,7 @@ A window opens with the game in it. Change `src/lib.rs`, save, and about a secon
 
 | Command | What it does |
 |---|---|
+| `porpoise doctor` | says what is missing on your computer |
 | `porpoise new NAME` | makes a small game that works |
 | `porpoise dev` | plays it in a window, and changes it while it runs |
 | `porpoise test` | runs its tests on the Mac, in about a second |
@@ -80,9 +94,11 @@ A window opens with the game in it. Change `src/lib.rs`, save, and about a secon
 
 ## Read on
 
+The same pages are [on gamecube.guide](https://gamecube.guide/porpoise/docs/), with a search.
+
 - [What is in the box](docs/features.md): everything Porpoise does, on one page.
 - [Your first game](docs/first-game.md): from an empty scene to a game with a score, sound and a save.
-- [Sample programs](docs/samples.md): games and tools to play, read and change.
+- [Sample programs](docs/samples.md): games and tools to play, read and change. They live in [porpoise-samples](https://github.com/PorpoiseGC/porpoise-samples).
 - [How do I…?](docs/how-do-i.md): short answers with code.
 - [Views](docs/views.md): screens from tags and classes, as in Blade and Tailwind, in the Rust file or in a file of their own.
 - [Menus](docs/menus.md) and [tests](docs/testing.md) are good places to see what it feels like.

@@ -3,6 +3,10 @@
 import sys
 from pathlib import Path
 
+# An older Python stops at the first line of ours that it cannot read, so this comes before everything else.
+if sys.version_info < (3, 12):
+    sys.exit('Porpoise needs Python 3.12 or later, and this is {}.{}. Install one with: brew install python'.format(*sys.version_info))
+
 sys.path.insert(0, str(Path(__file__).resolve().parent / 'tool'))
 
 from commands import main  # noqa: E402

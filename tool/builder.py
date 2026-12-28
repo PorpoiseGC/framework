@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from messages import MESSAGE_FORMAT, readable
-from workspace import IN_COLOUR, ROOT, capture, cargo, library_folder, output, project, target_folder
+from workspace import GCDEV, IN_COLOUR, ROOT, capture, cargo, library_folder, output, project, target_folder
 
 TESTED_RUST = '1.100'     # the build needs parts of Rust that may change with each version
 CONTAINER_IMAGE = 'gcdev:1'
@@ -70,6 +70,7 @@ def run_container_script(script, *arguments):
 def start_container():
     if container_runs():
         return
+    make_image()
     stop_container()
     started = capture([
         'docker', 'run', '-d', '--init', '--rm', '--name', container_name(), '--network', 'none',
@@ -79,6 +80,18 @@ def start_container():
     # Another command may have started it at the same moment. Then ours fails, and all is well.
     if started.returncode and not container_runs():
         raise SystemExit(f'Is Docker running? {started.stderr}')
+
+
+def make_image():
+    """The C compiler for the console, as gcdev describes it. This happens once."""
+    if capture(['docker', 'image', 'inspect', CONTAINER_IMAGE]).returncode == 0:
+        return
+    succeed(capture(['docker', 'info']), lambda messages: '\nDocker does not answer. Is it running?')
+    recipe = GCDEV / 'docker'
+    if not recipe.is_dir():
+        raise SystemExit('gcdev is missing. This says what to do: porpoise doctor')
+    print('Getting the C compiler for the GameCube. This happens once and takes some minutes.', flush=True)
+    succeed(capture(['docker', 'build', '-t', CONTAINER_IMAGE, recipe]))
 
 
 def stop_container():

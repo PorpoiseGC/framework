@@ -37,6 +37,8 @@ def main():
         link(elf, objects, library, hooks, is_dev, '-Wl,--defsym=gcdev_arena=0,--defsym=gcdev_arena_end=0')
         objects.append(space_for_new_code(elf, output))
     link(elf, objects, library, hooks, is_dev)
+    for left_over in output.glob('space.*'):
+        left_over.unlink()
 
     dol = elf.with_suffix('.dol')
     run(ELF_TO_DOL, elf, dol)

@@ -97,7 +97,7 @@ def write():
 
 def missing_samples():
     page = (ROOT / 'docs/samples.md').read_text()
-    return [picture.parent.name for picture in (ROOT / 'games').glob('*/picture.png') if f'games/{picture.parent.name}/' not in page]
+    return [picture.parent.name for picture in (ROOT / 'games').glob('*/picture.png') if f'samples/{picture.parent.name}.png' not in page]
 
 
 def lines_of(code):
