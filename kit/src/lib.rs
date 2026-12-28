@@ -1,0 +1,39 @@
+//! The kit: everything a game can use. A game starts with `use kit::prelude::*;`.
+#![cfg_attr(target_os = "none", no_std)]
+extern crate alloc;
+#[cfg(test)] extern crate self as kit;
+
+mod colour;
+pub mod draw;
+pub mod input;
+mod list;
+pub mod math;
+pub mod model;
+pub mod random;
+pub mod save;
+pub mod scene;
+pub mod sound;
+pub mod sys;
+mod state;
+pub mod text;
+#[cfg(not(target_os = "none"))]
+pub mod testing;
+
+/// Brings in the names of everything in the `assets` folder.
+#[macro_export] macro_rules! assets { () => { include!(concat!(env!("OUT_DIR"), "/assets.rs")); } }
+
+pub mod prelude {
+    pub use crate::colour::*;
+    pub use crate::draw::{Drawable, Image, Sprite, background, draw, line, rectangle};
+    pub use crate::input::{Button, Button::*, c_stick, connected, held, menu_x, menu_y, pressed, rumble, stick, trigger_left, trigger_right};
+    pub use crate::list::List;
+    pub use crate::math::*;
+    pub use crate::model::{Camera, Model, camera, on_screen};
+    pub use crate::random::{chance, random};
+    pub use crate::save::{load, save};
+    pub use crate::scene::{Scene, close, every, go, open, time};
+    pub use crate::sound::{Sound, music, play};
+    pub use crate::text::{BIG, Font, SMALL, ink};
+    pub use crate::{assets, center, log, right, scenes, text, title};
+    pub use alloc::{borrow::ToOwned, boxed::Box, collections::{BTreeMap, VecDeque}, format, string::{String, ToString}, vec, vec::Vec};
+}
