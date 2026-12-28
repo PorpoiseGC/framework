@@ -155,7 +155,7 @@ impl Model {
 
     /// Where it stands when it is part of something else: `WHEEL.draw_on(&car)`, where `car` turns and moves the car.
     pub fn draw_on(self, whole: &Matrix) {
-        #[cfg(not(target_os = "none"))]
+        #[cfg(watched)]
         sys::note_model(self.shape as *const Shape as usize, whole.place());
         let kit = kit();
         if !kit.view.ready {

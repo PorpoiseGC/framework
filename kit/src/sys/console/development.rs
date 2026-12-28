@@ -3,14 +3,13 @@
 use super::CText;
 use crate::scene::Scenes;
 use alloc::string::{String, ToString};
-use core::{
-    ffi::{CStr, c_char, c_void},
-    fmt::Arguments,
-};
+use core::ffi::{CStr, c_char, c_void};
 
 unsafe extern "C" {
     fn eng_stop(message: *const c_char, file: *const c_char, line: i32) -> !;
     fn eng_try(work: extern "C" fn(*mut c_void), with: *mut c_void, problem: *mut c_char, size: i32) -> i32;
+    #[cfg(watched)]
+    fn eng_still_alive();
     fn eng_say(line: *const c_char);
     fn eng_new_code(fresh: *mut i32) -> *const Scenes;
     fn eng_note() -> *const c_char;
@@ -25,7 +24,8 @@ pub fn say(line: &str) {
 }
 
 /// Words that are drawn, for scripts that wait for some.
-pub fn note_words(words: Arguments) {
+#[cfg(not(watched))]
+pub fn note_words(words: core::fmt::Arguments) {
     crate::scene::note_words(words);
 }
 
@@ -76,6 +76,12 @@ pub fn attempt(work: &mut dyn FnMut()) -> Result<(), String> {
         return Ok(());
     }
     Err(unsafe { CStr::from_ptr(problem.as_ptr()) }.to_str().unwrap_or("Something broke").to_string())
+}
+
+/// A program for tests stays in the game's code for longer than one picture. This says that it is not stuck.
+#[cfg(watched)]
+pub fn still_alive() {
+    unsafe { eng_still_alive() }
 }
 
 pub fn stop(message: &str, file: &str, line: u32) -> ! {

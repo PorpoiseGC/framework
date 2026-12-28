@@ -1,4 +1,4 @@
-"""Runs inside the build container: build.py ROOT GAME KIND, where KIND is dev or release. Compiles the engine when it changed, and links it with the game's library. Prints the path of the ELF file and the size of the DOL file."""
+"""Runs inside the build container: build.py ROOT GAME KIND, where KIND is dev, release or tests. Compiles the engine when it changed, and links it with the game's library. Prints the path of the ELF file and the size of the DOL file."""
 import fcntl
 import os
 import re
@@ -24,16 +24,18 @@ LIBRARIES = [f'-L{LIBOGC}/lib', '-lfat', '-lbba', '-logc', '-lm']
 
 def main():
     root, game, kind = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
-    is_dev = kind == 'dev'
+    is_dev = kind != 'release'
     os.chdir(root)
 
-    engine = root / 'target/engine' / kind
+    engine = root / 'target/engine' / ('dev' if is_dev else 'release')
     objects = make_engine(engine, is_dev)
     library = root / 'target/gamecube' / ('debug' if is_dev else 'release') / f'lib{library_name(game)}.a'
     output = root / 'out' / game
     output.mkdir(parents=True, exist_ok=True)
     wait_for(library)
-    elf = output / (f'{game}.elf' if is_dev else f'{game}-release.elf')
+    elf = output / (f'{game}.elf' if kind == 'dev' else f'{game}-{kind}.elf')
+    if kind == 'tests':
+        library = f'-Wl,--whole-archive,{library},--no-whole-archive'     # nothing calls a test by name
     if is_dev:
         link(elf, objects, library, is_dev, '-Wl,--defsym=gcdev_arena=0,--defsym=gcdev_arena_end=0')
         objects.append(space_for_new_code(elf, output))

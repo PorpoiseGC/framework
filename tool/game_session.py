@@ -159,20 +159,23 @@ class GameDolphin(GameSession, session.Dolphin):
     """A game in Dolphin. For more than one controller, a flow says which are in: `DOLPHIN = {'SIDevice1': '6'}` is the second one, and 6 a normal controller."""
 
     def start(self):
-        """gcdev writes the settings for one controller and starts Dolphin in the same function. In between it writes the arguments into the program, so the other controllers are added at that moment."""
+        """gcdev writes its settings and starts Dolphin in the same function. In between it writes the arguments into the program, so ours are added at that moment."""
         self.others = {
             number: Controller(self, number) for number in (2, 3, 4)
             if str(self.settings.get(f'SIDevice{number - 1}')) == NORMAL_CONTROLLER
         }
         write_arguments = self.elf.with_args
 
-        def plug_in_first(arguments):
-            for controller in self.others.values():
-                controller.plug_in()
+        def ours_first(arguments):
+            self.before_dolphin_starts()
             return write_arguments(arguments)
 
-        self.elf.with_args = plug_in_first
+        self.elf.with_args = ours_first
         super().start()
+
+    def before_dolphin_starts(self):
+        for controller in self.others.values():
+            controller.plug_in()
 
     def player(self, number):
         """Another controller: `gc.player(2).press('A')`."""

@@ -1,5 +1,6 @@
 //! Pretend cards and files. They answer at the third question, so that a game has to wait for them as on the console.
 use super::console;
+use crate::sys::PretendCard;
 use crate::{
     files::NoFile,
     save::{Card, Label},
@@ -76,13 +77,6 @@ pub fn card_start(work: CardWork, what: &str) -> Job {
 
 fn card_in(cards: &mut [Option<PretendCard>; 2], slot: usize) -> Result<&mut PretendCard, NoFile> {
     cards[slot].as_mut().ok_or(NoFile::NoCard)
-}
-
-/// A whole memory card. `files` has the lines that the engine would write: game, name, blocks, title and comment, with tabs between.
-pub struct PretendCard {
-    pub blocks: u32,
-    pub free: u32,
-    pub files: Vec<String>,
 }
 
 impl PretendCard {

@@ -7,10 +7,10 @@ mod still;
 
 pub use run::run;
 pub use screen_words::ScreenWords;
-#[cfg(target_os = "none")]
+#[cfg(not(watched))]
 pub(crate) use screen_words::note as note_words;
 pub use stage::Stage;
-#[cfg(not(target_os = "none"))]
+#[cfg(watched)]
 pub(crate) use stage::{begin, draw_all, update_once};
 pub use still::Still;
 

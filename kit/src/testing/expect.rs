@@ -1,6 +1,7 @@
 //! `expect(score).to_be(3)`.
 use crate::math::Number;
-use std::{fmt::Debug, format, string::String};
+use alloc::{format, string::String};
+use core::fmt::Debug;
 
 /// Says what a value should be: `expect(score).to_be(3)`.
 pub fn expect<T>(value: T) -> Expect<T> {

@@ -22,7 +22,7 @@ impl Voice {
 
     /// They stay exactly in step, so layers of the same music can come and go.
     pub fn start_together<const N: usize>(sounds: [Sound; N], volume: f32) -> [Voice; N] {
-        #[cfg(not(target_os = "none"))]
+        #[cfg(watched)]
         sounds.iter().for_each(|sound| sys::note_sound(sound.name, volume));
         let voices = sounds.map(|_| Voice::take());
         // With too few voices all of them stay silent: half of the layers would sound wrong.

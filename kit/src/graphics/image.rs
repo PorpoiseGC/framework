@@ -89,7 +89,7 @@ looks! {
 impl Drawable for Image {
     type At = Point;
     fn draw_at(self, at: Point) {
-        #[cfg(not(target_os = "none"))]
+        #[cfg(watched)]
         sys::note_picture(&self, at);
         let half = point(self.width() * 0.5, self.height() * 0.5);
         quad(self.texture, Blend::Normal, upright(at - half, at + half), self.part, PLAIN);
@@ -99,7 +99,7 @@ impl Drawable for Image {
 impl Drawable for Sprite {
     type At = Point;
     fn draw_at(self, at: Point) {
-        #[cfg(not(target_os = "none"))]
+        #[cfg(watched)]
         sys::note_picture(&self.image, at);
         let size = point(self.image.width() * self.size.x, self.image.height() * self.size.y);
         let start = point(-size.x * self.anchor.x, -size.y * self.anchor.y);

@@ -49,6 +49,13 @@ pub fn card_read(label: &Label, into: &mut Vec<u8>) -> Card {
 }
 
 pub fn card_write(label: &Label, data: &[u8], anyway: bool) {
+    #[cfg(watched)]
+    if super::console(|c| {
+        c.has_saved = true;
+        c.card_is_pretended
+    }) {
+        return;
+    }
     unsafe {
         eng_card_write(
             CText::of(label.file).c(),
@@ -62,6 +69,10 @@ pub fn card_write(label: &Label, data: &[u8], anyway: bool) {
 }
 
 pub fn card_state() -> Card {
+    #[cfg(watched)]
+    if super::console(|c| c.card_is_pretended) {
+        return super::console(|c| c.card_state);
+    }
     card_says(unsafe { eng_card_state() })
 }
 

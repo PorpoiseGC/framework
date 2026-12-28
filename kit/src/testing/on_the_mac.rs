@@ -1,0 +1,83 @@
+//! Tests on the Mac: a pretend console, and what can be put into it.
+use crate::{
+    input,
+    save::{self, Label},
+    scene::{self, Scene},
+    state::{self, kit},
+    sys::{self, Pretend, console},
+};
+use std::fmt::Display;
+
+const LABEL: Label = Label { file: "test", title: "Test", icon: None };
+
+/// Switches a fresh console on and shows a scene. Files and cards can be put in before this.
+#[track_caller]
+pub fn start(first: impl Scene) {
+    console(|c| {
+        if c.is_on {
+            *c = Pretend::new();
+        }
+        c.is_on = true;
+    });
+    state::start();
+    begin(|| first);
+}
+
+/// The save is read before the scene is made, as on the console.
+#[track_caller]
+fn begin<S: Scene>(first: impl FnOnce() -> S) {
+    save::read(&LABEL);
+    scene::begin(first());
+    picture();
+}
+
+/// Draws, so that a test sees what a player would.
+fn picture() {
+    console(|c| {
+        c.words.clear();
+        c.pictures.clear();
+        c.models.clear();
+    });
+    scene::draw_all();
+    save::tell();
+    input::tell();
+}
+
+fn update() {
+    kit().inputs.update(&sys::pads());
+    console(|c| c.listening.go_on());
+    scene::update_once();
+    save::look(&LABEL);
+}
+
+/// Lets the game run for so many updates; 60 are a second.
+#[track_caller]
+pub fn wait(updates: u32) {
+    for _ in 0..updates {
+        update();
+    }
+    picture();
+}
+
+/// Switches the console off and on again: `restart(Title::default)`. What was saved is still there. The scene is made after that, so it knows nothing else.
+#[track_caller]
+pub fn restart<S: Scene>(first: impl FnOnce() -> S) {
+    let card = console(|c| core::mem::take(&mut c.card));
+    console(|c| {
+        let state = c.card_state;
+        *c = Pretend::new();
+        c.card = card;
+        c.card_state = state;
+    });
+    state::start();
+    begin(first);
+}
+
+/// The screen must look like the approved picture with this name. Only a test in Dolphin has a screen, so here it does nothing.
+pub fn looks_like(_: &str) {}
+
+/// What happens next, as a line under a film. Only a test in Dolphin is filmed.
+pub fn step(_: impl Display) {}
+
+/// What the pretend console can do and a real one cannot.
+pub(super) fn only_on_the_mac(_: &str) {}
