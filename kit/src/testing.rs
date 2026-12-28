@@ -3,7 +3,7 @@
 //! ```ignore
 //! it!("pauses", { start(Play::default()); press(START); see("Paused"); });
 //! ```
-pub use crate::{math::*, prelude::*};
+use crate::prelude::*;
 pub use crate::save::Card;
 pub use kit_macros::it;
 
@@ -25,7 +25,7 @@ fn begin(first: impl Scene) {
     picture();
 }
 const LABEL: Label = Label { file: "test", title: "Test", icon: None };
-fn picture() { console(|c| { c.words.clear(); c.pictures.clear(); c.models.clear(); }); scene::draw_all(); crate::save::tell(); }
+fn picture() { console(|c| { c.words.clear(); c.pictures.clear(); c.models.clear(); }); scene::draw_all(); crate::save::tell(); crate::input::tell(); }
 fn step() { kit().inputs.update(&sys::pads()); scene::update_once(); crate::save::look(&LABEL); }
 
 /// Lets the game run for so many updates; 60 are a second.
@@ -40,9 +40,13 @@ pub fn push_stick(x: impl Number, y: impl Number) { console(|c| { c.pads[0].x = 
 #[track_caller] pub fn restart(first: impl Scene) { let card = console(|c| core::mem::take(&mut c.card)); console(|c| { let says = c.card_says; *c = sys::Pretend::new(); c.card = card; c.card_says = says; }); state::start(); begin(first); }
 /// The memory card is not there, or full, or damaged: `with_card(Card::Full)`.
 pub fn with_card(card: Card) { console(|c| c.card_says = card); }
+/// Puts a file on the SD card. Without any, there is no card.
+pub fn with_file(path: &str, bytes: &[u8]) { console(|c| { c.files.get_or_insert_default().insert(path.to_string(), bytes.to_vec()); }); }
 /// Pulls the controller out.
 pub fn without_controller() { console(|c| c.pads[0].connected = 0); }
 
+/// All words on the screen, one line each.
+pub fn console_words() -> String { screen() }
 fn screen() -> String { console(|c| if c.words.is_empty() { "  (no words)".into() } else { c.words.iter().map(|w| format!("  {w}")).collect::<Vec<_>>().join("\n") }) }
 /// These words are on the screen.
 #[track_caller] pub fn see(words: impl Display) { let words = words.to_string(); if !console(|c| c.words.iter().any(|w| w.contains(&words))) { panic!("\n\"{words}\" is not on the screen. This is:\n{}\n", screen()); } }

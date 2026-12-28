@@ -43,6 +43,12 @@ int  eng_card_read(const char *file, void **out, uint32_t *bytes);   /* waits; f
 void eng_card_write(const char *file, const char *title, const void *icon, const void *data, uint32_t bytes, int anyway);
 int  eng_card_state(void);
 
+/* ---- files on an SD card: 0 reads a file, 1 a folder, 2 writes. Answers as in kit/src/files.rs ---- */
+typedef struct Job Job;
+Job *eng_file_start(int kind, const char *path, const void *data, uint32_t bytes);
+int  eng_file_state(Job *job, const void **data, uint32_t *bytes);
+void eng_file_end(Job *job);                                   /* waits if it is still busy */
+
 /* ---- when something goes wrong ---- */
 _Noreturn void eng_stop(const char *message, const char *file, int line);
 int  eng_try(void (*work)(void *), void *with, char *problem, int size);  /* 0 if it broke: only development builds can come back from that */

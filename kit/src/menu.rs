@@ -9,7 +9,7 @@ struct Row { label: usize, value: usize, end: usize, kind: Kind }
 
 /// The rows of a scene, in the order in which `Scene::menu` names them.
 #[derive(Default)]
-pub struct Menu { chosen: usize, words: String, rows: Vec<Row>, live: bool, side: i32, go: bool, top: f32, sounds: Option<(Sound, Sound)>, dead: bool }
+pub struct Menu { chosen: usize, words: String, rows: Vec<Row>, live: bool, side: i32, go: bool, top: f32, sounds: Option<(Sound, Sound)>, dead: bool, fresh: bool }
 
 impl Menu {
     fn row(&mut self, label: impl core::fmt::Display, value: impl core::fmt::Display, kind: Kind) -> bool {
@@ -42,6 +42,8 @@ impl Menu {
     }
     /// Words that cannot be chosen.
     pub fn note(&mut self, words: impl core::fmt::Display) { self.row(words, "", Kind::Note); }
+    /// Which row is chosen when the menu opens.
+    pub fn start_at(&mut self, row: usize) { if !self.live && self.fresh { self.chosen = row; } }
     /// How far down the first row is.
     pub fn top(&mut self, y: impl Number) { self.top = y.float(); }
     /// What moving and choosing sound like.
@@ -51,7 +53,7 @@ impl Menu {
     fn rename(&mut self, value: impl core::fmt::Display) { let row = self.rows.last_mut().unwrap(); self.words.truncate(row.value); let _ = write!(self.words, "{value}"); row.end = self.words.len(); }
 
     pub(crate) fn begin(&mut self, live: bool) {
-        let many = self.rows.len(); self.side = 0; self.go = false; self.live = live;
+        let many = self.rows.len(); self.fresh = many == 0; self.side = 0; self.go = false; self.live = live;
         if live && many > 0 {
             let step = input::menu_y(); let can = |row: &Row| row.kind == Kind::Choice;
             if self.rows.iter().any(can) {

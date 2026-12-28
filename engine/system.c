@@ -77,6 +77,7 @@ static void crash_screen(const char *message, const char *file, int line)
 
 void eng_stop(const char *message, const char *file, int line)
 {
+	say_waiting();
 	SYS_Report("stopped: %s (%s line %d)\n", message, file, line);
 #ifdef GCDEV
 	printf("@gc stopped %s line %d: %s\n", file, line, message);
@@ -86,12 +87,29 @@ void eng_stop(const char *message, const char *file, int line)
 	__builtin_unreachable();
 }
 
-void eng_say(const char *line) {
+volatile int cards_in_use;
+static char waiting[4096];
+static size_t waiting_used;
+
+void say_waiting(void)
+{
+	if (cards_in_use || !waiting_used) return;
+	for (char *line = strtok(waiting, "\n"); line; line = strtok(NULL, "\n"))
 #ifdef GCDEV
-	printf("%s\n", line);
+		printf("%s\n", line);
 #else
-	SYS_Report("%s\n", line);
+		SYS_Report("%s\n", line);
 #endif
+	waiting_used = 0;
+}
+void eng_say(const char *line)
+{
+	size_t n = strlen(line);
+	if (waiting_used + n + 2 > sizeof waiting) return;
+	memcpy(waiting + waiting_used, line, n);
+	waiting_used += n;
+	waiting[waiting_used++] = '\n';
+	waiting[waiting_used] = 0;
 }
 void eng_count(const char *name, int value) { (void)name; (void)value; gc_count(name, value); }
 void eng_zone(const char *name, int begin) {

@@ -1,6 +1,6 @@
 #![allow(improper_ctypes)] // the engine only passes the list of scenes on
 use super::*;
-use crate::{save::{Card, Label}, scene::Scenes};
+use crate::{files::NoFile, save::{Card, Label}, scene::Scenes};
 use alloc::{string::{String, ToString}, vec::Vec};
 use core::{alloc::{GlobalAlloc, Layout}, ffi::{CStr, c_char, c_void}, fmt::Write};
 
@@ -12,15 +12,17 @@ unsafe extern "C" {
     fn eng_pads(pads: *mut Pad); fn eng_motor(port: i32, on: i32);
     fn eng_play(voice: i32, samples: *const u8, bytes: u32, rate: i32, left: i32, right: i32, forever: i32); fn eng_voice_volume(voice: i32, left: i32, right: i32); fn eng_voice_stop(voice: i32); fn eng_voice_busy(voice: i32) -> i32;
     fn eng_card_read(file: *const c_char, out: *mut *mut u8, bytes: *mut u32) -> i32; fn eng_card_write(file: *const c_char, title: *const c_char, icon: *const u8, data: *const u8, bytes: u32, anyway: i32); fn eng_card_state() -> i32;
+    fn eng_file_start(kind: i32, path: *const c_char, data: *const u8, bytes: u32) -> *mut c_void; fn eng_file_state(job: *mut c_void, data: *mut *const u8, bytes: *mut u32) -> i32; fn eng_file_end(job: *mut c_void); fn eng_flush(memory: *const u8, bytes: u32); fn eng_wait_graphics();
     fn eng_stop(message: *const c_char, file: *const c_char, line: i32) -> !;
     fn eng_try(work: extern "C" fn(*mut c_void), with: *mut c_void, problem: *mut c_char, size: i32) -> i32;
     fn eng_say(line: *const c_char); fn eng_new_code(fresh: *mut i32) -> *const Scenes; fn eng_note() -> *const c_char;
     fn eng_argument(key: *const c_char, out: *mut c_char, size: i32) -> i32; fn eng_count(name: *const c_char, value: i32); fn eng_zone(name: *const c_char, begin: i32);
     fn eng_memory(bytes: u32, align: u32) -> *mut u8; fn eng_free(memory: *mut u8);
-    fn sinf(x: f32) -> f32; fn cosf(x: f32) -> f32; fn sqrtf(x: f32) -> f32;
+    fn sinf(x: f32) -> f32; fn atan2f(y: f32, x: f32) -> f32; fn cosf(x: f32) -> f32; fn sqrtf(x: f32) -> f32;
 }
 
 pub fn sin(x: f32) -> f32 { unsafe { sinf(x) } }
+pub fn atan2(y: f32, x: f32) -> f32 { unsafe { atan2f(y, x) } }
 pub fn cos(x: f32) -> f32 { unsafe { cosf(x) } }
 pub fn sqrt(x: f32) -> f32 { unsafe { sqrtf(x) } }
 pub fn frame_begin() { unsafe { eng_frame_begin() } }
@@ -45,6 +47,15 @@ pub fn card_read(label: &Label, into: &mut Vec<u8>) -> Card {
 }
 pub fn card_write(label: &Label, data: &[u8], anyway: bool) { unsafe { eng_card_write(Line::of(label.file).c(), Line::of(label.title).c(), label.icon.map_or(core::ptr::null(), |i| i.as_ptr()), data.as_ptr(), data.len() as u32, anyway as i32) } }
 pub fn card_state() -> Card { card_says(unsafe { eng_card_state() }) }
+pub struct Job(*mut c_void);
+impl Drop for Job { fn drop(&mut self) { unsafe { eng_file_end(self.0) } } }
+pub fn file_start(kind: i32, path: &str, data: &[u8]) -> Job { Job(unsafe { eng_file_start(kind, Line::of(path).c(), data.as_ptr(), data.len() as u32) }) }
+pub fn file_state(job: &Job) -> Option<Result<Vec<u8>, NoFile>> {
+    let (mut data, mut bytes) = (core::ptr::null(), 0);
+    match unsafe { eng_file_state(job.0, &mut data, &mut bytes) } { 0 => Some(Ok(if data.is_null() { Vec::new() } else { unsafe { core::slice::from_raw_parts(data, bytes as usize) }.to_vec() })), 1 => Some(Err(NoFile::NoCard)), 2 => Some(Err(NoFile::Missing)), 3 => Some(Err(NoFile::Failed)), _ => None }
+}
+pub fn flush_memory(at: *const u8, bytes: usize) { unsafe { eng_flush(at, bytes as u32) } }
+pub fn wait_graphics() { unsafe { eng_wait_graphics() } }
 pub fn new_code() -> Option<(&'static Scenes, bool)> { let mut fresh = 0; let new = unsafe { eng_new_code(&mut fresh).as_ref() }; new.map(|new| (new, fresh != 0)) }
 pub fn note() -> &'static str { unsafe { CStr::from_ptr(eng_note()) }.to_str().unwrap_or("") }
 

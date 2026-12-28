@@ -25,6 +25,8 @@ impl Decimal for f32 {
     fn towards(self, goal: impl Number, step: impl Number) -> f32 { let (goal, step) = (goal.float(), step.float()); if self < goal { (self + step).min(goal) } else { (self - step).max(goal) } }
     fn ease(self, goal: impl Number, part: f32) -> f32 { self + (goal.float() - self) * part }
 }
+/// Grows from 0 to 1 and a little past it before it rests: for words and pictures that pop up. `part` goes from 0 to 1.
+pub fn pop(part: f32) -> f32 { let back = part.clamp(0.0, 1.0) - 1.0; 1.0 + 2.7 * back * back * back + 1.7 * back * back }
 pub(crate) const RADIANS: f32 = core::f32::consts::PI / 180.0;
 
 /// A place on the screen, 640 across and 480 down, or a distance.
@@ -44,6 +46,8 @@ impl Point {
     pub fn is_off_screen(self) -> bool { self.x < -40.0 || self.x > 680.0 || self.y < -40.0 || self.y > 520.0 }
     pub fn is_below_screen(self) -> bool { self.y > 500.0 }
     pub fn turned(self, degrees: impl Number) -> Point { let (s, c) = (degrees.float().sine(), degrees.float().cosine()); point(self.x * c - self.y * s, self.x * s + self.y * c) }
+    /// Which way it points, in degrees clockwise from the right.
+    pub fn angle(self) -> f32 { crate::sys::atan2(self.y, self.x) / RADIANS }
     pub fn mix(self, other: Point, amount: f32) -> Point { self + (other - self) * amount }
 }
 impl From<&Point> for Point { fn from(at: &Point) -> Point { *at } }
@@ -61,6 +65,10 @@ impl Place {
     pub fn direction(self) -> Place { let length = self.length(); if length > 0.0 { self * (1.0 / length) } else { self } }
     pub fn near(self, other: Place, distance: impl Number) -> bool { let gap = self - other; gap.dot(gap) < distance.float() * distance.float() }
     pub fn move_by(&mut self, x: impl Number, y: impl Number, z: impl Number) { *self += place(x, y, z); }
+    /// How far to turn a model so that it looks this way. Models look away from you, along -z.
+    pub fn heading(self) -> f32 { crate::sys::atan2(-self.x, -self.z) / RADIANS }
+    /// Moves towards a goal by at most `step`.
+    pub fn towards(self, goal: Place, step: impl Number) -> Place { let gap = goal - self; let (far, step) = (gap.length(), step.float()); if far <= step { goal } else { self + gap * (step / far) } }
     pub fn mix(self, other: Place, amount: f32) -> Place { self + (other - self) * amount }
 }
 impl From<&Place> for Place { fn from(at: &Place) -> Place { *at } }

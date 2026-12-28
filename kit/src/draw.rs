@@ -83,6 +83,8 @@ pub fn line(from: impl Into<Point>, to: impl Into<Point>, thickness: impl Number
     let white = &crate::text::WHITE_DOT;
     quad(white.texture, 0, [from + side, to + side, to - side, from - side], white.part, colour.0);
 }
+/// Darkens everything drawn so far, for a pause menu: 0 not at all, 1 to black.
+pub fn dim(amount: f32) { rectangle(0, 0, 640, 480, BLACK.fade(amount)); }
 /// The colour behind everything, until it is changed again.
 pub fn background(colour: Colour) { kit().background = colour; }
 
@@ -95,6 +97,8 @@ pub(crate) fn quad(texture: &'static sys::Texture, blend: i32, at: [Point; 4], [
     }
     queue.used += 4;
 }
+/// Sends what is waiting if it still needs this picture, because the picture is going away.
+pub(crate) fn forget(texture: *const sys::Texture) { let queue = &mut kit().queue; if core::ptr::eq(queue.texture, texture) { flush(); kit().queue.texture = core::ptr::null(); } }
 /// Sends what is waiting. The kit does this whenever something else is drawn.
 pub(crate) fn flush() {
     let kit = kit();

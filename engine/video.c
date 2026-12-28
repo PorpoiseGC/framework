@@ -59,6 +59,7 @@ void eng_frame_end(uint32_t background)
 	gc_gpu("picture");
 	GX_DrawDone();
 	gc_frame();
+	say_waiting();
 	kit_frame++;
 	VIDEO_SetNextFramebuffer(screens[back]);
 	VIDEO_Flush();

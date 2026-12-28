@@ -20,7 +20,11 @@ struct Repeat { towards: i8, wait: u8, now: i8 }
 #[derive(Default, Clone, Copy)]
 struct Rumble { left: u16, strength: f32, credit: f32, on: bool }
 #[derive(Default)]
-pub struct Inputs { pub ports: [Port; 4] }
+pub struct Inputs { pub ports: [Port; 4], quiet: bool }
+/// Leaves it to the game to say that no controller is there.
+pub fn controller_trouble_is_mine() { kit().inputs.quiet = true; }
+/// The kit says it by itself, on top of everything.
+pub(crate) fn tell() { if !connected() && !kit().inputs.quiet { crate::draw::rectangle(0, 0, 640, 40, crate::colour::rgb(150, 90, 20)); crate::center!(7, "Plug a controller into port 1"); } }
 
 impl Repeat {
     fn step(&mut self, towards: i8) {

@@ -168,9 +168,11 @@ static int write_all(void)
 static void *writer(void *unused)
 {
 	(void)unused;
+	cards_in_use++;
 	s32 error = mount();
 	int result = explain(error);
 	if (error >= 0) { result = write_all(); CARD_Unmount(CARD_SLOTA); }
+	cards_in_use--;
 	state = result;
 	return NULL;
 }

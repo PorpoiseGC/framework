@@ -3,6 +3,9 @@ use crate::{math::Number, state::kit};
 
 fn next() -> u32 { let dice = &mut kit().dice; *dice ^= *dice << 13; *dice ^= *dice >> 17; *dice ^= *dice << 5; *dice }
 
+/// Starts chance again from a number, so that the same game can be played twice.
+pub fn random_seed(seed: u32) { kit().dice = seed | 1; }
+
 /// A number from `low` up to `high`: whole numbers give a whole one and may reach `high`, decimals give a decimal.
 pub fn random<N: Range>(low: N, high: N) -> N { N::pick(low, high, next()) }
 /// True about once in `times` calls.

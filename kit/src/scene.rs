@@ -5,6 +5,8 @@ use core::any::Any;
 
 /// A screen of the game. `update` runs 60 times for each second of play, on every TV; `draw` shows the result.
 pub trait Scene: Any {
+    /// Once, when the scene opens.
+    fn enter(&mut self) {}
     fn update(&mut self) {}
     fn draw(&self);
     /// The rows of a menu, if this scene has one: `if menu.button("Play") { … }`.
@@ -17,13 +19,13 @@ pub trait Scene: Any {
 pub struct Entry { pub name: &'static str, pub size: usize, pub start: fn() -> Box<dyn Scene>, pub adopt: unsafe fn(*mut ()) -> Box<dyn Scene> }
 pub struct Scenes { pub entries: &'static [Entry], pub label: Label }
 
-struct Layer { scene: Box<dyn Scene>, name: &'static str, size: usize, menu: Menu }
+struct Layer { scene: Box<dyn Scene>, name: &'static str, size: usize, menu: Menu, entered: bool }
 impl Layer { fn rows(&mut self, live: bool) { self.menu.begin(live); self.scene.menu(&mut self.menu); self.menu.end(); } }
 enum Change { Go(Layer), Open(Layer), Close, Fade(Layer) }
 #[derive(Default)]
 pub struct Stage { layers: Vec<Layer>, changes: Vec<Change>, updates: u32, fade: Option<(Layer, u8)>, bright: u8, trouble: Option<String> }
 
-fn layer<S: Scene>(scene: S) -> Layer { Layer { scene: Box::new(scene), name: short(core::any::type_name::<S>()), size: size_of::<S>(), menu: Menu::default() } }
+fn layer<S: Scene>(scene: S) -> Layer { Layer { scene: Box::new(scene), name: short(core::any::type_name::<S>()), size: size_of::<S>(), menu: Menu::default(), entered: false } }
 fn short(name: &'static str) -> &'static str { name.rsplit("::").next().unwrap_or(name) }
 
 /// Goes to another scene, after this update. What was open before is gone.
@@ -66,7 +68,7 @@ pub(crate) fn update_once() {
         if *left == 0 { let (new, _) = stage.fade.take().unwrap(); stage.changes.clear(); stage.changes.push(Change::Go(new)); stage.bright = DARK; }
     } else {
         stage.bright = stage.bright.saturating_sub(1);
-        if let Some(top) = stage.layers.last_mut() { let top: *mut Layer = top; unsafe { (*top).scene.update(); if kit().stage.changes.is_empty() { (*top).rows(true); } } }
+        if let Some(top) = stage.layers.last_mut() { let top: *mut Layer = top; unsafe { if !(*top).entered { (*top).entered = true; (*top).scene.enter(); } (*top).scene.update(); if kit().stage.changes.is_empty() { (*top).rows(true); } } }
     }
     settle();
     kit().inputs.settle();
@@ -79,7 +81,7 @@ pub(crate) fn draw_all() {
     if dark > 0 { draw::rectangle(0, 0, 640, 480, BLACK.fade(dark as f32 / DARK as f32)); }
     draw::flush();
 }
-pub(crate) fn begin(first: Box<dyn Scene>, name: &'static str, size: usize) { let stage = &mut kit().stage; stage.changes.clear(); stage.layers.clear(); stage.fade = None; stage.bright = 0; let mut new = Layer { scene: first, name, size, menu: Menu::default() }; new.rows(false); stage.layers.push(new); }
+pub(crate) fn begin(first: Box<dyn Scene>, name: &'static str, size: usize) { let stage = &mut kit().stage; stage.changes.clear(); stage.layers.clear(); stage.fade = None; stage.bright = 0; let mut new = Layer { scene: first, name, size, menu: Menu::default(), entered: false }; new.rows(false); stage.layers.push(new); }
 
 /// The list of scenes; the first one is where the game starts. Each needs `Default` or `#[derive(Default)]`.
 #[macro_export] macro_rules! scenes { ($($scene:ident),+ $(,)?) => {
@@ -99,14 +101,14 @@ fn adopt(new: &'static Scenes, fresh: bool) {
         for old in core::mem::take(&mut stage.layers) {
             let entry = new.entries.iter().find(|e| e.name == old.name).unwrap();
             let scene = unsafe { (entry.adopt)(Box::into_raw(old.scene) as *mut ()) };
-            let mut new = Layer { scene, name: entry.name, size: entry.size, menu: old.menu }; new.rows(false); stage.layers.push(new);
+            let mut new = Layer { scene, name: entry.name, size: entry.size, menu: old.menu, entered: old.entered }; new.rows(false); stage.layers.push(new);
         }
     } else {
         // Values that changed shape cannot stay, but the same scenes open again, each from its start. The old ones' clean-up belongs to code that may be gone.
         let open: Vec<&'static str> = core::mem::take(&mut stage.layers).into_iter().map(|old| { core::mem::forget(old.scene); old.name }).collect();
         let mut again: Vec<&Entry> = open.iter().filter_map(|name| new.entries.iter().find(|e| e.name == *name)).collect(); if again.is_empty() { again.push(&new.entries[0]); }
         let first = again.remove(0); begin((first.start)(), first.name, first.size);
-        for entry in again { let mut layer = Layer { scene: (entry.start)(), name: entry.name, size: entry.size, menu: Menu::default() }; layer.rows(false); kit().stage.layers.push(layer); }
+        for entry in again { let mut layer = Layer { scene: (entry.start)(), name: entry.name, size: entry.size, menu: Menu::default(), entered: false }; layer.rows(false); kit().stage.layers.push(layer); }
     }
 }
 
@@ -136,7 +138,7 @@ pub fn run(mut scenes: &'static Scenes) -> ! {
             }) { let kit = kit(); kit.queue.used = 0; kit.stage.changes.clear(); kit.stage.trouble = Some(problem); }
         } else { sys::tv(); kit().inputs.update(&sys::pads()); }
         if let Some(problem) = &kit().stage.trouble { explain(problem, scenes); }
-        crate::save::look(&scenes.label); crate::save::tell(); note();
+        crate::save::look(&scenes.label); crate::save::tell(); crate::input::tell(); note();
         draw::flush();
         let counts = kit().counts;
         sys::count("batches", counts.batches); sys::count("corners", counts.corners); sys::count("models", counts.models); sys::count("hidden", counts.hidden); sys::count("memory", sys::asked());

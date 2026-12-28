@@ -32,15 +32,19 @@ impl Card {
 }
 
 #[derive(Default)]
-pub struct Saved { pub values: BTreeMap<String, Vec<u8>>, pub changed: bool, pub card: Card, anyway: bool, told: u16, quiet: bool }
+pub struct Saved { pub values: BTreeMap<String, Vec<u8>>, pub changed: bool, pub card: Card, anyway: bool, told: u16, quiet: bool, reread: bool }
 pub struct Label { pub file: &'static str, pub title: &'static str, pub icon: Option<&'static [u8]> }
 
 /// What the memory card said last. The kit already tells the player about trouble; ask this for a screen of your own.
 pub fn card() -> Card { kit().saved.card }
 /// Leaves telling the player to the game.
 pub fn card_trouble_is_mine() { kit().saved.quiet = true; }
+/// True while the card is being read or written, or is about to be.
+pub fn card_is_busy() -> bool { let saved = &kit().saved; saved.changed || saved.reread || saved.card == Card::Busy }
 /// Tries to save again, for example after the player put a card in.
 pub fn save_again() { kit().saved.changed = true; }
+/// Reads the card again. What was not saved yet is lost.
+pub fn read_again() { let saved = &mut kit().saved; saved.reread = true; saved.changed = false; }
 /// Writes over a damaged save. Ask the player first.
 pub fn save_over_damaged() { kit().saved.anyway = true; kit().saved.changed = true; }
 
@@ -54,6 +58,7 @@ impl Take for BTreeMap<String, Vec<u8>> { fn take(mut bytes: &[u8]) -> Option<Se
 /// Once each picture: starts writing when something changed, and listens for the answer.
 pub(crate) fn look(label: &Label) {
     let saved = &mut kit().saved;
+    if saved.reread && saved.card != Card::Busy { saved.reread = false; saved.values.clear(); read(label); return; }
     if saved.card == Card::Busy { saved.card = sys::card_state(); if !saved.card.trouble().is_empty() { saved.told = 240; } }
     if saved.changed && saved.card != Card::Busy {
         saved.changed = false;
