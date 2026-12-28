@@ -51,4 +51,6 @@ def make(folder, is_alone=True):
         cargo.write_text(cargo.read_text().replace('PORPOISE', str(CRATES / LIBRARY)) + '\n[workspace]\n')
         (folder / '.gitignore').write_text(IGNORED)
     else:
-        cargo.write_text(OWN_PACKAGE.sub(r'\1.workspace = true', cargo.read_text()))
+        text = OWN_PACKAGE.sub(r'\1.workspace = true', cargo.read_text())
+        shares_lints = 'lints' in tomllib.loads((project() / 'Cargo.toml').read_text())['workspace']
+        cargo.write_text(text + '\n[lints]\nworkspace = true\n' if shares_lints else text)

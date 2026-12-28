@@ -29,9 +29,9 @@ pub struct Test {
 }
 
 unsafe extern "C" {
-    #[link_name = "__start_kit_tests"]
+    #[link_name = "__start_porpoise_tests"]
     static FIRST: [u32; 0];
-    #[link_name = "__stop_kit_tests"]
+    #[link_name = "__stop_porpoise_tests"]
     static END: [u32; 0];
 }
 
