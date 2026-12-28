@@ -51,6 +51,8 @@ int disc_read(Work *work, u32 from, s32 most);
 int disc_list(Work *work);
 bool is_loader_there(void); /* so a launcher started this program */
 void jump_to_loader(void);
+extern void (*end_network)(
+    void); /* set by the network when it starts, so that a program without one does not carry it */
 
 Job *job_start(Worker *worker, int uses, int kind, const char *what, const void *input, u32 bytes);
 #endif

@@ -95,3 +95,13 @@ No recording of Dolphin showed this, because it saves no pictures while a progra
 ## Let a simple player loose on a level
 
 Storm Harbour looked finished, and then a player of twenty lines played it for twenty minutes in a second. It crossed the bridge once, came to rest on a buoy, and lost nearly every ball on the right. A test keeps all three from coming back.
+
+## What one program leaves behind can stop the next
+
+Luke went from the web panel to the console explorer and back, and the TV stayed black. The explorer had nothing to do with it. His phone still had the page open and went on calling, and the network adapter asked the console for attention. The launcher does not know what a network adapter is, so it never answered, and the adapter never stopped asking.
+
+Dozens of runs without a network had all been fine. It showed at once when a pretend phone called during the whole run. So before one program starts another, it now tells every chip to be quiet, and the network adapter most of all.
+
+## Test with the settings that people have
+
+Our scripts start Dolphin with settings that keep each picture in the console's memory. Dolphin's own settings do not: they write a loud purple there and keep the picture on the graphics card. The loading screen draws over the last picture, so Luke saw purple and our scripts never did. `./kit.sh play` and `./kit.sh samples` now set this too, and the kit takes that purple for black.

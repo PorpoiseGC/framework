@@ -11,6 +11,7 @@
 #define PLACES 0x420 /* of the program and the list of files, on the disc */
 #define SMALLEST 32 /* the drive reads so many bytes at a time, to an address that is a multiple of it */
 #define FIRST_TRY_PRIORITY 2
+#define PORT_SEEN 0x80A /* the three things a port can interrupt for. Writing them says that they were seen */
 
 /* A file or a folder in the disc's list, as the disc has it. The first one is the folder around everything. */
 typedef struct {
@@ -159,6 +160,21 @@ bool is_loader_there(void)
 	return started_from_disc() && !strncmp(loader->mark, LOADER_MARK, sizeof loader->mark);
 }
 
+void (*end_network)(void);
+
+/* A chip that still wants something, such as the network adapter when a visitor comes, would interrupt the next program before it can answer, and it would stand still for ever. The next program asks for its interrupts itself. */
+static void silence_chips(void)
+{
+	vu32 *const wanted = (vu32 *)0xCC003004; /* one bit for each chip that may interrupt */
+	vu32(*const ports)[5] =
+	    (vu32(*)[5])0xCC006800; /* memory cards, adapters and the network; the first of five numbers is their state */
+	*wanted = 0;
+	if (end_network)
+		end_network();
+	for (int port = 0; port < 3; port++)
+		ports[port][0] = PORT_SEEN; /* lets go of what is there, and wants no more */
+}
+
 /* The TV shows a copy of our last picture while the next program is written over this one, and the loader draws in it. A program that goes home leaves nothing to look at, so then it starts out black. */
 void jump_to_loader(void)
 {
@@ -167,6 +183,7 @@ void jump_to_loader(void)
 	SYS_ResetSystem(SYS_SHUTDOWN, 0, FALSE); /* ends what the chips are doing, and switches nothing off */
 	_CPU_ISR_Disable(level); /* from here on nothing else may run, because its memory may be under the picture */
 	(void)level;
+	silence_chips();
 	video_keep(screen, LOADER_LINE * LOADER_LINES, loader->next != 0);
 	loader->screen = (u32)screen;
 	DCFlushRange(loader, sizeof *loader);
