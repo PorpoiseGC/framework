@@ -42,6 +42,14 @@ pub fn push_stick(x: impl Number, y: impl Number) { console(|c| { c.pads[0].x = 
 pub fn with_card(card: Card) { console(|c| c.card_says = card); }
 /// Puts a file on the SD card. Without any, there is no card.
 pub fn with_file(path: &str, bytes: &[u8]) { console(|c| { c.files.get_or_insert_default().insert(path.to_string(), bytes.to_vec()); }); }
+/// What is on a memory card, for programs that use `kit::cards`.
+pub fn with_card_files(slot: crate::cards::Slot, blocks: u32, free: u32, files: &[(&str, &str, u32, &str)]) { let mut text = format!("{blocks}\t{free}\n"); for (game, name, size, title) in files { text += &format!("{game}\t{name}\t{size}\t{title}\t-\n"); } console(|c| c.cards[slot as usize] = Some(text.into_bytes())); }
+/// Somebody opens a page of the console's own site. Look at the answer with `page()`.
+pub fn visit(path: &str) { console(|c| c.visits.push(format!("GET {path} HTTP/1.1\r\n\r\n"))); }
+/// The last page that was sent.
+pub fn page() -> String { console(|c| c.pages.last().cloned().unwrap_or_default()) }
+/// What an address on the network answers.
+pub fn with_page(address: &str, bytes: &[u8]) { console(|c| { c.web.insert(address.to_string(), bytes.to_vec()); }); }
 /// Pulls the controller out.
 pub fn without_controller() { console(|c| c.pads[0].connected = 0); }
 

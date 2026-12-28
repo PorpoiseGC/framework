@@ -59,6 +59,22 @@ impl Drawable for Image {
         quad(self.texture, 0, [point(at.x - w, at.y - h), point(at.x + w, at.y - h), point(at.x + w, at.y + h), point(at.x - w, at.y + h)], self.part, !0);
     }
 }
+/// A picture that stands in the world and always looks at you: `draw(TREE.standing(3), place(…))` is 3 high, with its foot on the place.
+#[derive(Clone, Copy)]
+pub struct Standing { sprite: Sprite, high: f32 }
+impl Image { pub fn standing(self, high: impl Number) -> Standing { Sprite::from(self).standing(high) } }
+impl Sprite { pub fn standing(self, high: impl Number) -> Standing { Standing { sprite: self, high: high.float() } } }
+impl Drawable for Standing {
+    type At = crate::math::Place;
+    fn draw_at(self, at: crate::math::Place) {
+        #[cfg(not(target_os = "none"))] sys::note_model(self.sprite.image.texture as *const sys::Texture as usize, at);
+        let s = self.sprite; let high = self.high * s.size.y; let wide = high * s.image.size.0 as f32 * s.size.x / (s.image.size.1 as f32 * s.size.y); let kit = kit();
+        let foot = kit.view.matrix.apply(at); let up = kit.view.matrix.turn(crate::math::place(0, high, 0));
+        if !kit.view.sees(foot + up * 0.5, high.max(wide.abs())) { kit.counts.hidden += 1; return; }
+        flush(); kit.counts.batches += 1; let half = wide * 0.5; let top = foot + up;
+        sys::board(&[[top.x - half, top.y, top.z], [top.x + half, top.y, top.z], [foot.x + half, foot.y, foot.z], [foot.x - half, foot.y, foot.z]], &s.image.part, s.image.texture, s.tint.0, s.blend);
+    }
+}
 impl Drawable for Sprite {
     type At = Point;
     fn draw_at(self, at: Point) {
@@ -83,17 +99,19 @@ pub fn line(from: impl Into<Point>, to: impl Into<Point>, thickness: impl Number
     let white = &crate::text::WHITE_DOT;
     quad(white.texture, 0, [from + side, to + side, to - side, from - side], white.part, colour.0);
 }
+/// Moves everything flat that is drawn after this: `scroll(self.view)` puts this place in the top left corner. Go back to `scroll((0, 0))` for the words on top. It starts at 0 for every scene.
+pub fn scroll(to: impl Into<Point>) { kit().scroll = to.into(); }
 /// Darkens everything drawn so far, for a pause menu: 0 not at all, 1 to black.
 pub fn dim(amount: f32) { rectangle(0, 0, 640, 480, BLACK.fade(amount)); }
 /// The colour behind everything, until it is changed again.
 pub fn background(colour: Colour) { kit().background = colour; }
 
 pub(crate) fn quad(texture: &'static sys::Texture, blend: i32, at: [Point; 4], [left, top, right, bottom]: [u16; 4], colour: u32) {
-    let queue = &mut kit().queue;
+    let kit = kit(); let shift = kit.scroll; let queue = &mut kit.queue;
     if !core::ptr::eq(queue.texture, texture) || queue.blend != blend || queue.used == Queue::MOST { flush(); queue.texture = texture; queue.blend = blend; }
     let ends = [(left, top), (right, top), (right, bottom), (left, bottom)];
     for (slot, (at, (u, v))) in queue.corners[queue.used..queue.used + 4].iter_mut().zip(at.into_iter().zip(ends)) {
-        *slot = sys::Corner { x: (at.x * 16.0) as i16, y: (at.y * 16.0) as i16, colour, u, v };
+        *slot = sys::Corner { x: ((at.x - shift.x) * 16.0) as i16, y: ((at.y - shift.y) * 16.0) as i16, colour, u, v };
     }
     queue.used += 4;
 }

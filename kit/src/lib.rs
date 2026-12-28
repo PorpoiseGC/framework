@@ -5,18 +5,23 @@ extern crate alloc;
 
 mod colour;
 pub mod draw;
+pub mod cards;
 pub mod files;
+pub mod grid;
 pub mod input;
 mod list;
 pub mod math;
 pub mod menu;
+pub mod mesh;
 pub mod model;
+pub mod net;
 pub mod picture;
 pub mod random;
 pub mod save;
 pub mod scene;
 pub mod sound;
 pub mod sparks;
+pub mod stream;
 pub mod sys;
 mod state;
 pub mod text;
@@ -28,11 +33,13 @@ pub mod testing;
 
 pub mod prelude {
     pub use crate::colour::*;
-    pub use crate::draw::{Drawable, Image, Sprite, background, dim, draw, line, rectangle};
+    pub use crate::draw::{Drawable, Image, Sprite, background, dim, draw, line, rectangle, scroll};
     pub use crate::input::{Button, Button::*, c_stick, connected, held, menu_x, menu_y, pressed, rumble, stick, trigger_left, trigger_right};
+    pub use crate::grid::{Grid, Touch};
     pub use crate::list::List;
     pub use crate::math::*;
     pub use crate::menu::Menu;
+    pub use crate::mesh::{Mesh, Solid};
     pub use crate::model::{Camera, Model, camera, on_screen};
     pub use crate::files::{Reading, NoFile, read_file, read_folder, write_file};
     pub use crate::picture::Picture;

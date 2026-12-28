@@ -56,7 +56,7 @@ pub fn camera(c: Camera) {
 
 impl View {
     /// Whether a ball could be in the picture. `at` is already seen from the camera.
-    fn sees(&self, at: Place, reach: f32) -> bool {
+    pub(crate) fn sees(&self, at: Place, reach: f32) -> bool {
         let ahead = -at.z;
         ahead + reach > self.near && ahead - reach < self.far && at.x.abs() * self.edges[0].x - ahead * self.edges[0].y < reach && at.y.abs() * self.edges[1].x - ahead * self.edges[1].y < reach
     }

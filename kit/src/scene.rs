@@ -1,5 +1,5 @@
 //! Scenes: the title, the game, the pause menu. One is on top, and only that one is updated.
-use crate::{colour::*, draw, menu::Menu, save::Label, state::{self, Counts, kit}, sys};
+use crate::{colour::*, draw, math::Point, menu::Menu, save::Label, state::{self, Counts, kit}, sys};
 use alloc::{boxed::Box, string::String, vec::Vec};
 use core::any::Any;
 
@@ -76,7 +76,7 @@ pub(crate) fn update_once() {
 pub(crate) fn draw_all() {
     let layers = &kit().stage.layers;
     let first = layers.iter().rposition(|l| !l.scene.see_through()).unwrap_or(0);
-    for layer in &layers[first..] { kit().pen.colour = None; layer.scene.draw(); kit().pen.colour = None; layer.menu.draw(); }
+    for layer in &layers[first..] { kit().pen.colour = None; kit().scroll = Point::default(); layer.scene.draw(); kit().pen.colour = None; kit().scroll = Point::default(); layer.menu.draw(); }
     let stage = &kit().stage; let dark = stage.fade.as_ref().map_or(stage.bright, |(_, left)| DARK - left);
     if dark > 0 { draw::rectangle(0, 0, 640, 480, BLACK.fade(dark as f32 / DARK as f32)); }
     draw::flush();

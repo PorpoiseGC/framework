@@ -22,6 +22,7 @@ typedef struct { const void *list; uint32_t bytes; const Texture *texture; uint3
 typedef struct { float direction[3]; uint32_t colour, ambient; } Light;   /* the direction is already seen from the camera */
 void eng_space(const float projection[4][4], const Light *light);
 void eng_fog(float start, float end, float near, float far, uint32_t colour);
+void eng_board(const float corners[4][3], const uint16_t part[4], const Texture *texture, uint32_t tint, int blend);   /* a picture that stands in the world */
 void eng_parts(const float place[3][4], const float normals[3][4], const Part *parts, int count, uint32_t tint, int blend);
 void eng_flush(void *memory, uint32_t bytes);                   /* after writing something that the graphics chip will read */
 void eng_wait_graphics(void);                                  /* before freeing something that it may still be reading */
@@ -43,11 +44,28 @@ int  eng_card_read(const char *file, void **out, uint32_t *bytes);   /* waits; f
 void eng_card_write(const char *file, const char *title, const void *icon, const void *data, uint32_t bytes, int anyway);
 int  eng_card_state(void);
 
-/* ---- files on an SD card: 0 reads a file, 1 a folder, 2 writes. Answers as in kit/src/files.rs ---- */
+void eng_stream_open(int rate);
+void eng_stream_close(void);
+int  eng_stream_room(void);
+void eng_stream_push(const int16_t *samples, int count);
+void eng_stream_pause(int paused);
+void eng_stream_volume(int volume);
+
+/* ---- being a web page ---- */
+void eng_site_open(int port);
+void eng_site_close(void);
+int  eng_site_state(void);                                      /* 0 looking for a network, 1 ready, 2 there is none */
+const char *eng_site_address(void);
+const char *eng_site_visit(void);                              /* what a browser asked, once, or nothing */
+void eng_site_answer(const void *data, uint32_t bytes);
+
+/* ---- work beside the game: 0 reads a file, 1 a folder, 2 writes, 3 reads a part, 10 to 12 for whole memory cards, 20 fetches from the network. Answers as in kit/src/files.rs ---- */
 typedef struct Job Job;
 Job *eng_file_start(int kind, const char *path, const void *data, uint32_t bytes);
 int  eng_file_state(Job *job, const void **data, uint32_t *bytes);
-void eng_file_end(Job *job);                                   /* waits if it is still busy */
+void eng_file_end(Job *job);                                   /* fine while it is still busy */
+Job *eng_card_start(int kind, const char *what);               /* 10 lists a card, 11 copies a file, 12 deletes one */
+Job *eng_fetch_start(const char *address);
 
 /* ---- when something goes wrong ---- */
 _Noreturn void eng_stop(const char *message, const char *file, int line);

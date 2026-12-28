@@ -22,6 +22,6 @@ with ThreadPoolExecutor(4) as pool: parts = list(pool.map(compile, sorted(Path('
 hooks = re.search(r'GCDEV_HOOKS := (.*)', Path('engine/gcdev.mk').read_text())[1].split() if dev else []
 library = root / 'target/gamecube' / ('debug' if dev else 'release') / f"lib{name.replace('-', '_')}.a"
 elf = out / (name + ('' if dev else '-release') + '.elf')
-run(B + 'gcc', *M, *parts, library, *[f'-Wl,--wrap={h}' for h in hooks], f'-L{O}/lib', '-lasnd', '-lfat', *(['-lbba'] if dev else []), '-logc', '-lm', '-Wl,-z,noexecstack,--no-warn-execstack', '-Wl,--no-gc-sections' if dev else '-Wl,--gc-sections', f'-Wl,-Map,{elf.with_suffix(".map")}', '-o', elf)
+run(B + 'gcc', *M, *parts, library, *[f'-Wl,--wrap={h}' for h in hooks], f'-L{O}/lib', '-lasnd', '-lfat', '-lbba', '-logc', '-lm', '-Wl,-z,noexecstack,--no-warn-execstack', '-Wl,--no-gc-sections' if dev else '-Wl,--gc-sections', f'-Wl,-Map,{elf.with_suffix(".map")}', '-o', elf)
 run('/opt/devkitpro/tools/bin/elf2dol', elf, elf.with_suffix('.dol'))
 print(f'{elf} {elf.with_suffix(".dol").stat().st_size}')

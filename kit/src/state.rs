@@ -8,6 +8,7 @@ pub struct Kit {
     pub queue: Queue,
     pub view: View,
     pub pen: Pen,
+    pub scroll: crate::math::Point,
     pub saved: crate::save::Saved,
     pub dice: u32,
     pub background: Colour,
@@ -26,7 +27,7 @@ impl Queue { pub const MOST: usize = 4 * 256; }
 impl Kit {
     fn new() -> Kit {
         Kit {
-            stage: Stage::default(), inputs: Inputs::default(), view: View::default(), pen: Pen::default(), voices: Default::default(), saved: Default::default(), counts: Counts::default(),
+            stage: Stage::default(), inputs: Inputs::default(), view: View::default(), pen: Pen::default(), scroll: Default::default(), voices: Default::default(), saved: Default::default(), counts: Counts::default(),
             queue: Queue { corners: [sys::Corner::default(); Queue::MOST], used: 0, texture: core::ptr::null(), blend: 0 },
             dice: 0x2F6E_2B17, background: NIGHT,
         }

@@ -186,6 +186,27 @@ void eng_parts(const float place[3][4], const float normals[3][4], const Part *p
 	}
 }
 
+void eng_board(const float corners[4][3], const uint16_t part[4], const Texture *texture, uint32_t tint, int blend)
+{
+	Mtx still;
+	enter_deep();
+	set_blend(blend);
+	set_depth(blend == BLEND_GLOW ? 2 : 1);
+	set_cull(GX_CULL_NONE);
+	set_kind(PART_COLOURS | PART_TEXTURE);
+	set_texture(texture);
+	guMtxScale(still, 256, 256, 256);                                                 /* corners are seen from the camera already, and fit in 512 to each side */
+	GX_LoadPosMtxImm(still, GX_PNMTX0);
+	const u16 across[4] = {part[0], part[2], part[2], part[0]}, down[4] = {part[1], part[1], part[3], part[3]};
+	GX_Begin(GX_QUADS, SOLID, 4);
+	for (int i = 0; i < 4; i++) {
+		GX_Position3s16((s16)(corners[i][0] * 64), (s16)(corners[i][1] * 64), (s16)(corners[i][2] * 64));
+		GX_Color1u32(tint);
+		GX_TexCoord2s16((s16)(across[i] / 32), (s16)(down[i] / 32));
+	}
+	GX_End();
+}
+
 void gfx_before_copy(void)
 {
 	GX_SetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);

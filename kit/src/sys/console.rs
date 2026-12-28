@@ -12,7 +12,10 @@ unsafe extern "C" {
     fn eng_pads(pads: *mut Pad); fn eng_motor(port: i32, on: i32);
     fn eng_play(voice: i32, samples: *const u8, bytes: u32, rate: i32, left: i32, right: i32, forever: i32); fn eng_voice_volume(voice: i32, left: i32, right: i32); fn eng_voice_stop(voice: i32); fn eng_voice_busy(voice: i32) -> i32;
     fn eng_card_read(file: *const c_char, out: *mut *mut u8, bytes: *mut u32) -> i32; fn eng_card_write(file: *const c_char, title: *const c_char, icon: *const u8, data: *const u8, bytes: u32, anyway: i32); fn eng_card_state() -> i32;
-    fn eng_file_start(kind: i32, path: *const c_char, data: *const u8, bytes: u32) -> *mut c_void; fn eng_file_state(job: *mut c_void, data: *mut *const u8, bytes: *mut u32) -> i32; fn eng_file_end(job: *mut c_void); fn eng_flush(memory: *const u8, bytes: u32); fn eng_wait_graphics();
+    fn eng_file_start(kind: i32, path: *const c_char, data: *const u8, bytes: u32) -> *mut c_void; fn eng_card_start(kind: i32, what: *const c_char) -> *mut c_void; fn eng_fetch_start(address: *const c_char) -> *mut c_void; fn eng_file_state(job: *mut c_void, data: *mut *const u8, bytes: *mut u32) -> i32; fn eng_file_end(job: *mut c_void); fn eng_flush(memory: *const u8, bytes: u32); fn eng_wait_graphics();
+    fn eng_stream_open(rate: i32); fn eng_stream_close(); fn eng_stream_room() -> i32; fn eng_stream_push(samples: *const i16, count: i32); fn eng_stream_pause(paused: i32); fn eng_stream_volume(volume: i32);
+    fn eng_site_open(port: i32); fn eng_site_close(); fn eng_site_state() -> i32; fn eng_site_address() -> *const c_char; fn eng_site_visit() -> *const c_char; fn eng_site_answer(data: *const u8, bytes: u32);
+    fn eng_board(corners: *const [[f32; 3]; 4], part: *const [u16; 4], texture: *const Texture, tint: u32, blend: i32);
     fn eng_stop(message: *const c_char, file: *const c_char, line: i32) -> !;
     fn eng_try(work: extern "C" fn(*mut c_void), with: *mut c_void, problem: *mut c_char, size: i32) -> i32;
     fn eng_say(line: *const c_char); fn eng_new_code(fresh: *mut i32) -> *const Scenes; fn eng_note() -> *const c_char;
@@ -49,6 +52,8 @@ pub fn card_write(label: &Label, data: &[u8], anyway: bool) { unsafe { eng_card_
 pub fn card_state() -> Card { card_says(unsafe { eng_card_state() }) }
 pub struct Job(*mut c_void);
 impl Drop for Job { fn drop(&mut self) { unsafe { eng_file_end(self.0) } } }
+pub fn card_start(kind: i32, what: &str) -> Job { Job(unsafe { eng_card_start(kind, Line::of(what).c()) }) }
+pub fn fetch_start(address: &str) -> Job { Job(unsafe { eng_fetch_start(Line::of(address).c()) }) }
 pub fn file_start(kind: i32, path: &str, data: &[u8]) -> Job { Job(unsafe { eng_file_start(kind, Line::of(path).c(), data.as_ptr(), data.len() as u32) }) }
 pub fn file_state(job: &Job) -> Option<Result<Vec<u8>, NoFile>> {
     let (mut data, mut bytes) = (core::ptr::null(), 0);
@@ -56,6 +61,19 @@ pub fn file_state(job: &Job) -> Option<Result<Vec<u8>, NoFile>> {
 }
 pub fn flush_memory(at: *const u8, bytes: usize) { unsafe { eng_flush(at, bytes as u32) } }
 pub fn wait_graphics() { unsafe { eng_wait_graphics() } }
+pub fn stream_open(rate: u32) { unsafe { eng_stream_open(rate as i32) } }
+pub fn stream_close() { unsafe { eng_stream_close() } }
+pub fn stream_room() -> usize { unsafe { eng_stream_room() as usize } }
+pub fn stream_push(samples: &[i16]) -> usize { let n = samples.len().min(stream_room()); unsafe { eng_stream_push(samples.as_ptr(), n as i32) } n }
+pub fn stream_pause(paused: bool) { unsafe { eng_stream_pause(paused as i32) } }
+pub fn stream_volume(volume: i32) { unsafe { eng_stream_volume(volume) } }
+pub fn site_open(port: u16) { unsafe { eng_site_open(port as i32) } }
+pub fn site_close() { unsafe { eng_site_close() } }
+pub fn site_state() -> i32 { unsafe { eng_site_state() } }
+pub fn site_address() -> String { unsafe { CStr::from_ptr(eng_site_address()) }.to_str().unwrap_or("").to_string() }
+pub fn site_visit() -> Option<(i32, String)> { let asked = unsafe { eng_site_visit() }; (!asked.is_null()).then(|| (0, String::from_utf8_lossy(unsafe { CStr::from_ptr(asked) }.to_bytes()).into_owned())) }
+pub fn site_answer(_: i32, data: &[u8]) { unsafe { eng_site_answer(data.as_ptr(), data.len() as u32) } }
+pub fn board(corners: &[[f32; 3]; 4], part: &[u16; 4], texture: *const Texture, tint: u32, blend: i32) { unsafe { eng_board(corners, part, texture, tint, blend) } }
 pub fn new_code() -> Option<(&'static Scenes, bool)> { let mut fresh = 0; let new = unsafe { eng_new_code(&mut fresh).as_ref() }; new.map(|new| (new, fresh != 0)) }
 pub fn note() -> &'static str { unsafe { CStr::from_ptr(eng_note()) }.to_str().unwrap_or("") }
 

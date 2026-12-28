@@ -15,7 +15,11 @@ pub fn read_folder(path: &str) -> Reading { Reading { job: Some(sys::file_start(
 /// Starts writing. The old file stays whole until the new one is.
 pub fn write_file(path: &str, data: &[u8]) -> Reading { Reading { job: Some(sys::file_start(2, path, data)) } }
 
+/// Starts reading only a part of a file, for one that is too large for memory.
+pub fn read_part(path: &str, from: u32, bytes: u32) -> Reading { let mut two = Vec::from(from.to_ne_bytes()); two.extend(bytes.to_ne_bytes()); Reading { job: Some(sys::file_start(3, path, &two)) } }
+
 impl Reading {
+    pub(crate) fn of(job: sys::Job) -> Reading { Reading { job: Some(job) } }
     /// The answer, once: `None` while it is still busy, and after it was taken.
     pub fn take(&mut self) -> Option<Result<Vec<u8>, NoFile>> { let answer = sys::file_state(self.job.as_ref()?)?; self.job = None; Some(answer) }
     pub fn is_busy(&self) -> bool { self.job.is_some() }
