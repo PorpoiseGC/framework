@@ -65,6 +65,11 @@ FallbackRegion = 1
 RenderToMain = False
 '''
 
+# Without this, Dolphin keeps pictures only on the graphics card, and the name of a program that loads is lost.
+PICTURE_SETTINGS = '''[Hacks]
+XFBToTextureEnable = False
+'''
+
 
 def play_command(arguments):
     say('Building. The first time takes longest.')
@@ -159,6 +164,7 @@ def write_settings(home, game, keyboard, network=None):
     config.mkdir()
     (config / 'GCPadNew.ini').write_text(controllers(keyboard))
     (config / 'Dolphin.ini').write_text(DOLPHIN_SETTINGS.format(card=card, network=lines))
+    (config / 'GFX.ini').write_text(PICTURE_SETTINGS)
 
 
 def controllers(keyboard):

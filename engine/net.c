@@ -16,6 +16,42 @@
 static volatile int state = NETWORK_LOOKING;
 static char address[16];
 
+/* ---- telling the adapter to be quiet ---- */
+
+#define PORT ((vu32 *)0xCC006800) /* the adapter is the third device at the first port */
+#define SELECT_ADAPTER 0x250 /* at 32 MHz */
+#define WRITE 5
+
+enum { PORT_STATE, PORT_CONTROL = 3, PORT_DATA };
+
+static void tell(u32 word, u32 bytes)
+{
+	PORT[PORT_DATA] = word << (32 - 8 * bytes);
+	PORT[PORT_CONTROL] = (bytes - 1) << 4 | WRITE;
+	while (PORT[PORT_CONTROL] & 1)
+		;
+}
+
+static void set(u32 what, u32 bytes, u32 value)
+{
+	PORT[PORT_STATE] = SELECT_ADAPTER;
+	tell(what, bytes);
+	tell(value, 1);
+	PORT[PORT_STATE] = 0;
+}
+
+/* Else it goes on asking for attention for every visitor, and the next program does not know what that is. Interrupts are off, so this speaks to the adapter itself. The numbers are those of libogc2's driver, gcif.c. */
+static void quiet(void)
+{
+	while (PORT[PORT_CONTROL] & 1)
+		;
+	PORT[PORT_STATE] = 0; /* the library may have been in the middle of something */
+	set(0x4200, 2, 0); /* no more interrupts */
+	set(0xC0000000, 4, 0); /* no more packets */
+	set(0xC0000800, 4, 0); /* none of the kinds of interrupt */
+	set(0xC0000900, 4, 0xFF); /* and those until now were seen */
+}
+
 /* Starts the network at the first call, which can take seconds. When there was none, the library goes on asking for an address by itself, so later calls look whether one came. */
 static bool is_ready(void)
 {
@@ -25,6 +61,7 @@ static bool is_ready(void)
 		LWP_MutexInit(&starting, false);
 	LWP_MutexLock(starting);
 	if (!tried) {
+		end_network = quiet;
 		u32 own = gc_arg("host") ? net_gethostip() : 0; /* the link to the Mac has started it already */
 		char mask[16], gate[16];
 		bool good = own || if_config(address, mask, gate, true) >= 0;
