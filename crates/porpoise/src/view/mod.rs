@@ -215,17 +215,17 @@ impl Ui {
 
 /// A part of the page.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Area {
+pub struct Rect {
     pub x: f32,
     pub y: f32,
     pub width: f32,
     pub height: f32,
 }
 
-/// Where the element with this name is, so that `draw` can put something of its own there: `<space name="bars" class="h-32" />`, and then `area("bars")`.
-pub fn area(name: &str) -> Area {
+/// Where the element with this name is, so that `draw` can put something of its own there: `<space name="bars" class="h-32" />`, and then `element_rect("bars")`.
+pub fn element_rect(name: &str) -> Rect {
     let found = state().stage.uis().rev().find_map(|ui| ui.nodes.iter().find(|node| node.name == name));
-    found.map_or(Area::default(), |node| Area {
+    found.map_or(Rect::default(), |node| Rect {
         x: node.start[0],
         y: node.start[1],
         width: node.size[0],

@@ -1,7 +1,7 @@
 # Controllers
 
 ```rust
-if pressed(A) {} // just now
+if just_pressed(A) {} // just now
 if held(B) {} // as long as it is down
 ship += stick() * 5; // from -1 to 1 each way, and up is negative
 let look = c_stick(); // the yellow one
@@ -13,7 +13,7 @@ The buttons are called what is printed on them: `A`, `B`, `X`, `Y`, `Z`, `L`, `R
 
 `stick()` has a round dead zone, so a worn stick that rests off its middle moves nothing, and it still reaches full speed. Up is negative because it is negative on the screen too, so `ship += stick() * 5` goes where you push.
 
-A press is never lost in a slow game, even when the button is up again before the next picture. Then `pressed(A)` is true and `held(A)` is not. Rumble and repeats count updates, so they last as long in a slow game as in a fast one.
+A press is never lost in a slow game, even when the button is up again before the next picture. Then `just_pressed(A)` is true and `held(A)` is not. Rumble and repeats count updates, so they last as long in a slow game as in a fast one.
 
 ## For menus and boards
 
@@ -32,7 +32,7 @@ Players are counted from 1.
 ```rust
 for number in 1..=4 {
     let pad = porpoise::input::player(number);
-    if pad.connected() && pad.pressed(START) {
+    if pad.connected() && pad.just_pressed(START) {
         log!("player {number} joins");
         porpoise::input::rumble_player(number, 0.5, 20);
     }
@@ -47,11 +47,11 @@ for number in 1..=4 {
 Porpoise tells the player when port 1 is empty. A program that does not need a controller there says so once:
 
 ```rust
-porpoise::input::controller_trouble_is_mine();
+porpoise::input::hide_controller_message();
 ```
 
 ## A button that opens a scene
 
-It is still `held` in the new scene, but not `pressed` there. So the A that starts the game does not also fire the first shot.
+It is still `held` in the new scene, but not `just_pressed` there. So the A that starts the game does not also fire the first shot.
 
 Look it up: [Controllers](api/controllers.md).

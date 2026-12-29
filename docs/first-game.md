@@ -106,7 +106,7 @@ struct Title;
 
 impl Scene for Title {
     fn update(&mut self) {
-        if pressed(A) {
+        if just_pressed(A) {
             go(Play::default());
         }
     }

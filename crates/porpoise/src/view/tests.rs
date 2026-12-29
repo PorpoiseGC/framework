@@ -1,7 +1,7 @@
 use crate::{prelude::*, testing::*};
 
 fn found(name: &str) -> (i32, i32, i32, i32) {
-    let Area { x, y, width, height } = area(name);
+    let Rect { x, y, width, height } = element_rect(name);
     (x as i32, y as i32, width as i32, height as i32)
 }
 
@@ -87,7 +87,7 @@ impl Scene for Options {
         view!(ui, <column>
             <toggle value={&mut self.music} @change={self.changes += 1}>"Music"</toggle>
             <slider value={&mut self.volume} min="0" max="3" @change={self.changes += 1}>"Volume"</slider>
-            <pick value={&mut self.level} options={&["Easy", "Hard"]} @change={self.changes += 1}>"Level"</pick>
+            <select value={&mut self.level} options={&["Easy", "Hard"]} @change={self.changes += 1}>"Level"</select>
             "{self.changes} changes, volume {self.volume}"
         </column>);
     }

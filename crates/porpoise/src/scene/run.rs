@@ -112,7 +112,7 @@ fn explain(problem: &str, scenes: &'static Scenes) {
         crate::center!(190 + 28 * row, "{line}");
     }
     crate::center!(360, "Save a repair, or press START to begin again");
-    if input::pressed(Button::START) {
+    if input::just_pressed(Button::START) {
         adopt(scenes, true);
     }
 }

@@ -96,7 +96,7 @@ Which one? A screen of its own reads best as a file: the scene then only has wha
 | `<image :src="LAMP" />` | a picture from `assets` |
 | `<space />` | nothing. With `flex-1` it pushes other things away, and with a name you can draw in it |
 | `<button>` | can be chosen, and `@press` says what happens then |
-| `<toggle>`, `<slider>`, `<pick>` | change a value |
+| `<toggle>`, `<slider>`, `<select>` | change a value |
 | `<slot />` | in a tag of your own: here comes what stands inside it |
 
 Every tag can have `class`, `@class` and `name`. In `@class` each class has a condition: `@class(['text-gold' => self.is_best])`, or in `view!` `@class(["text-gold" => self.is_best])`.
@@ -122,7 +122,7 @@ A call such as `self.open(number)` waits until the whole view is done, so it may
 <column class="w-[400] gap-1">
     <toggle :value="&mut self.music" @change="log!('music')">Music</toggle>
     <slider :value="&mut self.volume" min="0" max="10">Volume</slider>
-    <pick :value="&mut self.level" :options="&['Easy', 'Hard']">Level</pick>
+    <select :value="&mut self.level" :options="&['Easy', 'Hard']">Level</select>
 </column>
 ```
 
@@ -229,7 +229,7 @@ impl Scene for Radio {
     }
 
     fn draw(&self) {
-        let place = area("meter");
+        let place = element_rect("meter");
         rectangle(place.x, place.y, place.width * self.loud, place.height, GREEN);
     }
 }

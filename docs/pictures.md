@@ -46,7 +46,7 @@ What you draw later lies on top.
 Draw the frames beside each other in one file. `frame` takes one of them: its number, how many are across, and how many down.
 
 ```rust
-draw(WALK.frame(time() / 8 % 4, 4, 1), ship);
+draw(WALK.frame(update_count() / 8 % 4, 4, 1), ship);
 ```
 
 ## Sparks

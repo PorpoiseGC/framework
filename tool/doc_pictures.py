@@ -71,7 +71,7 @@ def as_module(name, kind, code):
     if kind == 'draw':
         code = f'#[derive(Default)]\nstruct Page;\nimpl Scene for Page {{\nfn draw(&self) {{\n{code}}}\n}}\n'
     scene = re.findall(r'impl Scene for (\w+)', code)[0]
-    show = f'go(Below); open({scene}::default());' if 'fn see_through' in code else f'go({scene}::default());'
+    show = f'go(Below); open({scene}::default());' if 'fn is_overlay' in code else f'go({scene}::default());'
     return module(name, f'{code}\npub fn show() {{ {show} }}')
 
 

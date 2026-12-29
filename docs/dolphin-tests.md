@@ -14,7 +14,7 @@ impl Scene for Shop {
     }
 
     fn update(&mut self) {
-        if pressed(A) {
+        if just_pressed(A) {
             self.coins += 1;
             save("coins", self.coins);
             play(COIN);

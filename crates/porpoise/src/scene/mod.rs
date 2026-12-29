@@ -24,7 +24,7 @@ pub trait Scene: Any {
     /// Once, when the scene opens.
     fn enter(&mut self) {}
     /// The scene that was open on top of this one has closed.
-    fn back(&mut self) {}
+    fn resume(&mut self) {}
     /// Decides what happens, 60 times for each second of play.
     fn update(&mut self) {}
     /// Shows it. It cannot change the scene.
@@ -38,7 +38,7 @@ pub trait Scene: Any {
         let _ = menu;
     }
     /// See-through scenes, such as a pause menu, are drawn over the one below.
-    fn see_through(&self) -> bool {
+    fn is_overlay(&self) -> bool {
         false
     }
 }
@@ -75,7 +75,7 @@ pub fn every(updates: u32) -> bool {
 }
 
 /// How many updates there have been.
-pub fn time() -> u32 {
+pub fn update_count() -> u32 {
     state().stage.updates
 }
 
@@ -133,7 +133,7 @@ mod tests {
             self.ready = true;
         }
         fn menu(&mut self, menu: &mut Menu) {
-            menu.note(if self.ready { "ready" } else { "asked too early" });
+            menu.text(if self.ready { "ready" } else { "asked too early" });
         }
         fn draw(&self) {
             crate::text!(0, 0, "{}", if self.ready { "entered" } else { "drawn too early" });
@@ -144,7 +144,7 @@ mod tests {
         came_back: u32,
     }
     impl Scene for Below {
-        fn back(&mut self) {
+        fn resume(&mut self) {
             self.came_back += 1;
         }
         fn draw(&self) {

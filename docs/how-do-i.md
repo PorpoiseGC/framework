@@ -5,7 +5,7 @@ Every example here is compiled by `python3 tool/check_docs.py`. Most are lines f
 ## Controller
 
 ```rust
-if pressed(A) {} // just now
+if just_pressed(A) {} // just now
 if held(B) {} // as long as it is down
 ship += stick() * 5; // from -1 to 1 each way, and up is negative
 let pull = trigger_right(); // from 0 to 1
@@ -18,16 +18,16 @@ More players, counted from 1:
 ```rust
 for number in 1..=4 {
     let pad = porpoise::input::player(number);
-    if pad.connected() && pad.pressed(START) {
+    if pad.connected() && pad.just_pressed(START) {
         log!("player {number} joins");
         porpoise::input::rumble_player(number, 0.5, 20);
     }
 }
 ```
 
-`pad` also has `stick`, `c_stick`, `left` and `right`, and in `raw` exactly what the controller says. Porpoise tells the player when port 1 is empty. A program that does not need a controller there says `porpoise::input::controller_trouble_is_mine()` once.
+`pad` also has `stick`, `c_stick`, `left` and `right`, and in `raw` exactly what the controller says. Porpoise tells the player when port 1 is empty. A program that does not need a controller there says `porpoise::input::hide_controller_message()` once.
 
-A button that opens a scene is still `held` in that scene. It is not `pressed` there.
+A button that opens a scene is still `held` in that scene. It is not `just_pressed` there.
 
 ## Pictures
 
@@ -35,7 +35,7 @@ A button that opens a scene is still `held` in that scene. It is not `pressed` t
 draw(SHIP, ship);
 draw(SHIP.scale(2.0).rotate(45.0), ship);
 draw(SHIP.tint(RED).fade(0.5), ship);
-draw(WALK.frame(time() / 8 % 4, 4, 1), ship); // the picture has 4 frames beside each other
+draw(WALK.frame(update_count() / 8 % 4, 4, 1), ship); // the picture has 4 frames beside each other
 draw(SHIP.mirror(), ship); // left for right
 draw(SHIP.anchor_top_left(), vec2(0, 0)); // placed by its top left corner, and not by its middle
 draw(SHIP.size(64.0, 48.0), ship); // exactly this large
@@ -114,7 +114,7 @@ impl Scene for Options {
         if menu.toggle("Music", MUSIC_ON) {
             music_volume(if MUSIC_ON.load() { 1.0 } else { 0.0 });
         }
-        menu.pick("Level", LEVEL, &["Easy", "Normal", "Hard"]);
+        menu.select("Level", LEVEL, &["Easy", "Normal", "Hard"]);
         if menu.button("Back") {
             close();
         }
@@ -149,14 +149,14 @@ The tags can also stand in a file of their own. [Views](views.md) has all of the
 
 ## A pause menu over the game
 
-`open` puts a scene on top, and the one below waits. `see_through` keeps the one below in the picture.
+`open` puts a scene on top, and the one below waits. `is_overlay` keeps the one below in the picture.
 
 ```rust,scene
 #[derive(Default)]
 struct Pause;
 
 impl Scene for Pause {
-    fn see_through(&self) -> bool {
+    fn is_overlay(&self) -> bool {
         true
     }
 
@@ -173,7 +173,7 @@ impl Scene for Pause {
 }
 ```
 
-`go(Play::default())` puts one scene in the place of all others, and `fade_to` does it through black. When a scene closes, the one below is told with `fn back(&mut self)`. Only the first scene and those that should survive new code need to be in `scenes!`, and only they need `Default`: a question about a file can be opened with `open(Question { file })` and be in no list.
+`go(Play::default())` puts one scene in the place of all others, and `fade_to` does it through black. When a scene closes, the one below is told with `fn resume(&mut self)`. Only the first scene and those that should survive new code need to be in `scenes!`, and only they need `Default`: a question about a file can be opened with `open(Question { file })` and be in no list.
 
 ## Sound
 

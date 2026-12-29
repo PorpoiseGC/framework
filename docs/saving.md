@@ -58,7 +58,7 @@ let trouble = porpoise::save::card_status().message(); // "The memory card is fu
 if !trouble.is_empty() {
     center!(400, "{trouble}");
 }
-if pressed(X) {
+if just_pressed(X) {
     porpoise::save::save_again(); // the player put a card in
 }
 let still_writing = porpoise::save::card_is_busy(); // now is a bad moment to switch off

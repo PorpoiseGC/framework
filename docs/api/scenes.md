@@ -22,12 +22,12 @@ Once, when the scene opens.
 fn enter(&mut self)
 ```
 
-### `back`
+### `resume`
 
 The scene that was open on top of this one has closed.
 
 ```rust,ignore
-fn back(&mut self)
+fn resume(&mut self)
 ```
 
 ### `update`
@@ -62,12 +62,12 @@ The rows of a menu, if this scene has one: `if menu.button("Play") { … }`.
 fn menu(&mut self, menu: &mut Menu)
 ```
 
-### `see_through`
+### `is_overlay`
 
 See-through scenes, such as a pause menu, are drawn over the one below.
 
 ```rust,ignore
-fn see_through(&self) -> bool
+fn is_overlay(&self) -> bool
 ```
 
 ## `go`
@@ -118,12 +118,12 @@ True once in so many updates: `every(60)` is once a second.
 fn every(updates: u32) -> bool
 ```
 
-## `time`
+## `update_count`
 
 How many updates there have been.
 
 ```rust,ignore
-fn time() -> u32
+fn update_count() -> u32
 ```
 
 ## `scenes!`

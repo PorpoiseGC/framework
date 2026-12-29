@@ -20,7 +20,7 @@ const EDGE: f32 = 20.0; // between the side of the chosen row and its words
 enum Kind {
     Choice,
     Off,
-    Note,
+    Text,
 }
 
 /// Where the words of a row start and end in `Menu::words`. All rows share one text, so a menu asks for no memory while it is open.
@@ -106,7 +106,7 @@ impl Menu {
         changed
     }
     /// A number between two others. True when it was changed just now.
-    pub fn slide(&mut self, label: impl Display, mut value: impl Setting<i32>, low: i32, high: i32) -> bool {
+    pub fn slider(&mut self, label: impl Display, mut value: impl Setting<i32>, low: i32, high: i32) -> bool {
         let old = value.now();
         let new = (old + self.side).clamp(low, high);
         let changed = self.row(label, old, Kind::Choice) && new != old;
@@ -118,7 +118,7 @@ impl Menu {
         changed
     }
     /// One from a list. `value` is its number. True when it was changed just now.
-    pub fn pick(&mut self, label: impl Display, mut value: impl Setting<usize>, from: &[&str]) -> bool {
+    pub fn select(&mut self, label: impl Display, mut value: impl Setting<usize>, from: &[&str]) -> bool {
         let old = value.now() % from.len();
         let step = if self.side != 0 { self.side } else { self.go as i32 };
         let changed = self.row(label, from[old], Kind::Choice) && step != 0;
@@ -131,8 +131,8 @@ impl Menu {
         changed
     }
     /// Words that cannot be chosen.
-    pub fn note(&mut self, words: impl Display) {
-        self.row(words, "", Kind::Note);
+    pub fn text(&mut self, words: impl Display) {
+        self.row(words, "", Kind::Text);
     }
     /// Which row is chosen when the menu opens.
     pub fn start_at(&mut self, row: usize) {
@@ -149,7 +149,7 @@ impl Menu {
         self.column = Some((left.float(), width.float()));
     }
     /// Shows only so many rows at once. The others scroll into view.
-    pub fn show(&mut self, rows: usize) {
+    pub fn visible_rows(&mut self, rows: usize) {
         self.shown = rows.max(1);
     }
     /// What moving and choosing sound like.
@@ -190,7 +190,7 @@ impl Menu {
         if live && self.rows.iter().any(|row| row.kind == Kind::Choice) {
             self.move_by(input::menu_y());
             self.side = input::menu_x();
-            self.go = input::pressed(input::Button::A);
+            self.go = input::just_pressed(input::Button::A);
         }
         self.rows.clear();
         self.words.clear();
@@ -265,7 +265,7 @@ impl Menu {
                 Kind::Choice if chosen => ACCENT,
                 Kind::Choice => OFF_WHITE,
                 Kind::Off => GRAY.fade(0.6),
-                Kind::Note => GRAY,
+                Kind::Text => GRAY,
             };
             if chosen {
                 rectangle(left, y - 3.0, width, HIGH - 2.0, OFF_WHITE.fade(0.1));

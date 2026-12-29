@@ -24,7 +24,7 @@ impl Scene for Play {
         self.star += stick() * 5;
         self.star.keep_on_screen();
 
-        if pressed(A) {
+        if just_pressed(A) {
             self.star = vec2(random(40, 600), random(120, 380));
             self.jumps += 1;
             play(COIN);

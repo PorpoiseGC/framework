@@ -10,7 +10,7 @@ struct Door {
 
 impl Scene for Door {
     fn update(&mut self) {
-        if pressed(A) {
+        if just_pressed(A) {
             self.open = true;
             play(COIN);
         }
@@ -151,7 +151,7 @@ struct Title;
 
 impl Scene for Title {
     fn update(&mut self) {
-        if pressed(A) {
+        if just_pressed(A) {
             save("best", 12);
         }
     }

@@ -55,7 +55,7 @@ impl Scene for Check {
         match &*self.what {
             "rumble" => self.rumble(),
             "repeat" => self.repeat(),
-            "presses" if pressed(A) => add_one(&check_presses),
+            "presses" if just_pressed(A) => add_one(&check_presses),
             "lid" => self.lid(),
             "quit" if self.updates == 60 => {
                 save("kept", 1);

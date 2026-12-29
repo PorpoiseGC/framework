@@ -36,10 +36,10 @@ impl Scene for Won {
 
 ## Waves
 
-`sin_degrees` and `cos_degrees` take degrees. `time()` makes them move:
+`sin_degrees` and `cos_degrees` take degrees. `update_count()` makes them move:
 
 ```rust
-let bob = (time() as f32 * 4.0).sin_degrees() * 6.0;
+let bob = (update_count() as f32 * 4.0).sin_degrees() * 6.0;
 draw(STAR, ship + vec2(0, bob));
 ```
 

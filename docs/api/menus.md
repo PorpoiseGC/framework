@@ -42,28 +42,28 @@ On or off. True when it was changed just now. `value` is one of the scene, `&mut
 fn toggle(&mut self, label: impl Display, mut value: impl Setting<bool>) -> bool
 ```
 
-### `slide`
+### `slider`
 
 A number between two others. True when it was changed just now.
 
 ```rust,ignore
-fn slide(&mut self, label: impl Display, mut value: impl Setting<i32>, low: i32, high: i32) -> bool
+fn slider(&mut self, label: impl Display, mut value: impl Setting<i32>, low: i32, high: i32) -> bool
 ```
 
-### `pick`
+### `select`
 
 One from a list. `value` is its number. True when it was changed just now.
 
 ```rust,ignore
-fn pick(&mut self, label: impl Display, mut value: impl Setting<usize>, from: &[&str]) -> bool
+fn select(&mut self, label: impl Display, mut value: impl Setting<usize>, from: &[&str]) -> bool
 ```
 
-### `note`
+### `text`
 
 Words that cannot be chosen.
 
 ```rust,ignore
-fn note(&mut self, words: impl Display)
+fn text(&mut self, words: impl Display)
 ```
 
 ### `start_at`
@@ -90,12 +90,12 @@ Puts the rows in a column, with their words at its left side.
 fn column(&mut self, left: impl Number, width: impl Number)
 ```
 
-### `show`
+### `visible_rows`
 
 Shows only so many rows at once. The others scroll into view.
 
 ```rust,ignore
-fn show(&mut self, rows: usize)
+fn visible_rows(&mut self, rows: usize)
 ```
 
 ### `sounds`

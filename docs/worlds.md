@@ -4,7 +4,7 @@
 
 ```rust,draw,show=world
 camera(Camera::new(vec3(0, 6, 10), vec3(0, 0, 0)).fog(20.0, 40.0, NIGHT));
-draw(BOULDER.rotate(time() as f32), vec3(2, 0, -3));
+draw(BOULDER.rotate(update_count() as f32), vec3(2, 0, -3));
 draw(STAR.billboard(1.0), vec3(0, 0, 0)); // a picture that stands in the world and faces the camera
 if let Some(at) = world_to_screen(vec3(2, 1, -3)) {
     draw(STAR, at); // a mark over something in the world
@@ -50,7 +50,7 @@ A car has wheels, and they go where it goes. A `Matrix` is a turn and a move in 
 ```rust
 let car = Matrix::rotated(0.0, 30.0, 0.0, vec3(0, 0, -6)); // about x, y and z, and then where to
 draw(BOULDER, vec3(0, 0, -6));
-let wheel = car.after(&Matrix::rotated(time() as f32 * 4.0, 0.0, 0.0, vec3(1, 0, 1))); // turns on its own, at a place on the car
+let wheel = car.after(&Matrix::rotated(update_count() as f32 * 4.0, 0.0, 0.0, vec3(1, 0, 1))); // turns on its own, at a place on the car
 BOULDER.scale(0.3).draw_on(&wheel);
 let lamp = car.transform_point(vec3(0, 1, -2)); // where a place on the car is in the world
 ```
@@ -74,7 +74,7 @@ camera(eye.ambient(NIGHT).lamp(vec3(0, 3, 0), GOLD).headlight(GRAY)); // up to t
 `antialias` mixes each picture with those before it, so that edges have no steps. It suits things that are looked at calmly, such as a model on a table. You tell it what moves and what else can change, or it would show an old picture:
 
 ```rust
-let (turn, chosen) = (time() as f32, 2);
+let (turn, chosen) = (update_count() as f32, 2);
 let eye = Camera::new(vec3(0, 2, 6), vec3(0, 0, 0));
 antialias(eye, &[turn], &[chosen], || {
     draw(BOULDER.rotate(turn), vec3(0, 0, 0));

@@ -73,7 +73,7 @@ pub struct Inputs {
     quiet: bool,
 }
 /// Leaves it to the game to say that no controller is there.
-pub fn controller_trouble_is_mine() {
+pub fn hide_controller_message() {
     state().inputs.quiet = true;
 }
 /// Porpoise says it by itself, on top of everything.
@@ -180,7 +180,7 @@ impl Port {
         (self.held(high) || stick > MENU) as i8 - (self.held(low) || stick < -MENU) as i8
     }
     /// Went down just now.
-    pub fn pressed(&self, button: Button) -> bool {
+    pub fn just_pressed(&self, button: Button) -> bool {
         (self.held & !self.was | self.tapped) & button as u16 != 0
     }
     /// Is down.
@@ -202,8 +202,8 @@ pub fn player(number: usize) -> &'static Port {
     &state().inputs.ports[(number - 1) & 3]
 }
 /// Went down just now.
-pub fn pressed(button: Button) -> bool {
-    player(1).pressed(button)
+pub fn just_pressed(button: Button) -> bool {
+    player(1).just_pressed(button)
 }
 /// Is down.
 pub fn held(button: Button) -> bool {
@@ -310,7 +310,7 @@ mod tests {
     fn a_press_between_two_pictures_counts_once() {
         let mut inputs = Inputs::default();
         let tap = sys::Pad { connected: 1, pressed: Button::A as i32, ..Default::default() };
-        assert_eq!(play(&mut inputs, tap, 1, 2, |port| port.pressed(Button::A) && !port.held(Button::A)), [0]);
-        assert!(play(&mut inputs, right(), 1, 2, |port| port.pressed(Button::A)).is_empty());
+        assert_eq!(play(&mut inputs, tap, 1, 2, |port| port.just_pressed(Button::A) && !port.held(Button::A)), [0]);
+        assert!(play(&mut inputs, right(), 1, 2, |port| port.just_pressed(Button::A)).is_empty());
     }
 }

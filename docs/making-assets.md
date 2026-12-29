@@ -110,8 +110,8 @@ impl Default for Meadow {
 
 impl Scene for Meadow {
     fn update(&mut self) {
-        self.flag.pose((time() as f32 * 6.0).sin_degrees() * 0.5 + 0.5);
-        if pressed(A) {
+        self.flag.pose((update_count() as f32 * 6.0).sin_degrees() * 0.5 + 0.5);
+        if just_pressed(A) {
             play(BEEP);
         }
     }

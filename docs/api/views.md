@@ -42,12 +42,12 @@ What moving and choosing sound like.
 fn sounds(&mut self, step: Sound, choose: Sound)
 ```
 
-## `Area`
+## `Rect`
 
 A part of the page.
 
 ```rust,ignore
-struct Area {
+struct Rect {
     x: f32,
     y: f32,
     width: f32,
@@ -55,10 +55,10 @@ struct Area {
 }
 ```
 
-## `area`
+## `element_rect`
 
-Where the element with this name is, so that `draw` can put something of its own there: `<space name="bars" class="h-32" />`, and then `area("bars")`.
+Where the element with this name is, so that `draw` can put something of its own there: `<space name="bars" class="h-32" />`, and then `element_rect("bars")`.
 
 ```rust,ignore
-fn area(name: &str) -> Area
+fn element_rect(name: &str) -> Rect
 ```

@@ -15,7 +15,7 @@ impl Scene for Songs {
     fn menu(&mut self, menu: &mut Menu) {
         menu.top(90);
         menu.column(40, 560); // from the left, and how wide
-        menu.show(8); // rows at once; the others scroll into view
+        menu.visible_rows(8); // rows at once; the others scroll into view
         for (name, size) in &self.names {
             if menu.button_with(truncate(name, 400), format_args!("{size} KB")) {
                 log!("play {name}");
@@ -29,7 +29,7 @@ impl Scene for Songs {
 }
 ```
 
-More kinds of rows: `note` for words that cannot be chosen, `button_if` for one that may be switched off, `toggle`, `slide` for numbers and `pick` for one from a list. `menu.sounds(STEP, CHOOSE)` makes it heard, `menu.start_at(3)` opens it on another row, and `menu.chosen()` says which row it is on.
+More kinds of rows: `text` for words that cannot be chosen, `button_if` for one that may be switched off, `toggle`, `slider` for numbers and `select` for one from a list. `menu.sounds(STEP, CHOOSE)` makes it heard, `menu.start_at(3)` opens it on another row, and `menu.chosen()` says which row it is on.
 
 That is enough for most lists. For a screen with boxes, several columns or tabs, describe it with tags and classes instead: see [views](views.md).
 

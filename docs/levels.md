@@ -45,7 +45,7 @@ impl Scene for Walker {
     fn update(&mut self) {
         self.speed.x = stick().x * 4.0;
         self.speed.y = (self.speed.y + 0.5).min(12.0); // falls
-        if self.on_ground && pressed(A) {
+        if self.on_ground && just_pressed(A) {
             self.speed.y = -11.0; // jumps
         }
 

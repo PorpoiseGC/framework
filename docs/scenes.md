@@ -39,8 +39,8 @@ impl Scene for Countdown {
 | `menu` | names the rows of a [menu](menus.md), if there is one |
 | `view` | describes a screen with [tags](views.md), if there is one |
 | `draw` | for each picture |
-| `back` | when a scene that was open on top has closed |
-| `see_through` | says whether the scene below stays in the picture |
+| `resume` | when a scene that was open on top has closed |
+| `is_overlay` | says whether the scene below stays in the picture |
 
 ## The first scene
 
@@ -81,14 +81,14 @@ The change happens after this update, so the rest of the function still runs.
 
 ## A pause menu over the game
 
-Only the scene on top is updated. With `see_through` the one below stays in the picture, and `dim` makes it darker.
+Only the scene on top is updated. With `is_overlay` the one below stays in the picture, and `dim` makes it darker.
 
 ```rust,scene,show=pause
 #[derive(Default)]
 struct Pause;
 
 impl Scene for Pause {
-    fn see_through(&self) -> bool {
+    fn is_overlay(&self) -> bool {
         true
     }
 
@@ -116,9 +116,9 @@ impl Scene for Pause {
 if every(60) {
     log!("once a second");
 }
-let blink = time() / 30 % 2 == 0; // on for half a second, off for half a second
+let blink = update_count() / 30 % 2 == 0; // on for half a second, off for half a second
 ```
 
-`time()` counts updates, and 60 of them are a second. A television in Europe may show only 50 pictures a second. Porpoise then runs some updates in pairs, so the game is as fast there as everywhere else.
+`update_count()` counts updates, and 60 of them are a second. A television in Europe may show only 50 pictures a second. Porpoise then runs some updates in pairs, so the game is as fast there as everywhere else.
 
 Look it up: [Scenes](api/scenes.md).
