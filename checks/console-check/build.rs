@@ -1,3 +1,30 @@
+use porpoise_build::{Geometry, Triangle};
+use std::f32::consts::{PI, TAU};
+
+const ROUND: usize = 24;
+const HIGH: usize = 12;
+
 fn main() {
-    porpoise_build::assets();
+    porpoise_build::assets_with(|assets| assets.model("BALL", ball()));
+}
+
+/// A ball with a dent, in patches of four colors. It has more than five hundred faces, so Porpoise cuts it into pieces and leaves out those that nobody can see.
+fn ball() -> Geometry {
+    let place = |round: usize, high: usize| {
+        let (across, up) = (round as f32 / ROUND as f32 * TAU, high as f32 / HIGH as f32 * PI);
+        let size = if up.cos() > 0.6 { 0.7 } else { 1.0 };
+        [up.sin() * across.cos() * size, up.cos() * size, up.sin() * across.sin() * size]
+    };
+    let mut triangles = Vec::new();
+    for high in 0..HIGH {
+        for round in 0..ROUND {
+            let color = ((round / 4 + high / 3) % 4) as u8;
+            let [a, b, c, d] = [(0, 0), (1, 0), (1, 1), (0, 1)].map(|(right, down)| place(round + right, high + down));
+            for places in [[a, b, c], [a, c, d]] {
+                triangles.push(Triangle { places, normals: places, uvs: [[0.0; 2]; 3], color });
+            }
+        }
+    }
+    let colors = vec![[230, 80, 70, 255], [240, 200, 80, 255], [80, 170, 230, 255], [240, 240, 240, 255]];
+    Geometry { triangles, colors }
 }

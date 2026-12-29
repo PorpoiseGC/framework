@@ -1,4 +1,4 @@
-"""Checks what a console does to a game, in Dolphin: slow pictures, the Reset button, and a disc lid that is opened.
+"""Checks what a console does to a game, in Dolphin: slow pictures, the Reset button, and a disc lid that is opened, a model with many faces.
 
 The program console-check does one of these at a time and says what it saw. `python3 tool/check_console.py rumble` runs only that one."""
 import argparse
@@ -45,6 +45,7 @@ class ConsoleCheck:
             ('presses', self.presses, VERY_SLOW, False),
             ('reset', self.reset, 0, False),
             ('quit', self.quit, 0, False),
+            ('model', self.model, 0, False),
             ('lid', self.lid, 0, True),
             ('lid closes', self.lid_closes, 0, True),
         ]
@@ -59,6 +60,7 @@ class ConsoleCheck:
             Project(home(GAME)), self.elf, label=label, args={'what': what, 'slow': slow}, watch=NUMBERS, video=False, quiet=True,
             settings={'SlotA': '8', 'GCIFolderAPath': card, 'GCIFolderAPathOverride': card, 'AutoDiscChange': 'True'},
         )
+        dolphin.approved = home(GAME) / 'approved'
         if from_disc:
             dolphin.program = self.disc(label, f'what={what}', twice=flow == self.lid_closes)
         self.cards[label] = card
@@ -121,6 +123,13 @@ class ConsoleCheck:
         gc.expect(not gc.alive(), f'the program ended after {reason}')
         gc.pump()
         gc.expect('check ends' in gc.text, f'after {reason} the program stopped without ending in good order, as in a crash')
+
+    def model(self, gc):
+        """A model of many faces is cut into pieces, and those that face away are left out. A hole would show from one side or the other."""
+        gc.wait_log('check begins')
+        gc.match('model from the front')
+        gc.press('A')
+        gc.match('model from behind')
 
     def lid(self, gc):
         """The disc never comes back. The player must be told, and the memory card must still work."""

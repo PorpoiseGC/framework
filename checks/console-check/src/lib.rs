@@ -1,4 +1,4 @@
-//! Does what a console does to a game: slow pictures, the Reset button, an open disc lid. Run by tool/check_console.py, which presses the buttons and reads what this says.
+//! Does what a console does to a game: slow pictures, the Reset button, an open disc lid, a model with many faces. Run by tool/check_console.py, which presses the buttons and reads what this says.
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use porpoise::{
     prelude::*,
@@ -44,6 +44,7 @@ struct Check {
     began: u64,
     shook: Option<u32>,
     file: Pending,
+    is_behind: bool,
 }
 
 impl Scene for Check {
@@ -67,6 +68,7 @@ impl Scene for Check {
             "repeat" => self.repeat(),
             "presses" if just_pressed(A) => add_one(&check_presses),
             "lid" => self.lid(),
+            "model" => self.is_behind |= just_pressed(A),
             "quit" if self.updates == 60 => {
                 save("kept", 1);
                 porpoise::scene::quit();
@@ -76,6 +78,9 @@ impl Scene for Check {
     }
 
     fn draw(&self) {
+        if self.what == "model" {
+            return self.model();
+        }
         title!(180, "Console check");
         center!(260, "{} {}", self.what, self.updates);
         let until = unsafe { eng_microseconds() } + self.slow * 1000;
@@ -84,6 +89,13 @@ impl Scene for Check {
 }
 
 impl Check {
+    /// Holds still until A is pressed. Then it shows the other side.
+    fn model(&self) {
+        let side = if self.is_behind { -1 } else { 1 };
+        camera(Camera::new(vec3(2 * side, 2, 4 * side), vec3(0, 0, 0)));
+        draw(BALL, vec3(0, 0, 0));
+    }
+
     /// Says how long 300 updates took by the console's own clock, which must be five seconds.
     fn speed(&mut self) {
         let now = unsafe { eng_microseconds() };
