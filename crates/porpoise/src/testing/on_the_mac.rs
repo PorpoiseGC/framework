@@ -47,7 +47,10 @@ fn picture() {
 fn frame(updates: u32) {
     state().inputs.update(&sys::pads());
     for _ in 0..updates {
-        console(|c| c.listening.go_on());
+        console(|c| {
+            c.listening.go_on();
+            c.voices.go_on();
+        });
         scene::update_once();
     }
     save::look(&LABEL);

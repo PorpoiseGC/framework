@@ -11,8 +11,11 @@ FILES = ['crates/porpoise/engine/mixer.c', 'crates/porpoise/engine/stream.c', 't
 def main():
     with tempfile.TemporaryDirectory() as folder:
         program = Path(folder) / 'check'
+        cargo = ['cargo', 'run', '-q', '-p', 'porpoise-build', '--example', 'packed_sound', '--target-dir', 'target/mixer']
+        sound = subprocess.run(cargo, cwd=ROOT, check=True, capture_output=True, text=True).stdout
+        (Path(folder) / 'packed_sound.h').write_text(sound)
         warnings = ['-Wall', '-Wextra', '-Werror', '-fsanitize=address,undefined']
-        subprocess.run(['cc', '-O1', *warnings, '-Icrates/porpoise/engine', *FILES, '-o', program], cwd=ROOT, check=True)
+        subprocess.run(['cc', '-O1', *warnings, '-Icrates/porpoise/engine', f'-I{folder}', *FILES, '-o', program], cwd=ROOT, check=True)
         sys.exit(subprocess.run([program]).returncode)
 
 

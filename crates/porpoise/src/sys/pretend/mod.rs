@@ -3,10 +3,12 @@
 mod listening;
 mod still;
 mod storage;
+mod voices;
 
 pub use listening::*;
 pub use still::*;
 pub use storage::*;
+pub use voices::*;
 
 use super::{Pad, Pretend};
 use std::{

@@ -33,6 +33,8 @@ pub struct Pretend {
     pub stream: Vec<i16>,
     #[cfg(not(target_os = "none"))]
     pub listening: super::Listening,
+    #[cfg(not(target_os = "none"))]
+    pub voices: super::Voices,
     pub log: Vec<String>,
     /// What the code said when it stopped, in Dolphin.
     pub trouble: String,

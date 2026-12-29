@@ -1,5 +1,6 @@
 /* What `mixer.c` and `stream.c` promise, heard on the Mac. `check_mixer.py` runs it. */
 #include "mixer.h"
+#include "packed_sound.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -69,6 +70,73 @@ static void check_voices(void)
 	mixer_stop(4);
 }
 
+/* A sound that porpoise-build packed, with everything that a real one uses: guesses, corrections of many sizes, and a repeat. */
+static void check_packed(void)
+{
+	Start real = {3, FULL, FULL, 65536, LENGTH, LOOP_START, 1, {{packed, guesses, {before[0], before[1]}}}};
+	mixer_play(&real);
+	int worst = 0, worst_after = 0;
+	for (int i = 0; i < 4 * PAIRS; i++) {
+		if (i % PAIRS == 0)
+			mixer_mix(out, PAIRS);
+		int place = i < LENGTH ? i : LOOP_START + (i - LENGTH) % (LENGTH - LOOP_START);
+		int wrong = abs(out[2 * (i % PAIRS)] - original[place]);
+		int *most = i < LENGTH ? &worst : &worst_after;
+		*most = wrong > *most ? wrong : *most;
+	}
+	printf("     wrong by at most %d of 12000, and %d in the repeats\n", worst, worst_after);
+	check(worst < 120, "a packed sound comes out as it was recorded");
+	check(worst_after < 120, "its repeats are just as good");
+	mixer_stop(3);
+}
+
+/* A guess can go past what 16 bits hold. It must stay at the end, or the loudest places of a sound crack. */
+static void check_loudest(void)
+{
+	static const int16_t same_as_before[16] = {2048};
+	static uint8_t up[8]; /* 14 times 28672 more than the sample before */
+	memset(up, 0x77, sizeof up);
+	up[0] = 12;
+	Start loud = {3, FULL, FULL, 65536, 14, -1, 1, {{up, same_as_before, {0, 0}}}};
+	mixer_play(&loud);
+	mixer_mix(out, PAIRS);
+	check(out[0] == 28672 && out[2] == 32767 && out[2 * 13] == 32767, "a sample past the end of its range stays at the end");
+	mixer_stop(3);
+}
+
+/* The largest difference between two samples that follow each other. */
+static int largest_step(int before_these)
+{
+	int most = abs(out[0] - before_these);
+	for (int i = 1; i < PAIRS; i++) {
+		int step = abs(out[2 * i] - out[2 * i - 2]);
+		most = step > most ? step : most;
+	}
+	return most;
+}
+
+static void check_volume(void)
+{
+	static uint8_t flat[8]; /* 14 samples of 1792 */
+	memset(flat, 0x77, sizeof flat);
+	flat[0] = 8;
+	Start level = {3, FULL, FULL, 65536, 14, 0, 1, {{flat, no_guesses, {0, 0}}}};
+	mixer_play(&level);
+	mixer_mix(out, PAIRS);
+	int last = out[2 * PAIRS - 2];
+	mixer_volume(3, 0, 0);
+	mixer_mix(out, PAIRS);
+	check(last == 1792 && out[PAIRS] > 800 && out[PAIRS] < 1000 && largest_step(last) <= 5, "a volume goes down without a step, which would click");
+	last = out[2 * PAIRS - 2];
+	mixer_volume(3, FULL / 2, FULL / 2);
+	mixer_mix(out, PAIRS);
+	int rises = largest_step(last);
+	last = out[2 * PAIRS - 2];
+	mixer_mix(out, PAIRS);
+	check(rises <= 5 && out[0] == 896 && out[PAIRS] == 896 && largest_step(last) <= 5, "and up again, and then stays");
+	mixer_stop(3);
+}
+
 static void check_too_loud(void)
 {
 	uint32_t before = mixer_cut;
@@ -126,6 +194,9 @@ int main(void)
 	mixer_mix(out, PAIRS);
 	check(out[0] == 0 && out[PAIRS] == 0, "it is silent at first");
 	check_voices();
+	check_packed();
+	check_volume();
+	check_loudest();
 	check_too_loud();
 	check_stream();
 	return failed != 0;
