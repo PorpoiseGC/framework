@@ -153,6 +153,8 @@ pub struct Store {
     changed: bool,
     read_again: bool,
     over_damaged: bool,
+    /// The card gave back what was written, and it is no save of this version. The card itself finds nothing wrong with that.
+    is_unreadable: bool,
     tell: u16,
     quiet: bool,
     label: Option<&'static Label>,
@@ -211,6 +213,7 @@ pub(crate) fn read(label: &'static Label) {
             None => saved.card = CardStatus::Damaged,
         }
     }
+    saved.is_unreadable = saved.card == CardStatus::Damaged;
 }
 
 fn pack(values: &BTreeMap<String, Value>) -> Vec<u8> {
@@ -243,6 +246,11 @@ pub(crate) fn look(label: &'static Label) {
     if core::mem::take(&mut saved.read_again) {
         read(label);
     } else if core::mem::take(&mut saved.changed) {
+        if saved.is_unreadable && !saved.over_damaged {
+            saved.tell = TELL;
+            return;
+        }
+        saved.is_unreadable = false;
         sys::card_write(label, &pack(&saved.values), core::mem::take(&mut saved.over_damaged));
         saved.card = CardStatus::Busy;
     }

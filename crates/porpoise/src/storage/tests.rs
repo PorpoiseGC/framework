@@ -211,6 +211,20 @@ it!("says that a save is damaged when its end is missing, wherever it was cut", 
     }
 });
 
+it!("leaves a save that it cannot read as it is, until the game asks to write over it", {
+    let save_of_a_later_version = b"\xffPS\x09something else";
+    start_with(save_of_a_later_version);
+    expect(card_status()).to_be(CardStatus::Damaged);
+    save("best", 12);
+    expect(on_the_card()).to_be(save_of_a_later_version);
+    see("The save is damaged");
+
+    save_over_damaged();
+    wait(2);
+    restart(|| Game);
+    expect(load("best", 0)).to_be(12);
+});
+
 it!("does not write when nothing changed", {
     start(Game);
     save("best", 12);
