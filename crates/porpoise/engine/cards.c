@@ -158,7 +158,7 @@ static s32 delete(int slot, const char *name)
 	return error;
 }
 
-static int card_work(Work *work)
+static int work_on(Work *work)
 {
 	int slot = work->what[0] == 'B' ? CARD_SLOTB : CARD_SLOTA;
 	if (work->kind == CARD_WORK_LIST)
@@ -177,7 +177,15 @@ static int card_work(Work *work)
 	return explain(error);
 }
 
+static int card_work(Work *work)
+{
+	cards_take();
+	int answer = work_on(work);
+	cards_give_back();
+	return answer;
+}
+
 Job *eng_card_start(int work, const char *what)
 {
-	return job_start(card_work, USES_CARDS, work, what, NULL, 0);
+	return job_start(card_work, work != CARD_WORK_LIST, work, what, NULL, 0);
 }

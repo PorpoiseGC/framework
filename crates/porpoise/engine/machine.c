@@ -8,6 +8,8 @@
 #define BACK_AFTER 45 /* pictures */
 #define LARGE_ENOUGH 1024 /* things of this size may be meant for a chip */
 
+static volatile bool leaving;
+
 /* Any program that a launcher started goes back to it when START and Z are held, also one that has no way out itself. */
 static void look_for_the_way_back(void)
 {
@@ -17,17 +19,63 @@ static void look_for_the_way_back(void)
 		both |= (PAD_ButtonsHeld(port) & BACK_BUTTONS) == BACK_BUTTONS;
 	held = both ? held + 1 : 0;
 	if (held == BACK_AFTER && is_loader_there())
-		eng_quit();
+		leaving = true;
+}
+
+static void on_reset(void)
+{
+	leaving = true;
+}
+
+/* The interrupt above is enough on a console, but Dolphin only shows the button as down. It must have been up before: whoever pressed Reset to get here may still hold it, and after some loaders Dolphin shows it as down for ever. */
+int eng_wants_to_leave(void)
+{
+	static bool was_up;
+	bool down = SYS_ResetButtonDown();
+	was_up |= !down;
+	return leaving || (down && was_up);
+}
+
+static u32 answered; /* one bit for each controller that did, since the last picture */
+static u32 pressed[4]; /* buttons that went down since then */
+
+/* A slow picture can take longer than a quick press. So this looks each time the TV has shown a picture, whatever the game is doing. */
+static void look_at_controllers(u32 retrace)
+{
+	static u32 before[4];
+	(void)retrace;
+	answered |= PAD_ScanPads();
+	for (int port = 0; port < 4; port++) {
+		u32 now = PAD_ButtonsHeld(port);
+		pressed[port] |= now & ~before[port];
+		before[port] = now;
+	}
+}
+
+void pads_start(void)
+{
+	PAD_Init();
+	SYS_SetResetCallback(on_reset);
 }
 
 void eng_pads(Pad pads[4])
 {
-	u32 answered = PAD_ScanPads();
-	look_for_the_way_back();
+	/* Whether it also looks between two pictures. Not before the first answer: in development that one is told to the Mac, which is impossible while interrupts are off. */
+	static bool listening;
+	if (!listening)
+		look_at_controllers(0);
+	u32 level = IRQ_Disable();
+	if (listening) {
+		look_at_controllers(0); /* once more, so that nothing is older than it has to be */
+	} else if (answered) {
+		listening = true;
+		VIDEO_SetPostRetraceCallback(look_at_controllers);
+	}
 	for (int port = 0; port < 4; port++) {
 		pads[port] = (Pad){
 		    .connected = (answered >> port) & 1,
 		    .held = PAD_ButtonsHeld(port),
+		    .pressed = pressed[port],
 		    .x = PAD_StickX(port),
 		    .y = PAD_StickY(port),
 		    .cx = PAD_SubStickX(port),
@@ -35,7 +83,11 @@ void eng_pads(Pad pads[4])
 		    .l = PAD_TriggerL(port),
 		    .r = PAD_TriggerR(port),
 		};
+		pressed[port] = 0;
 	}
+	answered = 0;
+	IRQ_Restore(level);
+	look_for_the_way_back();
 }
 
 void eng_motor(int port, int on)
@@ -48,6 +100,7 @@ void eng_quit(void)
 	for (int port = 0; port < 4; port++)
 		PAD_ControlMotor(port, PAD_MOTOR_STOP_HARD);
 	sound_stop();
+	jobs_finish_writing();
 	if (is_loader_there())
 		jump_to_loader();
 	exit(0);

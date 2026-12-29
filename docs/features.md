@@ -55,6 +55,8 @@ Some of the work is only noticed when it is missing.
 - Sounds are packed to about a quarter of their size.
 - A save is written beside the old one when it grows, so the old one is whole until the new one is.
 - When the memory card is missing or full, the player reads it in a line at the bottom.
+- When a file is read from the disc and its lid is open, the player reads what to do, and the game goes on meanwhile.
+- The Reset button ends the program properly: rumble stops, a save is finished first, and a program from the launcher goes back there.
 - When the controller is pulled out, the player reads that too.
 - A stick that rests a little off its middle does not move anything.
 - START and Z together go back to where the program was started from.

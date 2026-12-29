@@ -119,7 +119,7 @@ int main(void)
 	gc_init();
 	start_tv();
 	start_graphics();
-	PAD_Init();
+	pads_start();
 	sound_start();
 	cards_init();
 	porpoise_main(game_patch);

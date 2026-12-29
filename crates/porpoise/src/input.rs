@@ -39,6 +39,8 @@ const MISSING: u8 = 30; // half a second without an answer
 pub struct Port {
     pub held: u16,
     pub was: u16,
+    /// Went down since the last picture, even if it is up again.
+    tapped: u16,
     pub stick: Point,
     pub c_stick: Point,
     pub left: f32,
@@ -63,6 +65,7 @@ struct Rumble {
     strength: f32,
     credit: f32,
     on: bool,
+    begun: bool,
 }
 #[derive(Default)]
 pub struct Inputs {
@@ -108,26 +111,32 @@ fn even(x: i8, y: i8) -> Point {
 }
 
 impl Inputs {
+    /// Once in each picture: what the controllers say.
     pub(crate) fn update(&mut self, pads: &[sys::Pad; 4]) {
         for (number, (port, pad)) in self.ports.iter_mut().zip(pads).enumerate() {
             port.update(pad);
-            port.rumble.step(number);
+            port.rumble.drive(number);
         }
+    }
+    /// Once in each update, because a slow picture has more than one of them and everything that is counted here is counted in updates.
+    pub(crate) fn step(&mut self) {
+        self.ports.iter_mut().for_each(Port::step);
     }
     /// A press counts once, also when a slow picture is followed by two updates.
     pub(crate) fn settle(&mut self) {
         for port in &mut self.ports {
             port.was = port.held;
+            port.tapped = 0;
             port.repeat.iter_mut().for_each(|r| r.now = 0);
         }
     }
 }
 impl Rumble {
-    /// The motor is only on or off, so half strength is on half of the time.
-    fn step(&mut self, port: usize) {
+    /// The motor is only on or off, so half strength is on in half of the pictures.
+    fn drive(&mut self, port: usize) {
         let mut on = false;
-        if self.left > 0 {
-            self.left -= 1;
+        self.begun = self.left > 0;
+        if self.begun {
             self.credit += self.strength;
             if self.credit >= 1.0 {
                 self.credit -= 1.0;
@@ -139,22 +148,32 @@ impl Rumble {
             sys::motor(port, on);
         }
     }
+    /// It counts from the first picture that shakes, so that the shortest one is felt in a slow game too.
+    fn step(&mut self) {
+        if self.begun {
+            self.left = self.left.saturating_sub(1);
+        }
+    }
 }
 impl Port {
     fn update(&mut self, pad: &sys::Pad) {
         self.seen |= pad.connected != 0;
-        self.silent = if pad.connected != 0 { 0 } else { self.silent.saturating_add(1) };
         self.was = self.held;
         self.held = pad.held as u16;
+        self.tapped = pad.pressed as u16;
         self.raw = *pad;
         self.stick = even(pad.x, pad.y);
         self.c_stick = even(pad.cx, pad.cy);
         self.left = (pad.l as f32 / PUSHED).min(1.0);
         self.right = (pad.r as f32 / PUSHED).min(1.0);
+    }
+    fn step(&mut self) {
+        self.silent = if self.raw.connected != 0 { 0 } else { self.silent.saturating_add(1) };
         let across = self.direction(Button::LEFT, Button::RIGHT, self.stick.x);
         let down = self.direction(Button::UP, Button::DOWN, self.stick.y);
         self.repeat[0].step(across);
         self.repeat[1].step(down);
+        self.rumble.step();
     }
     /// -1, 0 or 1 from a pair of buttons and the stick together.
     fn direction(&self, low: Button, high: Button, stick: f32) -> i8 {
@@ -162,7 +181,7 @@ impl Port {
     }
     /// Went down just now.
     pub fn pressed(&self, button: Button) -> bool {
-        self.held & !self.was & button as u16 != 0
+        (self.held & !self.was | self.tapped) & button as u16 != 0
     }
     /// Is down.
     pub fn held(&self, button: Button) -> bool {
@@ -227,4 +246,71 @@ pub fn rumble_player(number: usize, strength: f32, updates: u16) {
     let rumble = &mut state().inputs.ports[(number - 1) & 3].rumble;
     rumble.left = updates;
     rumble.strength = strength.clamp(0.0, 1.0);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::vec::Vec;
+
+    /// Shows pictures that are worth so many updates each. `each` looks after every update, and the answer is the updates in which it said yes.
+    fn play(inputs: &mut Inputs, pad: sys::Pad, pictures: u32, worth: u32, each: impl Fn(&Port) -> bool) -> Vec<u32> {
+        let mut yes = Vec::new();
+        for picture in 0..pictures {
+            inputs.update(&[pad; 4]);
+            for update in 0..worth {
+                inputs.step();
+                if each(&inputs.ports[0]) {
+                    yes.push(picture * worth + update);
+                }
+                inputs.settle();
+            }
+        }
+        yes
+    }
+
+    fn right() -> sys::Pad {
+        sys::Pad { connected: 1, x: 100, ..Default::default() }
+    }
+
+    #[test]
+    fn a_held_direction_repeats_as_fast_in_slow_pictures() {
+        for worth in 1..=3 {
+            let steps = play(&mut Inputs::default(), right(), 42 / worth, worth, |port| port.repeat[0].now == 1);
+            assert_eq!(steps, [0, 23, 30, 37], "{worth} updates in a picture");
+        }
+    }
+
+    #[test]
+    fn rumble_lasts_as_long_in_slow_pictures() {
+        for worth in 1..=3 {
+            let mut inputs = Inputs::default();
+            inputs.ports[0].rumble = Rumble { left: 12, strength: 1.0, ..Default::default() };
+            let shaking = play(&mut inputs, right(), 20, worth, |port| port.rumble.on);
+            assert_eq!(shaking.len(), 12, "{worth} updates in a picture");
+        }
+    }
+
+    #[test]
+    fn the_shortest_rumble_is_felt_when_it_starts_before_another_update() {
+        let mut inputs = Inputs::default();
+        inputs.ports[0].rumble = Rumble { left: 1, strength: 1.0, ..Default::default() };
+        inputs.step();
+        assert!(!play(&mut inputs, right(), 2, 2, |port| port.rumble.on).is_empty());
+    }
+
+    #[test]
+    fn half_strength_is_half_in_slow_pictures_too() {
+        let mut inputs = Inputs::default();
+        inputs.ports[0].rumble = Rumble { left: 40, strength: 0.5, ..Default::default() };
+        assert_eq!(play(&mut inputs, right(), 20, 2, |port| port.rumble.on).len(), 20);
+    }
+
+    #[test]
+    fn a_press_between_two_pictures_counts_once() {
+        let mut inputs = Inputs::default();
+        let tap = sys::Pad { connected: 1, pressed: Button::A as i32, ..Default::default() };
+        assert_eq!(play(&mut inputs, tap, 1, 2, |port| port.pressed(Button::A) && !port.held(Button::A)), [0]);
+        assert!(play(&mut inputs, right(), 1, 2, |port| port.pressed(Button::A)).is_empty());
+    }
 }

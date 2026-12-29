@@ -8,6 +8,7 @@ use super::{
 };
 use crate::{
     colour::{Colour, rgb},
+    files,
     input::{self, Button},
     queue::flush,
     save,
@@ -39,6 +40,9 @@ pub fn run(mut scenes: &'static Scenes) -> ! {
         state().counts = Counts::default();
         sys::frame_begin();
         let (mut steps, mut pads) = (clock.steps(), Some(sys::pads()));
+        if sys::wants_to_leave() {
+            super::quit();
+        }
         if state().still.is_wanted() {
             pads = pads.and_then(|pads| state().still.next(&pads));
             steps = pads.is_some() as i32;
@@ -48,6 +52,8 @@ pub fn run(mut scenes: &'static Scenes) -> ! {
         }
         if state().stage.trouble.is_none() {
             play(steps);
+        } else {
+            (0..steps).for_each(|_| state().inputs.step()); // so that a controller stops shaking
         }
         if let Some(problem) = &state().stage.trouble {
             explain(problem, scenes);
@@ -115,6 +121,7 @@ fn explain(problem: &str, scenes: &'static Scenes) {
 fn tell_player() {
     save::tell();
     input::tell();
+    files::tell();
     let words = sys::note(); // from the Mac, for example that the new code has a mistake in it
     if !words.is_empty() {
         rectangle(0, 444, page_width(), 36, rgb(150, 30, 40));

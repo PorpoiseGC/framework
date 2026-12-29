@@ -42,6 +42,22 @@ static bool read_disc(void *to, u32 bytes, u32 from)
 	return DVD_ReadAbsPrio(&command, to, bytes, from, FIRST_TRY_PRIORITY) > 0;
 }
 
+int eng_disc_trouble(void)
+{
+	switch (DVD_GetDriveStatus()) {
+		case DVD_STATE_COVER_OPEN:
+			return DISC_LID_OPEN;
+		case DVD_STATE_NO_DISK:
+			return DISC_MISSING;
+		case DVD_STATE_WRONG_DISK:
+			return DISC_WRONG;
+		case DVD_STATE_RETRY:
+			return DISC_UNREADABLE;
+		default:
+			return DISC_FINE;
+	}
+}
+
 static bool started_from_disc(void)
 {
 	return *(const u32 *)0x8000001C == DISC_MARK;

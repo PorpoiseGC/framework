@@ -13,6 +13,8 @@ The buttons are called what is printed on them: `A`, `B`, `X`, `Y`, `Z`, `L`, `R
 
 `stick()` has a round dead zone, so a worn stick that rests off its middle moves nothing, and it still reaches full speed. Up is negative because it is negative on the screen too, so `ship += stick() * 5` goes where you push.
 
+A press is never lost in a slow game, even when the button is up again before the next picture. Then `pressed(A)` is true and `held(A)` is not. Rumble and repeats count updates, so they last as long in a slow game as in a fast one.
+
 ## For menus and boards
 
 `menu_x()` and `menu_y()` are -1, 0 or 1. They listen to the stick and the D-pad, and repeat while you hold them, first slowly and then faster. A cursor on a board needs no more than this:

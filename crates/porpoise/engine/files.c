@@ -130,14 +130,20 @@ static int work_on_disc(Work *work)
 
 static int file_work(Work *work)
 {
+	cards_take();
 	int answer = mount() ? work_on_card(work) : JOB_NO_CARD;
+	cards_give_back();
 	bool found = answer != JOB_NO_CARD && answer != JOB_MISSING;
-	if (found || work->kind == FILE_WRITE || !disc_open())
+	if (found || work->kind == FILE_WRITE)
 		return answer;
-	return work_on_disc(work);
+	drive_take();
+	if (disc_open())
+		answer = work_on_disc(work);
+	drive_give_back();
+	return answer;
 }
 
 Job *eng_file_start(int work, const char *path, const void *data, uint32_t bytes)
 {
-	return job_start(file_work, USES_CARDS, work, path, data, bytes);
+	return job_start(file_work, work == FILE_WRITE, work, path, data, bytes);
 }

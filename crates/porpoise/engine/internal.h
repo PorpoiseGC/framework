@@ -22,6 +22,9 @@ extern volatile int cards_in_use;
 void cards_init(void);
 void cards_take(void);
 void cards_give_back(void);
+/* The same for the disc drive. It has wires of its own, and may wait for a lid that nobody closes, so no card should wait with it. */
+void drive_take(void);
+void drive_give_back(void);
 void say_waiting(void);
 void fill_memory_with_junk(void);
 
@@ -43,8 +46,6 @@ typedef struct {
 
 typedef int Worker(Work *work);
 
-enum { USES_CARDS, USES_NETWORK };
-
 /* Files on the disc: disc.c. The first one says whether there is a disc, and must come before the others. */
 bool disc_open(void);
 int disc_read(Work *work, u32 from, s32 most);
@@ -54,5 +55,10 @@ void jump_to_loader(void);
 extern void (*end_network)(
     void); /* set by the network when it starts, so that a program without one does not carry it */
 
-Job *job_start(Worker *worker, int uses, int kind, const char *what, const void *input, u32 bytes);
+/* Work that writes must finish before the program ends. */
+Job *job_start(Worker *worker, bool writes, int kind, const char *what, const void *input, u32 bytes);
+void jobs_finish_writing(void);
+
+/* Listens to the controllers and to the Reset button. */
+void pads_start(void);
 #endif

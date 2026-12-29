@@ -1,0 +1,150 @@
+//! Does what a console does to a game: slow pictures, the Reset button, an open disc lid. Run by tool/check_console.py, which presses the buttons and reads what this says.
+use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use porpoise::{
+    prelude::*,
+    save::{Card, card},
+    sys::argument,
+};
+
+assets!();
+scenes!(Check);
+
+unsafe extern "C" {
+    fn eng_microseconds() -> u64;
+    fn PAD_SetSamplingCallback(call: extern "C" fn()) -> usize;
+}
+
+/// Numbers for the script on the Mac, which reads them from memory. The log would not do, because it waits while a card is busy.
+macro_rules! numbers {
+    ($($name:ident)*) => { $(#[unsafe(no_mangle)] #[allow(non_upper_case_globals)] static $name: AtomicU32 = AtomicU32::new(0);)* };
+}
+numbers!(check_updates check_real_presses check_presses check_files check_bytes check_save check_kept);
+
+const MOTOR: *const u32 = 0xCC00_6400 as *const u32; // what the console tells controller 1 to do; its last two bits are the motor
+const CONTROLLER: *const u32 = 0xCC00_6404 as *const u32; // what controller 1 said last; the top bit is trouble
+const A_IS_DOWN: u32 = 0x0100_0000;
+const DRIVE: *mut u32 = 0xCC00_6000 as *mut u32; // state, lid, three for the command, address, size, go
+const OPEN_THE_LID: u32 = 0xE302_0000; // the drive's own command, which Dolphin obeys too
+const WHOLE_LID: u32 = 0;
+const DONE: u32 = 0x54; // the bits that say something happened. Writing them says that it was seen
+
+/// `what` is the check, and `slow` how many milliseconds each picture takes to draw.
+#[derive(Default)]
+struct Check {
+    what: String,
+    slow: u64,
+    updates: u32,
+    shook: Option<u32>,
+    file: Reading,
+}
+
+impl Scene for Check {
+    fn enter(&mut self) {
+        self.what = argument("what");
+        self.slow = argument("slow").parse().unwrap_or(0);
+        check_kept.store(load("kept", 0), Relaxed);
+        if self.what == "presses" {
+            unsafe { PAD_SetSamplingCallback(count_real_presses) };
+        }
+        log!("check begins");
+    }
+
+    fn update(&mut self) {
+        self.updates += 1;
+        check_updates.store(self.updates, Relaxed);
+        match &*self.what {
+            "rumble" => self.rumble(),
+            "repeat" => self.repeat(),
+            "presses" if pressed(A) => add_one(&check_presses),
+            "lid" => self.lid(),
+            "quit" if self.updates == 60 => {
+                save("kept", 1);
+                porpoise::scene::quit();
+            }
+            _ => {}
+        }
+    }
+
+    fn draw(&self) {
+        title!(180, "Console check");
+        center!(260, "{} {}", self.what, self.updates);
+        let until = unsafe { eng_microseconds() } + self.slow * 1000;
+        while unsafe { eng_microseconds() } < until {}
+    }
+}
+
+impl Check {
+    /// Says for how many updates the motor really ran.
+    fn rumble(&mut self) {
+        let on = unsafe { MOTOR.read_volatile() } & 3 == 1;
+        match self.shook {
+            None if self.updates == 60 => rumble(1.0, 60),
+            None if on => self.shook = Some(self.updates),
+            Some(from) if !on && from > 0 => {
+                log!("motor ran {} updates", self.updates - from);
+                self.shook = Some(0);
+            }
+            _ => {}
+        }
+    }
+
+    fn repeat(&mut self) {
+        if menu_x() != 0 {
+            log!("menu step at {}", self.updates);
+        }
+    }
+
+    fn lid(&mut self) {
+        match self.updates {
+            60 => self.file = read_file("one.bin"),
+            120 => {
+                log!("lid opens");
+                unsafe { open_lid() };
+            }
+            150 => self.file = read_file("two.bin"),
+            180 => save("lid", 1),
+            _ => {}
+        }
+        match self.file.take() {
+            Some(Ok(bytes)) => {
+                add_one(&check_files);
+                check_bytes.store(bytes.len() as u32, Relaxed);
+            }
+            Some(Err(problem)) => log!("no file: {problem:?}"),
+            None => {}
+        }
+        if self.updates > 185 && card() == Card::Fine {
+            check_save.store(1, Relaxed);
+        }
+    }
+}
+
+/// Each time the console has asked the controller, also in the middle of a slow picture. The library has taken the answer by then, so looking at it takes nothing from the game.
+extern "C" fn count_real_presses() {
+    static DOWN: AtomicU32 = AtomicU32::new(0);
+    let answer = unsafe { CONTROLLER.read_volatile() };
+    if answer >> 31 != 0 {
+        return;
+    }
+    let down = answer & A_IS_DOWN;
+    if down > DOWN.swap(down, Relaxed) {
+        add_one(&check_real_presses);
+    }
+}
+
+fn add_one(number: &AtomicU32) {
+    number.store(number.load(Relaxed) + 1, Relaxed);
+}
+
+/// Without telling the library, as when a hand does it.
+unsafe fn open_lid() {
+    unsafe {
+        let state = DRIVE.read_volatile();
+        DRIVE.write_volatile(WHOLE_LID);
+        DRIVE.add(2).write_volatile(OPEN_THE_LID);
+        DRIVE.add(7).write_volatile(1);
+        while DRIVE.add(7).read_volatile() & 1 != 0 {}
+        DRIVE.write_volatile(DONE);
+        DRIVE.write_volatile(state & !DONE);
+    }
+}

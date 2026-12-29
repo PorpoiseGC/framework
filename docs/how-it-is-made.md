@@ -74,7 +74,7 @@ After a change in `porpoise-macros` or `tool/messages.py`:
 python3 tool/check_views.py
 ```
 
-After a change in `engine`, `sys` or `storage`, also run the parts that need Dolphin: `python3 tool/check_card.py` and `python3 tool/check_live.py`.
+After a change in `engine`, `sys` or `storage`, also run the parts that need Dolphin: `python3 tool/check_card.py`, `python3 tool/check_console.py` and `python3 tool/check_live.py`.
 
 Then try the samples with your change. In the folder of [porpoise-samples](https://github.com/PorpoiseGC/porpoise-samples), let the two lines in `Cargo.toml` name your copy, `porpoise = { path = "…/framework/crates/porpoise" }` and the same for `porpoise-build`. Do not commit that. There, run `python3 …/framework/tool/check_samples.py`, `python3 …/framework/tool/check_visitors.py`, and for each game `porpoise flow` and `porpoise check`. The last one finds what Dolphin otherwise forgives. Look at the pictures. A passing script does not see a wrong colour.
 

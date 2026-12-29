@@ -326,5 +326,5 @@ static int fetch(Work *work)
 
 Job *eng_fetch_start(const char *text)
 {
-	return job_start(fetch, USES_NETWORK, 0, text, NULL, 0);
+	return job_start(fetch, false, 0, text, NULL, 0);
 }

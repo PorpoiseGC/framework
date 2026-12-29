@@ -100,12 +100,15 @@ void eng_wait_graphics(void);
 
 typedef struct {
 	int32_t connected, held;
+	int32_t pressed; /* went down since the last picture, also when it is up again */
 	int8_t x, y, cx, cy;
 	uint8_t l, r;
 } Pad;
 
 void eng_pads(Pad pads[4]);
 void eng_motor(int port, int on);
+/* Somebody pressed the console's Reset button, or held START and Z to go back to the launcher. */
+int eng_wants_to_leave(void);
 /* Back to where the program was started from. */
 void eng_quit(void);
 /* Another program on the disc. It only comes back when there is none with that name. */
@@ -167,6 +170,13 @@ int eng_card_read(const char *file, void **out, uint32_t *bytes);
 void eng_card_write(
     const char *file, const char *title, const void *icon, const void *data, uint32_t bytes, int anyway);
 int eng_card_state(void);
+/* Waits until what was started is written. */
+void eng_card_finish(void);
+
+/* Why a read from the disc waits, if one does: disc.c. */
+enum { DISC_FINE, DISC_LID_OPEN, DISC_MISSING, DISC_WRONG, DISC_UNREADABLE };
+
+int eng_disc_trouble(void);
 
 /* ---- work beside the game: jobs.c. Answers are in the order of JOB_ ---- */
 

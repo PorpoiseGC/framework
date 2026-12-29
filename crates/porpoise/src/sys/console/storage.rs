@@ -3,7 +3,7 @@ use super::{CText, eng_free};
 use crate::{
     files::NoFile,
     save::{Card, Label},
-    sys::{CardWork, FileWork},
+    sys::{CardWork, Disc, FileWork},
 };
 use alloc::{string::String, vec::Vec};
 use core::{
@@ -17,6 +17,8 @@ unsafe extern "C" {
         file: *const c_char, title: *const c_char, icon: *const u8, data: *const u8, bytes: u32, anyway: i32,
     );
     fn eng_card_state() -> i32;
+    fn eng_card_finish();
+    fn eng_disc_trouble() -> Disc;
     fn eng_file_start(work: FileWork, path: *const c_char, data: *const u8, bytes: u32) -> *mut c_void;
     fn eng_card_start(work: CardWork, what: *const c_char) -> *mut c_void;
     fn eng_busy_jobs() -> i32;
@@ -74,6 +76,15 @@ pub fn card_state() -> Card {
         return super::console(|c| c.card_state);
     }
     card_says(unsafe { eng_card_state() })
+}
+
+/// Waits until what was started is written.
+pub fn card_finish() {
+    unsafe { eng_card_finish() }
+}
+
+pub fn disc_trouble() -> Disc {
+    unsafe { eng_disc_trouble() }
 }
 
 /// The order is that of the answers in `engine/card.c`.

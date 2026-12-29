@@ -24,6 +24,7 @@ unsafe extern "C" {
     fn eng_pads(pads: *mut Pad);
     fn eng_motor(port: i32, on: i32);
     fn eng_quit();
+    fn eng_wants_to_leave() -> i32;
     fn eng_free(memory: *mut u8);
     fn sinf(x: f32) -> f32;
     fn atan2f(y: f32, x: f32) -> f32;
@@ -46,6 +47,11 @@ pub fn atan2(y: f32, x: f32) -> f32 {
 
 pub fn quit() {
     unsafe { eng_quit() }
+}
+
+/// Somebody pressed Reset, or holds START and Z to go back to the launcher.
+pub fn wants_to_leave() -> bool {
+    unsafe { eng_wants_to_leave() != 0 }
 }
 
 pub fn exp(x: f32) -> f32 {

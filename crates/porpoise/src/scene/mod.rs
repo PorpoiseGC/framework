@@ -63,8 +63,9 @@ fn change(change: Change) {
     state().stage.changes.push(change);
 }
 
-/// Ends the program, and goes back to where it was started from.
+/// Ends the program, and goes back to where it was started from. What was saved is on the memory card by then. The Reset button does the same.
 pub fn quit() {
+    crate::save::finish();
     sys::quit()
 }
 

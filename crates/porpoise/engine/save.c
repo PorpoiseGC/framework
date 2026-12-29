@@ -280,11 +280,17 @@ static void *writer(void *unused)
 	return NULL;
 }
 
-/* Takes a copy and comes back at once. The writing goes on beside the game. */
-void eng_card_write(const char *file, const char *title, const void *icon, const void *data, uint32_t bytes, int anyway)
+void eng_card_finish(void)
 {
 	if (thread != LWP_THREAD_NULL)
 		LWP_JoinThread(thread, NULL);
+	thread = LWP_THREAD_NULL;
+}
+
+/* Takes a copy and comes back at once. The writing goes on beside the game. */
+void eng_card_write(const char *file, const char *title, const void *icon, const void *data, uint32_t bytes, int anyway)
+{
+	eng_card_finish();
 	free(job.data);
 	memset(&job, 0, sizeof job);
 	strncpy(job.file, file, NAME - 1);

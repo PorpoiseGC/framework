@@ -34,7 +34,8 @@ impl Still {
         }
         if self.left == 0 {
             self.left = self.updates_for(pads);
-            self.pads = *pads;
+            // The same pads are given to several updates, and a press must count in one of them only.
+            self.pads = pads.map(|pad| sys::Pad { pressed: 0, ..pad });
         }
         if self.left == 0 || sys::work_beside_the_game() || save::card_is_busy() {
             return None;
@@ -90,6 +91,13 @@ mod tests {
         expect(updates(&mut still, pads(Button::A as u16, 0))).to_be(PRESS as usize);
         expect(updates(&mut still, pads(0, 0))).to_be(30);
         expect(updates(&mut still, pads(0, 90))).to_be(30);
+    });
+
+    it!("counts a press once, though it repeats what the controller said", {
+        let mut still = Still { run: 30, ..Still::default() };
+        let mut pads = pads(Button::A as u16, 0);
+        pads[0].pressed = Button::A as i32;
+        expect((0..PRESS).all(|_| still.next(&pads).is_some_and(|pads| pads[0].pressed == 0))).to_be(true);
     });
 
     it!("waits for the controller", {
