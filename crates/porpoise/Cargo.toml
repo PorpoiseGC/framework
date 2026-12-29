@@ -20,5 +20,8 @@ porpoise-macros.workspace = true
 [build-dependencies]
 porpoise-build.workspace = true
 
+[dev-dependencies]
+porpoise-build.workspace = true
+
 [lints]
 workspace = true

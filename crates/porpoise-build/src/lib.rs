@@ -7,7 +7,8 @@ mod obj;
 mod own;
 mod pack;
 mod picture;
-mod pieces;
+#[doc(hidden)] // only for the test in porpoise that the drawing leaves out nothing that shows
+pub mod pieces;
 mod sheet;
 mod texture;
 

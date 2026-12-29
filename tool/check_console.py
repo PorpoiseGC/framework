@@ -1,6 +1,7 @@
 """Checks what a console does to a game, in Dolphin: slow pictures, the Reset button, and a disc lid that is opened.
 
 The program console-check does one of these at a time and says what it saw. `python3 tool/check_console.py rumble` runs only that one."""
+import argparse
 import re
 import shutil
 import sys
@@ -22,7 +23,7 @@ GAME = 'console-check'
 SLOW = 25               # milliseconds, so each picture takes two of the TV's
 VERY_SLOW = 200
 PRESSES = 8
-AT_ONCE = 6             # Dolphins
+AT_ONCE = 6             # Dolphins, unless --jobs says otherwise
 NUMBERS = ['check_updates', 'check_real_presses', 'check_presses', 'check_files', 'check_bytes', 'check_save', 'check_kept']
 
 
@@ -106,11 +107,13 @@ class ConsoleCheck:
         gc.expect(files, 'the save reached the memory card before the program ended')
 
     def wait_for_the_end(self, gc, reason):
-        """Dolphin closes when a program that nothing started ends."""
+        """Dolphin closes when a program that nothing started ends. It also does that after a crash, so the program says that it ended in good order."""
         end = time.time() + 8
         while gc.alive() and time.time() < end:
             time.sleep(.05)
         gc.expect(not gc.alive(), f'the program ended after {reason}')
+        gc.pump()
+        gc.expect('check ends' in gc.text, f'after {reason} the program stopped without ending in good order, as in a crash')
 
     def lid(self, gc):
         """The disc never comes back. The player must be told, and the memory card must still work."""
@@ -151,11 +154,15 @@ class ConsoleCheck:
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('wanted', nargs='*', metavar='CHECK', help='only checks whose name begins like this')
+    parser.add_argument('--jobs', type=int, default=AT_ONCE, help='how many Dolphins play at once')
+    args = parser.parse_args()
     use_project(ROOT)
     console = ConsoleCheck()
-    wanted = sys.argv[1:]
+    wanted = args.wanted
     checks = [check for check in console.all() if not wanted or any(check[0].startswith(word) for word in wanted)]
-    with ThreadPoolExecutor(AT_ONCE) as pool:
+    with ThreadPoolExecutor(args.jobs) as pool:
         results = list(pool.map(console.run, checks))
     for name, passed, error in results:
         print('PASS' if passed else 'FAIL', name, error)

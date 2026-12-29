@@ -180,7 +180,7 @@ impl MeshBuilder {
     }
 }
 
-/// Places are sent as numbers between -2 and 2, so they are divided by this. Only powers of two: then meshes that touch round their corners to the same spot, and no gap shows between them.
+/// Places are sent as numbers between -2 and 2, so they are divided by this. Only powers of two: then meshes of about the same size that touch round their corners to the same spot, and no gap shows between them. When one is more than twice as large, that is only sure for places such as 3 or 0.25, which need no rounding.
 fn scale_for(largest: f32) -> f32 {
     let mut scale = 1.0 / 1024.0;
     while scale * MOST_SENT < largest {
@@ -242,10 +242,42 @@ mod tests {
     use super::*;
     use crate::testing::*;
 
+    /// The corners as the chip gets them: read from the finished list and multiplied by the scale.
+    fn sent(mesh: &Mesh) -> Vec<Vec3> {
+        let list = unsafe { core::slice::from_raw_parts(mesh.parts[0].list, mesh.parts[0].bytes as usize) };
+        let count = u16::from_be_bytes([list[1], list[2]]) as usize;
+        let bytes_of_a_corner = 6 + 3 + 4; // place, normal and color
+        let place = |corner: &[u8]| {
+            let number = |i: usize| i16::from_be_bytes([corner[i], corner[i + 1]]) as f32 * mesh.shape.scale / 16384.0;
+            vec3(number(0), number(2), number(4))
+        };
+        list[3..].chunks_exact(bytes_of_a_corner).take(count).map(place).collect()
+    }
+    fn block(low: f32, high: f32) -> Mesh {
+        let mut mesh = MeshBuilder::new();
+        mesh.block(vec3(low, low, low), vec3(high, high, high), WHITE);
+        mesh.build()
+    }
+
+    it!("sends every corner of a block to where it belongs", {
+        let corners = sent(&block(-7.1, 3.0));
+
+        expect(corners.len()).to_be(36);
+        for corner in corners {
+            for v in [corner.x, corner.y, corner.z] {
+                expect((v + 7.1).abs().min((v - 3.0).abs())).to_be_less_than(0.001);
+            }
+        }
+    });
     it!("sends the shared corner of two meshes to the same spot", {
-        let sent =
-            |v: f32, largest: f32| nearest(v / scale_for(largest) * 16384.0) as f32 * scale_for(largest) / 16384.0;
-        expect(sent(16.3, 16.3)).to_be(sent(16.3, 24.0));
-        expect(sent(-7.1, 7.1)).to_be_close_to(-7.1);
+        let shared = |mesh: Mesh, v: f32| sent(&mesh).into_iter().find(|corner| corner.near(vec3(v, v, v), 0.01));
+
+        let below = shared(block(0.0, 16.3), 16.3).unwrap();
+        let above = shared(block(16.3, 24.0), 16.3).unwrap();
+        expect(below).to_be(above);
+
+        let small = shared(block(0.0, 0.25), 0.25).unwrap();
+        let large = shared(block(0.25, 40.0), 0.25).unwrap();
+        expect(small).to_be(large);
     });
 }

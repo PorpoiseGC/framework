@@ -12,6 +12,13 @@ scenes!(Check);
 unsafe extern "C" {
     fn eng_microseconds() -> u64;
     fn PAD_SetSamplingCallback(call: extern "C" fn()) -> usize;
+    fn SYS_Report(words: *const core::ffi::c_char, ...);
+    fn atexit(call: extern "C" fn()) -> i32;
+}
+
+/// Runs when the program ends in good order, and not when it crashes. `log!` waits for the next frame, and there is none.
+extern "C" fn at_the_end() {
+    unsafe { SYS_Report(c"check ends\n".as_ptr()) };
 }
 
 /// Numbers for the script on the Mac, which reads them from memory. The log would not do, because it waits while a card is busy.
@@ -46,6 +53,7 @@ impl Scene for Check {
         if self.what == "presses" {
             unsafe { PAD_SetSamplingCallback(count_real_presses) };
         }
+        unsafe { atexit(at_the_end) };
         log!("check begins");
     }
 

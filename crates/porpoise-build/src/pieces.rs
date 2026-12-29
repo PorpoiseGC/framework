@@ -306,23 +306,4 @@ mod tests {
         let corners: usize = cut(&faces, &places).iter().flat_map(|p| &p.strips).map(|s| s.len()).sum();
         assert!(corners < faces.len() * 2, "{corners} corners for {} faces", faces.len());
     }
-
-    #[test]
-    fn never_leaves_out_a_face_that_shows() {
-        let (faces, places) = ball(20);
-        let pieces = cut(&faces, &places);
-        let mut left_out = 0;
-        for eye in [[3.0, 0.0, 0.0], [0.5, 1.2, -0.9], [0.0, -8.0, 0.1], [1.0, 1.0, 1.0]] {
-            for piece in &pieces {
-                let behind = piece.near - dot(piece.axis, eye) - piece.lean * piece.radius;
-                let hidden = behind >= 0.0 && behind >= piece.lean * length(sub(piece.middle, eye));
-                left_out += hidden as usize;
-                for face in piece.strips.iter().flat_map(|strip| unpack(strip)) {
-                    let to_eye = sub(eye, places[face[0].place as usize]);
-                    assert!(!hidden || dot(direction(&face, &places), to_eye) <= 1e-4);
-                }
-            }
-        }
-        assert!(left_out > pieces.len(), "only {left_out} of {} pieces were left out", 4 * pieces.len());
-    }
 }
