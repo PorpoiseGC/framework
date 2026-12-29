@@ -32,7 +32,7 @@ fn floor(self) -> f32
 
 ### `round`
 
-The nearest whole number.
+The nearest whole number. A half goes away from 0: -0.5 becomes -1.
 
 ```rust,ignore
 fn round(self) -> f32
