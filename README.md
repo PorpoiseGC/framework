@@ -105,6 +105,7 @@ The same pages are [on gamecube.guide](https://gamecube.guide/porpoise/docs/), w
 - [Views](docs/views.md): screens from tags and classes, as in Blade and Tailwind, in the Rust file or in a file of their own.
 - [Menus](docs/menus.md) and [tests](docs/testing.md) are good places to see what it feels like.
 - [API reference](docs/api/README.md): every function, made from the code.
+- [Upgrade a game from 0.1.0](docs/upgrading.md): every name that changed.
 - [How it is made](docs/how-it-is-made.md): the parts, and the rules for changing them.
 - [What we learned](docs/lessons.md): ideas that turned out wrong, so that nobody has to find out twice.
 
