@@ -57,7 +57,7 @@ struct Visit {
 
 ### `field`
 
-What was filled in on a form: `visit.field("colour")` for `<input name="colour">`. Nothing when there is no such field.
+What was filled in on a form: `visit.field("color")` for `<input name="color">`. Nothing when there is no such field.
 
 ```rust,ignore
 fn field(&self, name: &str) -> Option<String>

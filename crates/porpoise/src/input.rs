@@ -1,6 +1,6 @@
 //! Controllers. Buttons have the names printed on them.
 use crate::{
-    colour::rgb,
+    color::rgb,
     math::{Point, point},
     shapes::{page_width, rectangle},
     state::state,

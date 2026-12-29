@@ -1,7 +1,7 @@
 //! What stays when the console is off. Each value has a name: `save("best", 12)`, and later `load("best", 0)`.
 pub use super::keep::Keep;
 use crate::{
-    colour::rgb,
+    color::rgb,
     shapes::{page_width, rectangle},
     state::state,
     sys,

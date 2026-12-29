@@ -45,9 +45,9 @@ pub mod format {
 /// What each corner of a model carries besides its place.
 pub mod part {
     pub const NORMALS: u32 = 1;
-    pub const COLOURS: u32 = 2;
+    pub const COLORS: u32 = 2;
     pub const TEXTURE: u32 = 4;
-    /// Places and colours are numbers in a table.
+    /// Places and colors are numbers in a table.
     pub const NUMBERED: u32 = 8;
     /// So are the ways the surface faces, in a shape that bends.
     pub const NUMBERED_NORMALS: u32 = 16;
@@ -98,7 +98,7 @@ pub enum Network {
 pub struct Corner {
     pub x: i16,
     pub y: i16,
-    pub colour: u32,
+    pub color: u32,
     pub u: u16,
     pub v: u16,
 }
@@ -147,7 +147,7 @@ pub struct Part {
     pub bytes: u32,
     pub texture: *const Texture,
     pub palette: *const u8,
-    pub colour: u32,
+    pub color: u32,
     pub kind: u32,
     /// How the list can be cut, or nothing for a list that is always drawn whole.
     pub pieces: &'static [Piece],
@@ -176,7 +176,7 @@ pub struct Surface {
     pub places: *const u8,
     pub normals: *const u8,
     pub palette: *const u8,
-    pub colour: u32,
+    pub color: u32,
     pub kind: u32,
 }
 
@@ -208,7 +208,7 @@ pub const MOST_LAMPS: usize = 3;
 #[derive(Clone, Copy)]
 pub struct Lamp {
     pub place: [f32; 3],
-    pub colour: u32,
+    pub color: u32,
 }
 
 #[repr(C)]

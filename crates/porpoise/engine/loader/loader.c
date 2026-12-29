@@ -84,8 +84,8 @@ static unsigned tiles_lit(void)
 	return done / for_each;
 }
 
-/* The colour of two dots of the block, `x` and `y` from its top left corner. */
-static unsigned colour_in_block(int x, int y, int width, int height)
+/* The color of two dots of the block, `x` and `y` from its top left corner. */
+static unsigned color_in_block(int x, int y, int width, int height)
 {
 	int in_eyes = y >= height / 4 && y < height / 4 + 6;
 	if (in_eyes && ((x >= width / 2 && x < width / 2 + 3) || (x >= width - 6 && x < width - 3)))
@@ -115,13 +115,13 @@ static void draw(unsigned screen)
 	for (int y = 0; y < STRIP_LINES; y++) {
 		volatile unsigned *line = (unsigned *)(screen + (STRIP_TOP + y) * LOADER_LINE);
 		for (int x = LEFT - 16; x < 640 - LEFT + 16; x += 2) {
-			unsigned colour = DARK;
+			unsigned color = DARK;
 			int along = x - LEFT;
 			if (x >= left && x < left + width && y >= top && y < top + height)
-				colour = colour_in_block(x - left, y - top, width, height);
+				color = color_in_block(x - left, y - top, width, height);
 			else if (y >= TILE_TOP && y < TILE_TOP + 8 && along >= 0 && along < TILES * TILE && along % TILE < TILE - 4)
-				colour = (unsigned)along / TILE < tiles_lit() ? LIT : UNLIT;
-			line[x / 2] = colour;
+				color = (unsigned)along / TILE < tiles_lit() ? LIT : UNLIT;
+			line[x / 2] = color;
 		}
 	}
 }

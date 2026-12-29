@@ -84,7 +84,7 @@ A grid can hold anything, not only letters.
 ```rust
 let mut board = Grid::new(10, 20, NIGHT);
 board.set(4, 0, RED);
-let is_full = board.row(19).iter().all(|colour| *colour != NIGHT);
+let is_full = board.row(19).iter().all(|color| *color != NIGHT);
 if board.get(4, 1).is_none() {
     log!("outside the board");
 }

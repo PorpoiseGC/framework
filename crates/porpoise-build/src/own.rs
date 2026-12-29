@@ -43,7 +43,7 @@ pub enum Format {
     I4 = 0,
     /// The same with 8 bits, in tiles of 8 by 4.
     I8 = 1,
-    /// 16 bits of colour, in tiles of 4 by 4.
+    /// 16 bits of color, in tiles of 4 by 4.
     Rgb565 = 4,
 }
 
@@ -68,14 +68,14 @@ impl Assets {
         model::write_poses(&mut self.code, name, poses)
     }
 
-    /// Colours to give to a model instead of its own: `CASE.colours(BLACK_CASE)`.
-    pub fn colours(&mut self, name: &str, colours: &[[u8; 4]]) -> Result<()> {
-        let mut bytes = colours.as_flattened().to_vec();
+    /// Colors to give to a model instead of its own: `CASE.colors(BLACK_CASE)`.
+    pub fn colors(&mut self, name: &str, colors: &[[u8; 4]]) -> Result<()> {
+        let mut bytes = colors.as_flattened().to_vec();
         pad(&mut bytes);
         data(&mut self.code, &format!("{name}_BYTES"), &bytes)?;
         writeln!(
             self.code,
-            "pub static {name}: ::porpoise::model::Colours = ::porpoise::model::Colours(&{name}_BYTES.0);"
+            "pub static {name}: ::porpoise::model::Colors = ::porpoise::model::Colors(&{name}_BYTES.0);"
         )?;
         Ok(())
     }

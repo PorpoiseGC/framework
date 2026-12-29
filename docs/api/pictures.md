@@ -60,10 +60,10 @@ fn turn(self, degrees: f32) -> Sprite
 
 ### `tint`
 
-Coloured. White changes nothing.
+Colored. White changes nothing.
 
 ```rust,ignore
-fn tint(self, colour: Colour) -> Sprite
+fn tint(self, color: Color) -> Sprite
 ```
 
 ### `fade`
@@ -169,23 +169,23 @@ fn height(&self) -> u16
 Paints one dot. Outside the picture nothing happens.
 
 ```rust,ignore
-fn set(&mut self, x: impl Number, y: impl Number, colour: Colour)
+fn set(&mut self, x: impl Number, y: impl Number, color: Color)
 ```
 
 ### `fill`
 
-Paints all of it in one colour.
+Paints all of it in one color.
 
 ```rust,ignore
-fn fill(&mut self, colour: Colour)
+fn fill(&mut self, color: Color)
 ```
 
 ### `paint`
 
-Paints many dots with a question for each: `picture.paint(|x, y| if on(x, y) { WHITE } else { BLACK })`.
+Paints many dots with a question for each: `picture.paint(|x, y| if on(x, y) { OFF_WHITE } else { BLACK })`.
 
 ```rust,ignore
-fn paint(&mut self, mut colour: impl FnMut(i32, i32) -> Colour)
+fn paint(&mut self, mut color: impl FnMut(i32, i32) -> Color)
 ```
 
 ### `image`
@@ -221,7 +221,7 @@ fn pull(mut self, pull: f32) -> Sparks
 So many at once, in all directions.
 
 ```rust,ignore
-fn burst(&mut self, many: usize, at: impl Into<Point>, tint: Colour)
+fn burst(&mut self, many: usize, at: impl Into<Point>, tint: Color)
 ```
 
 ### `update`

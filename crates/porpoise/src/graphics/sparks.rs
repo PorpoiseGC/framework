@@ -1,6 +1,6 @@
 //! Sparks: many small pictures that fly apart and fade.
 
-use super::{colour::Colour, draw, image::Image};
+use super::{color::Color, draw, image::Image};
 use crate::{math::*, random::random};
 
 use alloc::vec::Vec;
@@ -10,7 +10,7 @@ struct Spark {
     speed: Point,
     left: f32,
     life: f32,
-    tint: Colour,
+    tint: Color,
 }
 
 /// Holds all sparks of a scene. Update and draw it once.
@@ -33,7 +33,7 @@ impl Sparks {
         self
     }
     /// So many at once, in all directions.
-    pub fn burst(&mut self, many: usize, at: impl Into<Point>, tint: Colour) {
+    pub fn burst(&mut self, many: usize, at: impl Into<Point>, tint: Color) {
         let at = at.into();
         let many = many.min(Sparks::MOST.saturating_sub(self.sparks.len()));
         for _ in 0..many {

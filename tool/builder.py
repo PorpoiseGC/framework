@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from messages import MESSAGE_FORMAT, readable
-from workspace import GCDEV, IN_COLOUR, ROOT, capture, cargo, library_folder, output, project, target_folder
+from workspace import GCDEV, IN_COLOR, ROOT, capture, cargo, library_folder, output, project, target_folder
 
 TESTED_RUST = '1.100'     # the build needs parts of Rust that may change with each version
 CONTAINER_IMAGE = 'gcdev:1'
@@ -43,7 +43,7 @@ def one_at_a_time(game):
 def compile_game(game, kind=DEV):
     """Compiles a game and Porpoise to one library of PowerPC code. The caller looks at `returncode`."""
     # The console is not a target that Rust knows, so its core library is compiled here too. Stable Rust only allows that with RUSTC_BOOTSTRAP.
-    environment = dict(os.environ, RUSTC_BOOTSTRAP='1', CARGO_TERM_COLOR='always' if IN_COLOUR else 'never')
+    environment = dict(os.environ, RUSTC_BOOTSTRAP='1', CARGO_TERM_COLOR='always' if IN_COLOR else 'never')
     command = [
         '-q', '-p', game, '--lib', '--crate-type', 'staticlib',
         '--target', ROOT / 'tool/gamecube.json', '-Zbuild-std=core,alloc', '-Zjson-target-spec', MESSAGE_FORMAT,

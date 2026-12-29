@@ -1,6 +1,6 @@
 //! The eye: where it is, what it looks at, and what can be seen from there.
 use super::{
-    colour::{Colour, rgb},
+    color::{Color, rgb},
     queue::flush,
     shapes::page_width,
 };
@@ -19,7 +19,7 @@ enum From {
 #[derive(Clone, Copy)]
 struct Lamp {
     from: From,
-    colour: Colour,
+    color: Color,
 }
 
 impl Lamp {
@@ -31,7 +31,7 @@ impl Lamp {
             From::Near(at) => matrix.apply(at),
             From::Eye => place(0, 0, Lamp::FAR),
         };
-        sys::Lamp { place: [x, y, z], colour: self.colour.0 }
+        sys::Lamp { place: [x, y, z], color: self.color.0 }
     }
 }
 
@@ -46,8 +46,8 @@ pub struct Camera {
     pub far: f32,
     lamps: [Lamp; sys::MOST_LAMPS],
     lamp_count: usize,
-    pub shade: Colour,
-    pub fog: Option<(f32, f32, Colour)>,
+    pub shade: Color,
+    pub fog: Option<(f32, f32, Color)>,
     pub middle: Point,
 }
 
@@ -61,7 +61,7 @@ impl Camera {
             angle: 45.0,
             near: 0.5,
             far: 200.0,
-            lamps: [Lamp { from: From::Far(place(-0.45, 0.8, 0.45)), colour: rgb(255, 250, 235) }; sys::MOST_LAMPS],
+            lamps: [Lamp { from: From::Far(place(-0.45, 0.8, 0.45)), color: rgb(255, 250, 235) }; sys::MOST_LAMPS],
             lamp_count: 1,
             shade: rgb(70, 74, 96),
             fog: None,
@@ -84,36 +84,36 @@ impl Camera {
         self.middle = at;
         self
     }
-    /// Far things turn into this colour.
-    pub fn fog(mut self, from: f32, to: f32, colour: Colour) -> Camera {
-        self.fog = Some((from, to, colour));
+    /// Far things turn into this color.
+    pub fn fog(mut self, from: f32, to: f32, color: Color) -> Camera {
+        self.fog = Some((from, to, color));
         self
     }
-    /// Which way the light comes from, its colour, and the colour of the shade.
-    pub fn light(self, from: Place, sun: Colour, shade: Colour) -> Camera {
+    /// Which way the light comes from, its color, and the color of the shade.
+    pub fn light(self, from: Place, sun: Color, shade: Color) -> Camera {
         self.dark(shade).sun(from, sun)
     }
-    /// No light yet, only the colour of the shade. Then up to three of the lights below.
-    pub fn dark(mut self, shade: Colour) -> Camera {
+    /// No light yet, only the color of the shade. Then up to three of the lights below.
+    pub fn dark(mut self, shade: Color) -> Camera {
         self.shade = shade;
         self.lamp_count = 0;
         self
     }
     /// A light from far away, which comes from this direction everywhere.
-    pub fn sun(self, from: Place, colour: Colour) -> Camera {
-        self.add(From::Far(from), colour)
+    pub fn sun(self, from: Place, color: Color) -> Camera {
+        self.add(From::Far(from), color)
     }
     /// A light at a place in the world. Across a large face it falls off.
-    pub fn lamp(self, at: Place, colour: Colour) -> Camera {
-        self.add(From::Near(at), colour)
+    pub fn lamp(self, at: Place, color: Color) -> Camera {
+        self.add(From::Near(at), color)
     }
     /// A light that comes from the eye.
-    pub fn headlight(self, colour: Colour) -> Camera {
-        self.add(From::Eye, colour)
+    pub fn headlight(self, color: Color) -> Camera {
+        self.add(From::Eye, color)
     }
-    fn add(mut self, from: From, colour: Colour) -> Camera {
+    fn add(mut self, from: From, color: Color) -> Camera {
         if self.lamp_count < sys::MOST_LAMPS {
-            self.lamps[self.lamp_count] = Lamp { from, colour };
+            self.lamps[self.lamp_count] = Lamp { from, color };
             self.lamp_count += 1;
         }
         self
@@ -175,8 +175,8 @@ pub fn camera(camera: Camera) {
     ];
     let lamps = camera.lamps.map(|lamp| lamp.seen(&view.matrix));
     sys::space(&projection, &lamps[..camera.lamp_count], camera.shade.0);
-    if let Some((from, to, colour)) = camera.fog {
-        sys::fog(from, to, near, far, colour.0);
+    if let Some((from, to, color)) = camera.fog {
+        sys::fog(from, to, near, far, color.0);
     }
     state().view = view;
 }

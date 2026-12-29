@@ -7,9 +7,9 @@ use std::fmt::Write;
 pub enum Format {
     /// 4 bits that only say how solid the dot is.
     I4 = 0,
-    /// 16 bits of colour, always solid.
+    /// 16 bits of color, always solid.
     Rgb565 = 4,
-    /// 16 bits: 5 for each colour when solid, or 4 for each and 3 for how solid.
+    /// 16 bits: 5 for each color when solid, or 4 for each and 3 for how solid.
     Rgb5a3 = 5,
 }
 

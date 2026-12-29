@@ -1,4 +1,4 @@
-"""Draws small pictures, and writes them as PNG files. Colours are text such as '#7fe3ff', or (red, green, blue, alpha) from 0 to 255."""
+"""Draws small pictures, and writes them as PNG files. Colors are text such as '#7fe3ff', or (red, green, blue, alpha) from 0 to 255."""
 import math
 import struct
 import zlib
@@ -32,14 +32,14 @@ def png_part(kind, content):
     return struct.pack('>I', len(content)) + kind + content + struct.pack('>I', checksum)
 
 
-def paint_over(below, colour, coverage):
-    """The colour of a dot when `colour` covers a share of it, from 0 to 1."""
-    alpha = colour[3] / 255 * coverage
+def paint_over(below, color, coverage):
+    """The color of a dot when `color` covers a share of it, from 0 to 1."""
+    alpha = color[3] / 255 * coverage
     if alpha == 0:
         return below
     alpha_below = below[3] / 255
     total = alpha + alpha_below * (1 - alpha)
-    mixed = [round((colour[k] * alpha + below[k] * alpha_below * (1 - alpha)) / total) for k in range(3)]
+    mixed = [round((color[k] * alpha + below[k] * alpha_below * (1 - alpha)) / total) for k in range(3)]
     return (*mixed, round(total * 255))
 
 
@@ -51,18 +51,18 @@ class Canvas:
         self.h = h or w
         self.dots = [CLEAR] * (self.w * self.h)
 
-    def fill(self, inside, colour):
-        """Paints where inside(x, y) is true. The colour may also be a function of x and y."""
-        if isinstance(colour, str):
-            colour = rgb(colour)
+    def fill(self, inside, color):
+        """Paints where inside(x, y) is true. The color may also be a function of x and y."""
+        if isinstance(color, str):
+            color = rgb(color)
         for y in range(self.h):
             for x in range(self.w):
                 coverage = self.coverage(inside, x, y)
                 if not coverage:
                     continue
-                dot_colour = colour(x, y) if callable(colour) else colour
+                dot_color = color(x, y) if callable(color) else color
                 place = y * self.w + x
-                self.dots[place] = paint_over(self.dots[place], dot_colour, coverage)
+                self.dots[place] = paint_over(self.dots[place], dot_color, coverage)
         return self
 
     @staticmethod
@@ -72,7 +72,7 @@ class Canvas:
         hits = sum(bool(inside(x + right, y + down)) for right in middles for down in middles)
         return hits / LOOKS_PER_SIDE ** 2
 
-    def polygon(self, points, colour):
+    def polygon(self, points, color):
         edges = list(zip(points, points[1:] + points[:1]))
 
         def inside(x, y):
@@ -83,12 +83,12 @@ class Canvas:
                     odd = not odd
             return odd
 
-        return self.fill(inside, colour)
+        return self.fill(inside, color)
 
-    def circle(self, x, y, r, colour):
-        return self.fill(lambda px, py: (px - x) ** 2 + (py - y) ** 2 <= r * r, colour)
+    def circle(self, x, y, r, color):
+        return self.fill(lambda px, py: (px - x) ** 2 + (py - y) ** 2 <= r * r, color)
 
-    def box(self, x, y, w, h, colour, round=0):
+    def box(self, x, y, w, h, color, round=0):
         """`round` is the radius of the corners."""
         def inside(px, py):
             if not (x <= px <= x + w and y <= py <= y + h):
@@ -98,9 +98,9 @@ class Canvas:
             down = max(y + round - py, py - (y + h - round), 0)
             return across * across + down * down <= round * round + 1e-9
 
-        return self.fill(inside, colour)
+        return self.fill(inside, color)
 
-    def line(self, x1, y1, x2, y2, thickness, colour):
+    def line(self, x1, y1, x2, y2, thickness, color):
         across, down = x2 - x1, y2 - y1
         length_squared = across ** 2 + down ** 2 or 1
 
@@ -111,16 +111,16 @@ class Canvas:
             distance_squared = (px - x1 - share * across) ** 2 + (py - y1 - share * down) ** 2
             return distance_squared <= thickness * thickness / 4
 
-        return self.fill(inside, colour)
+        return self.fill(inside, color)
 
-    def star(self, x, y, r, inner, points, colour, turn=-90):
+    def star(self, x, y, r, inner, points, color, turn=-90):
         """A star whose points are at radius `r` and whose dents are at radius `inner`. It starts at the top."""
         corners = []
         for i in range(points * 2):
             radius = r if i % 2 == 0 else inner
             angle = math.radians(turn + i * 180 / points)
             corners.append((x + radius * math.cos(angle), y + radius * math.sin(angle)))
-        return self.polygon(corners, colour)
+        return self.polygon(corners, color)
 
     def save(self, path):
         png(path, self.w, self.h, self.dots)

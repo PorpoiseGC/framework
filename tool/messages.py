@@ -6,11 +6,11 @@ import re
 import subprocess
 from pathlib import Path
 
-from workspace import BLUE, BOLD, END, IN_COLOUR, RED, YELLOW, home, short
+from workspace import BLUE, BOLD, END, IN_COLOR, RED, YELLOW, home, short
 
 MADE_FROM_VIEW = re.compile(r'\S*?/build/[^:\s]*?/out/views/[^:\s]+\.rs')
 PLACE_IN_VIEW = re.compile(r'// (views/\S+\.blade):(\d+)$')
-COLOUR_OF = {'error': RED, 'warning': YELLOW}
+COLOR_OF = {'error': RED, 'warning': YELLOW}
 MESSAGE_FORMAT = '--message-format=json-diagnostic-rendered-ansi'
 NOT_RUST = 'is not Rust'        # from porpoise-macros
 ANSI = re.compile(r'\x1b\[[0-9;]*m')
@@ -38,9 +38,9 @@ def explain(message, package):
     main = next((span for span in message['spans'] if span['is_primary']), None)
     place = main and place_in_view(main['file_name'], main['line_start'], package)
     if not place:
-        return message['rendered'] if IN_COLOUR else ANSI.sub('', message['rendered'])
+        return message['rendered'] if IN_COLOR else ANSI.sub('', message['rendered'])
     level = message['level']
-    lines = [f'{COLOUR_OF.get(level, "")}{BOLD}{level}{END}{BOLD}: {message["message"]}{END}', *show(place, main, wrong_words(message, main))]
+    lines = [f'{COLOR_OF.get(level, "")}{BOLD}{level}{END}{BOLD}: {message["message"]}{END}', *show(place, main, wrong_words(message, main))]
     for span in message['spans']:
         if span is not main and span['label']:
             lines.append(note('note', span['label'], span, package))
@@ -64,13 +64,13 @@ def show(place, span, words):
     lines = file.read_text().splitlines()
     number, start, end = find(lines, number, words)
     margin = ' ' * len(str(number))
-    colour = RED if span['is_primary'] else BLUE
+    color = RED if span['is_primary'] else BLUE
     mark = ' ' * start + '^' * max(end - start, 1)
     return [
         f'{margin}{BLUE}-->{END} {short(file)}:{number}',
         f'{margin} {BLUE}|{END}',
         f'{BLUE}{number} |{END} {lines[number - 1]}',
-        f'{margin} {BLUE}|{END} {colour}{mark} {span["label"] or ""}{END}'.rstrip(),
+        f'{margin} {BLUE}|{END} {color}{mark} {span["label"] or ""}{END}'.rstrip(),
     ]
 
 

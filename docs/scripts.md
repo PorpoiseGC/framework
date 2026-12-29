@@ -21,7 +21,7 @@ def flow(gc):
 porpoise flow star-catcher
 ```
 
-It runs all scripts of the program and saves the pictures. Look at them: a script does not see a wrong colour.
+It runs all scripts of the program and saves the pictures. Look at them: a script does not see a wrong color.
 
 The script waits for words and scenes, and not for a time, so it also passes on a slow Mac. Everything it can do is in the [list of script functions](api/scripts.md).
 

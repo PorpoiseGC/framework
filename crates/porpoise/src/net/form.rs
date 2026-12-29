@@ -1,4 +1,4 @@
-//! What a form on a page sends: `words=Hello+there%21&colour=red`.
+//! What a form on a page sends: `words=Hello+there%21&color=red`.
 use alloc::{
     string::{String, ToString},
     vec::Vec,

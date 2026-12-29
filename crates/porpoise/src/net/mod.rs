@@ -59,7 +59,7 @@ impl Drop for Site {
 }
 
 impl Visit {
-    /// What was filled in on a form: `visit.field("colour")` for `<input name="colour">`. Nothing when there is no such field.
+    /// What was filled in on a form: `visit.field("color")` for `<input name="color">`. Nothing when there is no such field.
     pub fn field(&self, name: &str) -> Option<String> {
         form::field(&self.body, name)
     }

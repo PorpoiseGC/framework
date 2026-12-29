@@ -28,10 +28,10 @@ fn cut(&self, words: &str, width: impl Number) -> String
 
 ## `ink`
 
-The colour of the words that follow, until this scene has been drawn.
+The color of the words that follow, until this scene has been drawn.
 
 ```rust,ignore
-fn ink(colour: Colour)
+fn ink(color: Color)
 ```
 
 ## `font`

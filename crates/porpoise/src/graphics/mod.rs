@@ -1,7 +1,7 @@
 //! Everything that ends up in the picture.
 pub mod bend;
 pub mod camera;
-pub mod colour;
+pub mod color;
 mod hit;
 pub mod image;
 pub mod mesh;

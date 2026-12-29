@@ -18,7 +18,7 @@ fn main() {
     println!("cargo::rerun-if-changed=letters.gray"); // build again when this file changes
     assets_and(|assets| {
         assets.model("HILLS", surface(12, [60, 150, 70, 255], |x, z| [x * 10.0 - 5.0, (x * 9.0).sin() * (z * 7.0).cos(), z * 10.0 - 5.0]))?;
-        assets.colours("WINTER", &[[230, 240, 255, 255]])?;
+        assets.colors("WINTER", &[[230, 240, 255, 255]])?;
         assets.poses("FLAG", &[flag(-0.3), flag(0.3)])?;
         assets.texture("SQUARES_SHEET", squares())?;
         assets.image("SQUARES", "SQUARES_SHEET", (32, 32), [0, 0, 32, 32])?;
@@ -28,13 +28,13 @@ fn main() {
 }
 
 /// A surface of small squares. `at` says where each corner is, for x and z from 0 to 1.
-fn surface(many: usize, colour: [u8; 4], at: impl Fn(f32, f32) -> [f32; 3]) -> Geometry {
-    let mut shape = Geometry { colours: vec![colour], ..Geometry::default() };
+fn surface(many: usize, color: [u8; 4], at: impl Fn(f32, f32) -> [f32; 3]) -> Geometry {
+    let mut shape = Geometry { colors: vec![color], ..Geometry::default() };
     let corner = |x: usize, z: usize| at(x as f32 / many as f32, z as f32 / many as f32);
     for (x, z) in (0..many * many).map(|n| (n % many, n / many)) {
         let [a, b, c, d] = [corner(x, z), corner(x, z + 1), corner(x + 1, z + 1), corner(x + 1, z)];
         for places in [[a, b, c], [a, c, d]] {
-            shape.triangles.push(Triangle { places, normals: [facing(places); 3], uvs: [[0.0; 2]; 3], colour: 0 });
+            shape.triangles.push(Triangle { places, normals: [facing(places); 3], uvs: [[0.0; 2]; 3], color: 0 });
         }
     }
     shape
@@ -119,7 +119,7 @@ impl Scene for Meadow {
     fn draw(&self) {
         camera(Camera::new(place(0, 4, 9), place(0, 1, 0)));
         draw(HILLS, place(0, 0, 0));
-        draw(HILLS.scale(0.2).colours(WINTER), place(-3, 2, 0));
+        draw(HILLS.scale(0.2).colors(WINTER), place(-3, 2, 0));
         draw(self.flag.model(), place(0, 1.5, 1));
         draw(SQUARES.scale(2.0), point(560, 80));
         font(&CHUNKY);
@@ -130,9 +130,9 @@ impl Scene for Meadow {
 
 ## Shapes
 
-`assets.model(name, geometry)` takes triangles. Their corners go counter-clockwise when you look at the front, as in most 3D programs. A normal says which way a corner faces, and is one long. `colour` is the number of a colour in `colours`.
+`assets.model(name, geometry)` takes triangles. Their corners go counter-clockwise when you look at the front, as in most 3D programs. A normal says which way a corner faces, and is one long. `color` is the number of a color in `colors`.
 
-`assets.colours` makes another set for the same shape, in the same order: `HILLS.colours(WINTER)`. With `.glossy()` behind it, the fourth number of each colour says how much it shines, and no longer how solid it is.
+`assets.colors` makes another set for the same shape, in the same order: `HILLS.colors(WINTER)`. With `.glossy()` behind it, the fourth number of each color says how much it shines, and no longer how solid it is.
 
 ## Shapes that bend
 
@@ -144,8 +144,8 @@ A PNG in `assets` is easier, and Porpoise then also finds the best format. Make 
 
 | Format | For each dot | Tiles | |
 |---|---|---|---|
-| `Rgb565` | 2 bytes | 4 by 4 | colours, and nothing see-through |
-| `I8` | 1 byte | 8 by 4 | only how solid it is, so the game gives it its colour |
+| `Rgb565` | 2 bytes | 4 by 4 | colors, and nothing see-through |
+| `I8` | 1 byte | 8 by 4 | only how solid it is, so the game gives it its color |
 | `I4` | half a byte, the left dot first | 8 by 8 | the same with 16 steps |
 
 `assets.image` names a part of a texture, by its left, top, width and height, so many pictures can share one.

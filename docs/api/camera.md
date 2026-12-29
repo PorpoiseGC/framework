@@ -18,8 +18,8 @@ struct Camera {
     angle: f32,
     near: f32,
     far: f32,
-    shade: Colour,
-    fog: Option<(f32, f32, Colour)>,
+    shade: Color,
+    fog: Option<(f32, f32, Color)>,
     middle: Point,
 }
 ```
@@ -58,26 +58,26 @@ fn middle(mut self, at: Point) -> Camera
 
 ### `fog`
 
-Far things turn into this colour.
+Far things turn into this color.
 
 ```rust,ignore
-fn fog(mut self, from: f32, to: f32, colour: Colour) -> Camera
+fn fog(mut self, from: f32, to: f32, color: Color) -> Camera
 ```
 
 ### `light`
 
-Which way the light comes from, its colour, and the colour of the shade.
+Which way the light comes from, its color, and the color of the shade.
 
 ```rust,ignore
-fn light(self, from: Place, sun: Colour, shade: Colour) -> Camera
+fn light(self, from: Place, sun: Color, shade: Color) -> Camera
 ```
 
 ### `dark`
 
-No light yet, only the colour of the shade. Then up to three of the lights below.
+No light yet, only the color of the shade. Then up to three of the lights below.
 
 ```rust,ignore
-fn dark(mut self, shade: Colour) -> Camera
+fn dark(mut self, shade: Color) -> Camera
 ```
 
 ### `sun`
@@ -85,7 +85,7 @@ fn dark(mut self, shade: Colour) -> Camera
 A light from far away, which comes from this direction everywhere.
 
 ```rust,ignore
-fn sun(self, from: Place, colour: Colour) -> Camera
+fn sun(self, from: Place, color: Color) -> Camera
 ```
 
 ### `lamp`
@@ -93,7 +93,7 @@ fn sun(self, from: Place, colour: Colour) -> Camera
 A light at a place in the world. Across a large face it falls off.
 
 ```rust,ignore
-fn lamp(self, at: Place, colour: Colour) -> Camera
+fn lamp(self, at: Place, color: Color) -> Camera
 ```
 
 ### `headlight`
@@ -101,7 +101,7 @@ fn lamp(self, at: Place, colour: Colour) -> Camera
 A light that comes from the eye.
 
 ```rust,ignore
-fn headlight(self, colour: Colour) -> Camera
+fn headlight(self, color: Color) -> Camera
 ```
 
 ### `ray_through`

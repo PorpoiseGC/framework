@@ -9,7 +9,7 @@ right!(580, 190, "Best {}", 1240);
 
 ink(GOLD);
 text!(60, 230, "Everything after ink is gold");
-ink(WHITE);
+ink(OFF_WHITE);
 
 font(&TINY);
 text!(60, 270, "TINY is for small print, and has é, ñ and ü.");
@@ -25,14 +25,14 @@ text!(340, 310, "{}", cut("A name that is much too long for this place", 240));
 | `right!(x, y, …)` | ends at a place, so numbers can grow to the left |
 | `center!(y, …)` | in the middle of the screen |
 | `center_at!(x, y, …)` | with its middle at a place, such as a button |
-| `title!(y, …)` | large, in the middle, and in the accent colour |
+| `title!(y, …)` | large, in the middle, and in the accent color |
 | `paragraph(x, y, width, words)` | on several lines; gives back where the next thing can go |
 
 All that end in `!` take values as Rust's own `println!` does: `text!(40, 30, "{:.1} m", height)`.
 
 ## Letters
 
-`TINY`, `SMALL` and `BIG` are there, and `SMALL` is the usual one. `font(&TINY)` changes the letters and `ink(GOLD)` the colour, for all words after it until the scene has been drawn. The next scene starts fresh.
+`TINY`, `SMALL` and `BIG` are there, and `SMALL` is the usual one. `font(&TINY)` changes the letters and `ink(GOLD)` the color, for all words after it until the scene has been drawn. The next scene starts fresh.
 
 Letters with marks, such as é and ñ, are in `TINY` and `SMALL`. `BIG` shows them without the mark. For letters of your own, see [assets from your own code](making-assets.md#letters).
 

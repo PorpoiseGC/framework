@@ -1,6 +1,6 @@
 //! What a pretend console has no need to do.
 use crate::{
-    colour::Colour,
+    color::Color,
     scene::Scenes,
     sound::Start,
     sys::{Blend, Corner, Lamp, Look, Network, Run, Surface, Texture},
@@ -18,7 +18,7 @@ pub fn frame_begin() {}
 pub fn work_beside_the_game() -> bool {
     false
 }
-pub fn frame_end(_: Colour) {}
+pub fn frame_end(_: Color) {}
 pub fn flat(_: *const Texture, _: &[Corner], _: Blend) {}
 pub fn space(_: &[[f32; 4]; 4], _: &[Lamp], _: u32) {}
 pub fn page(_: f32) {}

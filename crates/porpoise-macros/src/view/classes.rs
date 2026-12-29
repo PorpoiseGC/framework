@@ -61,15 +61,15 @@ const OTHER_WAYS: &[(&[&str], &str)] = &[
         &["text-xs", "text-lg", "text-xl", "text-2xl", "text-3xl", "text-5xl"],
         "The sizes are text-sm, text-base and text-4xl, and font-(NAME) for a font of your own",
     ),
-    (&["opacity-"], "Each colour can be see-through by itself: bg-white/50"),
+    (&["opacity-"], "Each color can be see-through by itself: bg-white/50"),
     (&["absolute", "relative", "fixed", "z-"], "A <stack> lays things on top of each other"),
     (&["hidden", "invisible"], "Leave it out with `if`"),
     (&["grid"], "Use rows in a column"),
     (&["flex"], "<row> and <column> say it already"),
 ];
 
-const COLOURS: &[&str] = &[
-    "white", "black", "grey", "night", "red", "orange", "gold", "green", "blue", "sky", "purple", "pink", "brown",
+const COLORS: &[&str] = &[
+    "white", "black", "gray", "night", "red", "orange", "gold", "green", "blue", "sky", "purple", "pink", "brown",
     "accent",
 ];
 
@@ -118,9 +118,9 @@ fn several(word: &str) -> Result<Vec<String>, String> {
             return class(&format!("{kind}({size})"));
         }
     }
-    for (start, kind) in [("bg-", "Back"), ("text-", "Ink"), ("border-", "LineColour")] {
-        if let Some(colour) = word.strip_prefix(start).and_then(colour) {
-            return class(&format!("{kind}({colour})"));
+    for (start, kind) in [("bg-", "Back"), ("text-", "Ink"), ("border-", "LineColor")] {
+        if let Some(color) = word.strip_prefix(start).and_then(color) {
+            return class(&format!("{kind}({color})"));
         }
     }
     if let Some(font) = word.strip_prefix("font-(").and_then(|rest| rest.strip_suffix(')')) {
@@ -162,26 +162,27 @@ fn size(words: &str) -> Option<String> {
 }
 
 /// `gold`, `white/10`, `[#181c30]`, or a constant of the program: `(SHADE)`.
-fn colour(words: &str) -> Option<String> {
+fn color(words: &str) -> Option<String> {
     let (name, solid) = words.split_once('/').unwrap_or((words, "100"));
     let solid: u32 = solid.parse().ok().filter(|solid| *solid <= 100)?;
-    let plain = if COLOURS.contains(&name) {
-        format!("::porpoise::colour::{}", name.to_uppercase())
+    let plain = if COLORS.contains(&name) {
+        let constant = if name == "white" { "OFF_WHITE".into() } else { name.to_uppercase() };
+        format!("::porpoise::color::{constant}")
     } else if let Some(own) = name.strip_prefix('(').and_then(|rest| rest.strip_suffix(')')) {
         own.to_string()
     } else {
         let hex = name.strip_prefix("[#")?.strip_suffix(']').filter(|hex| hex.len() == 6)?;
         let value = u32::from_str_radix(hex, 16).ok()?;
-        format!("::porpoise::colour::rgb({}, {}, {})", value >> 16, value >> 8 & 255, value & 255)
+        format!("::porpoise::color::rgb({}, {}, {})", value >> 16, value >> 8 & 255, value & 255)
     };
     Some(if solid == 100 { plain } else { format!("{plain}.percent({solid})") })
 }
 
 /// The class that is most like it, and how many letters differ.
 fn nearest(word: &str) -> (String, usize) {
-    let colours = COLOURS.iter().flat_map(|name| [format!("text-{name}"), format!("bg-{name}")]);
+    let colors = COLORS.iter().flat_map(|name| [format!("text-{name}"), format!("bg-{name}")]);
     let numbers = ["p-4", "px-4", "py-4", "gap-4", "w-full", "h-8", "border", "border-b-2"].map(String::from);
-    let all = PLAIN.iter().map(|(name, _)| name.to_string()).chain(colours).chain(numbers);
+    let all = PLAIN.iter().map(|(name, _)| name.to_string()).chain(colors).chain(numbers);
     all.map(|name| (changes(word, &name), name)).min().map(|(letters, name)| (name, letters)).unwrap_or_default()
 }
 

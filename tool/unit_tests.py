@@ -85,6 +85,6 @@ def failure_message(name, output):
 
 
 def print_total(passed, failed, seconds):
-    colour = RED if failed else GREEN
+    color = RED if failed else GREEN
     failures = f', {failed} failed' if failed else ''
-    print(f'\n  {colour}{passed} passed{failures}{END} {DIM}in {seconds:.1f} s{END}')
+    print(f'\n  {color}{passed} passed{failures}{END} {DIM}in {seconds:.1f} s{END}')

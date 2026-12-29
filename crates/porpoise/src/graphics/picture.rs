@@ -2,7 +2,7 @@
 
 use super::{
     Drawable,
-    colour::Colour,
+    color::Color,
     image::{Image, Sprite},
     queue::{flush, forget},
 };
@@ -72,8 +72,8 @@ impl Picture {
     }
     /// Paints one dot. Outside the picture nothing happens.
     #[inline]
-    pub fn set(&mut self, x: impl Number, y: impl Number, colour: Colour) {
-        self.set_dot(x.float() as i32, y.float() as i32, dot(colour));
+    pub fn set(&mut self, x: impl Number, y: impl Number, color: Color) {
+        self.set_dot(x.float() as i32, y.float() as i32, dot(color));
     }
     #[inline]
     fn set_dot(&mut self, x: i32, y: i32, dot: u16) {
@@ -83,17 +83,17 @@ impl Picture {
             self.changed.set(true);
         }
     }
-    /// Paints all of it in one colour.
-    pub fn fill(&mut self, colour: Colour) {
-        let dot = dot(colour);
+    /// Paints all of it in one color.
+    pub fn fill(&mut self, color: Color) {
+        let dot = dot(color);
         self.dots.fill(Block([dot; 16]));
         self.changed.set(true);
     }
-    /// Paints many dots with a question for each: `picture.paint(|x, y| if on(x, y) { WHITE } else { BLACK })`.
-    pub fn paint(&mut self, mut colour: impl FnMut(i32, i32) -> Colour) {
+    /// Paints many dots with a question for each: `picture.paint(|x, y| if on(x, y) { OFF_WHITE } else { BLACK })`.
+    pub fn paint(&mut self, mut color: impl FnMut(i32, i32) -> Color) {
         for y in 0..self.size.1 as i32 {
             for x in 0..self.size.0 as i32 {
-                self.set_dot(x, y, dot(colour(x, y)));
+                self.set_dot(x, y, dot(color(x, y)));
             }
         }
     }
@@ -114,9 +114,9 @@ impl Picture {
     }
 }
 
-/// 5 bits for each colour when it is solid; 4 for each and 3 for how solid it is otherwise.
-fn dot(colour: Colour) -> u16 {
-    let [r, g, b, a] = colour.0.to_be_bytes().map(|v| v as u16);
+/// 5 bits for each color when it is solid; 4 for each and 3 for how solid it is otherwise.
+fn dot(color: Color) -> u16 {
+    let [r, g, b, a] = color.0.to_be_bytes().map(|v| v as u16);
     if a >= 0xE0 {
         0x8000 | (r >> 3) << 10 | (g >> 3) << 5 | b >> 3
     } else {

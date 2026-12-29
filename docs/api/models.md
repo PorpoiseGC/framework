@@ -69,18 +69,18 @@ fn roll(mut self, degrees: f32) -> Model
 
 ### `tint`
 
-Its colours times this one, so only darker or more of one colour.
+Its colors times this one, so only darker or more of one color.
 
 ```rust,ignore
-fn tint(mut self, colour: Colour) -> Model
+fn tint(mut self, color: Color) -> Model
 ```
 
 ### `highlight`
 
-Mixes a colour in, also a lighter one: `.highlight(WHITE.fade(0.5))` for something that was hit.
+Mixes a color in, also a lighter one: `.highlight(OFF_WHITE.fade(0.5))` for something that was hit.
 
 ```rust,ignore
-fn highlight(mut self, colour: Colour) -> Model
+fn highlight(mut self, color: Color) -> Model
 ```
 
 ### `shine`
@@ -101,18 +101,18 @@ fn room(mut self, room: &'static Room) -> Model
 
 ### `glossy`
 
-Each colour has its own gloss: in `colours`, the fourth number says how much, and not how solid it is. Plastic is about 40 of 255, and metal 215.
+Each color has its own gloss: in `colors`, the fourth number says how much, and not how solid it is. Plastic is about 40 of 255, and metal 215.
 
 ```rust,ignore
 fn glossy(mut self) -> Model
 ```
 
-### `colours`
+### `colors`
 
-Its own colours, exchanged for others.
+Its own colors, exchanged for others.
 
 ```rust,ignore
-fn colours(mut self, colours: Colours) -> Model
+fn colors(mut self, colors: Colors) -> Model
 ```
 
 ### `fade`
@@ -125,7 +125,7 @@ fn fade(mut self, amount: f32) -> Model
 
 ### `see_through`
 
-For a model whose own colours or picture let you see through it. Draw those last.
+For a model whose own colors or picture let you see through it. Draw those last.
 
 ```rust,ignore
 fn see_through(mut self) -> Model

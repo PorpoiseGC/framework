@@ -29,7 +29,7 @@ typedef struct {
 /* Flat drawing: places in sixteenths of a pixel, four corners for each rectangle. */
 typedef struct {
 	int16_t x, y;
-	uint32_t colour;
+	uint32_t color;
 	uint16_t u, v;
 } Corner;
 
@@ -45,15 +45,15 @@ void eng_keep_picture(void *pixels);
 void eng_show_picture(const void *pixels, int share);
 
 /* Models are lists of commands made beforehand. `kind` says what each corner carries besides its place. */
-enum { PART_NORMALS = 1, PART_COLOURS = 2, PART_TEXTURE = 4, PART_NUMBERED = 8, PART_NUMBERED_NORMALS = 16 };
+enum { PART_NORMALS = 1, PART_COLORS = 2, PART_TEXTURE = 4, PART_NUMBERED = 8, PART_NUMBERED_NORMALS = 16 };
 
-/* With PART_NUMBERED, corners name their place and their colour by number, in these tables. Shapes that bend also name the way they face. */
+/* With PART_NUMBERED, corners name their place and their color by number, in these tables. Shapes that bend also name the way they face. */
 typedef struct {
 	const Texture *texture;
 	const int16_t (*places)[3];
 	const int8_t (*normals)[3];
 	const uint32_t *palette;
-	uint32_t colour;
+	uint32_t color;
 	uint32_t kind;
 } Part;
 
@@ -68,10 +68,10 @@ enum { DEPTH_OFF, DEPTH_ON, DEPTH_LOOK_ONLY, DEPTH_HIDDEN };
 
 typedef struct {
 	uint32_t tint;
-	uint32_t highlight; /* a colour to mix in, as much as it is solid */
+	uint32_t highlight; /* a color to mix in, as much as it is solid */
 	const Texture *room; /* what shines on it, or nothing */
 	const Texture *
-	    dull; /* the same out of focus. With this one, each colour says how glossy it is, and `shine` and the colour of the tint count for nothing */
+	    dull; /* the same out of focus. With this one, each color says how glossy it is, and `shine` and the color of the tint count for nothing */
 	uint32_t shine;
 	int32_t blend, depth;
 } Look;
@@ -79,13 +79,13 @@ typedef struct {
 /* The place is already seen from the camera. */
 typedef struct {
 	float place[3];
-	uint32_t colour;
+	uint32_t color;
 } Lamp;
 
 enum { MOST_LAMPS = 3 };
 
 void eng_space(const float projection[4][4], const Lamp *lamps, int count, uint32_t ambient);
-void eng_fog(float start, float end, float near, float far, uint32_t colour);
+void eng_fog(float start, float end, float near, float far, uint32_t color);
 void eng_model(const float place[3][4], const float normals[3][4], const Look *look);
 void eng_part(const Part *part, const Run *runs, int count);
 /* A picture that stands in the world. Its corners are already seen from the camera. */

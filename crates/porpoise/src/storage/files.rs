@@ -1,7 +1,7 @@
 //! Files on an SD card. Reading goes on beside the game: ask for a file, and look for the answer in later updates.
 use crate::sys::{self, FileWork};
 use crate::{
-    colour::rgb,
+    color::rgb,
     shapes::{page_width, rectangle},
 };
 use alloc::{

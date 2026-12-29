@@ -68,11 +68,11 @@ impl List<'_> {
 
     fn corner_bytes(&self) -> usize {
         let has = |bit: u32| self.part.kind & bit != 0;
-        let (place, colour) = if has(part::NUMBERED) { (2, 1) } else { (6, 4) };
+        let (place, color) = if has(part::NUMBERED) { (2, 1) } else { (6, 4) };
         let normal = if has(part::NUMBERED_NORMALS) { 2 } else { 3 };
         place
             + normal * has(part::NORMALS) as usize
-            + colour * has(part::COLOURS) as usize
+            + color * has(part::COLORS) as usize
             + 4 * has(part::TEXTURE) as usize
     }
 
@@ -209,7 +209,7 @@ mod tests {
             bytes: list.len() as u32,
             texture: core::ptr::null(),
             palette: core::ptr::null(),
-            colour: 0,
+            color: 0,
             kind: 0,
             pieces: &[],
         };

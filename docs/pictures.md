@@ -30,14 +30,14 @@ draw(STAR.scale(2.0).glow(), point(550, 320));
 |---|---|
 | `.scale(2.0)` | twice as large |
 | `.turn(45.0)` | clockwise, in degrees |
-| `.tint(RED)` | coloured; white changes nothing |
+| `.tint(RED)` | colored; white changes nothing |
 | `.fade(0.3)` | see-through: 0 is gone, 1 is solid |
 | `.glow()` | adds its light to what is behind it, for fire and magic |
 | `.mirror()` | left for right |
 | `.size(100.0, 40.0)` | exactly this large |
 | `.corner()` | placed by its top left corner, and not by its middle |
 
-A tint takes colour away, and never adds any: the blue ship with `RED` becomes brown. Draw a picture in white or grey if you want to give it any colour.
+A tint takes color away, and never adds any: the blue ship with `RED` becomes brown. Draw a picture in white or gray if you want to give it any color.
 
 What you draw later lies on top.
 
@@ -92,11 +92,11 @@ line(point(60, 260), point(580, 260), 4, GOLD);
 blend([point(60, 310), point(580, 310), point(580, 400), point(60, 400)], [RED, PURPLE, SKY, GREEN]);
 ```
 
-![An orange box, a blue circle, a green triangle, a gold line, and a band in which four colours flow into each other](pictures/shapes.png)
+![An orange box, a blue circle, a green triangle, a gold line, and a band in which four colors flow into each other](pictures/shapes.png)
 
-Many colours have names, such as `GOLD` and `SKY`, and `rgb(255, 128, 0)` makes any other. `GOLD.fade(0.5)` is half see-through, and `GOLD.mix(RED, 0.3)` is a little redder.
+Many colors have names, such as `GOLD` and `SKY`, and `rgb(255, 128, 0)` makes any other. `GOLD.fade(0.5)` is half see-through, and `GOLD.mix(RED, 0.3)` is a little redder.
 
-Titles and the chosen row of a menu have the **accent colour**, which is gold at first. `accent(PINK)` in `enter` of the first scene gives the whole program its own. Everything flat can use it too: `rectangle(40, 60, 200, 4, ACCENT)`, or `text-accent` in a [view](views.md).
+Titles and the chosen row of a menu have the **accent color**, which is gold at first. `accent(PINK)` in `enter` of the first scene gives the whole program its own. Everything flat can use it too: `rectangle(40, 60, 200, 4, ACCENT)`, or `text-accent` in a [view](views.md).
 
 ## A picture that the game paints
 
@@ -104,12 +104,12 @@ For an emulator, a map or a scope. Its dots can stay sharp when it is drawn larg
 
 ```rust
 let mut screen = Picture::new(64, 32).sharp();
-screen.paint(|x, y| if (x + y) % 2 == 0 { WHITE } else { NIGHT });
+screen.paint(|x, y| if (x + y) % 2 == 0 { OFF_WHITE } else { NIGHT });
 screen.set(3, 4, RED);
 draw(screen.image().scale(8.0), point(320, 240));
 ```
 
-`fill(NIGHT)` paints all of it in one colour. Keep it in the scene, and paint it only when it changes.
+`fill(NIGHT)` paints all of it in one color. Keep it in the scene, and paint it only when it changes.
 
 ## A world that is larger than the screen
 
@@ -126,4 +126,4 @@ text!(40, 30, "Score {}", score);
 
 `wide_screen(true)` makes the page 853 wide and not 640, and everything keeps its shape. `page_width()` says which it is, and `center!` finds the middle of both.
 
-Look it up: [Pictures](api/pictures.md), [Shapes](api/shapes.md), [Colours](api/colours.md).
+Look it up: [Pictures](api/pictures.md), [Shapes](api/shapes.md), [Colors](api/colors.md).

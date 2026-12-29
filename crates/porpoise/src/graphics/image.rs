@@ -1,5 +1,5 @@
 //! Flat pictures, and how they are placed, turned and tinted.
-use super::{Drawable, colour::Colour, colour::PLAIN, queue::quad};
+use super::{Drawable, color::Color, color::WHITE, queue::quad};
 use crate::{
     math::*,
     sys::{self, Blend},
@@ -38,14 +38,14 @@ pub struct Sprite {
     pub(super) image: Image,
     pub(super) size: Point,
     pub(super) turn: f32,
-    pub(super) tint: Colour,
+    pub(super) tint: Color,
     pub(super) blend: Blend,
     pub(super) anchor: Point,
 }
 
 impl From<Image> for Sprite {
     fn from(image: Image) -> Sprite {
-        Sprite { image, size: point(1, 1), turn: 0.0, tint: Colour(!0), blend: Blend::Normal, anchor: point(0.5, 0.5) }
+        Sprite { image, size: point(1, 1), turn: 0.0, tint: Color(!0), blend: Blend::Normal, anchor: point(0.5, 0.5) }
     }
 }
 
@@ -74,8 +74,8 @@ looks! {
     scale(by: f32) |s, by| s.size = s.size * by;
     /// Turned clockwise, in degrees.
     turn(degrees: f32) |s, degrees| s.turn += degrees;
-    /// Coloured. White changes nothing.
-    tint(colour: Colour) |s, colour| s.tint = colour;
+    /// Colored. White changes nothing.
+    tint(color: Color) |s, color| s.tint = color;
     /// More or less see-through: 0 is gone, 1 is solid.
     fade(amount: f32) |s, amount| s.tint = s.tint.fade(amount);
     /// Adds its light to what is behind it, for sparks and fire.
@@ -94,7 +94,7 @@ impl Drawable for Image {
         #[cfg(watched)]
         sys::note_picture(&self, at);
         let half = point(self.width() * 0.5, self.height() * 0.5);
-        quad(self.texture, Blend::Normal, upright(at - half, at + half), self.part, PLAIN);
+        quad(self.texture, Blend::Normal, upright(at - half, at + half), self.part, WHITE);
     }
 }
 

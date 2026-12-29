@@ -1,6 +1,6 @@
 //! The words that almost every game needs.
 pub use crate::camera::{Camera, Ray, camera, on_screen, ray_through};
-pub use crate::colour::*;
+pub use crate::color::*;
 pub use crate::files::{NoFile, Reading, read_file, read_folder, write_file};
 pub use crate::graphics::{Drawable, draw};
 pub use crate::grid::{Grid, Touch};

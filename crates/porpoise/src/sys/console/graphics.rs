@@ -1,6 +1,6 @@
 //! The TV and the graphics chip: `engine/video.c` and `engine/gfx.c`.
 use crate::{
-    colour::Colour,
+    color::Color,
     sys::{Blend, Corner, Lamp, Look, Run, Surface, Texture},
 };
 
@@ -10,7 +10,7 @@ unsafe extern "C" {
     fn eng_tv(shown: *mut i32) -> i32;
     fn eng_flat(texture: *const Texture, corners: *const Corner, count: i32, blend: Blend);
     fn eng_space(projection: *const [[f32; 4]; 4], lamps: *const Lamp, count: i32, ambient: u32);
-    fn eng_fog(start: f32, end: f32, near: f32, far: f32, colour: u32);
+    fn eng_fog(start: f32, end: f32, near: f32, far: f32, color: u32);
     fn eng_model(place: *const [[f32; 4]; 3], normals: *const [[f32; 4]; 3], look: *const Look);
     fn eng_part(part: *const Surface, runs: *const Run, count: i32);
     fn eng_page(width: f32);
@@ -36,7 +36,7 @@ pub fn frame_begin() {
     unsafe { eng_frame_begin() }
 }
 
-pub fn frame_end(background: Colour) {
+pub fn frame_end(background: Color) {
     unsafe { eng_frame_end(background.0) }
 }
 
@@ -69,8 +69,8 @@ pub fn show_picture(pixels: *const u8, share: u8) {
     unsafe { eng_show_picture(pixels, share as i32) }
 }
 
-pub fn fog(start: f32, end: f32, near: f32, far: f32, colour: u32) {
-    unsafe { eng_fog(start, end, near, far, colour) }
+pub fn fog(start: f32, end: f32, near: f32, far: f32, color: u32) {
+    unsafe { eng_fog(start, end, near, far, color) }
 }
 
 /// Where the next parts are, and how they look.

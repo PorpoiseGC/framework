@@ -1,12 +1,12 @@
 //! Cuts a model into pieces that face about the same way and lie together, so that the console can leave out what nobody can see. Inside a piece, neighbours are joined into strips, which need one new corner for each triangle and not three.
 use std::collections::{BTreeSet, HashMap};
 
-/// A corner as the chip reads it: which place, the direction it faces, which colour, and the spot on the picture.
+/// A corner as the chip reads it: which place, the direction it faces, which color, and the spot on the picture.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Corner {
     pub place: u16,
     pub normal: Normal,
-    pub colour: u8,
+    pub color: u8,
     pub uv: [i16; 2],
 }
 /// The way a corner faces: itself, 64 long, or its number in the table of a shape that bends.
@@ -253,7 +253,7 @@ mod tests {
         let corner = |ring: usize, step: usize| Corner {
             place: (ring * around + step % around) as u16,
             normal: Normal::Way([0; 3]),
-            colour: 0,
+            color: 0,
             uv: [0; 2],
         };
         let mut faces = Vec::new();

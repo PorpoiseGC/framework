@@ -57,7 +57,7 @@ sparks.draw();
 
 ```rust
 let mut screen = Picture::new(64, 32).sharp(); // sharp: no blur when it is drawn larger
-screen.paint(|x, y| if (x + y) % 2 == 0 { WHITE } else { NIGHT });
+screen.paint(|x, y| if (x + y) % 2 == 0 { OFF_WHITE } else { NIGHT });
 screen.set(3, 4, RED);
 draw(screen.image().scale(8.0), point(320, 240));
 ```
@@ -77,8 +77,8 @@ text!(40, 30, "Score {}", score);
 right!(600, 30, "Lives {}", 3);
 center!(240, "Ready?");
 title!(120, "PAUSED");
-ink(GOLD); // the colour of the words after this
-rectangle(40, 60, 200, 8, GREY);
+ink(GOLD); // the color of the words after this
+rectangle(40, 60, 200, 8, GRAY);
 line(point(0, 0), ship, 2, GOLD);
 circle(ship, 20, SKY);
 polygon(&[point(40, 90), point(90, 60), point(140, 90), point(90, 140)], RED); // without dents

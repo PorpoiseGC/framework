@@ -1,6 +1,6 @@
 # Worlds with depth
 
-`assets/rock.obj` is `ROCK`, with its colours and pictures from the `.mtl` file beside it. Places have a third number, and y points up.
+`assets/rock.obj` is `ROCK`, with its colors and pictures from the `.mtl` file beside it. Places have a third number, and y points up.
 
 ```rust,draw,show=world
 camera(Camera::new(place(0, 6, 10), place(0, 0, 0)).fog(20.0, 40.0, NIGHT));
@@ -11,7 +11,7 @@ if let Some(at) = on_screen(place(2, 1, -3)) {
 }
 ```
 
-![A grey rock and a star that stand in a dark world, and a second star over the rock](pictures/world.png)
+![A gray rock and a star that stand in a dark world, and a second star over the rock](pictures/world.png)
 
 Models hide each other by how far away they are, in any order. What you can see through comes last. What nobody can see is left out by Porpoise.
 
@@ -19,8 +19,8 @@ Models hide each other by how far away they are, in any order. What you can see 
 
 ```rust
 let at = place(0, 0, -4);
-draw(BOULDER.scale(2.0).tint(RED), at); // only darker, or more of one colour
-draw(BOULDER.highlight(WHITE.fade(0.5)), at); // lighter too, for something that was hit
+draw(BOULDER.scale(2.0).tint(RED), at); // only darker, or more of one color
+draw(BOULDER.highlight(OFF_WHITE.fade(0.5)), at); // lighter too, for something that was hit
 draw(BOULDER.shine(0.5), at); // metal
 draw(BOULDER.fade(0.4), at); // see-through
 draw(BOULDER.where_hidden().tint(SKY), at); // only where something else hides it
@@ -28,7 +28,7 @@ draw(BOULDER.glow(), at); // adds its light to what is behind it
 draw(BOULDER.dissolve(0.4), at); // see-through as a whole, without its own inside
 ```
 
-`see_through()` is for a model whose own colours or picture let you see through it.
+`see_through()` is for a model whose own colors or picture let you see through it.
 
 ## Turn it any way
 
@@ -63,8 +63,8 @@ A flag that waves or somebody who walks is a few poses, and a `Bend` mixes them.
 
 ```rust
 let eye = Camera::new(place(0, 6, 10), place(0, 0, 0)).angle(50.0).range(0.1, 200.0);
-camera(eye.light(place(1, 2, 1), WHITE, rgb(60, 60, 80))); // from where, the sun, and the shade
-camera(eye.dark(NIGHT).lamp(place(0, 3, 0), GOLD).headlight(GREY)); // up to three, one after the other
+camera(eye.light(place(1, 2, 1), OFF_WHITE, rgb(60, 60, 80))); // from where, the sun, and the shade
+camera(eye.dark(NIGHT).lamp(place(0, 3, 0), GOLD).headlight(GRAY)); // up to three, one after the other
 ```
 
 `angle` is how much the eye sees, so less is a zoom. `range` is how near and how far things are drawn. `middle(point(420, 240))` moves the middle of the view aside, when words need the room.
@@ -101,7 +101,7 @@ draw(block.model().turn(30.0), place(2, 0, -5));
 
 In a game, build the mesh in `enter` or when the world changes, and keep it in the scene.
 
-`face_shaded` takes a colour for each corner, for soft shadows where walls meet. In a mesh with a picture use `PLAIN` for a face without shade: `WHITE` is a little darker. `face_with` gives a face another part of the same sheet. `free_face` takes a colour and a spot on the picture for each corner, so a picture can repeat. `Mesh::new().unlit()` shows colours as they are, without light and shade.
+`face_shaded` takes a color for each corner, for soft shadows where walls meet. In a mesh with a picture use `WHITE` for a face without shade: `OFF_WHITE` is a little darker. `face_with` gives a face another part of the same sheet. `free_face` takes a color and a spot on the picture for each corner, so a picture can repeat. `Mesh::new().unlit()` shows colors as they are, without light and shade.
 
 ## What the player points at
 

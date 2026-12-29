@@ -186,7 +186,7 @@ impl Ui {
         self.parts = Some(&Parts { begin: Ui::move_focus, end: Ui::settle, draw: Ui::draw_nodes });
         let mut style = self.open.last().map_or(Style::PLAIN, |around| Style::inside(&self.nodes[*around].style));
         if matches!(kind, Kind::Picture(_)) {
-            style.ink = crate::colour::PLAIN;
+            style.ink = crate::color::WHITE;
         }
         for class in classes {
             style.add(class, focused, off);

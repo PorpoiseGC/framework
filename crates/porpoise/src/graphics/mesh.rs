@@ -1,7 +1,7 @@
 //! Shapes built while the game runs: mazes, hills, worlds of blocks. Build them once, and draw them like a model.
 use super::{
     Drawable,
-    colour::{Colour, PLAIN},
+    color::{Color, WHITE},
     image::Image,
     model::{Model, Shape},
     queue::flush,
@@ -19,12 +19,12 @@ const MOST_SENT: f32 = 1.9999; // as a number for the chip
 struct Corner {
     at: Place,
     normal: Place,
-    colour: Colour,
+    color: Color,
     u: i16,
     v: i16,
 }
 
-/// Collects faces. `Mesh::new()` has plain colours, `Mesh::with(BRICKS)` a picture.
+/// Collects faces. `Mesh::new()` has plain colors, `Mesh::with(BRICKS)` a picture.
 pub struct Mesh {
     corners: Vec<Corner>,
     image: Option<Image>,
@@ -49,7 +49,7 @@ impl Default for Mesh {
 }
 
 impl Mesh {
-    /// An empty mesh with plain colours.
+    /// An empty mesh with plain colors.
     pub fn new() -> Mesh {
         Mesh { corners: Vec::new(), image: None, lit: true }
     }
@@ -59,28 +59,28 @@ impl Mesh {
         Mesh { image: Some(image), ..Mesh::new() }
     }
 
-    /// Shows colours as they are, without light and shade.
+    /// Shows colors as they are, without light and shade.
     pub fn unlit(mut self) -> Mesh {
         self.lit = false;
         self
     }
 
     /// A face with four corners, counter-clockwise as seen from its front. The picture stands upright when they start at the bottom left.
-    pub fn face(&mut self, corners: [Place; 4], colour: Colour) {
-        self.face_with(corners, colour, self.image);
+    pub fn face(&mut self, corners: [Place; 4], color: Color) {
+        self.face_with(corners, color, self.image);
     }
 
-    /// The same with another part of the same sheet: `mesh.face_with(…, WHITE, Some(TILES.frame(3, 4, 4)))`.
-    pub fn face_with(&mut self, corners: [Place; 4], colour: Colour, image: Option<Image>) {
-        self.add(corners, [colour; 4], image);
+    /// The same with another part of the same sheet: `mesh.face_with(…, OFF_WHITE, Some(TILES.frame(3, 4, 4)))`.
+    pub fn face_with(&mut self, corners: [Place; 4], color: Color, image: Option<Image>) {
+        self.add(corners, [color; 4], image);
     }
 
-    /// A face with a colour at each corner, which flow into each other: for soft shadows where walls meet.
-    pub fn face_shaded(&mut self, corners: [Place; 4], colours: [Colour; 4], image: Option<Image>) {
-        self.add(corners, colours, image);
+    /// A face with a color at each corner, which flow into each other: for soft shadows where walls meet.
+    pub fn face_shaded(&mut self, corners: [Place; 4], colors: [Color; 4], image: Option<Image>) {
+        self.add(corners, colors, image);
     }
 
-    fn add(&mut self, corners: [Place; 4], colours: [Colour; 4], image: Option<Image>) {
+    fn add(&mut self, corners: [Place; 4], colors: [Color; 4], image: Option<Image>) {
         if let (Some(own), Some(other)) = (self.image, image) {
             assert!(core::ptr::eq(own.texture, other.texture), "all pictures of a mesh must be on the same sheet");
         }
@@ -88,22 +88,22 @@ impl Mesh {
         let in_picture = image.map_or([(0, 0); 4], corners_in_picture);
         for i in [0, 1, 2, 0, 2, 3] {
             let (u, v) = in_picture[i];
-            self.corners.push(Corner { at: corners[i], normal, colour: colours[i], u, v });
+            self.corners.push(Corner { at: corners[i], normal, color: colors[i], u, v });
         }
     }
 
-    /// A face whose corners each have a colour and a spot on the picture, where 1 is its whole width. More than 1 repeats it, if its sides are 2, 4, 8, 16 and so on.
-    pub fn free_face(&mut self, corners: [(Place, Colour, Point); 4]) {
+    /// A face whose corners each have a color and a spot on the picture, where 1 is its whole width. More than 1 repeats it, if its sides are 2, 4, 8, 16 and so on.
+    pub fn free_face(&mut self, corners: [(Place, Color, Point); 4]) {
         let places = corners.map(|(at, ..)| at);
         let normal = (places[1] - places[0]).cross(places[2] - places[0]).direction();
         let to_chip = |v: f32| (v * 1024.0) as i16;
-        for (at, colour, spot) in [0, 1, 2, 0, 2, 3].map(|i| corners[i]) {
-            self.corners.push(Corner { at, normal, colour, u: to_chip(spot.x), v: to_chip(spot.y) });
+        for (at, color, spot) in [0, 1, 2, 0, 2, 3].map(|i| corners[i]) {
+            self.corners.push(Corner { at, normal, color, u: to_chip(spot.x), v: to_chip(spot.y) });
         }
     }
 
     /// A box between two opposite corners.
-    pub fn block(&mut self, low: Place, high: Place, colour: Colour) {
+    pub fn block(&mut self, low: Place, high: Place, color: Color) {
         let (left, right) = (low.x, high.x);
         let (floor, top) = (low.y, high.y);
         let (back, front) = (low.z, high.z);
@@ -116,7 +116,7 @@ impl Mesh {
             [(left, floor, back), (right, floor, back), (right, floor, front), (left, floor, front)],
         ];
         for side in sides {
-            self.face(side.map(|(x, y, z)| place(x, y, z)), colour);
+            self.face(side.map(|(x, y, z)| place(x, y, z)), color);
         }
     }
 
@@ -134,15 +134,14 @@ impl Mesh {
         sys::flush_memory(list.as_ptr() as *const u8, size_of_val(&*list));
 
         let texture = self.image.map(|image| image.texture);
-        let kind = part::COLOURS
-            | if self.lit { part::NORMALS } else { 0 }
-            | if texture.is_some() { part::TEXTURE } else { 0 };
+        let kind =
+            part::COLORS | if self.lit { part::NORMALS } else { 0 } | if texture.is_some() { part::TEXTURE } else { 0 };
         let part = sys::Part {
             list: list.as_ptr() as *const u8,
             bytes: size_of_val(&*list) as u32,
             texture: texture.map_or(core::ptr::null(), |t| t as *const _),
             palette: core::ptr::null(),
-            colour: PLAIN.0,
+            color: WHITE.0,
             kind,
             pieces: &[],
         };
@@ -170,7 +169,7 @@ impl Mesh {
                 if self.lit {
                     out.extend([corner.normal.x, corner.normal.y, corner.normal.z].map(|v| (v * 64.0) as i8 as u8));
                 }
-                out.extend(corner.colour.0.to_be_bytes());
+                out.extend(corner.color.0.to_be_bytes());
                 if self.image.is_some() {
                     out.extend(corner.u.to_be_bytes());
                     out.extend(corner.v.to_be_bytes());

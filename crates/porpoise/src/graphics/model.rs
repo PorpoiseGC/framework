@@ -2,7 +2,7 @@
 use super::{
     Drawable,
     camera::Ray,
-    colour::{Colour, PLAIN},
+    color::{Color, WHITE},
     queue::flush,
     visible,
 };
@@ -27,9 +27,9 @@ pub struct Shape {
 
 unsafe impl Sync for Shape {}
 
-/// Other colours for a model, in the order of its own. They are made in the game's `build.rs`.
+/// Other colors for a model, in the order of its own. They are made in the game's `build.rs`.
 #[derive(Clone, Copy, Debug)]
-pub struct Colours(pub &'static [u8]);
+pub struct Colors(pub &'static [u8]);
 
 /// What shines on things: a room seen from its middle, once sharp and once out of focus, for surfaces that are dull. Each is a round picture of all directions, with straight ahead in its middle.
 #[derive(Debug)]
@@ -46,14 +46,14 @@ pub struct Model {
     pub(super) shape: &'static Shape,
     pub(super) scale: Place,
     turn: Place,
-    tint: Colour,
-    highlight: Colour,
+    tint: Color,
+    highlight: Color,
     room: &'static Room,
     shine: f32,
     glossy: bool,
     blend: Blend,
     depth: Depth,
-    colours: Option<Colours>,
+    colors: Option<Colors>,
 }
 
 impl Model {
@@ -62,14 +62,14 @@ impl Model {
             shape,
             scale: Place { x: 1.0, y: 1.0, z: 1.0 },
             turn: Place { x: 0.0, y: 0.0, z: 0.0 },
-            tint: PLAIN,
-            highlight: Colour(0),
+            tint: WHITE,
+            highlight: Color(0),
             room: &ROOM,
             shine: 0.0,
             glossy: false,
             blend: Blend::Solid,
             depth: Depth::Solid,
-            colours: None,
+            colors: None,
         }
     }
     /// Larger or smaller: 2.0 is twice as large.
@@ -97,14 +97,14 @@ impl Model {
         self.turn.z += degrees;
         self
     }
-    /// Its colours times this one, so only darker or more of one colour.
-    pub fn tint(mut self, colour: Colour) -> Model {
-        self.tint = colour;
+    /// Its colors times this one, so only darker or more of one color.
+    pub fn tint(mut self, color: Color) -> Model {
+        self.tint = color;
         self
     }
-    /// Mixes a colour in, also a lighter one: `.highlight(WHITE.fade(0.5))` for something that was hit.
-    pub fn highlight(mut self, colour: Colour) -> Model {
-        self.highlight = colour;
+    /// Mixes a color in, also a lighter one: `.highlight(OFF_WHITE.fade(0.5))` for something that was hit.
+    pub fn highlight(mut self, color: Color) -> Model {
+        self.highlight = color;
         self
     }
     /// How much a room shows on it: 0.1 for plastic, 0.5 for metal, 1 for a mirror.
@@ -117,14 +117,14 @@ impl Model {
         self.room = room;
         self
     }
-    /// Each colour has its own gloss: in `colours`, the fourth number says how much, and not how solid it is. Plastic is about 40 of 255, and metal 215.
+    /// Each color has its own gloss: in `colors`, the fourth number says how much, and not how solid it is. Plastic is about 40 of 255, and metal 215.
     pub fn glossy(mut self) -> Model {
         self.glossy = true;
         self
     }
-    /// Its own colours, exchanged for others.
-    pub fn colours(mut self, colours: Colours) -> Model {
-        self.colours = Some(colours);
+    /// Its own colors, exchanged for others.
+    pub fn colors(mut self, colors: Colors) -> Model {
+        self.colors = Some(colors);
         self
     }
     /// Less than 1 lets you see through it. Draw those last.
@@ -132,7 +132,7 @@ impl Model {
         self.tint = self.tint.fade(amount);
         if amount < 1.0 { self.see_through() } else { self }
     }
-    /// For a model whose own colours or picture let you see through it. Draw those last.
+    /// For a model whose own colors or picture let you see through it. Draw those last.
     pub fn see_through(mut self) -> Model {
         self.blend = Blend::Normal;
         self.depth = Depth::SeeThrough;
@@ -178,27 +178,27 @@ impl Model {
         sys::model(&places.0, &normals.0, &self.look());
         let eye = visible::Eye::new(&turned, self.scale, &state.view.sides);
         for part in self.shape.parts {
-            let (palette, colour) = self.colours_of(part);
+            let (palette, color) = self.colors_of(part);
             let surface = sys::Surface {
                 texture: part.texture,
                 places: self.shape.places,
                 normals: self.shape.normals,
                 palette,
-                colour,
+                color,
                 kind: part.kind,
             };
             visible::each_run(part, &eye, |runs| sys::part(&surface, runs));
         }
     }
 
-    /// The list of colours that the corners point into. A part with only one has no list, and says its colour by itself.
-    fn colours_of(&self, part: &sys::Part) -> (*const u8, u32) {
-        match self.colours {
-            Some(Colours(others)) if part.palette.is_null() => {
-                (part.palette, others.first_chunk().map_or(part.colour, |first| u32::from_be_bytes(*first)))
+    /// The list of colors that the corners point into. A part with only one has no list, and says its color by itself.
+    fn colors_of(&self, part: &sys::Part) -> (*const u8, u32) {
+        match self.colors {
+            Some(Colors(others)) if part.palette.is_null() => {
+                (part.palette, others.first_chunk().map_or(part.color, |first| u32::from_be_bytes(*first)))
             }
-            Some(Colours(others)) => (others.as_ptr(), part.colour),
-            None => (part.palette, part.colour),
+            Some(Colors(others)) => (others.as_ptr(), part.color),
+            None => (part.palette, part.color),
         }
     }
 
@@ -212,7 +212,7 @@ impl Model {
     }
 
     fn look(&self) -> sys::Look {
-        let shine = (PLAIN.0 & 255) | (((self.shine * 255.0) as u32).min(255) * 0x0101_0100);
+        let shine = (WHITE.0 & 255) | (((self.shine * 255.0) as u32).min(255) * 0x0101_0100);
         sys::Look {
             tint: self.tint.0,
             highlight: self.highlight.0,
@@ -245,7 +245,7 @@ mod tests {
     use super::*;
     use crate::testing::*;
 
-    static WINTER: Colours = Colours(&[230, 240, 255, 255]);
+    static WINTER: Colors = Colors(&[230, 240, 255, 255]);
 
     fn part(palette: *const u8) -> sys::Part {
         sys::Part {
@@ -253,20 +253,20 @@ mod tests {
             bytes: 0,
             texture: core::ptr::null(),
             palette,
-            colour: 0x3c96_46ff,
+            color: 0x3c96_46ff,
             kind: 0,
             pieces: &[],
         }
     }
 
-    it!("exchanges the colours of a model with many, and of one with a single colour", {
+    it!("exchanges the colors of a model with many, and of one with a single color", {
         static SHAPE: Shape =
             Shape { parts: &[], places: core::ptr::null(), normals: core::ptr::null(), reach: 1.0, scale: 1.0 };
         let model = Model::new(&SHAPE);
         let own = [0u8; 8];
 
-        expect(model.colours_of(&part(core::ptr::null())).1).to_be(0x3c96_46ff);
-        expect(model.colours(WINTER).colours_of(&part(core::ptr::null())).1).to_be(0xe6f0_ffff);
-        expect(model.colours(WINTER).colours_of(&part(own.as_ptr())).0).to_be(WINTER.0.as_ptr());
+        expect(model.colors_of(&part(core::ptr::null())).1).to_be(0x3c96_46ff);
+        expect(model.colors(WINTER).colors_of(&part(core::ptr::null())).1).to_be(0xe6f0_ffff);
+        expect(model.colors(WINTER).colors_of(&part(own.as_ptr())).0).to_be(WINTER.0.as_ptr());
     });
 }

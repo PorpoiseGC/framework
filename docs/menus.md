@@ -32,7 +32,7 @@ impl Scene for Options {
 }
 ```
 
-![A menu with the rows Music On, Level Normal, Speed 0, a grey Continue and Back. The first row is chosen](pictures/options.png)
+![A menu with the rows Music On, Level Normal, Speed 0, a gray Continue and Back. The first row is chosen](pictures/options.png)
 
 This is the whole screen. It needs no list of rows somewhere else, because `menu` runs in every update: a row that depends on something is an `if`.
 
@@ -44,7 +44,7 @@ For a screen with boxes, pictures or buttons side by side, use a [view](views.md
 |---|---|
 | `button("Play")` | true when A is pressed on it |
 | `button_with("song.wav", "320 KB")` | the same, with a value at the right |
-| `button_if(can_go_on, "Continue")` | the same, but grey and skipped while it is not possible |
+| `button_if(can_go_on, "Continue")` | the same, but gray and skipped while it is not possible |
 | `toggle("Music", …)` | on or off; true when it was changed just now |
 | `pick("Level", …, &["Easy", "Hard"])` | one from a list, with left, right or A |
 | `slide("Speed", …, 0, 10)` | a number between two others |

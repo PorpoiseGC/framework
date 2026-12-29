@@ -7,7 +7,7 @@ use super::{
     still,
 };
 use crate::{
-    colour::{Colour, rgb},
+    color::{Color, rgb},
     files,
     input::{self, Button},
     queue::flush,
@@ -21,7 +21,7 @@ use crate::{
 
 const UPDATES: i32 = 60; // in a second, on every TV
 const MOST_STEPS: i32 = 6; // in one picture; a game that is slower than that slows down
-const BROKEN: Colour = rgb(70, 16, 24);
+const BROKEN: Color = rgb(70, 16, 24);
 
 pub fn run(mut scenes: &'static Scenes) -> ! {
     state::start();
