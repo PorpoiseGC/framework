@@ -21,6 +21,7 @@ impl Model {
         let turned = self.turned_in(whole);
         let shrink = |p: Place| place(p.x / self.scale.x, p.y / self.scale.y, p.z / self.scale.z);
         let inside = Ray { from: shrink(turned.undo(ray.from)), way: shrink(turned.turn_back(ray.way)) };
+        let inside = Aim::new(inside);
         let mut nearest = f32::MAX;
         for part in self.shape.parts {
             let list = List { part, places: self.shape.places, unit: self.shape.scale / ONE };
@@ -37,17 +38,17 @@ struct List<'a> {
 }
 
 impl List<'_> {
-    fn hit(&self, ray: &Ray, nearest: &mut f32) {
+    fn hit(&self, aim: &Aim, nearest: &mut f32) {
         let list = unsafe { core::slice::from_raw_parts(self.part.list, self.part.bytes as usize) };
         if self.part.pieces.is_empty() {
-            return self.hit_commands(list, ray, nearest);
+            return self.hit_commands(list, aim, nearest);
         }
-        for piece in self.part.pieces.iter().filter(|piece| could_hit(piece, ray)) {
-            self.hit_commands(&list[piece.start as usize..][..piece.bytes as usize], ray, nearest);
+        for piece in self.part.pieces.iter().filter(|piece| could_hit(piece, &aim.ray)) {
+            self.hit_commands(&list[piece.start as usize..][..piece.bytes as usize], aim, nearest);
         }
     }
 
-    fn hit_commands(&self, mut list: &[u8], ray: &Ray, nearest: &mut f32) {
+    fn hit_commands(&self, mut list: &[u8], aim: &Aim, nearest: &mut f32) {
         let step = self.corner_bytes();
         while let [command, high, low, rest @ ..] = list
             && *command != 0
@@ -57,7 +58,7 @@ impl List<'_> {
             let at = |i: usize| self.place(&corners[i * step..]);
             let next = if command & 0xF8 == STRIP { 1 } else { 3 };
             for first in (0..count.saturating_sub(2)).step_by(next) {
-                if let Some(distance) = hit_triangle(ray, at(first), at(first + 1), at(first + 2)) {
+                if let Some(distance) = aim.hit_triangle(at(first), at(first + 1), at(first + 2)) {
                     *nearest = nearest.min(distance);
                 }
             }
@@ -96,20 +97,70 @@ fn could_hit(piece: &Piece, ray: &Ray) -> bool {
     to.dot(to) * long - along * along <= piece.radius * piece.radius * long
 }
 
-/// From the front or from behind.
-fn hit_triangle(ray: &Ray, a: Place, b: Place, c: Place) -> Option<f32> {
-    let (p, q) = (b - a, c - a);
-    let across = ray.way.cross(q);
-    let size = p.dot(across);
-    if size == 0.0 {
-        return None;
+/// A ray, and what turns the world so that it starts at 0 and looks along one axis. Every triangle is then flat, and a hit when 0 is inside of it. After Woop, Benthin and Wald, "Watertight Ray/Triangle Intersection", 2013.
+struct Aim {
+    ray: Ray,
+    longest: Axis,
+    /// How far the ray goes to each side for one step along its longest axis.
+    lean: (f32, f32),
+}
+
+#[derive(Clone, Copy)]
+enum Axis {
+    X,
+    Y,
+    Z,
+}
+
+impl Axis {
+    /// The other two, and this one last.
+    #[inline(always)]
+    fn last(self, p: Place) -> (f32, f32, f32) {
+        match self {
+            Axis::X => (p.y, p.z, p.x),
+            Axis::Y => (p.z, p.x, p.y),
+            Axis::Z => (p.x, p.y, p.z),
+        }
     }
-    let from = ray.from - a;
-    let u = from.dot(across) / size;
-    let other = from.cross(p);
-    let v = ray.way.dot(other) / size;
-    let distance = q.dot(other) / size;
-    (u >= 0.0 && v >= 0.0 && u + v <= 1.0 && distance > 0.0).then_some(distance)
+}
+
+impl Aim {
+    fn new(ray: Ray) -> Aim {
+        let (x, y, z) = (ray.way.x.abs(), ray.way.y.abs(), ray.way.z.abs());
+        let longest = if x > y && x > z {
+            Axis::X
+        } else if y > z {
+            Axis::Y
+        } else {
+            Axis::Z
+        };
+        let (right, up, along) = longest.last(ray.way);
+        Aim { ray, longest, lean: (right / along, up / along) }
+    }
+
+    /// From the front or from behind.
+    fn hit_triangle(&self, a: Place, b: Place, c: Place) -> Option<f32> {
+        // A corner comes out the same in every triangle that has it.
+        let flat = |corner: Place| {
+            let (right, up, along) = self.longest.last(corner - self.ray.from);
+            (right - self.lean.0 * along, up - self.lean.1 * along, along)
+        };
+        let (a, b, c) = (flat(a), flat(b), flat(c));
+        // The side of an edge that 0 is on. Two f32 multiplied fit into an f64 without rounding, so the triangle on the other side of the edge gets exactly the opposite, and one of the two is hit.
+        let side =
+            |from: (f32, f32, f32), to: (f32, f32, f32)| from.0 as f64 * to.1 as f64 - from.1 as f64 * to.0 as f64;
+        let (u, v, w) = (side(b, c), side(c, a), side(a, b));
+        if (u < 0.0 || v < 0.0 || w < 0.0) && (u > 0.0 || v > 0.0 || w > 0.0) {
+            return None;
+        }
+        let whole = u + v + w;
+        if whole == 0.0 {
+            return None; // seen from the side
+        }
+        let along = (u * a.2 as f64 + v * b.2 as f64 + w * c.2 as f64) / whole;
+        let distance = along as f32 / self.longest.last(self.ray.way).2;
+        (distance > 0.0).then_some(distance)
+    }
 }
 
 impl Ray {
@@ -136,4 +187,84 @@ impl Ray {
         }
         (enters <= leaves).then_some(enters)
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{graphics::model::Shape, random::random, testing::*};
+    use alloc::{boxed::Box, vec::Vec};
+
+    const TRIANGLES: u8 = 0x90;
+
+    /// A model of single triangles, three corners for each, with places between -2 and 2.
+    fn model(corners: &[Place]) -> Model {
+        let mut list = alloc::vec![TRIANGLES, 0, corners.len() as u8];
+        for v in corners.iter().flat_map(|c| [c.x, c.y, c.z]) {
+            list.extend(((v * ONE) as i16).to_be_bytes());
+        }
+        let list: &'static [u8] = Vec::leak(list);
+        let part = Part {
+            list: list.as_ptr(),
+            bytes: list.len() as u32,
+            texture: core::ptr::null(),
+            palette: core::ptr::null(),
+            colour: 0,
+            kind: 0,
+            pieces: &[],
+        };
+        let parts = Box::leak(Box::new([part]));
+        let (places, normals) = (core::ptr::null(), core::ptr::null());
+        Model::new(Box::leak(Box::new(Shape { parts, places, normals, reach: 4.0, scale: 1.0 })))
+    }
+
+    fn anywhere(reach: f32) -> Place {
+        place(random(-reach, reach), random(-reach, reach), random(-reach, reach))
+    }
+
+    /// The nearest place that a model can have, and an even one, so that half of it is one too.
+    fn on_a_step(p: Place) -> Place {
+        let step = |v: f32| (v * ONE / 2.0) as i32 as f32 * 2.0 / ONE;
+        place(step(p.x), step(p.y), step(p.z))
+    }
+
+    fn straight_down(x: f32, z: f32) -> Ray {
+        Ray { from: place(x, 5, z), way: place(0, -1, 0) }
+    }
+
+    fn floor() -> Model {
+        model(&[place(-1, 0, -1), place(1, 0, -1), place(-1, 0, 1)])
+    }
+
+    it!("lets no ray through where two triangles meet", {
+        let mut missed = 0;
+        for _ in 0..20_000 {
+            // Two sides of one flat piece, with the edge from `a` to `b` between them.
+            let (a, b, side) = (on_a_step(anywhere(1.0)), on_a_step(anywhere(1.0)), on_a_step(anywhere(0.4)));
+            let half = (a + b) * 0.5;
+            let flat = (b - a).cross(side).direction();
+            let from = anywhere(10.0);
+            let way = (a.mix(b, random(0.1, 0.9)) - from).direction();
+            if flat.dot(way).abs() < 0.05 {
+                continue; // from the side there is nothing to hit
+            }
+            let halves = model(&[a, b, half + side, b, a, half - side]);
+            missed += halves.hit(Place::default(), Ray { from, way }).is_none() as i32;
+        }
+        expect(missed).to_be(0);
+    });
+    it!("says how far away a triangle is", {
+        expect(floor().hit(Place::default(), straight_down(-0.5, -0.5)).unwrap()).to_be_near(5);
+    });
+    it!("hits a triangle from behind", {
+        let up = Ray { from: place(-0.5, -3, -0.5), way: place(0, 1, 0) };
+        expect(floor().hit(Place::default(), up).unwrap()).to_be_near(3);
+    });
+    it!("misses beside a triangle", {
+        expect(floor().hit(Place::default(), straight_down(0.5, 0.5))).to_be(None);
+    });
+    it!("does not hit what is behind the ray", {
+        let away = Ray { from: place(-0.5, 1, -0.5), way: place(0, 1, 0) };
+        expect(floor().hit(Place::default(), away)).to_be(None);
+    });
 }
