@@ -4,3 +4,5 @@ pub mod files;
 pub mod programs;
 pub mod save;
 mod saveable;
+#[cfg(test)]
+mod tests;

@@ -16,7 +16,7 @@ fn save<T: Saveable>(name: &str, value: T)
 
 ## `load`
 
-The value with this name, or the second one if nothing was saved yet.
+The value with this name, or the second one if nothing was saved yet. The same when a value of another type was saved, and then a development build says so in its log.
 
 ```rust,ignore
 fn load<T: Saveable>(name: &str, otherwise: T) -> T
@@ -130,4 +130,16 @@ Something that can be kept. The bytes are the same on every machine.
 
 ```rust,ignore
 trait Saveable: Sized
+```
+
+## `TypeName`
+
+The name of a type on the memory card. It is written here and does not come from the compiler, so it is the same in every build.
+
+### `new`
+
+A name for a type of your own. Change it when the bytes get another meaning.
+
+```rust,ignore
+const fn new(name: &'static str) -> TypeName
 ```

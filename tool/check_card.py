@@ -1,4 +1,4 @@
-"""Checks saves on a memory card in Dolphin: a second start, a save that grows, a damaged newest copy, and a file with nothing good left.
+"""Checks saves on a memory card in Dolphin: a second start, a save that grows, a damaged newest copy, a file with nothing good left, and the saves that older versions of Porpoise wrote.
 
 The game card-check prints what it finds on the card at its start, and how saving went at its end."""
 import re
@@ -19,6 +19,7 @@ GAME = 'card-check'
 COPIES_START = 64 + 8192
 COUNTER = slice(4, 8)       # in a copy: a number that is higher in the newer one
 DAMAGED_BYTE = 20           # in a copy: any byte of what it keeps
+OLD_SAVES = ROOT / 'checks/card-check/saves'     # one for each version, with `runs` at 7
 
 
 class CardCheck:
@@ -43,6 +44,12 @@ class CardCheck:
         self.expect('both damaged', 'Damaged runs 0 big 0', 'Damaged')
         self.expect('over it, when asked', 'Damaged runs 0 big 0', 'Ready', over=1)
         self.expect('at last', 'Ready runs 1 big 0', 'Ready')
+
+        for save in sorted(OLD_SAVES.glob('*.gci')):
+            self.put_in(save)
+            self.expect(f'a save of {save.stem}', 'Ready runs 7 big 0', 'Ready')
+            self.expect(f'{save.stem} saved again', 'Ready runs 8 big 0', 'Ready', big=1)
+            self.expect(f'{save.stem} after growing', 'Ready runs 9 big 20000', 'Ready')
 
     def expect(self, what, at_start, at_end, has_card=True, **settings):
         """Starts the game once with these settings, and compares what it says."""
@@ -71,6 +78,11 @@ class CardCheck:
         if not has_card:
             return {'SlotA': '255'}
         return {'SlotA': '8', 'GCIFolderAPath': self.card, 'GCIFolderAPathOverride': self.card}
+
+    def put_in(self, save):
+        """Puts a file from another version in the place of ours, under the name that Porpoise gave it."""
+        ours = next(self.card.rglob('*.gci'))
+        ours.write_bytes(save.read_bytes())
 
     def damage_newest_copy(self):
         self.damage(1)

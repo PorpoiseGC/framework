@@ -1,29 +1,75 @@
 //! What stays when the console is off. Each value has a name: `save("best", 12)`, and later `load("best", 0)`.
-pub use super::saveable::Saveable;
+pub use super::saveable::{Saveable, TypeName};
 use crate::{
     color::rgb,
     shapes::{page_width, rectangle},
     state::state,
     sys,
 };
-use alloc::{borrow::ToOwned, collections::BTreeMap, string::String, vec::Vec};
+use alloc::{
+    borrow::ToOwned,
+    collections::BTreeMap,
+    format,
+    string::{String, ToString},
+    vec::Vec,
+};
 
 const TELL: u16 = 240; // updates that trouble stays on the screen: four seconds
+
+/// The start of a save that knows its types. One of Porpoise 0.1.0 starts with how many values it has, which is never as much as this.
+const WITH_TYPES: [u8; 4] = [0xFF, b'P', b'S', 2];
+
+/// A value on the card: what type it had, or nothing when nobody knows, and its bytes.
+struct Value {
+    kind: String,
+    bytes: Vec<u8>,
+    /// Whether the log already said that the game asks for another type.
+    told: bool,
+}
+
+impl Value {
+    fn is_a(&self, kind: TypeName) -> bool {
+        self.kind.is_empty() || !kind.is_known() || kind.is(&self.kind)
+    }
+}
+
+impl Saveable for Value {
+    fn write(&self, to: &mut Vec<u8>) {
+        self.kind.write(to);
+        self.bytes.write(to);
+    }
+    fn read(from: &mut &[u8]) -> Option<Value> {
+        Some(Value { kind: Saveable::read(from)?, bytes: Saveable::read(from)?, told: false })
+    }
+}
 
 /// Keeps a value under a name.
 pub fn save<T: Saveable>(name: &str, value: T) {
     let mut bytes = Vec::new();
     value.write(&mut bytes);
     let saved = &mut state().saved;
-    if saved.values.get(name) != Some(&bytes) {
-        saved.values.insert(name.to_owned(), bytes);
+    let is_same = |old: &Value| old.bytes == bytes && (!T::TYPE.is_known() || T::TYPE.is(&old.kind));
+    if !saved.values.get(name).is_some_and(is_same) {
+        let kind = if T::TYPE.is_known() { T::TYPE.to_string() } else { String::new() };
+        saved.values.insert(name.to_owned(), Value { kind, bytes, told: false });
         saved.changed = true;
     }
 }
 
-/// The value with this name, or the second one if nothing was saved yet.
+/// The value with this name, or the second one if nothing was saved yet. The same when a value of another type was saved, and then a development build says so in its log.
 pub fn load<T: Saveable>(name: &str, otherwise: T) -> T {
-    state().saved.values.get(name).and_then(|bytes| T::read(&mut bytes.as_slice())).unwrap_or(otherwise)
+    let Some(value) = state().saved.values.get_mut(name) else { return otherwise };
+    if !value.is_a(T::TYPE) {
+        if cfg!(debug_assertions) && !core::mem::replace(&mut value.told, true) {
+            sys::say(&format!(
+                "\"{name}\" was saved as {} and is loaded as {}, so the game gets the value for the first start. Give a value of a new type a new name",
+                value.kind,
+                T::TYPE
+            ));
+        }
+        return otherwise;
+    }
+    T::read(&mut value.bytes.as_slice()).unwrap_or(otherwise)
 }
 
 /// A value that is kept, with its name and what it is before anybody saved it, in one place. `const BEST: Saved<i32> = Saved::new("best", 0);`
@@ -102,7 +148,7 @@ impl CardStatus {
 /// Everything that is kept, and how the memory card is doing.
 #[derive(Default)]
 pub struct Store {
-    values: BTreeMap<String, Vec<u8>>,
+    values: BTreeMap<String, Value>,
     card: CardStatus,
     changed: bool,
     read_again: bool,
@@ -160,11 +206,26 @@ pub(crate) fn read(label: &'static Label) {
     saved.values.clear();
     saved.card = sys::card_read(label, &mut bytes);
     if saved.card == CardStatus::Ready {
-        match Saveable::read(&mut bytes.as_slice()) {
+        match unpack(&bytes) {
             Some(values) => saved.values = values,
             None => saved.card = CardStatus::Damaged,
         }
     }
+}
+
+fn pack(values: &BTreeMap<String, Value>) -> Vec<u8> {
+    let mut bytes = WITH_TYPES.to_vec();
+    values.write(&mut bytes);
+    bytes
+}
+
+/// Also reads what Porpoise 0.1.0 wrote, which is the same without types. Such a value gets its type when the game saves it again.
+fn unpack(mut bytes: &[u8]) -> Option<BTreeMap<String, Value>> {
+    if let Some(mut values) = bytes.strip_prefix(&WITH_TYPES) {
+        return Saveable::read(&mut values);
+    }
+    let old: BTreeMap<String, Vec<u8>> = Saveable::read(&mut bytes)?;
+    Some(old.into_iter().map(|(name, bytes)| (name, Value { kind: String::new(), bytes, told: false })).collect())
 }
 
 /// Once each picture: listens for the card's answer, and starts the next work when it is free.
@@ -182,9 +243,7 @@ pub(crate) fn look(label: &'static Label) {
     if core::mem::take(&mut saved.read_again) {
         read(label);
     } else if core::mem::take(&mut saved.changed) {
-        let mut bytes = Vec::new();
-        saved.values.write(&mut bytes);
-        sys::card_write(label, &bytes, core::mem::take(&mut saved.over_damaged));
+        sys::card_write(label, &pack(&saved.values), core::mem::take(&mut saved.over_damaged));
         saved.card = CardStatus::Busy;
     }
 }

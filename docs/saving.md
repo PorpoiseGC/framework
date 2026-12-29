@@ -20,6 +20,18 @@ stars.insert("cave".to_string(), 3);
 save("stars", stars);
 ```
 
+## When a value changes its type
+
+The card remembers the type of each value. When a new version of your game loads `"best"` as an `f32` and an older one saved it as an `i32`, the game gets the value for the first start, and `porpoise dev` says so in the log. The old value stays on the card until the game saves another one.
+
+To keep what the player has, give the new value a new name and start it from the old one:
+
+```rust
+let best_time = load("best time", load("best", 0) as f32);
+```
+
+The types in a list count too, and so does the length of an array: `[i32; 3]` and `[i32; 4]` are two types. Use a list when the number may change.
+
 ## A name in one place
 
 When a value is used in more than one place, write its name and its first value once.

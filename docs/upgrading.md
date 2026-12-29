@@ -11,7 +11,7 @@ Let the new version into your `Cargo.toml` and build. The compiler stops at each
 
 `Mesh` also has a new meaning: it was the thing that you build, and is now the finished one, which was `Solid`. The compiler finds these.
 
-What a game saved stays as it is, and approved screenshots stay right.
+What a game saved with 0.1.0 still loads, and approved screenshots stay right. New saves also have the [type of each value](saving.md#when-a-value-changes-its-type), so a game that still uses 0.1.0 cannot read them.
 
 ## In a game
 
