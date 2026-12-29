@@ -2,6 +2,7 @@
 
 The checks run at the same time, each with a folder of its own for what it compiles, because Cargo lets only one command at a time into a folder. Only what a failed check printed is shown."""
 import argparse
+import re
 import subprocess
 import sys
 import time
@@ -11,6 +12,7 @@ from pathlib import Path
 from sample_copy import add_samples_option
 from workspace import BOLD, DIM, END, GREEN, RED, ROOT, capture
 
+LONGEST_TESTS = 2   # seconds for the tests of one package, without compiling
 LONGEST = 60        # seconds, when everything was compiled before and nothing else runs on the Mac
 PYTHON = sys.executable
 LINTS = ['cargo', 'clippy', '-q', '--lib', '--workspace', '--target-dir', 'target/lints', '--', '-D', 'warnings']
@@ -30,6 +32,7 @@ def checks(samples):
         'framework tests': ['cargo', 'test', '-q', '--lib', '--workspace'],
         'docs examples': [PYTHON, 'tool/check_docs.py'],
         'API pages': [PYTHON, 'tool/api_docs.py', '--check'],
+        'test rules': [PYTHON, 'tool/check_tests.py', '--samples', samples],
         'mixer': [PYTHON, 'tool/check_mixer.py'],
         'views': [PYTHON, 'tool/check_views.py'],
         'sample tests': [PYTHON, 'tool/check_sample_tests.py', '--samples', samples],
@@ -47,6 +50,7 @@ def run_all(wanted):
     started = time.time()
     with ThreadPoolExecutor(len(wanted)) as pool:
         results = dict(zip(wanted, pool.map(run, wanted.values())))
+    slow = [seconds for result, _ in results.values() for seconds in map(float, re.findall(r'finished in ([\d.]+)s', result.stdout)) if seconds > LONGEST_TESTS]
     failed = [name for name, (result, _) in results.items() if result.returncode]
     for name in failed:
         print(f'\n{BOLD}{name}{END}\n{results[name][0].stdout}{results[name][0].stderr}')
@@ -55,6 +59,8 @@ def run_all(wanted):
         print(f'  {f"{RED}FAIL" if result.returncode else f"{GREEN}PASS"}{END}  {name:<18}{seconds:6.1f} s')
     seconds = time.time() - started
     print(f'\n  {DIM}together{END}{seconds:22.1f} s')
+    if slow:
+        print(f'  The tests of a package took {max(slow):.1f} s, and {LONGEST_TESTS} s are the most. On a Mac that does nothing else, a test has become too slow.')
     if seconds > LONGEST:
         print(f'  That is more than {LONGEST} s. The first time is slower, because everything is compiled, and so is a busy Mac. If neither is the reason, a check has become too slow.')
     return failed
