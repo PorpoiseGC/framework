@@ -243,6 +243,18 @@ mod tests {
         expect(room().width()).to_be(4);
         expect(room().get(0, 0)).to_be(Some(&'#'));
         expect(room().get(9, 9)).to_be(None);
+        expect(Grid::from_text("ab\nc").row(1)).to_be(&['c', ' '][..]);
+        expect(room().row(4).len()).to_be(0);
+    });
+    it!("names the squares that are on the screen, also those that show only in part", {
+        let board = Grid::new(100, 100, 0);
+        let ends = |at: Vec2| {
+            let cells: Vec<_> = board.cells_on_screen(at, 32).map(|(x, y, _)| (x, y)).collect();
+            (cells[0], cells[cells.len() - 1], cells.len())
+        };
+        expect(ends(vec2(16, 48))).to_be(((0, 1), (20, 16), 21 * 16));
+        expect(ends(vec2(96 * 32, 97 * 32))).to_be(((96, 97), (99, 99), 4 * 3));
+        expect(ends(vec2(-600, -440))).to_be(((0, 0), (1, 1), 4));
     });
     it!("finds the squares that a box touches", {
         let room = Grid::from_text("ab\ncd");
@@ -250,8 +262,6 @@ mod tests {
         expect(found(8.0, 8.0)).to_be("a");
         expect(found(16.0, 16.0)).to_be("abcd");
         expect(found(-9.0, 8.0)).to_be("");
-        expect(room.row(1)).to_be(&['c', 'd'][..]);
-        expect(room.row(2).len()).to_be(0);
     });
     it!("looks along a line to the first wall", {
         let solid = |square: &char| *square == '#';
@@ -283,6 +293,24 @@ mod tests {
         room().move_and_slide(&mut at, &mut speed, vec2(10, 10), 32, |c| *c == '#');
         at
     }
+
+    it!("stops at a wall on each side of the room", {
+        let slide = |x: i32, y: i32| {
+            let (mut at, mut speed) = (vec2(64, 64), vec2(x, y));
+            let touch = room().move_and_slide(&mut at, &mut speed, vec2(10, 10), 32, |c| *c == '#');
+            (at, speed, touch)
+        };
+        let none = Contacts::default();
+        let sides = [
+            ((-100, 0), vec2(42, 64), Contacts { left: true, ..none }),
+            ((100, 0), vec2(86, 64), Contacts { right: true, ..none }),
+            ((0, -100), vec2(64, 42), Contacts { ceiling: true, ..none }),
+            ((0, 100), vec2(64, 86), Contacts { ground: true, ..none }),
+        ];
+        for ((x, y), place, sides) in sides {
+            expect(slide(x, y)).to_be((place, vec2(0, 0), sides));
+        }
+    });
 
     #[test]
     #[cfg(debug_assertions)]
