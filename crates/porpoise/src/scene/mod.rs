@@ -175,6 +175,35 @@ mod tests {
         fn draw(&self) {}
     }
 
+    #[derive(Default)]
+    struct Pages;
+    impl Scene for Pages {
+        fn update(&mut self) {
+            if just_pressed(A) {
+                open(Pages);
+            }
+            if just_pressed(B) {
+                close();
+            }
+        }
+        fn draw(&self) {}
+    }
+    fn open_pages() -> usize {
+        crate::state::state().stage.layers.len()
+    }
+
+    it!("opens and closes one scene for one press, also in a slow game", {
+        for updates in 1..=3 {
+            start(Pages);
+            updates_per_frame(updates);
+            press(A);
+            press(A);
+            expect((updates, open_pages())).to_be((updates, 3));
+            press(B);
+            expect((updates, open_pages())).to_be((updates, 2));
+        }
+    });
+
     it!("enters a scene before it is drawn or asked for its menu", {
         start(Second::default());
         see("entered");

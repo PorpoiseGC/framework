@@ -31,7 +31,7 @@ pub fn run(mut scenes: &'static Scenes) -> ! {
     save::read(&scenes.label);
     adopt(scenes, true);
     sys::tv(); // forgets the pictures that went by while everything loaded
-    let mut clock = Clock { owed: UPDATES };
+    let mut clock = Clock::new();
     loop {
         if let Some((new, fresh)) = sys::new_code() {
             scenes = new;
@@ -40,7 +40,7 @@ pub fn run(mut scenes: &'static Scenes) -> ! {
         }
         state().counts = Counts::default();
         sys::frame_begin();
-        let (mut steps, mut pads) = (clock.steps(), Some(sys::pads()));
+        let (mut steps, mut pads) = (clock.steps(sys::tv()), Some(sys::pads()));
         if sys::wants_to_leave() {
             super::quit();
         }
@@ -67,13 +67,17 @@ pub fn run(mut scenes: &'static Scenes) -> ! {
     }
 }
 
-/// Turns the TV's pictures, 50 or 60 a second, into updates, which are always 60 a second.
+/// Turns the TV's frames, 50 or 60 a second, into updates, which are always 60 a second.
 struct Clock {
     owed: i32,
 }
 impl Clock {
-    fn steps(&mut self) -> i32 {
-        let (hz, shown) = sys::tv();
+    /// The first frame has an update, also on a TV with 50 a second.
+    fn new() -> Clock {
+        Clock { owed: UPDATES }
+    }
+    /// How many updates come before the next frame, on a TV with `hz` frames a second that has shown so many since the last time.
+    fn steps(&mut self, (hz, shown): (i32, i32)) -> i32 {
         self.owed = (self.owed + shown.max(1) * UPDATES).min(hz * MOST_STEPS + hz - 1);
         let steps = self.owed / hz;
         self.owed -= steps * hz;
@@ -140,4 +144,48 @@ fn report() {
     sys::count(c"hidden", counts.hidden);
     sys::count(c"sound_late", sound::newly_late());
     sys::count(c"memory", sys::asked());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::*;
+    use std::vec::Vec;
+
+    /// The updates before each of these frames.
+    fn updates(hz: i32, shown: impl IntoIterator<Item = i32>) -> Vec<i32> {
+        let mut clock = Clock::new();
+        shown.into_iter().map(|shown| clock.steps((hz, shown))).collect()
+    }
+
+    it!("has 60 updates a second on every TV, however slow the game draws", {
+        for hz in [50, 60] {
+            for shown in 1..=5 {
+                let frames = hz * 10 / shown;
+                let total: i32 = updates(hz, core::iter::repeat_n(shown, frames as usize)).iter().sum();
+                let right = frames * shown * 60 / hz + 1; // and one for the start
+                assert!(
+                    (total - right).abs() <= 1,
+                    "{total} updates and not {right} at {hz} Hz, {shown} on the TV each"
+                );
+            }
+        }
+    });
+    it!("spreads the updates evenly", {
+        assert!(updates(60, [1; 60])[1..].iter().all(|steps| *steps == 1));
+        assert!(updates(60, [2; 60])[1..].iter().all(|steps| *steps == 2));
+        // On a TV with 50 frames a second, every fifth has two updates.
+        let doubles: Vec<_> = (1..50).filter(|i| updates(50, [1; 50])[*i] == 2).collect();
+        assert!(doubles.windows(2).all(|two| two[1] - two[0] == 5), "two updates in {doubles:?}");
+    });
+    it!("makes up for a frame that took longer", {
+        expect(updates(60, [1, 3, 1])[1..].to_vec()).to_be([3, 1]);
+    });
+    it!("skips the time of a long stop, except for six updates", {
+        for hz in [50, 60] {
+            let steps = updates(hz, [1, 10_000, 1, 1, 1]);
+            expect(steps[1]).to_be(6);
+            assert!(steps[2..].iter().all(|steps| *steps <= 2), "{steps:?} at {hz} Hz");
+        }
+    });
 }

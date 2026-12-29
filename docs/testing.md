@@ -184,6 +184,15 @@ without_network();
 without_controller();
 ```
 
+## Play as if the game were slow
+
+A game that draws too slowly does two or three updates between two frames, and a press must still count once. `updates_per_frame(2)`, after `start`, plays the rest of the test like that:
+
+```rust,check
+updates_per_frame(2);
+press(A);
+```
+
 ## Programs with a page
 
 `visit("/")` opens a page of your `WebServer`, `send_form("/say", "words=Hello")` sends a form, and `page()` is the answer.

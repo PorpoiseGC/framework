@@ -18,6 +18,12 @@ pub fn with_card(card: CardStatus) {
     console(|c| (c.card_state, c.card_is_pretended) = (card, true));
 }
 
+/// A game that draws too slowly: from now on so many updates go by between two frames, and the controllers are read once for all of them. 1 is a game that is fast enough, and 6 is the most that Porpoise ever does.
+pub fn updates_per_frame(updates: u32) {
+    assert!((1..=6).contains(&updates), "a frame has 1 to 6 updates");
+    console(|c| c.updates_per_frame = updates);
+}
+
 /// Puts a file on the SD card. Without any, there is no card.
 #[track_caller]
 pub fn with_file(path: &str, bytes: &[u8]) {

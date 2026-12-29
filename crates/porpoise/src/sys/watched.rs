@@ -20,6 +20,8 @@ pub struct Pretend {
     pub is_on: bool,
     pub pads: [Pad; 4],
     pub motor: [bool; 4],
+    /// How many updates a slow game does before it draws. 0 counts as 1.
+    pub updates_per_frame: u32,
 
     pub words: Vec<String>,
     /// The texture, the part of it, and the place on the screen.

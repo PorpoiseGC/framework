@@ -141,13 +141,14 @@ fn begin_again() {
     state::start();
 }
 
-/// Lets the game run for so many updates; 60 are a second.
+/// Lets the game run for so many updates; 60 are a second. A slow game, with more than one `updates_per_frame`, finishes its last frame.
 #[track_caller]
 pub fn wait(updates: u32) {
-    for _ in 0..updates {
+    let in_a_frame = console(|c| c.updates_per_frame).max(1);
+    for _ in 0..updates.div_ceil(in_a_frame) {
         wait_for_work();
         state().inputs.update(&console(|c| c.pads));
-        scene::update_once();
+        (0..in_a_frame).for_each(|_| scene::update_once());
         show_picture();
     }
 }

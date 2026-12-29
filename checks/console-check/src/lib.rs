@@ -41,6 +41,7 @@ struct Check {
     what: String,
     slow: u64,
     updates: u32,
+    began: u64,
     shook: Option<u32>,
     file: Pending,
 }
@@ -61,6 +62,7 @@ impl Scene for Check {
         self.updates += 1;
         check_updates.store(self.updates, Relaxed);
         match &*self.what {
+            "speed" => self.speed(),
             "rumble" => self.rumble(),
             "repeat" => self.repeat(),
             "presses" if just_pressed(A) => add_one(&check_presses),
@@ -82,6 +84,16 @@ impl Scene for Check {
 }
 
 impl Check {
+    /// Says how long 300 updates took by the console's own clock, which must be five seconds.
+    fn speed(&mut self) {
+        let now = unsafe { eng_microseconds() };
+        match self.updates {
+            60 => self.began = now,
+            360 => log!("300 updates took {} ms", (now - self.began) / 1000),
+            _ => {}
+        }
+    }
+
     /// Says for how many updates the motor really ran.
     fn rumble(&mut self) {
         let on = unsafe { MOTOR.read_volatile() } & 3 == 1;

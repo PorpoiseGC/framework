@@ -36,6 +36,8 @@ class ConsoleCheck:
     def all(self):
         """The name of each check, what it does, how slow a picture is, and whether it starts from a disc."""
         return [
+            ('speed', self.speed, 0, False),
+            ('speed, slow', self.speed, SLOW, False),
             ('rumble', self.rumble, 0, False),
             ('rumble, slow', self.rumble, SLOW, False),
             ('repeat', self.repeat, 0, False),
@@ -67,6 +69,11 @@ class ConsoleCheck:
         return name, report['pass'], report['error'] or ''
 
     # ---- the checks ----
+
+    def speed(self, gc):
+        """A game that draws slowly has the same number of updates in a second."""
+        took = int(gc.wait_log(r'300 updates took (\d+) ms', 30)[1])
+        gc.expect(4750 <= took <= 5250, f'300 updates took {took} ms, and 5000 were right')
 
     def rumble(self, gc):
         ran = int(gc.wait_log(r'motor ran (\d+) updates', 20)[1])

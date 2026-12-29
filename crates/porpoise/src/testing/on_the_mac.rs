@@ -43,18 +43,22 @@ fn picture() {
     input::tell();
 }
 
-fn update() {
+/// Everything that the loop on the console does for one frame, except drawing it.
+fn frame(updates: u32) {
     state().inputs.update(&sys::pads());
-    console(|c| c.listening.go_on());
-    scene::update_once();
+    for _ in 0..updates {
+        console(|c| c.listening.go_on());
+        scene::update_once();
+    }
     save::look(&LABEL);
 }
 
-/// Lets the game run for so many updates; 60 are a second.
+/// Lets the game run for so many updates; 60 are a second. A slow game, with more than one `updates_per_frame`, finishes its last frame.
 #[track_caller]
 pub fn wait(updates: u32) {
-    for _ in 0..updates {
-        update();
+    let in_a_frame = console(|c| c.updates_per_frame).max(1);
+    for _ in 0..updates.div_ceil(in_a_frame) {
+        frame(in_a_frame);
     }
     picture();
 }
