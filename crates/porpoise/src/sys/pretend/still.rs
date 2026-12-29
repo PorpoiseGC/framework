@@ -18,7 +18,9 @@ pub fn work_beside_the_game() -> bool {
     false
 }
 pub fn frame_end(_: Color) {}
-pub fn flat(_: *const Texture, _: &[Corner], _: Blend) {}
+pub fn flat(texture: *const Texture, corners: &[Corner], _: Blend) {
+    super::console(|c| c.sent.push((texture as usize, corners.to_vec())));
+}
 pub fn space(_: &[[f32; 4]; 4], _: &[Lamp], _: u32) {}
 pub fn page(_: f32) {}
 pub fn draw_behind(_: bool) {}
@@ -26,7 +28,9 @@ pub fn picture_bytes() -> usize {
     32
 }
 pub fn keep_picture(_: *mut u8) {}
-pub fn show_picture(_: *const u8, _: u8) {}
+pub fn show_picture(_: *const u8, share: u8) {
+    super::console(|c| c.blended.push(share));
+}
 pub fn fog(_: f32, _: f32, _: f32, _: f32, _: u32) {}
 pub fn model(_: &[[f32; 4]; 3], _: &[[f32; 4]; 3], _: &Look) {}
 pub fn part(_: &Surface, _: &[Run]) {}

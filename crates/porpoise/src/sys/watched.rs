@@ -27,6 +27,12 @@ pub struct Pretend {
     /// The texture, the part of it, and the place on the screen.
     pub pictures: Vec<(usize, [u16; 4], Vec2)>,
     pub models: Vec<(usize, Vec3)>,
+    /// What the graphics chip was sent, in the order in which it was: the texture and the corners of the rectangles.
+    #[cfg(not(target_os = "none"))]
+    pub sent: Vec<(usize, Vec<super::Corner>)>,
+    /// How much of the frames before went into each frame with smooth edges, of 255.
+    #[cfg(not(target_os = "none"))]
+    pub blended: Vec<u8>,
     /// The name and how loud.
     pub sounds: Vec<(&'static str, f32)>,
     /// All samples that ever went into a stream, and the stream that is open.

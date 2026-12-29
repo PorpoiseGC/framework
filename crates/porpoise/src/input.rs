@@ -251,7 +251,7 @@ pub fn rumble_player(number: usize, strength: f32, updates: u16) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{expect, it};
+    use crate::testing::*;
     use std::vec::Vec;
 
     /// Plays frames that are worth so many updates each. `each` looks after every update, and the answer is the updates in which it said yes.
@@ -310,5 +310,47 @@ mod tests {
         let taps = play(&mut inputs, tap, 1, 2, |port| port.just_pressed(Button::A) && !port.held(Button::A));
         expect(taps).to_be([0]);
         expect(play(&mut inputs, right(), 1, 2, |port| port.just_pressed(Button::A))).to_be([]);
+    });
+
+    struct Quiet;
+    impl crate::scene::Scene for Quiet {
+        fn draw(&self) {}
+    }
+
+    it!("shakes only the controller that was asked, and stops by itself", {
+        start(Quiet);
+        (1..=4).for_each(|number| controller(number).plug_in());
+        let shaking = || [1, 2, 3, 4].map(|number| controller(number).is_rumbling());
+        rumble_player(3, 1.0, 5);
+        wait(1);
+        expect(shaking()).to_be([false, false, true, false]);
+        rumble(1.0, 2);
+        wait(1);
+        expect(shaking()).to_be([true, false, true, false]);
+        wait(10);
+        expect(shaking()).to_be([false; 4]);
+    });
+    it!("tells the player to plug in a controller, half a second after it is gone", {
+        start(Quiet);
+        without_controller();
+        wait(29);
+        dont_see("Plug a controller into port 1");
+        wait(1);
+        see("Plug a controller into port 1");
+        controller(2).plug_in();
+        wait(1);
+        see("Plug a controller into port 1");
+        controller(1).plug_in();
+        wait(1);
+        dont_see("Plug a controller into port 1");
+    });
+    it!("says nothing about controllers when the game does that itself", {
+        start(Quiet);
+        without_controller();
+        wait(30);
+        see("Plug a controller into port 1");
+        hide_controller_message();
+        wait(1);
+        dont_see("Plug a controller into port 1");
     });
 }

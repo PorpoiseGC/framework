@@ -37,6 +37,7 @@ fn picture() {
         c.words.clear();
         c.pictures.clear();
         c.models.clear();
+        c.sent.clear();
     });
     scene::draw_all();
     save::tell();
