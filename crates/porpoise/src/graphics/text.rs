@@ -6,7 +6,7 @@ use super::{
     queue::quad,
 };
 use crate::{
-    math::{Number, Point, point},
+    math::{Number, Vec2, vec2},
     state::state,
     sys::{self, Blend},
 };
@@ -104,7 +104,7 @@ impl Font {
     /// Writes with this font, from the top left. Returns where the next letter would go.
     pub fn write(&'static self, x: impl Number, y: impl Number, color: Color, words: &str) -> f32 {
         sys::note_words(format_args!("{words}"));
-        let mut line = Line { font: self, start: x.float(), at: point(x, y), color };
+        let mut line = Line { font: self, start: x.float(), at: vec2(x, y), color };
         let _ = line.write_str(words);
         line.at.x
     }
@@ -160,7 +160,7 @@ pub fn cut(words: &str, width: impl Number) -> String {
 struct Line {
     font: &'static Font,
     start: f32,
-    at: Point,
+    at: Vec2,
     color: Color,
 }
 
@@ -176,8 +176,8 @@ impl Write for Line {
             if letter.size.0 > 0 {
                 // On whole pixels letters are sharpest.
                 let start =
-                    point((self.at.x + 0.5) as i32 + letter.offset.0 as i32, self.at.y as i32 + letter.offset.1 as i32);
-                let corners = upright(start, start + point(letter.size.0, letter.size.1));
+                    vec2((self.at.x + 0.5) as i32 + letter.offset.0 as i32, self.at.y as i32 + letter.offset.1 as i32);
+                let corners = upright(start, start + vec2(letter.size.0, letter.size.1));
                 quad(self.font.texture, Blend::Normal, corners, letter.part, self.color);
             }
             self.at.x += letter.step as f32 / STEPS;
@@ -192,7 +192,7 @@ pub fn write(x: impl Number, y: impl Number, side: f32, font: &'static Font, usu
     sys::note_words(words);
     let start = if side == 0.0 { x.float() } else { (x.float() - font.width(words) * side) as i32 as f32 };
     let color = state().pen.color.unwrap_or(usual);
-    let _ = Line { font, start, at: point(start, y), color }.write_fmt(words);
+    let _ = Line { font, start, at: vec2(start, y), color }.write_fmt(words);
 }
 
 /// Words on as many lines as they need, none wider than `width`. Returns where the next thing can go below them.

@@ -17,7 +17,7 @@ fn next() -> u32 {
 }
 
 /// Starts chance again from a number, so that the same game can be played twice.
-pub fn random_seed(seed: u32) {
+pub fn set_random_seed(seed: u32) {
     state().dice = scrambled(seed);
 }
 
@@ -34,7 +34,7 @@ pub fn random<N: Range>(low: N, high: N) -> N {
     N::pick(low, high, next())
 }
 /// True about once in `times` calls.
-pub fn chance(times: u32) -> bool {
+pub fn one_in(times: u32) -> bool {
     next().is_multiple_of(times.max(1))
 }
 
@@ -64,7 +64,7 @@ mod tests {
     use alloc::vec::Vec;
 
     fn sequence(seed: u32) -> Vec<i32> {
-        random_seed(seed);
+        set_random_seed(seed);
         (0..20).map(|_| random(0, 999)).collect()
     }
 

@@ -92,7 +92,7 @@ fn held(button: Button) -> bool
 Where the stick is: x and y from -1 to 1, up is negative.
 
 ```rust,ignore
-fn stick() -> Point
+fn stick() -> Vec2
 ```
 
 ## `c_stick`
@@ -100,7 +100,7 @@ fn stick() -> Point
 The same for the yellow C-stick.
 
 ```rust,ignore
-fn c_stick() -> Point
+fn c_stick() -> Vec2
 ```
 
 ## `trigger_left`

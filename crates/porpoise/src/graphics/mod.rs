@@ -18,7 +18,7 @@ mod visible;
 /// Whatever `draw` can put on the screen.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` cannot be drawn",
-    note = "draw a picture or a model from the `assets` folder, such as `draw(SHIP, point(320, 240))`"
+    note = "draw a picture or a model from the `assets` folder, such as `draw(SHIP, vec2(320, 240))`"
 )]
 pub trait Drawable {
     type At;

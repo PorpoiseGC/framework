@@ -9,18 +9,18 @@ const AT_ONCE: usize = 16;
 
 /// What sees a model, in the model's own units.
 pub struct Eye {
-    at: Place,
-    sides: [Place; 4],
+    at: Vec3,
+    sides: [Vec3; 4],
     /// Stretched models are drawn whole: the angles of their faces are not what the numbers say.
     knows: bool,
 }
 
 impl Eye {
     /// `turned` goes from the model to the camera without its scale, and `sides` are those of the picture.
-    pub fn new(turned: &Matrix, scale: Place, sides: &[Place; 4]) -> Eye {
+    pub fn new(rotated: &Matrix, scale: Vec3, sides: &[Vec3; 4]) -> Eye {
         Eye {
-            at: turned.undo(place(0, 0, 0)) / scale.x,
-            sides: sides.map(|side| turned.turn_back(side)),
+            at: rotated.inverse_transform_point(vec3(0, 0, 0)) / scale.x,
+            sides: sides.map(|side| rotated.inverse_rotate(side)),
             knows: scale.x > 0.0 && scale.x == scale.y && scale.x == scale.z,
         }
     }
@@ -37,8 +37,8 @@ impl Eye {
     }
 }
 
-fn place_of([x, y, z]: [f32; 3]) -> Place {
-    Place { x, y, z }
+fn place_of([x, y, z]: [f32; 3]) -> Vec3 {
+    Vec3 { x, y, z }
 }
 
 /// Gives what can be seen of a part, some runs at a time. Neighbours are joined, so the chip is asked less often.

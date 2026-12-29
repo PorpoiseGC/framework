@@ -12,15 +12,15 @@ Where the eye is, what it looks at, and the light.
 
 ```rust,ignore
 struct Camera {
-    eye: Place,
-    at: Place,
-    up: Place,
+    eye: Vec3,
+    at: Vec3,
+    up: Vec3,
     angle: f32,
     near: f32,
     far: f32,
     shade: Color,
     fog: Option<(f32, f32, Color)>,
-    middle: Point,
+    middle: Vec2,
 }
 ```
 
@@ -29,7 +29,7 @@ struct Camera {
 An eye at one place that looks at another.
 
 ```rust,ignore
-fn new(eye: Place, at: Place) -> Camera
+fn new(eye: Vec3, at: Vec3) -> Camera
 ```
 
 ### `angle`
@@ -53,7 +53,7 @@ fn range(mut self, near: f32, far: f32) -> Camera
 Where on the screen the place it looks at is, for a picture that leaves room for words.
 
 ```rust,ignore
-fn middle(mut self, at: Point) -> Camera
+fn middle(mut self, at: Vec2) -> Camera
 ```
 
 ### `fog`
@@ -69,7 +69,7 @@ fn fog(mut self, from: f32, to: f32, color: Color) -> Camera
 Which way the light comes from, its color, and the color of the shade.
 
 ```rust,ignore
-fn light(self, from: Place, sun: Color, shade: Color) -> Camera
+fn light(self, from: Vec3, sun: Color, shade: Color) -> Camera
 ```
 
 ### `dark`
@@ -85,7 +85,7 @@ fn dark(mut self, shade: Color) -> Camera
 A light from far away, which comes from this direction everywhere.
 
 ```rust,ignore
-fn sun(self, from: Place, color: Color) -> Camera
+fn sun(self, from: Vec3, color: Color) -> Camera
 ```
 
 ### `lamp`
@@ -93,7 +93,7 @@ fn sun(self, from: Place, color: Color) -> Camera
 A light at a place in the world. Across a large face it falls off.
 
 ```rust,ignore
-fn lamp(self, at: Place, color: Color) -> Camera
+fn lamp(self, at: Vec3, color: Color) -> Camera
 ```
 
 ### `headlight`
@@ -109,7 +109,7 @@ fn headlight(self, color: Color) -> Camera
 The line from the eye through a point on the screen. `ray_through` does this for the camera that is in use.
 
 ```rust,ignore
-fn ray_through(&self, at: Point) -> Ray
+fn ray_through(&self, at: Vec2) -> Ray
 ```
 
 ### `on_screen`
@@ -117,7 +117,7 @@ fn ray_through(&self, at: Point) -> Ray
 Where this camera shows a place in the world. `on_screen` does this for the camera that is in use.
 
 ```rust,ignore
-fn on_screen(&self, at: Place) -> Option<Point>
+fn on_screen(&self, at: Vec3) -> Option<Vec2>
 ```
 
 ## `camera`
@@ -133,7 +133,7 @@ fn camera(camera: Camera)
 Where a place in the world is on the screen, or `None` when it is behind the eye.
 
 ```rust,ignore
-fn on_screen(at: Place) -> Option<Point>
+fn on_screen(at: Vec3) -> Option<Vec2>
 ```
 
 ## `Ray`
@@ -142,8 +142,8 @@ A straight line from somewhere into the world: what a shot or a pointer goes alo
 
 ```rust,ignore
 struct Ray {
-    from: Place,
-    way: Place,
+    from: Vec3,
+    way: Vec3,
 }
 ```
 
@@ -160,7 +160,7 @@ fn seen_from(self, thing: &Matrix) -> Ray
 How far along it enters a box, given by its middle and half its size. 0 from inside, and `None` for a miss.
 
 ```rust,ignore
-fn enters(self, middle: Place, half: Place) -> Option<f32>
+fn enters(self, middle: Vec3, half: Vec3) -> Option<f32>
 ```
 
 ## `ray_through`
@@ -168,7 +168,7 @@ fn enters(self, middle: Place, half: Place) -> Option<f32>
 The line from the eye through a point on the screen, to find out what is under a pointer.
 
 ```rust,ignore
-fn ray_through(at: Point) -> Ray
+fn ray_through(at: Vec2) -> Ray
 ```
 
 ## `smooth`

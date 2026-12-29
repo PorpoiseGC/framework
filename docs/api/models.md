@@ -19,7 +19,7 @@ struct Room {
 
 ## `Model`
 
-A model from the `assets` folder, and how it looks this time: `SHIP.turn(90.0).tint(RED)`.
+A model from the `assets` folder, and how it looks this time: `SHIP.rotate(90.0).tint(RED)`.
 
 ### `new`
 
@@ -43,12 +43,12 @@ Longer in one direction than in another.
 fn stretch(mut self, x: f32, y: f32, z: f32) -> Model
 ```
 
-### `turn`
+### `rotate`
 
 Turned about its upright axis, in degrees.
 
 ```rust,ignore
-fn turn(mut self, degrees: f32) -> Model
+fn rotate(mut self, degrees: f32) -> Model
 ```
 
 ### `tilt`
@@ -168,7 +168,7 @@ fn draw_on(self, whole: &Matrix)
 How far along a ray this model is hit, when it is drawn at this place. `None` for a miss.
 
 ```rust,ignore
-fn hit(self, at: impl Into<Place>, ray: Ray) -> Option<f32>
+fn hit(self, at: impl Into<Vec3>, ray: Ray) -> Option<f32>
 ```
 
 ## `Bend`
@@ -193,7 +193,7 @@ fn pose(&mut self, pose: f32)
 
 ### `model`
 
-The shape as it is now, to draw it: `draw(self.flag.model(), place(0, 1, 0))`.
+The shape as it is now, to draw it: `draw(self.flag.model(), vec3(0, 1, 0))`.
 
 ```rust,ignore
 fn model(&self) -> Model

@@ -6,7 +6,7 @@ use super::{
 };
 use crate::{math::*, state::state, sys};
 
-/// A picture that stands in the world and always looks at you: `draw(TREE.standing(3), place(…))` is 3 high, with its foot on the place.
+/// A picture that stands in the world and always looks at you: `draw(TREE.standing(3), vec3(…))` is 3 high, with its foot on the place.
 #[derive(Clone, Copy)]
 pub struct Standing {
     sprite: Sprite,
@@ -14,22 +14,22 @@ pub struct Standing {
 }
 
 impl Image {
-    /// Stands in the world, this high, and always faces the camera: `draw(TREE.standing(2.0), place(0, 0, -5))`.
+    /// Stands in the world, this high, and always faces the camera: `draw(TREE.standing(2.0), vec3(0, 0, -5))`.
     pub fn standing(self, high: impl Number) -> Standing {
         Sprite::from(self).standing(high)
     }
 }
 
 impl Sprite {
-    /// Stands in the world, this high, and always faces the camera: `draw(TREE.standing(2.0), place(0, 0, -5))`.
+    /// Stands in the world, this high, and always faces the camera: `draw(TREE.standing(2.0), vec3(0, 0, -5))`.
     pub fn standing(self, high: impl Number) -> Standing {
         Standing { sprite: self, high: high.float() }
     }
 }
 
 impl Drawable for Standing {
-    type At = Place;
-    fn draw_at(self, foot: Place) {
+    type At = Vec3;
+    fn draw_at(self, foot: Vec3) {
         let sprite = self.sprite;
         #[cfg(watched)]
         sys::note_model(sprite.image.texture as *const sys::Texture as usize, foot);
@@ -38,15 +38,15 @@ impl Drawable for Standing {
 
         // It stands upright in the world, and its width always lies across the screen.
         let state = state();
-        let foot = state.view.matrix.apply(foot);
-        let up = state.view.matrix.turn(place(0, high, 0));
+        let foot = state.view.matrix.transform_point(foot);
+        let up = state.view.matrix.rotate(vec3(0, high, 0));
         if !state.view.sees(foot + up * 0.5, high.max(half_wide.abs() * 2.0)) {
             state.counts.hidden += 1;
             return;
         }
         flush();
         state.counts.batches += 1;
-        let (top, side) = (foot + up, place(half_wide, 0, 0));
+        let (top, side) = (foot + up, vec3(half_wide, 0, 0));
         let corners = [top - side, top + side, foot + side, foot - side].map(|corner| [corner.x, corner.y, corner.z]);
         sys::board(&corners, &sprite.image.part, sprite.image.texture, sprite.tint.0, sprite.blend);
     }

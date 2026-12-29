@@ -6,8 +6,8 @@ use crate::{math::*, random::random};
 use alloc::vec::Vec;
 
 struct Spark {
-    at: Point,
-    speed: Point,
+    at: Vec2,
+    speed: Vec2,
     left: f32,
     life: f32,
     tint: Color,
@@ -33,14 +33,14 @@ impl Sparks {
         self
     }
     /// So many at once, in all directions.
-    pub fn burst(&mut self, many: usize, at: impl Into<Point>, tint: Color) {
+    pub fn burst(&mut self, many: usize, at: impl Into<Vec2>, tint: Color) {
         let at = at.into();
         let many = many.min(Sparks::MOST.saturating_sub(self.sparks.len()));
         for _ in 0..many {
             let life = random(20.0, 45.0);
             self.sparks.push(Spark {
                 at,
-                speed: point(random(1.0, 5.0), 0).turned(random(0.0, 360.0)),
+                speed: vec2(random(1.0, 5.0), 0).rotated(random(0.0, 360.0)),
                 left: life,
                 life,
                 tint,

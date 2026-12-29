@@ -87,7 +87,7 @@ fn row(&self, y: i32) -> &[T]
 The squares that a box touches, with their places. `at` is its middle, `half` half its size.
 
 ```rust,ignore
-fn touching(&self, at: Point, half: Point, size: impl Number) -> impl Iterator<Item = (i32, i32, &T)>
+fn touching(&self, at: Vec2, half: Vec2, size: impl Number) -> impl Iterator<Item = (i32, i32, &T)>
 ```
 
 ### `on_screen`
@@ -95,7 +95,7 @@ fn touching(&self, at: Point, half: Point, size: impl Number) -> impl Iterator<I
 Only the squares that can be on the screen, when the top left corner of the screen is at `view`.
 
 ```rust,ignore
-fn on_screen(&self, view: Point, size: impl Number) -> impl Iterator<Item = (i32, i32, &T)>
+fn on_screen(&self, view: Vec2, size: impl Number) -> impl Iterator<Item = (i32, i32, &T)>
 ```
 
 ### `first_hit`
@@ -103,9 +103,7 @@ fn on_screen(&self, view: Point, size: impl Number) -> impl Iterator<Item = (i32
 Looks along a line, square by square, until one is solid. `None` when the line leaves the board first.
 
 ```rust,ignore
-fn first_hit(
-    &self, from: Point, direction: Point, size: impl Number, solid: impl Fn(&T) -> bool,
-) -> Option<Hit>
+fn first_hit(&self, from: Vec2, direction: Vec2, size: impl Number, solid: impl Fn(&T) -> bool) -> Option<Hit>
 ```
 
 ### `slide`
@@ -114,7 +112,7 @@ Moves a box through the map and stops it at solid squares. `at` is its middle, `
 
 ```rust,ignore
 fn slide(
-    &self, at: &mut Point, speed: &mut Point, half: Point, size: impl Number, solid: impl Fn(&T) -> bool,
+    &self, at: &mut Vec2, speed: &mut Vec2, half: Vec2, size: impl Number, solid: impl Fn(&T) -> bool,
 ) -> Touch
 ```
 
@@ -124,7 +122,7 @@ Where a look or a shot met something.
 
 ```rust,ignore
 struct Hit {
-    at: Point,
+    at: Vec2,
     square: (i32, i32),
     /// How far it went.
     far: f32,

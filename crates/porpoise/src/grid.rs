@@ -69,12 +69,12 @@ impl<T> Grid<T> {
         self.index(0, y).map_or(&[], |start| &self.cells[start..start + self.width as usize])
     }
     /// The squares that a box touches, with their places. `at` is its middle, `half` half its size.
-    pub fn touching(&self, at: Point, half: Point, size: impl Number) -> impl Iterator<Item = (i32, i32, &T)> {
+    pub fn touching(&self, at: Vec2, half: Vec2, size: impl Number) -> impl Iterator<Item = (i32, i32, &T)> {
         let (columns, rows) = covered(at, half, size.float());
         rows.flat_map(move |y| columns.clone().filter_map(move |x| Some((x, y, self.get(x, y)?))))
     }
     /// Only the squares that can be on the screen, when the top left corner of the screen is at `view`.
-    pub fn on_screen(&self, view: Point, size: impl Number) -> impl Iterator<Item = (i32, i32, &T)> {
+    pub fn on_screen(&self, view: Vec2, size: impl Number) -> impl Iterator<Item = (i32, i32, &T)> {
         let size = size.float();
         let first = move |v: f32| (v / size) as i32;
         let last = move |v: f32, most: i32| ((v / size) as i32 + 1).min(most);
@@ -84,9 +84,7 @@ impl<T> Grid<T> {
         })
     }
     /// Looks along a line, square by square, until one is solid. `None` when the line leaves the board first.
-    pub fn first_hit(
-        &self, from: Point, direction: Point, size: impl Number, solid: impl Fn(&T) -> bool,
-    ) -> Option<Hit> {
+    pub fn first_hit(&self, from: Vec2, direction: Vec2, size: impl Number, solid: impl Fn(&T) -> bool) -> Option<Hit> {
         let size = size.float();
         let direction = direction.direction();
         let (mut x, mut y) = (square_at(from.x, size), square_at(from.y, size));
@@ -111,7 +109,7 @@ impl<T> Grid<T> {
     /// Moves a box through the map and stops it at solid squares. `at` is its middle, `half` half its size. Says what it touched.
     #[track_caller]
     pub fn slide(
-        &self, at: &mut Point, speed: &mut Point, half: Point, size: impl Number, solid: impl Fn(&T) -> bool,
+        &self, at: &mut Vec2, speed: &mut Vec2, half: Vec2, size: impl Number, solid: impl Fn(&T) -> bool,
     ) -> Touch {
         let size = size.float();
         let mut touch = Touch::default();
@@ -119,13 +117,13 @@ impl<T> Grid<T> {
             return touch;
         }
         let cell = |v: f32| square_at(v, size);
-        let hits = |at: Point| self.touching(at, half, size).any(|(_, _, square)| solid(square));
+        let hits = |at: Vec2| self.touching(at, half, size).any(|(_, _, square)| solid(square));
         // In steps of less than a square, so nothing fast flies through a wall.
         let steps = (speed.x.abs().max(speed.y.abs()) / (size * 0.5)) as i32 + 1;
         let part = *speed * (1.0 / steps as f32);
         for _ in 0..steps {
             if !touch.left && !touch.right && part.x != 0.0 {
-                let next = point(at.x + part.x, at.y);
+                let next = vec2(at.x + part.x, at.y);
                 if hits(next) {
                     if part.x > 0.0 {
                         touch.right = true;
@@ -140,7 +138,7 @@ impl<T> Grid<T> {
                 }
             }
             if !touch.ground && !touch.ceiling && part.y != 0.0 {
-                let next = point(at.x, at.y + part.y);
+                let next = vec2(at.x, at.y + part.y);
                 if hits(next) {
                     if part.y > 0.0 {
                         touch.ground = true;
@@ -161,11 +159,11 @@ impl<T> Grid<T> {
 
 /// Whether a box can be moved with these. A development build stops at a value that is no number or has no end, and names it.
 #[track_caller]
-fn can_slide(at: Point, speed: Point, half: Point, size: f32) -> bool {
-    let values = [("at", at), ("speed", speed), ("half", half), ("size", point(size, size))];
+fn can_slide(at: Vec2, speed: Vec2, half: Vec2, size: f32) -> bool {
+    let values = [("at", at), ("speed", speed), ("half", half), ("size", vec2(size, size))];
     let wrong = values.iter().find(|(_, value)| !(value.x.is_finite() && value.y.is_finite()));
     if cfg!(debug_assertions)
-        && let Some((name, Point { x, y })) = wrong
+        && let Some((name, Vec2 { x, y })) = wrong
     {
         panic!("slide cannot move a box when its {name} is ({x}, {y}). Look for a division by 0 where {name} is made");
     }
@@ -175,7 +173,7 @@ fn can_slide(at: Point, speed: Point, half: Point, size: f32) -> bool {
 /// Where a look or a shot met something.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Hit {
-    pub at: Point,
+    pub at: Vec2,
     pub square: (i32, i32),
     /// How far it went.
     pub far: f32,
@@ -193,7 +191,7 @@ impl Borders {
         if direction == 0.0 {
             return Borders { step: 0, next: f32::INFINITY, apart: f32::INFINITY };
         }
-        let inside = from - Decimal::floor(from / size) * size;
+        let inside = from - FloatExt::floor(from / size) * size;
         let left = if direction > 0.0 { size - inside } else { inside };
         Borders {
             step: if direction > 0.0 { 1 } else { -1 },
@@ -211,12 +209,12 @@ impl Borders {
 
 /// Which square a place is in. Left of the board and above it that is below 0.
 fn square_at(v: f32, size: f32) -> i32 {
-    Decimal::floor(v / size) as i32
+    FloatExt::floor(v / size) as i32
 }
 
 /// The columns and rows that a box touches. One that only borders on a square does not touch it.
-fn covered(at: Point, half: Point, size: f32) -> (RangeInclusive<i32>, RangeInclusive<i32>) {
-    let (low, high) = (at - half, at + half - point(NOT_QUITE, NOT_QUITE));
+fn covered(at: Vec2, half: Vec2, size: f32) -> (RangeInclusive<i32>, RangeInclusive<i32>) {
+    let (low, high) = (at - half, at + half - vec2(NOT_QUITE, NOT_QUITE));
     (square_at(low.x, size)..=square_at(high.x, size), square_at(low.y, size)..=square_at(high.y, size))
 }
 
@@ -244,8 +242,7 @@ mod tests {
     });
     it!("finds the squares that a box touches", {
         let room = Grid::from_text("ab\ncd");
-        let found =
-            |x: f32, y: f32| room.touching(point(x, y), point(8, 8), 16).map(|(_, _, c)| *c).collect::<String>();
+        let found = |x: f32, y: f32| room.touching(vec2(x, y), vec2(8, 8), 16).map(|(_, _, c)| *c).collect::<String>();
         expect(found(8.0, 8.0)).to_be("a");
         expect(found(16.0, 16.0)).to_be("abcd");
         expect(found(-9.0, 8.0)).to_be("");
@@ -254,32 +251,32 @@ mod tests {
     });
     it!("looks along a line to the first wall", {
         let solid = |square: &char| *square == '#';
-        let hit = room().first_hit(point(48, 48), point(1, 0), 32, solid).unwrap();
+        let hit = room().first_hit(vec2(48, 48), vec2(1, 0), 32, solid).unwrap();
         expect(hit.square).to_be((3, 1));
         expect(hit.far).to_be_near(48);
-        let hit = room().first_hit(point(80, 60), point(-1, 1), 32, solid).unwrap();
+        let hit = room().first_hit(vec2(80, 60), vec2(-1, 1), 32, solid).unwrap();
         expect(hit.square).to_be((1, 3));
         expect(hit.at.y).to_be_near(96);
-        expect(room().first_hit(point(48, 48), point(0, -1), 32, |_| false)).to_be(None);
+        expect(room().first_hit(vec2(48, 48), vec2(0, -1), 32, |_| false)).to_be(None);
     });
     it!("stops a falling box on the ground", {
-        let (mut at, mut speed) = (point(48, 48), point(0, 100));
-        let touch = room().slide(&mut at, &mut speed, point(10, 10), 32, |c| *c == '#');
+        let (mut at, mut speed) = (vec2(48, 48), vec2(0, 100));
+        let touch = room().slide(&mut at, &mut speed, vec2(10, 10), 32, |c| *c == '#');
         expect(touch.ground).to_be(true);
         expect(at.y).to_be_near(86);
         expect(speed.y).to_be(0.0);
     });
     it!("slides along a wall", {
-        let (mut at, mut speed) = (point(80, 48), point(10, 5));
-        let touch = room().slide(&mut at, &mut speed, point(10, 10), 32, |c| *c == '#');
+        let (mut at, mut speed) = (vec2(80, 48), vec2(10, 5));
+        let touch = room().slide(&mut at, &mut speed, vec2(10, 10), 32, |c| *c == '#');
         expect(touch.right).to_be(true);
         expect(at.x).to_be_near(86);
         expect(at.y).to_be_near(53);
     });
 
-    fn slide_in_room(at: Point, speed: Point) -> Point {
+    fn slide_in_room(at: Vec2, speed: Vec2) -> Vec2 {
         let (mut at, mut speed) = (at, speed);
-        room().slide(&mut at, &mut speed, point(10, 10), 32, |c| *c == '#');
+        room().slide(&mut at, &mut speed, vec2(10, 10), 32, |c| *c == '#');
         at
     }
 
@@ -287,25 +284,25 @@ mod tests {
     #[cfg(debug_assertions)]
     #[should_panic(expected = "speed is (NaN, 0)")]
     fn stops_at_a_speed_that_is_not_a_number() {
-        slide_in_room(point(50, 50), point(f32::NAN, 0));
+        slide_in_room(vec2(50, 50), vec2(f32::NAN, 0));
     }
     #[test]
     #[cfg(debug_assertions)]
     #[should_panic(expected = "speed is (0, inf)")]
     fn stops_at_a_speed_without_end() {
-        slide_in_room(point(50, 50), point(0, f32::INFINITY));
+        slide_in_room(vec2(50, 50), vec2(0, f32::INFINITY));
     }
     #[test]
     #[cfg(debug_assertions)]
     #[should_panic(expected = "at is (50, NaN)")]
     fn stops_at_a_place_that_is_not_a_number() {
-        slide_in_room(point(50, f32::NAN), point(1, 1));
+        slide_in_room(vec2(50, f32::NAN), vec2(1, 1));
     }
     // Only `cargo test --release` runs this one.
     #[cfg(not(debug_assertions))]
     it!("leaves a box where it is when its speed is not a number", {
         for speed in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
-            expect(slide_in_room(point(50, 50), point(speed, 1))).to_be(point(50, 50));
+            expect(slide_in_room(vec2(50, 50), vec2(speed, 1))).to_be(vec2(50, 50));
         }
     });
 }

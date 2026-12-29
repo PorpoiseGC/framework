@@ -36,7 +36,7 @@ PAGES = [
     ('network', 'Network', ['net/mod.rs'], ''),
     ('programs', 'Other programs', ['storage/programs.rs'], ''),
     ('grids', 'Grids', ['grid.rs'], ''),
-    ('numbers', 'Numbers, places and chance', ['math/number.rs', 'math/point.rs', 'math/place.rs', 'math/matrix.rs', 'random.rs', 'list.rs'], 'Range Number'),
+    ('numbers', 'Numbers, places and chance', ['math/number.rs', 'math/vec2.rs', 'math/vec3.rs', 'math/matrix.rs', 'random.rs', 'list.rs'], 'Range Number'),
     ('testing', 'Testing', ['testing/mod.rs', 'testing/on_the_mac.rs', 'testing/world.rs', 'testing/hands.rs', 'testing/look.rs', 'testing/expect.rs'], ''),
 ]
 OTHER_PLACE = {'log': 'scenes', 'assets': 'pictures', 'it': 'testing', 'view': 'views', 'view_file': 'views'}

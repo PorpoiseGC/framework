@@ -1,7 +1,7 @@
 //! What waits to be sent to the graphics chip. Everything with the same picture and blend goes out in one piece.
 use super::color::Color;
 use crate::{
-    math::Point,
+    math::Vec2,
     state::state,
     sys::{self, Blend, Texture},
 };
@@ -33,14 +33,12 @@ impl Queue {
 }
 
 /// Adds a rectangle. Its corners go clockwise from the top left, and `part` is left, top, right and bottom in the picture.
-pub(crate) fn quad(texture: &'static Texture, blend: Blend, corners: [Point; 4], part: [u16; 4], color: Color) {
+pub(crate) fn quad(texture: &'static Texture, blend: Blend, corners: [Vec2; 4], part: [u16; 4], color: Color) {
     quad_of(texture, blend, corners, part, [color; 4]);
 }
 
 /// The same with a color for each corner.
-pub(crate) fn quad_of(
-    texture: &'static Texture, blend: Blend, corners: [Point; 4], part: [u16; 4], colors: [Color; 4],
-) {
+pub(crate) fn quad_of(texture: &'static Texture, blend: Blend, corners: [Vec2; 4], part: [u16; 4], colors: [Color; 4]) {
     let state = state();
     let queue = &mut state.queue;
     if !core::ptr::eq(queue.texture, texture) || queue.blend != blend || queue.used == Queue::MOST {

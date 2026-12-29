@@ -15,24 +15,24 @@ const MOST_SIDES: usize = 48; // of a circle; more cannot be seen at 640 dots
 
 /// A filled rectangle, placed by its top left corner.
 pub fn rectangle(x: impl Number, y: impl Number, width: impl Number, height: impl Number, color: Color) {
-    let start = point(x, y);
-    fill(upright(start, start + point(width, height)), color);
+    let start = vec2(x, y);
+    fill(upright(start, start + vec2(width, height)), color);
 }
 
 /// A rectangle that goes from one color at the top to another at the bottom.
 pub fn gradient(x: impl Number, y: impl Number, width: impl Number, height: impl Number, top: Color, bottom: Color) {
-    let start = point(x, y);
-    let corners = upright(start, start + point(width, height));
+    let start = vec2(x, y);
+    let corners = upright(start, start + vec2(width, height));
     quad_of(WHITE_DOT.texture, Blend::Normal, corners, WHITE_DOT.part, [top, top, bottom, bottom]);
 }
 
 /// Any shape with four corners, given clockwise or the other way round.
-pub fn shape(corners: [Point; 4], color: Color) {
+pub fn shape(corners: [Vec2; 4], color: Color) {
     fill(corners, color);
 }
 
 /// A filled shape with any number of corners, given in order. It may not have dents.
-pub fn polygon(corners: &[Point], color: Color) {
+pub fn polygon(corners: &[Vec2], color: Color) {
     let Some((first, rest)) = corners.split_first() else { return };
     // Quads that all start at the first corner. The last one may be a triangle, with a corner used twice.
     for at in (0..rest.len().saturating_sub(1)).step_by(2) {
@@ -42,16 +42,16 @@ pub fn polygon(corners: &[Point], color: Color) {
 }
 
 /// A filled circle.
-pub fn circle(middle: impl Into<Point>, radius: impl Number, color: Color) {
+pub fn circle(middle: impl Into<Vec2>, radius: impl Number, color: Color) {
     let (middle, radius) = (middle.into(), radius.float());
     let sides = ((radius.abs() * 2.0) as usize / 4 * 2).clamp(8, MOST_SIDES);
     let turn = 360.0 / sides as f32;
-    let corners: [Point; MOST_SIDES] = core::array::from_fn(|i| middle + point(radius, 0).turned(turn * i as f32));
+    let corners: [Vec2; MOST_SIDES] = core::array::from_fn(|i| middle + vec2(radius, 0).rotated(turn * i as f32));
     polygon(&corners[..sides], color);
 }
 
 /// The same with a color at each corner, which flow into each other.
-pub fn blend(corners: [Point; 4], colors: [Color; 4]) {
+pub fn blend(corners: [Vec2; 4], colors: [Color; 4]) {
     quad_of(WHITE_DOT.texture, Blend::Normal, corners, WHITE_DOT.part, colors);
 }
 
@@ -79,20 +79,20 @@ pub fn page_width() -> f32 {
 }
 
 /// A straight line.
-pub fn line(from: impl Into<Point>, to: impl Into<Point>, thickness: impl Number, color: Color) {
+pub fn line(from: impl Into<Vec2>, to: impl Into<Vec2>, thickness: impl Number, color: Color) {
     let (from, to) = (from.into(), to.into());
     let along = (to - from).direction() * (thickness.float() * 0.5);
-    let side = point(-along.y, along.x);
+    let side = vec2(-along.y, along.x);
     fill([from + side, to + side, to - side, from - side], color);
 }
 
 /// Plain color is a stretched white dot from the sheet of letters, so boxes and words go out in one piece.
-fn fill(corners: [Point; 4], color: Color) {
+fn fill(corners: [Vec2; 4], color: Color) {
     quad(WHITE_DOT.texture, Blend::Normal, corners, WHITE_DOT.part, color);
 }
 
 /// Moves everything flat that is drawn after this: `scroll(self.view)` puts this place in the top left corner. Go back to `scroll((0, 0))` for the words on top. It starts at 0 for every scene.
-pub fn scroll(to: impl Into<Point>) {
+pub fn scroll(to: impl Into<Vec2>) {
     state().scroll = to.into();
 }
 

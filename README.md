@@ -19,7 +19,7 @@ scenes!(Play);
 
 #[derive(Default)]
 struct Play {
-    ship: Point,
+    ship: Vec2,
 }
 
 impl Scene for Play {

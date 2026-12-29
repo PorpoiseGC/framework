@@ -1,7 +1,7 @@
 //! Controllers. Buttons have the names printed on them.
 use crate::{
     color::rgb,
-    math::{Point, point},
+    math::{Vec2, vec2},
     shapes::{page_width, rectangle},
     state::state,
     sys,
@@ -41,8 +41,8 @@ pub struct Port {
     pub was: u16,
     /// Went down since the last picture, even if it is up again.
     tapped: u16,
-    pub stick: Point,
-    pub c_stick: Point,
+    pub stick: Vec2,
+    pub c_stick: Vec2,
     pub left: f32,
     pub right: f32,
     /// Exactly what the controller says, for a game with a feel of its own. Here up is positive, and triggers go to 255.
@@ -101,11 +101,11 @@ impl Repeat {
     }
 }
 /// A round dead zone, and full speed on a worn stick. Up is negative, as on the screen.
-fn even(x: i8, y: i8) -> Point {
-    let raw = point(x as f32, -(y as f32));
+fn even(x: i8, y: i8) -> Vec2 {
+    let raw = vec2(x as f32, -(y as f32));
     let length = raw.length();
     if length < DEAD {
-        return point(0, 0);
+        return vec2(0, 0);
     }
     raw * (((length - DEAD) / (FULL - DEAD)).min(1.0) / length)
 }
@@ -210,11 +210,11 @@ pub fn held(button: Button) -> bool {
     player(1).held(button)
 }
 /// Where the stick is: x and y from -1 to 1, up is negative.
-pub fn stick() -> Point {
+pub fn stick() -> Vec2 {
     player(1).stick
 }
 /// The same for the yellow C-stick.
-pub fn c_stick() -> Point {
+pub fn c_stick() -> Vec2 {
     player(1).c_stick
 }
 /// How far the shoulder button is pushed, 0 to 1.

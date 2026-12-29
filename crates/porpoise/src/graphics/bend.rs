@@ -73,7 +73,7 @@ impl Bend {
         sys::flush_memory(self.normals.as_ptr() as *const u8, size_of_val(&*self.normals));
     }
 
-    /// The shape as it is now, to draw it: `draw(self.flag.model(), place(0, 1, 0))`.
+    /// The shape as it is now, to draw it: `draw(self.flag.model(), vec3(0, 1, 0))`.
     pub fn model(&self) -> Model {
         // The shape is in a box that never moves, and the picture is finished before anything of this scene goes away.
         Model::new(unsafe { &*(&*self.shape as *const Shape) })

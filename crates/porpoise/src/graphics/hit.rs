@@ -11,16 +11,19 @@ const ONE: f32 = 16384.0; // places are sent as numbers between -2 and 2, in ste
 impl Model {
     /// The same as `hit`, for a model that is part of something else.
     pub fn hit_on(self, whole: &Matrix, ray: Ray) -> Option<f32> {
-        let middle = whole.place() - ray.from;
+        let middle = whole.position() - ray.from;
         let along = middle.dot(ray.way);
         let reach = self.shape.reach * self.scale.x.abs().max(self.scale.y.abs()).max(self.scale.z.abs());
         if middle.dot(middle) - along * along > reach * reach || along + reach < 0.0 {
             return None;
         }
         // Into the model's own units. The way is not made one long again, so distances stay those of the world.
-        let turned = self.turned_in(whole);
-        let shrink = |p: Place| place(p.x / self.scale.x, p.y / self.scale.y, p.z / self.scale.z);
-        let inside = Ray { from: shrink(turned.undo(ray.from)), way: shrink(turned.turn_back(ray.way)) };
+        let rotated = self.rotated_in(whole);
+        let shrink = |p: Vec3| vec3(p.x / self.scale.x, p.y / self.scale.y, p.z / self.scale.z);
+        let inside = Ray {
+            from: shrink(rotated.inverse_transform_point(ray.from)),
+            way: shrink(rotated.inverse_rotate(ray.way)),
+        };
         let inside = Aim::new(inside);
         let mut nearest = f32::MAX;
         for part in self.shape.parts {
@@ -76,7 +79,7 @@ impl List<'_> {
             + 4 * has(part::TEXTURE) as usize
     }
 
-    fn place(&self, corner: &[u8]) -> Place {
+    fn place(&self, corner: &[u8]) -> Vec3 {
         let direct = self.part.kind & part::NUMBERED == 0;
         let bytes: [u8; 6] = if direct {
             core::array::from_fn(|i| corner[i])
@@ -85,14 +88,14 @@ impl List<'_> {
             unsafe { *(self.places.add(number * 6) as *const [u8; 6]) }
         };
         let number = |i: usize| i16::from_be_bytes([bytes[i], bytes[i + 1]]) as f32 * self.unit;
-        place(number(0), number(2), number(4))
+        vec3(number(0), number(2), number(4))
     }
 }
 
 /// Whether the ray goes through the ball around a piece.
 fn could_hit(piece: &Piece, ray: &Ray) -> bool {
     let [x, y, z] = piece.middle;
-    let to = place(x, y, z) - ray.from;
+    let to = vec3(x, y, z) - ray.from;
     let (along, long) = (to.dot(ray.way), ray.way.dot(ray.way));
     to.dot(to) * long - along * along <= piece.radius * piece.radius * long
 }
@@ -115,7 +118,7 @@ enum Axis {
 impl Axis {
     /// The other two, and this one last.
     #[inline(always)]
-    fn last(self, p: Place) -> (f32, f32, f32) {
+    fn last(self, p: Vec3) -> (f32, f32, f32) {
         match self {
             Axis::X => (p.y, p.z, p.x),
             Axis::Y => (p.z, p.x, p.y),
@@ -139,9 +142,9 @@ impl Aim {
     }
 
     /// From the front or from behind.
-    fn hit_triangle(&self, a: Place, b: Place, c: Place) -> Option<f32> {
+    fn hit_triangle(&self, a: Vec3, b: Vec3, c: Vec3) -> Option<f32> {
         // A corner comes out the same in every triangle that has it.
-        let flat = |corner: Place| {
+        let flat = |corner: Vec3| {
             let (right, up, along) = self.longest.last(corner - self.ray.from);
             (right - self.lean.0 * along, up - self.lean.1 * along, along)
         };
@@ -166,11 +169,11 @@ impl Aim {
 impl Ray {
     /// The same line as seen by something that was turned and moved.
     pub fn seen_from(self, thing: &Matrix) -> Ray {
-        Ray { from: thing.undo(self.from), way: thing.turn_back(self.way) }
+        Ray { from: thing.inverse_transform_point(self.from), way: thing.inverse_rotate(self.way) }
     }
 
     /// How far along it enters a box, given by its middle and half its size. 0 from inside, and `None` for a miss.
-    pub fn enters(self, middle: Place, half: Place) -> Option<f32> {
+    pub fn enters(self, middle: Vec3, half: Vec3) -> Option<f32> {
         let from = self.from - middle;
         let sides = [(from.x, self.way.x, half.x), (from.y, self.way.y, half.y), (from.z, self.way.z, half.z)];
         let (mut enters, mut leaves) = (0.0f32, f32::MAX);
@@ -198,7 +201,7 @@ mod tests {
     const TRIANGLES: u8 = 0x90;
 
     /// A model of single triangles, three corners for each, with places between -2 and 2.
-    fn model(corners: &[Place]) -> Model {
+    fn model(corners: &[Vec3]) -> Model {
         let mut list = alloc::vec![TRIANGLES, 0, corners.len() as u8];
         for v in corners.iter().flat_map(|c| [c.x, c.y, c.z]) {
             list.extend(((v * ONE) as i16).to_be_bytes());
@@ -218,22 +221,22 @@ mod tests {
         Model::new(Box::leak(Box::new(Shape { parts, places, normals, reach: 4.0, scale: 1.0 })))
     }
 
-    fn anywhere(reach: f32) -> Place {
-        place(random(-reach, reach), random(-reach, reach), random(-reach, reach))
+    fn anywhere(reach: f32) -> Vec3 {
+        vec3(random(-reach, reach), random(-reach, reach), random(-reach, reach))
     }
 
     /// The nearest place that a model can have, and an even one, so that half of it is one too.
-    fn on_a_step(p: Place) -> Place {
+    fn on_a_step(p: Vec3) -> Vec3 {
         let step = |v: f32| (v * ONE / 2.0) as i32 as f32 * 2.0 / ONE;
-        place(step(p.x), step(p.y), step(p.z))
+        vec3(step(p.x), step(p.y), step(p.z))
     }
 
     fn straight_down(x: f32, z: f32) -> Ray {
-        Ray { from: place(x, 5, z), way: place(0, -1, 0) }
+        Ray { from: vec3(x, 5, z), way: vec3(0, -1, 0) }
     }
 
     fn floor() -> Model {
-        model(&[place(-1, 0, -1), place(1, 0, -1), place(-1, 0, 1)])
+        model(&[vec3(-1, 0, -1), vec3(1, 0, -1), vec3(-1, 0, 1)])
     }
 
     it!("lets no ray through where two triangles meet", {
@@ -244,27 +247,27 @@ mod tests {
             let half = (a + b) * 0.5;
             let flat = (b - a).cross(side).direction();
             let from = anywhere(10.0);
-            let way = (a.mix(b, random(0.1, 0.9)) - from).direction();
+            let way = (a.lerp(b, random(0.1, 0.9)) - from).direction();
             if flat.dot(way).abs() < 0.05 {
                 continue; // from the side there is nothing to hit
             }
             let halves = model(&[a, b, half + side, b, a, half - side]);
-            missed += halves.hit(Place::default(), Ray { from, way }).is_none() as i32;
+            missed += halves.hit(Vec3::default(), Ray { from, way }).is_none() as i32;
         }
         expect(missed).to_be(0);
     });
     it!("says how far away a triangle is", {
-        expect(floor().hit(Place::default(), straight_down(-0.5, -0.5)).unwrap()).to_be_near(5);
+        expect(floor().hit(Vec3::default(), straight_down(-0.5, -0.5)).unwrap()).to_be_near(5);
     });
     it!("hits a triangle from behind", {
-        let up = Ray { from: place(-0.5, -3, -0.5), way: place(0, 1, 0) };
-        expect(floor().hit(Place::default(), up).unwrap()).to_be_near(3);
+        let up = Ray { from: vec3(-0.5, -3, -0.5), way: vec3(0, 1, 0) };
+        expect(floor().hit(Vec3::default(), up).unwrap()).to_be_near(3);
     });
     it!("misses beside a triangle", {
-        expect(floor().hit(Place::default(), straight_down(0.5, 0.5))).to_be(None);
+        expect(floor().hit(Vec3::default(), straight_down(0.5, 0.5))).to_be(None);
     });
     it!("does not hit what is behind the ray", {
-        let away = Ray { from: place(-0.5, 1, -0.5), way: place(0, 1, 0) };
-        expect(floor().hit(Place::default(), away)).to_be(None);
+        let away = Ray { from: vec3(-0.5, 1, -0.5), way: vec3(0, 1, 0) };
+        expect(floor().hit(Vec3::default(), away)).to_be(None);
     });
 }

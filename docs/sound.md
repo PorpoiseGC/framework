@@ -32,7 +32,7 @@ struct Race {
 
 impl Scene for Race {
     fn update(&mut self) {
-        self.speed = self.speed.towards(if held(A) { 1 } else { 0 }, 0.01);
+        self.speed = self.speed.move_towards(if held(A) { 1 } else { 0 }, 0.01);
         self.engine.volume(0.2 + self.speed * 0.6);
         self.engine.sides(1.0, 0.4); // left and right
     }

@@ -39,7 +39,7 @@ fn unlit(mut self) -> Mesh
 A face with four corners, counter-clockwise as seen from its front. The picture stands upright when they start at the bottom left.
 
 ```rust,ignore
-fn face(&mut self, corners: [Place; 4], color: Color)
+fn face(&mut self, corners: [Vec3; 4], color: Color)
 ```
 
 ### `face_with`
@@ -47,7 +47,7 @@ fn face(&mut self, corners: [Place; 4], color: Color)
 The same with another part of the same sheet: `mesh.face_with(…, OFF_WHITE, Some(TILES.frame(3, 4, 4)))`.
 
 ```rust,ignore
-fn face_with(&mut self, corners: [Place; 4], color: Color, image: Option<Image>)
+fn face_with(&mut self, corners: [Vec3; 4], color: Color, image: Option<Image>)
 ```
 
 ### `face_shaded`
@@ -55,7 +55,7 @@ fn face_with(&mut self, corners: [Place; 4], color: Color, image: Option<Image>)
 A face with a color at each corner, which flow into each other: for soft shadows where walls meet.
 
 ```rust,ignore
-fn face_shaded(&mut self, corners: [Place; 4], colors: [Color; 4], image: Option<Image>)
+fn face_shaded(&mut self, corners: [Vec3; 4], colors: [Color; 4], image: Option<Image>)
 ```
 
 ### `free_face`
@@ -63,7 +63,7 @@ fn face_shaded(&mut self, corners: [Place; 4], colors: [Color; 4], image: Option
 A face whose corners each have a color and a spot on the picture, where 1 is its whole width. More than 1 repeats it, if its sides are 2, 4, 8, 16 and so on.
 
 ```rust,ignore
-fn free_face(&mut self, corners: [(Place, Color, Point); 4])
+fn free_face(&mut self, corners: [(Vec3, Color, Vec2); 4])
 ```
 
 ### `block`
@@ -71,7 +71,7 @@ fn free_face(&mut self, corners: [(Place, Color, Point); 4])
 A box between two opposite corners.
 
 ```rust,ignore
-fn block(&mut self, low: Place, high: Place, color: Color)
+fn block(&mut self, low: Vec3, high: Vec3, color: Color)
 ```
 
 ### `is_empty`
@@ -92,7 +92,7 @@ fn build(self) -> Solid
 
 ## `Solid`
 
-A finished shape. It is drawn with `draw(&self.maze, place)`, or as `self.maze.model().turn(20)`.
+A finished shape. It is drawn with `draw(&self.maze, place)`, or as `self.maze.model().rotate(20)`.
 
 ### `model`
 

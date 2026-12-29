@@ -15,7 +15,7 @@ pub use crate::menu::Menu;
 pub use crate::mesh::{Mesh, Solid};
 pub use crate::model::Model;
 pub use crate::picture::Picture;
-pub use crate::random::{chance, random, random_seed};
+pub use crate::random::{one_in, random, set_random_seed};
 pub use crate::save::{Saved, load, save};
 pub use crate::scene::{Scene, close, every, fade_to, go, open, time};
 pub use crate::shapes::{

@@ -3,7 +3,7 @@ use super::{Pad, Texture, console};
 use crate::{
     files::NoFile,
     image::Image,
-    math::{Place, Point},
+    math::{Vec2, Vec3},
     save::Card,
 };
 use alloc::{
@@ -23,8 +23,8 @@ pub struct Pretend {
 
     pub words: Vec<String>,
     /// The texture, the part of it, and the place on the screen.
-    pub pictures: Vec<(usize, [u16; 4], Point)>,
-    pub models: Vec<(usize, Place)>,
+    pub pictures: Vec<(usize, [u16; 4], Vec2)>,
+    pub models: Vec<(usize, Vec3)>,
     /// The name and how loud.
     pub sounds: Vec<(&'static str, f32)>,
     /// All samples that ever went into a stream, and the stream that is open.
@@ -80,11 +80,11 @@ pub fn note_words(words: Arguments) {
     console(|c| c.words.push(words.to_string()));
 }
 
-pub fn note_picture(image: &Image, at: Point) {
+pub fn note_picture(image: &Image, at: Vec2) {
     console(|c| c.pictures.push((image.texture as *const Texture as usize, image.part, at)));
 }
 
-pub fn note_model(shape: usize, at: Place) {
+pub fn note_model(shape: usize, at: Vec3) {
     console(|c| c.models.push((shape, at)));
 }
 

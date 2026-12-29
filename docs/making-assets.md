@@ -110,18 +110,18 @@ impl Default for Meadow {
 
 impl Scene for Meadow {
     fn update(&mut self) {
-        self.flag.pose((time() as f32 * 6.0).sine() * 0.5 + 0.5);
+        self.flag.pose((time() as f32 * 6.0).sin_degrees() * 0.5 + 0.5);
         if pressed(A) {
             play(BEEP);
         }
     }
 
     fn draw(&self) {
-        camera(Camera::new(place(0, 4, 9), place(0, 1, 0)));
-        draw(HILLS, place(0, 0, 0));
-        draw(HILLS.scale(0.2).colors(WINTER), place(-3, 2, 0));
-        draw(self.flag.model(), place(0, 1.5, 1));
-        draw(SQUARES.scale(2.0), point(560, 80));
+        camera(Camera::new(vec3(0, 4, 9), vec3(0, 1, 0)));
+        draw(HILLS, vec3(0, 0, 0));
+        draw(HILLS.scale(0.2).colors(WINTER), vec3(-3, 2, 0));
+        draw(self.flag.model(), vec3(0, 1.5, 1));
+        draw(SQUARES.scale(2.0), vec2(560, 80));
         font(&CHUNKY);
         text!(40, 40, "MY OWN LETTERS");
     }

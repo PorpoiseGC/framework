@@ -2,7 +2,7 @@
 use crate::{
     color::*,
     input,
-    math::{Number, point},
+    math::{Number, vec2},
     save::Setting,
     shapes::{page_width, polygon, rectangle},
     sound::{Sound, play},
@@ -242,8 +242,8 @@ impl Menu {
     /// Small arrows say that there are more rows above or below.
     fn draw_arrows(&self, middle: f32) {
         let arrow = |y: f32, towards: f32| {
-            let tip = point(middle, y + towards * ARROW);
-            polygon(&[tip, point(middle + ARROW, y), point(middle - ARROW, y)], GRAY);
+            let tip = vec2(middle, y + towards * ARROW);
+            polygon(&[tip, vec2(middle + ARROW, y), vec2(middle - ARROW, y)], GRAY);
         };
         if self.first > 0 {
             arrow(self.top - 6.0, -1.0);

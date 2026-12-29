@@ -32,24 +32,24 @@ impl Image {
     }
 }
 
-/// A picture with a size, a turn and a tint: `SHIP.scale(2.0).turn(45.0)`.
+/// A picture with a size, a turn and a tint: `SHIP.scale(2.0).rotate(45.0)`.
 #[derive(Clone, Copy)]
 pub struct Sprite {
     pub(super) image: Image,
-    pub(super) size: Point,
-    pub(super) turn: f32,
+    pub(super) size: Vec2,
+    pub(super) rotation: f32,
     pub(super) tint: Color,
     pub(super) blend: Blend,
-    pub(super) anchor: Point,
+    pub(super) anchor: Vec2,
 }
 
 impl From<Image> for Sprite {
     fn from(image: Image) -> Sprite {
-        Sprite { image, size: point(1, 1), turn: 0.0, tint: Color(!0), blend: Blend::Normal, anchor: point(0.5, 0.5) }
+        Sprite { image, size: vec2(1, 1), rotation: 0.0, tint: Color(!0), blend: Blend::Normal, anchor: vec2(0.5, 0.5) }
     }
 }
 
-/// Gives every way to change a sprite to the image as well, so that both `SHIP.turn(45)` and `SHIP.scale(2.0).turn(45.0)` work.
+/// Gives every way to change a sprite to the image as well, so that both `SHIP.rotate(45)` and `SHIP.scale(2.0).rotate(45.0)` work.
 macro_rules! looks {
     ($($(#[$about:meta])* $name:ident($($value:ident: $kind:ty),*) $change:expr;)+) => {
         impl Image {
@@ -73,7 +73,7 @@ looks! {
     /// Larger or smaller: 2.0 is twice as large.
     scale(by: f32) |s, by| s.size = s.size * by;
     /// Turned clockwise, in degrees.
-    turn(degrees: f32) |s, degrees| s.turn += degrees;
+    rotate(degrees: f32) |s, degrees| s.rotation += degrees;
     /// Colored. White changes nothing.
     tint(color: Color) |s, color| s.tint = color;
     /// More or less see-through: 0 is gone, 1 is solid.
@@ -83,40 +83,40 @@ looks! {
     /// Seen in a mirror, left for right.
     mirror() |s| s.size.x = -s.size.x;
     /// Placed by its top left corner, and not by its middle.
-    corner() |s| s.anchor = Point { x: 0.0, y: 0.0 };
+    corner() |s| s.anchor = Vec2 { x: 0.0, y: 0.0 };
     /// Exactly this large, in pixels.
-    size(width: f32, height: f32) |s, width, height| s.size = Point { x: width / s.image.size.0 as f32, y: height / s.image.size.1 as f32 };
+    size(width: f32, height: f32) |s, width, height| s.size = Vec2 { x: width / s.image.size.0 as f32, y: height / s.image.size.1 as f32 };
 }
 
 impl Drawable for Image {
-    type At = Point;
-    fn draw_at(self, at: Point) {
+    type At = Vec2;
+    fn draw_at(self, at: Vec2) {
         #[cfg(watched)]
         sys::note_picture(&self, at);
-        let half = point(self.width() * 0.5, self.height() * 0.5);
+        let half = vec2(self.width() * 0.5, self.height() * 0.5);
         quad(self.texture, Blend::Normal, upright(at - half, at + half), self.part, WHITE);
     }
 }
 
 impl Drawable for Sprite {
-    type At = Point;
-    fn draw_at(self, at: Point) {
+    type At = Vec2;
+    fn draw_at(self, at: Vec2) {
         #[cfg(watched)]
         sys::note_picture(&self.image, at);
-        let size = point(self.image.width() * self.size.x, self.image.height() * self.size.y);
-        let start = point(-size.x * self.anchor.x, -size.y * self.anchor.y);
+        let size = vec2(self.image.width() * self.size.x, self.image.height() * self.size.y);
+        let start = vec2(-size.x * self.anchor.x, -size.y * self.anchor.y);
         let corners = upright(start, start + size);
-        let corners = if self.turn == 0.0 {
+        let corners = if self.rotation == 0.0 {
             corners.map(|corner| at + corner)
         } else {
-            let (sine, cosine) = (self.turn.sine(), self.turn.cosine());
-            corners.map(|c| point(at.x + c.x * cosine - c.y * sine, at.y + c.x * sine + c.y * cosine))
+            let (sine, cosine) = (self.rotation.sin_degrees(), self.rotation.cos_degrees());
+            corners.map(|c| vec2(at.x + c.x * cosine - c.y * sine, at.y + c.x * sine + c.y * cosine))
         };
         quad(self.image.texture, self.blend, corners, self.image.part, self.tint);
     }
 }
 
 /// The corners of a box, clockwise from the top left.
-pub(crate) fn upright(low: Point, high: Point) -> [Point; 4] {
-    [low, Point { x: high.x, y: low.y }, high, Point { x: low.x, y: high.y }]
+pub(crate) fn upright(low: Vec2, high: Vec2) -> [Vec2; 4] {
+    [low, Vec2 { x: high.x, y: low.y }, high, Vec2 { x: low.x, y: high.y }]
 }

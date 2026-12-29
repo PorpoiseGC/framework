@@ -108,13 +108,13 @@ fn distance(before: &Before, now: &Before, eye: &Camera) -> f32 {
     let by_itself = before.moved.iter().zip(&now.moved).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
     let size = (eye.eye - eye.at).length();
     let around = [(0.0, 0.0, 0.0), (0.18, 0.0, 0.0), (-0.18, 0.0, 0.0), (0.0, 0.14, 0.12), (0.0, -0.1, -0.12)];
-    let points = around.map(|(x, y, z)| eye.at + place(x, y, z) * size);
-    let spot = |view: &View, at: Place| {
-        let mut seen = view.matrix.apply(at);
+    let points = around.map(|(x, y, z)| eye.at + vec3(x, y, z) * size);
+    let spot = |view: &View, at: Vec3| {
+        let mut seen = view.matrix.transform_point(at);
         seen.z = seen.z.min(-4.0);
         view.project(seen)
     };
-    let step = |at: Place| {
+    let step = |at: Vec3| {
         let by = spot(&before.view, at) - spot(&now.view, at);
         by.x.abs().max(by.y.abs())
     };
@@ -122,10 +122,10 @@ fn distance(before: &Before, now: &Before, eye: &Camera) -> f32 {
 }
 
 /// Less than a pixel, another way each time, and evenly spread wherever it stops.
-fn shake() -> Point {
+fn shake() -> Vec2 {
     let smooth = &state().smooth;
     let number = if smooth.still > 0 { smooth.still } else { smooth.pictures } % ENOUGH + 1;
-    point(-spread(number, 2) * page_width() / 640.0, spread(number, 3))
+    vec2(-spread(number, 2) * page_width() / 640.0, spread(number, 3))
 }
 
 /// 1/2, 1/4, 3/4, 1/8 and so on, less a half.

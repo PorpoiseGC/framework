@@ -27,7 +27,7 @@ fn gradient(x: impl Number, y: impl Number, width: impl Number, height: impl Num
 Any shape with four corners, given clockwise or the other way round.
 
 ```rust,ignore
-fn shape(corners: [Point; 4], color: Color)
+fn shape(corners: [Vec2; 4], color: Color)
 ```
 
 ## `polygon`
@@ -35,7 +35,7 @@ fn shape(corners: [Point; 4], color: Color)
 A filled shape with any number of corners, given in order. It may not have dents.
 
 ```rust,ignore
-fn polygon(corners: &[Point], color: Color)
+fn polygon(corners: &[Vec2], color: Color)
 ```
 
 ## `circle`
@@ -43,7 +43,7 @@ fn polygon(corners: &[Point], color: Color)
 A filled circle.
 
 ```rust,ignore
-fn circle(middle: impl Into<Point>, radius: impl Number, color: Color)
+fn circle(middle: impl Into<Vec2>, radius: impl Number, color: Color)
 ```
 
 ## `blend`
@@ -51,7 +51,7 @@ fn circle(middle: impl Into<Point>, radius: impl Number, color: Color)
 The same with a color at each corner, which flow into each other.
 
 ```rust,ignore
-fn blend(corners: [Point; 4], colors: [Color; 4])
+fn blend(corners: [Vec2; 4], colors: [Color; 4])
 ```
 
 ## `behind`
@@ -83,7 +83,7 @@ fn page_width() -> f32
 A straight line.
 
 ```rust,ignore
-fn line(from: impl Into<Point>, to: impl Into<Point>, thickness: impl Number, color: Color)
+fn line(from: impl Into<Vec2>, to: impl Into<Vec2>, thickness: impl Number, color: Color)
 ```
 
 ## `scroll`
@@ -91,7 +91,7 @@ fn line(from: impl Into<Point>, to: impl Into<Point>, thickness: impl Number, co
 Moves everything flat that is drawn after this: `scroll(self.view)` puts this place in the top left corner. Go back to `scroll((0, 0))` for the words on top. It starts at 0 for every scene.
 
 ```rust,ignore
-fn scroll(to: impl Into<Point>)
+fn scroll(to: impl Into<Vec2>)
 ```
 
 ## `dim`

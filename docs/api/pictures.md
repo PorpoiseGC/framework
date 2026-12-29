@@ -50,12 +50,12 @@ Larger or smaller: 2.0 is twice as large.
 fn scale(self, by: f32) -> Sprite
 ```
 
-### `turn`
+### `rotate`
 
 Turned clockwise, in degrees.
 
 ```rust,ignore
-fn turn(self, degrees: f32) -> Sprite
+fn rotate(self, degrees: f32) -> Sprite
 ```
 
 ### `tint`
@@ -108,7 +108,7 @@ fn size(self, width: f32, height: f32) -> Sprite
 
 ### `standing`
 
-Stands in the world, this high, and always faces the camera: `draw(TREE.standing(2.0), place(0, 0, -5))`.
+Stands in the world, this high, and always faces the camera: `draw(TREE.standing(2.0), vec3(0, 0, -5))`.
 
 ```rust,ignore
 fn standing(self, high: impl Number) -> Standing
@@ -116,7 +116,7 @@ fn standing(self, high: impl Number) -> Standing
 
 ## `Sprite`
 
-A picture with a size, a turn and a tint: `SHIP.scale(2.0).turn(45.0)`.
+A picture with a size, a turn and a tint: `SHIP.scale(2.0).rotate(45.0)`.
 
 It has everything that `Image` has, apart from its size and `frame`.
 
@@ -221,7 +221,7 @@ fn pull(mut self, pull: f32) -> Sparks
 So many at once, in all directions.
 
 ```rust,ignore
-fn burst(&mut self, many: usize, at: impl Into<Point>, tint: Color)
+fn burst(&mut self, many: usize, at: impl Into<Vec2>, tint: Color)
 ```
 
 ### `update`

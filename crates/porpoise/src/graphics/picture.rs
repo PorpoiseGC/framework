@@ -7,7 +7,7 @@ use super::{
     queue::{flush, forget},
 };
 use crate::{
-    math::{Number, Point},
+    math::{Number, Vec2},
     sys::{self, format},
 };
 
@@ -132,8 +132,8 @@ impl Drop for Picture {
 }
 
 impl Drawable for &Picture {
-    type At = Point;
-    fn draw_at(self, at: Point) {
+    type At = Vec2;
+    fn draw_at(self, at: Vec2) {
         Sprite::from(self.image()).draw_at(at)
     }
 }

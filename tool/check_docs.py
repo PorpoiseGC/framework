@@ -26,7 +26,7 @@ impl Scene for Shown {{ fn view(&mut self, ui: &mut Ui) {{ view_file!(ui, "{name
 '''
 LINES = '''fn example_{number}() {{
     #![allow(unused)]
-    let (mut ship, mut score) = (point(0, 0), 0);
+    let (mut ship, mut score) = (vec2(0, 0), 0);
     {code}
 }}'''
 IN_TESTS = 'use porpoise::{cards::Slot, testing::*};\n'

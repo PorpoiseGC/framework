@@ -98,7 +98,7 @@ For everything that cannot be seen or heard:
 ```rust,tests
 #[derive(Default)]
 struct Play {
-    ship: Point,
+    ship: Vec2,
     lives: i32,
 }
 
@@ -110,7 +110,7 @@ impl Scene for Play {
 }
 
 it!("flies to the right", {
-    start(Play { ship: point(320, 240), lives: 3 });
+    start(Play { ship: vec2(320, 240), lives: 3 });
 
     push_stick(1, 0);
     wait(10);

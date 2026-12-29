@@ -33,11 +33,11 @@ A button that opens a scene is still `held` in that scene. It is not `pressed` t
 
 ```rust
 draw(SHIP, ship);
-draw(SHIP.scale(2.0).turn(45.0), ship);
+draw(SHIP.scale(2.0).rotate(45.0), ship);
 draw(SHIP.tint(RED).fade(0.5), ship);
 draw(WALK.frame(time() / 8 % 4, 4, 1), ship); // the picture has 4 frames beside each other
 draw(SHIP.mirror(), ship); // left for right
-draw(SHIP.corner(), point(0, 0)); // placed by its top left corner, and not by its middle
+draw(SHIP.corner(), vec2(0, 0)); // placed by its top left corner, and not by its middle
 draw(SHIP.size(64.0, 48.0), ship); // exactly this large
 draw(STAR.glow(), ship); // adds its light to what is behind it
 ```
@@ -59,14 +59,14 @@ sparks.draw();
 let mut screen = Picture::new(64, 32).sharp(); // sharp: no blur when it is drawn larger
 screen.paint(|x, y| if (x + y) % 2 == 0 { OFF_WHITE } else { NIGHT });
 screen.set(3, 4, RED);
-draw(screen.image().scale(8.0), point(320, 240));
+draw(screen.image().scale(8.0), vec2(320, 240));
 ```
 
 ## A world that is larger than the screen
 
 ```rust
-scroll(ship - point(320, 240)); // this place comes to the top left corner
-draw(STAR, point(900, 200));
+scroll(ship - vec2(320, 240)); // this place comes to the top left corner
+draw(STAR, vec2(900, 200));
 scroll((0, 0)); // back, for the words on top
 ```
 
@@ -79,9 +79,9 @@ center!(240, "Ready?");
 title!(120, "PAUSED");
 ink(GOLD); // the color of the words after this
 rectangle(40, 60, 200, 8, GRAY);
-line(point(0, 0), ship, 2, GOLD);
+line(vec2(0, 0), ship, 2, GOLD);
 circle(ship, 20, SKY);
-polygon(&[point(40, 90), point(90, 60), point(140, 90), point(90, 140)], RED); // without dents
+polygon(&[vec2(40, 90), vec2(90, 60), vec2(140, 90), vec2(90, 140)], RED); // without dents
 gradient(0, 0, 640, 480, NIGHT, BLUE);
 background(NIGHT);
 accent(PINK); // titles and chosen rows, gold at first
@@ -221,7 +221,7 @@ Porpoise tells the player when there is no card or no room. For a screen of your
 
 ```rust
 let level = Grid::from_text(LEVEL);
-for (x, y, square) in level.on_screen(point(0, 0), 32) {
+for (x, y, square) in level.on_screen(vec2(0, 0), 32) {
     if *square == '#' {
         rectangle(x * 32, y * 32, 32, 32, BROWN);
     }
@@ -232,8 +232,8 @@ A box that moves through the level and stops at walls:
 
 ```rust
 let level = Grid::from_text(LEVEL);
-let mut speed = point(2, 4);
-let half = point(12, 14); // half as wide and as high as the hero
+let mut speed = vec2(2, 4);
+let half = vec2(12, 14); // half as wide and as high as the hero
 let touch = level.slide(&mut ship, &mut speed, half, 32, |square| *square == '#');
 if touch.ground {
     log!("on the ground");
@@ -253,10 +253,10 @@ fastrand = { version = "2", default-features = false }
 
 ```rust
 let place = random(0, 640); // from 0 to 640, and both can happen
-if chance(60) {
+if one_in(60) {
     log!("about once a second");
 }
-random_seed(7); // the same game every time, for a test
+set_random_seed(7); // the same game every time, for a test
 ```
 
 ## Find out what is slow

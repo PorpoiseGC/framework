@@ -16,10 +16,10 @@ Save it as `assets/level.txt`, and it is `LEVEL`.
 
 ```rust,draw,show=level,asset=level.txt
 let level = Grid::from_text(LEVEL);
-for (x, y, square) in level.on_screen(point(0, 0), 40) {
+for (x, y, square) in level.on_screen(vec2(0, 0), 40) {
     match square {
         '#' => rectangle(x * 40, y * 40, 38, 38, BROWN),
-        'o' => draw(STAR, point(x * 40 + 20, y * 40 + 20)),
+        'o' => draw(STAR, vec2(x * 40 + 20, y * 40 + 20)),
         _ => {}
     }
 }
@@ -36,8 +36,8 @@ for (x, y, square) in level.on_screen(point(0, 0), 40) {
 ```rust,scene
 struct Walker {
     level: Grid<char>,
-    at: Point,
-    speed: Point,
+    at: Vec2,
+    speed: Vec2,
     on_ground: bool,
 }
 
@@ -49,7 +49,7 @@ impl Scene for Walker {
             self.speed.y = -11.0; // jumps
         }
 
-        let half = point(12, 14); // half as wide and as high as the hero
+        let half = vec2(12, 14); // half as wide and as high as the hero
         let touch = self.level.slide(&mut self.at, &mut self.speed, half, 32, |square| *square == '#');
         self.on_ground = touch.ground;
 
@@ -72,7 +72,7 @@ A shot, or an enemy that looks for you, follows a line until something is solid:
 
 ```rust
 let level = Grid::from_text(LEVEL);
-if let Some(hit) = level.first_hit(point(20, 20), point(1, 0), 32, |square| *square == '#') {
+if let Some(hit) = level.first_hit(vec2(20, 20), vec2(1, 0), 32, |square| *square == '#') {
     log!("a wall, {} away, at {:?}", hit.far, hit.square);
 }
 ```

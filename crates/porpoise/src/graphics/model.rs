@@ -40,12 +40,12 @@ pub struct Room {
 
 static ROOM: Room = Room { sharp: &ROOM_TEXTURE, dull: &ROOM_TEXTURE };
 
-/// A model from the `assets` folder, and how it looks this time: `SHIP.turn(90.0).tint(RED)`.
+/// A model from the `assets` folder, and how it looks this time: `SHIP.rotate(90.0).tint(RED)`.
 #[derive(Clone, Copy)]
 pub struct Model {
     pub(super) shape: &'static Shape,
-    pub(super) scale: Place,
-    turn: Place,
+    pub(super) scale: Vec3,
+    rotation: Vec3,
     tint: Color,
     highlight: Color,
     room: &'static Room,
@@ -60,8 +60,8 @@ impl Model {
     pub const fn new(shape: &'static Shape) -> Model {
         Model {
             shape,
-            scale: Place { x: 1.0, y: 1.0, z: 1.0 },
-            turn: Place { x: 0.0, y: 0.0, z: 0.0 },
+            scale: Vec3 { x: 1.0, y: 1.0, z: 1.0 },
+            rotation: Vec3 { x: 0.0, y: 0.0, z: 0.0 },
             tint: WHITE,
             highlight: Color(0),
             room: &ROOM,
@@ -79,22 +79,22 @@ impl Model {
     }
     /// Longer in one direction than in another.
     pub fn stretch(mut self, x: f32, y: f32, z: f32) -> Model {
-        self.scale = place(self.scale.x * x, self.scale.y * y, self.scale.z * z);
+        self.scale = vec3(self.scale.x * x, self.scale.y * y, self.scale.z * z);
         self
     }
     /// Turned about its upright axis, in degrees.
-    pub fn turn(mut self, degrees: f32) -> Model {
-        self.turn.y += degrees;
+    pub fn rotate(mut self, degrees: f32) -> Model {
+        self.rotation.y += degrees;
         self
     }
     /// Nose down.
     pub fn tilt(mut self, degrees: f32) -> Model {
-        self.turn.x += degrees;
+        self.rotation.x += degrees;
         self
     }
     /// Tipped over to its side.
     pub fn roll(mut self, degrees: f32) -> Model {
-        self.turn.z += degrees;
+        self.rotation.z += degrees;
         self
     }
     /// Its colors times this one, so only darker or more of one color.
@@ -159,24 +159,24 @@ impl Model {
     /// Where it stands when it is part of something else: `WHEEL.draw_on(&car)`, where `car` turns and moves the car.
     pub fn draw_on(self, whole: &Matrix) {
         #[cfg(watched)]
-        sys::note_model(self.shape as *const Shape as usize, whole.place());
+        sys::note_model(self.shape as *const Shape as usize, whole.position());
         let state = state();
         if !state.view.ready {
             sys::stop("There is no camera yet. Call camera(…) before drawing models", file!(), line!());
         }
-        let Place { x, y, z } = self.scale;
+        let Vec3 { x, y, z } = self.scale;
         let reach = self.shape.reach * x.abs().max(y.abs()).max(z.abs());
-        if !state.view.sees(state.view.matrix.apply(whole.place()), reach) {
+        if !state.view.sees(state.view.matrix.transform_point(whole.position()), reach) {
             state.counts.hidden += 1;
             return;
         }
         flush();
         state.counts.models += self.shape.parts.len() as u32;
-        let turned = state.view.matrix.after(&self.turned_in(whole));
-        let places = turned.stretched(self.scale * self.shape.scale);
-        let normals = turned.stretched(place(1.0 / x, 1.0 / y, 1.0 / z)); // so they stay one long: the chip does not do that by itself
+        let rotated = state.view.matrix.after(&self.rotated_in(whole));
+        let places = rotated.scaled(self.scale * self.shape.scale);
+        let normals = rotated.scaled(vec3(1.0 / x, 1.0 / y, 1.0 / z)); // so they stay one long: the chip does not do that by itself
         sys::model(&places.0, &normals.0, &self.look());
-        let eye = visible::Eye::new(&turned, self.scale, &state.view.sides);
+        let eye = visible::Eye::new(&rotated, self.scale, &state.view.sides);
         for part in self.shape.parts {
             let (palette, color) = self.colors_of(part);
             let surface = sys::Surface {
@@ -203,12 +203,12 @@ impl Model {
     }
 
     /// Its own turn, inside of what it is a part of.
-    pub(super) fn turned_in(&self, whole: &Matrix) -> Matrix {
-        let Place { x, y, z } = self.turn;
+    pub(super) fn rotated_in(&self, whole: &Matrix) -> Matrix {
+        let Vec3 { x, y, z } = self.rotation;
         if (x, y, z) == (0.0, 0.0, 0.0) {
             return *whole;
         }
-        whole.after(&Matrix::turned(x, y, z, place(0, 0, 0)))
+        whole.after(&Matrix::rotated(x, y, z, vec3(0, 0, 0)))
     }
 
     fn look(&self) -> sys::Look {
@@ -225,18 +225,18 @@ impl Model {
     }
 
     /// How far along a ray this model is hit, when it is drawn at this place. `None` for a miss.
-    pub fn hit(self, at: impl Into<Place>, ray: Ray) -> Option<f32> {
-        self.hit_on(&Matrix::turned(0.0, 0.0, 0.0, at.into()), ray)
+    pub fn hit(self, at: impl Into<Vec3>, ray: Ray) -> Option<f32> {
+        self.hit_on(&Matrix::rotated(0.0, 0.0, 0.0, at.into()), ray)
     }
 }
 
 impl Drawable for Model {
-    type At = Place;
-    fn draw_at(self, at: Place) {
-        let Place { x, y, z } = self.turn;
+    type At = Vec3;
+    fn draw_at(self, at: Vec3) {
+        let Vec3 { x, y, z } = self.rotation;
         let mut plain = self;
-        plain.turn = place(0, 0, 0);
-        plain.draw_on(&Matrix::turned(x, y, z, at));
+        plain.rotation = vec3(0, 0, 0);
+        plain.draw_on(&Matrix::rotated(x, y, z, at));
     }
 }
 

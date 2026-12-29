@@ -17,8 +17,8 @@ const MOST_CORNERS: usize = 60_000; // in one command; a multiple of three
 const MOST_SENT: f32 = 1.9999; // as a number for the chip
 
 struct Corner {
-    at: Place,
-    normal: Place,
+    at: Vec3,
+    normal: Vec3,
     color: Color,
     u: i16,
     v: i16,
@@ -31,7 +31,7 @@ pub struct Mesh {
     lit: bool,
 }
 
-/// A finished shape. It is drawn with `draw(&self.maze, place)`, or as `self.maze.model().turn(20)`.
+/// A finished shape. It is drawn with `draw(&self.maze, place)`, or as `self.maze.model().rotate(20)`.
 pub struct Solid {
     shape: Box<Shape>,
     _list: Vec<Line>,
@@ -66,21 +66,21 @@ impl Mesh {
     }
 
     /// A face with four corners, counter-clockwise as seen from its front. The picture stands upright when they start at the bottom left.
-    pub fn face(&mut self, corners: [Place; 4], color: Color) {
+    pub fn face(&mut self, corners: [Vec3; 4], color: Color) {
         self.face_with(corners, color, self.image);
     }
 
     /// The same with another part of the same sheet: `mesh.face_with(…, OFF_WHITE, Some(TILES.frame(3, 4, 4)))`.
-    pub fn face_with(&mut self, corners: [Place; 4], color: Color, image: Option<Image>) {
+    pub fn face_with(&mut self, corners: [Vec3; 4], color: Color, image: Option<Image>) {
         self.add(corners, [color; 4], image);
     }
 
     /// A face with a color at each corner, which flow into each other: for soft shadows where walls meet.
-    pub fn face_shaded(&mut self, corners: [Place; 4], colors: [Color; 4], image: Option<Image>) {
+    pub fn face_shaded(&mut self, corners: [Vec3; 4], colors: [Color; 4], image: Option<Image>) {
         self.add(corners, colors, image);
     }
 
-    fn add(&mut self, corners: [Place; 4], colors: [Color; 4], image: Option<Image>) {
+    fn add(&mut self, corners: [Vec3; 4], colors: [Color; 4], image: Option<Image>) {
         if let (Some(own), Some(other)) = (self.image, image) {
             assert!(core::ptr::eq(own.texture, other.texture), "all pictures of a mesh must be on the same sheet");
         }
@@ -93,7 +93,7 @@ impl Mesh {
     }
 
     /// A face whose corners each have a color and a spot on the picture, where 1 is its whole width. More than 1 repeats it, if its sides are 2, 4, 8, 16 and so on.
-    pub fn free_face(&mut self, corners: [(Place, Color, Point); 4]) {
+    pub fn free_face(&mut self, corners: [(Vec3, Color, Vec2); 4]) {
         let places = corners.map(|(at, ..)| at);
         let normal = (places[1] - places[0]).cross(places[2] - places[0]).direction();
         let to_chip = |v: f32| (v * 1024.0) as i16;
@@ -103,7 +103,7 @@ impl Mesh {
     }
 
     /// A box between two opposite corners.
-    pub fn block(&mut self, low: Place, high: Place, color: Color) {
+    pub fn block(&mut self, low: Vec3, high: Vec3, color: Color) {
         let (left, right) = (low.x, high.x);
         let (floor, top) = (low.y, high.y);
         let (back, front) = (low.z, high.z);
@@ -116,7 +116,7 @@ impl Mesh {
             [(left, floor, back), (right, floor, back), (right, floor, front), (left, floor, front)],
         ];
         for side in sides {
-            self.face(side.map(|(x, y, z)| place(x, y, z)), color);
+            self.face(side.map(|(x, y, z)| vec3(x, y, z)), color);
         }
     }
 
@@ -229,8 +229,8 @@ impl Drop for Solid {
 }
 
 impl Drawable for &Solid {
-    type At = Place;
-    fn draw_at(self, at: Place) {
+    type At = Vec3;
+    fn draw_at(self, at: Vec3) {
         if !self.is_empty() {
             self.model().draw_at(at)
         }

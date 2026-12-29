@@ -29,9 +29,9 @@ struct Below;
 impl Scene for Below {
     fn draw(&self) {
         for (x, y) in [(90, 120), (210, 330), (330, 90), (520, 180), (580, 350)] {
-            draw(STAR.scale(1.5), point(x, y));
+            draw(STAR.scale(1.5), vec2(x, y));
         }
-        draw(SHIP.scale(1.5), point(320, 420));
+        draw(SHIP.scale(1.5), vec2(320, 420));
         text!(40, 30, "Score 12");
     }
 }
