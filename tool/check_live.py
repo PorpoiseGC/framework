@@ -61,9 +61,9 @@ class LiveCheck:
         return console.run(self.flow)
 
     def flow(self, console):
-        console.play_for(.5)
+        console.wait_seconds(.5)
         console.press('A')
-        console.play_for(1.5)
+        console.wait_seconds(1.5)
         console.shot('before')
         self.check_new_code()
         self.check_new_view()
@@ -91,7 +91,7 @@ class LiveCheck:
     def check_new_picture(self):
         Canvas(32).circle(16, 16, 14, '#b478ff').save(self.picture)
         self.change('A new picture')
-        self.console.play_for(.5)
+        self.console.wait_seconds(.5)
         self.console.shot('new picture')
 
     def check_new_shape(self):
@@ -145,7 +145,7 @@ class LiveCheck:
         seconds = time.time() - started
         effect = 'starts again' if patch.starts_again else 'goes on'
         print(f'  {what}: {seconds:.2f} s, {len(patch.code) / 1024:.0f} KB, {effect}')
-        self.console.frames_(20)
+        self.console.wait_frames(20)
 
     def write_code(self, *replacements):
         code = self.original_code

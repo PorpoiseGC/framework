@@ -79,25 +79,25 @@ pub fn streamed() -> Vec<i16> {
 }
 
 /// The name of the scene on top.
-pub fn scene() -> &'static str {
+pub fn scene_name() -> &'static str {
     state().stage.name()
 }
 
-/// The scene on top, to look inside: `the::<Play>().lives`.
+/// The scene on top, to look inside: `current_scene::<Play>().lives`.
 #[track_caller]
-pub fn the<S: Scene>() -> &'static S {
+pub fn current_scene<S: Scene>() -> &'static S {
     let top = state().stage.top().expect("no scene is open");
     (top as &dyn core::any::Any).downcast_ref().unwrap_or_else(|| wrong_scene::<S>())
 }
 
-/// The scene on top, to change something in the middle of a test: `the_mut::<Play>().lives = 1`.
+/// The scene on top, to change something in the middle of a test: `current_scene_mut::<Play>().lives = 1`.
 #[track_caller]
-pub fn the_mut<S: Scene>() -> &'static mut S {
+pub fn current_scene_mut<S: Scene>() -> &'static mut S {
     let top = state().stage.top_mut().expect("no scene is open");
     (top as &mut dyn core::any::Any).downcast_mut().unwrap_or_else(|| wrong_scene::<S>())
 }
 
 #[track_caller]
 fn wrong_scene<S>() -> ! {
-    panic!("\nThe scene on top is {}, not {}\n", scene(), core::any::type_name::<S>().rsplit("::").next().unwrap())
+    panic!("\nThe scene on top is {}, not {}\n", scene_name(), core::any::type_name::<S>().rsplit("::").next().unwrap())
 }

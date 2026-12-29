@@ -57,7 +57,7 @@ pub fn card_start(work: CardWork, what: &str) -> Job {
     let slot = what.starts_with('B') as usize;
     Job::with(console(|c| {
         if !matches!(work, CardWork::List) {
-            c.card_work.push(format!("{work:?} {what}"));
+            c.card_operations.push(format!("{work:?} {what}"));
             if let Some(why) = c.card_work_fails {
                 return Err(why);
             }

@@ -46,11 +46,11 @@ impl Scene for Start {
     fn draw(&self) {}
 }
 '''
-SCRIPT = '''ARGS = {{'page': '{name}', 'still': '40', 'seed': '7'}}
+SCRIPT = '''ARGS = {{'page': '{name}', 'pause_after': '40', 'seed': '7'}}
 
 
 def flow(gc):
-    gc.wait_rest()
+    gc.wait_paused()
     gc.tap(); gc.tap()
     gc.shot('{name}')
 '''

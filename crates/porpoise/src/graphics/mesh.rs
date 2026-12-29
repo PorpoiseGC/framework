@@ -246,6 +246,6 @@ mod tests {
         let sent =
             |v: f32, largest: f32| nearest(v / scale_for(largest) * 16384.0) as f32 * scale_for(largest) / 16384.0;
         expect(sent(16.3, 16.3)).to_be(sent(16.3, 24.0));
-        expect(sent(-7.1, 7.1)).to_be_near(-7.1);
+        expect(sent(-7.1, 7.1)).to_be_close_to(-7.1);
     });
 }

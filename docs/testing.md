@@ -75,7 +75,7 @@ The message says what was wrong in the words of the test, and shows the screen:
 |---|---|
 | `press(A)`, `hold(A)`, `release(A)` | a button |
 | `push_stick(1, 0)`, `push_c_stick(0, -1)`, `pull_triggers(1, 0)` | up is negative |
-| `controller(2).press(B)` | the same for the other three; also `plug_in`, `unplug` and `shakes` |
+| `controller(2).press(B)` | the same for the other three; also `plug_in`, `unplug` and `is_rumbling` |
 | `wait(60)` | a second goes by, without you waiting for it |
 
 ## Eyes and ears
@@ -83,13 +83,13 @@ The message says what was wrong in the words of the test, and shows the screen:
 | | |
 |---|---|
 | `see("words")`, `dont_see("words")` | what is on the screen |
-| `scene()` | the name of the scene on top |
+| `scene_name()` | the name of the scene on top |
 | `count(HEART)` | how often a picture is there |
 | `hear(COIN)`, `times_heard(COIN)` | sounds |
 | `hear_music(TUNE)`, `streamed()` | the music, and every sample of a stream |
 | `screen()` | all words on the screen, one line each |
-| `started_program()` | which program was started with `start_program`; `came_back_from("…")` before `start` pretends that one ran before |
-| `card_work()` | what the program asked `porpoise::cards` to do |
+| `started_program()` | which program was started with `start_program`; `with_last_program("…")` before `start` pretends that one ran before |
+| `card_operations()` | what the program asked `porpoise::cards` to do |
 
 ## Expect
 
@@ -115,16 +115,16 @@ it!("flies to the right", {
     push_stick(1, 0);
     wait(10);
 
-    expect(the::<Play>().ship.x).to_be_above(320); // looks into the scene on top
-    expect(the::<Play>().ship.y).to_be_near(240);
-    expect(the::<Play>().lives).to_be(3);
-    expect(scene()).not().to_be("GameOver");
+    expect(current_scene::<Play>().ship.x).to_be_greater_than(320); // looks into the scene on top
+    expect(current_scene::<Play>().ship.y).to_be_close_to(240);
+    expect(current_scene::<Play>().lives).to_be(3);
+    expect(scene_name()).not().to_be("GameOver");
 });
 ```
 
-`the_mut::<Play>().lives = 1` changes something in the middle of a test.
+`current_scene_mut::<Play>().lives = 1` changes something in the middle of a test.
 
-`to_be`, `to_be_near`, `to_be_above` and `to_be_below` are there, and `not()` turns the next one around. They can follow each other: `expect(x).to_be_above(0).to_be_below(10)`.
+`to_be`, `to_be_close_to`, `to_be_greater_than` and `to_be_less_than` are there, and `not()` turns the next one around. They can follow each other: `expect(x).to_be_greater_than(0).to_be_less_than(10)`.
 
 ## Begin in the middle
 
@@ -137,7 +137,7 @@ it!("takes a life for a rock", {
     start(play);
 
     wait(1);
-    expect(the::<Play>().lives).to_be(2);
+    expect(current_scene::<Play>().lives).to_be(2);
     hear(CRASH);
 });
 ```

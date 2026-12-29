@@ -51,7 +51,7 @@ class CardCheck:
         def flow(dolphin):
             said.append(dolphin.wait_log(r'card start (.*)', 10)[1])
             said.append(dolphin.wait_log(r'card end (.*)', 15)[1])
-            dolphin.frames_(20)
+            dolphin.wait_frames(20)
             dolphin.shot(what)
 
         dolphin = GameDolphin(

@@ -36,7 +36,7 @@ mod tests {
         press(A);
         see("12 coins");
         hear(COIN);
-        looks_like("the shop with 12 coins");
+        matches_screenshot("the shop with 12 coins");
 
         restart(Shop::default);
         see("12 coins");
@@ -48,7 +48,7 @@ mod tests {
 porpoise test star-catcher --dolphin
 ```
 
-Everything from ordinary tests works here too: `start` with the values you want, `the::<Shop>().coins`, `expect`, all four controllers. The test is a part of the program and runs inside it, so it can look at everything.
+Everything from ordinary tests works here too: `start` with the values you want, `current_scene::<Shop>().coins`, `expect`, all four controllers. The test is a part of the program and runs inside it, so it can look at everything.
 
 ## When to use it
 
@@ -62,7 +62,7 @@ All tests of a program share one start of Dolphin, which takes 2 to 5 seconds. I
 
 ## Pictures that must stay the same
 
-`looks_like("name")` compares the screen with a picture that you approved. The first time there is none, so the test fails and says where the new picture is. Look at it, and then:
+`matches_screenshot("name")` compares the screen with a picture that you approved. The first time there is none, so the test fails and says where the new picture is. Look at it, and then:
 
 ```bash
 porpoise approve star-catcher
@@ -96,7 +96,7 @@ Every test in Dolphin is also the script for a film:
 porpoise film star-catcher "best score"
 ```
 
-It has sound, the words of the test below the picture, and the button that is pressed at the right. `step("A rock hits the ship")` in the test changes the words. On the Mac and in an ordinary run, `step` does nothing.
+It has sound, the words of the test below the picture, and the button that is pressed at the right. `caption("A rock hits the ship")` in the test changes the words. On the Mac and in an ordinary run, `caption` does nothing.
 
 | | |
 |---|---|

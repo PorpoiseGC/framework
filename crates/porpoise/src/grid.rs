@@ -257,25 +257,25 @@ mod tests {
         let solid = |square: &char| *square == '#';
         let hit = room().raycast(vec2(48, 48), vec2(1, 0), 32, solid).unwrap();
         expect(hit.cell).to_be((3, 1));
-        expect(hit.distance).to_be_near(48);
+        expect(hit.distance).to_be_close_to(48);
         let hit = room().raycast(vec2(80, 60), vec2(-1, 1), 32, solid).unwrap();
         expect(hit.cell).to_be((1, 3));
-        expect(hit.at.y).to_be_near(96);
+        expect(hit.at.y).to_be_close_to(96);
         expect(room().raycast(vec2(48, 48), vec2(0, -1), 32, |_| false)).to_be(None);
     });
     it!("stops a falling box on the ground", {
         let (mut at, mut speed) = (vec2(48, 48), vec2(0, 100));
         let touch = room().move_and_slide(&mut at, &mut speed, vec2(10, 10), 32, |c| *c == '#');
         expect(touch.ground).to_be(true);
-        expect(at.y).to_be_near(86);
+        expect(at.y).to_be_close_to(86);
         expect(speed.y).to_be(0.0);
     });
     it!("slides along a wall", {
         let (mut at, mut speed) = (vec2(80, 48), vec2(10, 5));
         let touch = room().move_and_slide(&mut at, &mut speed, vec2(10, 10), 32, |c| *c == '#');
         expect(touch.right).to_be(true);
-        expect(at.x).to_be_near(86);
-        expect(at.y).to_be_near(53);
+        expect(at.x).to_be_close_to(86);
+        expect(at.y).to_be_close_to(53);
     });
 
     fn slide_in_room(at: Vec2, speed: Vec2) -> Vec2 {

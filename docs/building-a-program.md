@@ -16,7 +16,7 @@ For whoever builds a program from [programs.md](programs.md), person or agent.
 
 1. `porpoise test NAME`: tests for each rule, written with `it!`, and for what happens when something is missing.
 2. `porpoise flow NAME`: a script in `flows/` that plays the real program in Dolphin and takes pictures. Look at every picture and say what you see. Fix what looks wrong, crowded, cut off or ugly.
-3. `porpoise check NAME`: a script with `gc.look`, whose pictures you approved, must give the same ones in a stricter Dolphin. [Testing](testing.md) shows how.
+3. `porpoise check NAME`: a script with `gc.match_screenshot`, whose pictures you approved, must give the same ones in a stricter Dolphin. [Testing](testing.md) shows how.
 4. `porpoise perf NAME`: put a budget in `gcdev.toml` a little above what a full screen needs. Nothing there is a time on a console.
 5. `porpoise release NAME`: write down the size.
 6. `cargo fmt -p NAME` and `cargo clippy -p NAME --lib`, without warnings.

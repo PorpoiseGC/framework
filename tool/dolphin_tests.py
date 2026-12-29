@@ -175,7 +175,7 @@ class TestSession(GameDolphin):
     def answer(self):
         """The program waits for a button of the real controller, which the tests do not use."""
         self.hold('A')
-        self.frames_(2)
+        self.wait_frames(2)
         self.release('A')
 
     def line(self, text):

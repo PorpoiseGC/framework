@@ -98,7 +98,7 @@ fn run(number: usize, test: &Test) {
 fn show_failure() {
     if pictures_are_saved() {
         state().queue.clear();
-        let _ = sys::attempt(&mut || looks_like(FAILURE));
+        let _ = sys::attempt(&mut || matches_screenshot(FAILURE));
     }
     sound::hush();
     state::start(); // what the broken one left behind is not touched again
@@ -186,7 +186,7 @@ fn show_picture() -> [Pad; 4] {
 
 /// The screen must look like the approved picture with this name.
 #[track_caller]
-pub fn looks_like(name: &str) {
+pub fn matches_screenshot(name: &str) {
     if !pictures_are_saved() {
         sys::say("@test later");
         return;
@@ -202,7 +202,7 @@ pub fn looks_like(name: &str) {
 }
 
 /// What happens next, as a line under a film.
-pub fn step(what: impl Display) {
+pub fn caption(what: impl Display) {
     tell_film("step", what);
     pause_film(AFTER_A_START);
 }

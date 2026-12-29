@@ -48,7 +48,7 @@ pub struct Pretend {
     /// Whole cards, for `porpoise::cards`.
     pub cards: [Option<PretendCard>; 2],
     /// What was copied or deleted, and why the next work fails.
-    pub card_work: Vec<String>,
+    pub card_operations: Vec<String>,
     pub card_work_fails: Option<FileError>,
     pub files: Option<BTreeMap<String, Vec<u8>>>,
 

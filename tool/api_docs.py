@@ -188,7 +188,7 @@ def page(index, name, title, files, leave_out):
     return out.rstrip() + '\n'
 
 
-SCRIPT_FUNCTIONS = 'press push play_for frames_ see dont_see wait_scene wait_rest tap lean pull look'.split()
+SCRIPT_FUNCTIONS = 'press push_stick wait_seconds wait_frames see dont_see wait_scene wait_paused tap tilt_stick pull_trigger match_screenshot'.split()
 
 
 def script_page():

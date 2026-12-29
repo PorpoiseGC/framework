@@ -261,11 +261,11 @@ mod tests {
         expect(missed).to_be(0);
     });
     it!("says how far away a triangle is", {
-        expect(floor().raycast(Vec3::default(), straight_down(-0.5, -0.5)).unwrap()).to_be_near(5);
+        expect(floor().raycast(Vec3::default(), straight_down(-0.5, -0.5)).unwrap()).to_be_close_to(5);
     });
     it!("hits a triangle from behind", {
         let up = Ray { origin: vec3(-0.5, -3, -0.5), direction: vec3(0, 1, 0) };
-        expect(floor().raycast(Vec3::default(), up).unwrap()).to_be_near(3);
+        expect(floor().raycast(Vec3::default(), up).unwrap()).to_be_close_to(3);
     });
     it!("misses beside a triangle", {
         expect(floor().raycast(Vec3::default(), straight_down(0.5, 0.5))).to_be(None);

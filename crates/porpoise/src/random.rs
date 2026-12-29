@@ -80,6 +80,6 @@ mod tests {
     });
     it!("goes on after the one seed that becomes 0", {
         let numbers = sequence(0u32.wrapping_sub(0x9E37_79B9));
-        expect(numbers.iter().filter(|number| **number == 0).count() as i32).to_be_below(3);
+        expect(numbers.iter().filter(|number| **number == 0).count() as i32).to_be_less_than(3);
     });
 }

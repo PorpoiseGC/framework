@@ -24,7 +24,7 @@ class Screen:
 class GameSession(session.Session):
     """What a flow can do with a game, on top of gcdev's own methods. A press lasts a number of the console's frames, not of the Mac's seconds, so a busy Mac never loses one."""
     stopped = None      # why the game stopped, once it has
-    rests = 0           # how often a game held still, when ARGS has `still`
+    pauses = 0          # how often a game held still, when ARGS has `pause_after`
     limit = 150         # seconds of the Mac for a whole script, if it does not say so itself. A busy Mac is slow
     may_stop = False    # a flow sets this when it makes the game stop on purpose
 
@@ -39,62 +39,62 @@ class GameSession(session.Session):
         self.screen = Screen('', [])
         self.next_screen = self.screen
 
-    def frames_(self, count, timeout=30):
+    def wait_frames(self, count, timeout=30):
         """Lets the game show so many pictures. The underscore is there because gcdev has a `frames` of its own."""
         goal = self.value(FRAME_COUNTER) + count
         self.until(f'{count} frames', lambda: self.value(FRAME_COUNTER) >= goal, timeout)
 
-    def play_for(self, seconds):
+    def wait_seconds(self, seconds):
         """Seconds of the game's time. A slow Mac may take six times as long."""
-        self.frames_(round(seconds * FRAMES_PER_SECOND), seconds * 6 + 20)
+        self.wait_frames(round(seconds * FRAMES_PER_SECOND), seconds * 6 + 20)
 
     def press(self, button, hold=5):
         """Presses a button for so many frames, and lets go."""
         self.hold(button)
-        self.frames_(hold)
+        self.wait_frames(hold)
         self.release(button)
-        self.frames_(5)
+        self.wait_frames(5)
 
-    def push(self, x, y, frames):
+    def push_stick(self, x, y, frames):
         """Holds the stick for so many frames. Down is positive, as on the screen."""
         self.stick(x, -y)
-        self.frames_(frames)
+        self.wait_frames(frames)
         self.stick(0, 0)
-        self.frames_(2)
+        self.wait_frames(2)
 
-    # ---- games that hold still: ARGS = {'still': '90', 'seed': '1'} at the top of the flow ----
+    # ---- games that hold still: ARGS = {'pause_after': '90', 'seed': '1'} at the top of the flow ----
 
-    def wait_rest(self, after=0, timeout=20):
+    def wait_paused(self, after=0, timeout=20):
         """Waits until the game holds still, and has done so more than `after` times."""
-        self.until('the game to hold still', lambda: self.rests > after, timeout)
+        self.until('the game to hold still', lambda: self.pauses > after, timeout)
 
     def tap(self, *buttons):
         """Presses and lets go, and the game runs on until it holds again. The same taps always lead to the same picture."""
         for button in buttons:
-            self.wait_rest()
-            self.change_and_rest(lambda: self.hold(button))
-            self.change_and_rest(lambda: self.release(button))
+            self.wait_paused()
+            self.change_and_pause(lambda: self.hold(button))
+            self.change_and_pause(lambda: self.release(button))
 
-    def lean(self, x, y, which='MAIN'):
+    def tilt_stick(self, x, y, which='MAIN'):
         """Pushes the stick for one stretch of the game. Down is positive, as on the screen. The C-stick is 'C'."""
-        self.wait_rest()
-        self.change_and_rest(lambda: self.stick(x, -y, which))
-        self.change_and_rest(lambda: self.stick(0, 0, which))
+        self.wait_paused()
+        self.change_and_pause(lambda: self.stick(x, -y, which))
+        self.change_and_pause(lambda: self.stick(0, 0, which))
 
-    def pull(self, which):
+    def pull_trigger(self, which):
         """Pulls a trigger, 'L' or 'R', for one stretch of the game."""
-        self.wait_rest()
-        self.change_and_rest(lambda: self.trigger(which, 1))
-        self.change_and_rest(lambda: self.trigger(which, 0))
+        self.wait_paused()
+        self.change_and_pause(lambda: self.trigger(which, 1))
+        self.change_and_pause(lambda: self.trigger(which, 0))
 
-    def change_and_rest(self, change):
-        before = self.rests
+    def change_and_pause(self, change):
+        before = self.pauses
         change()
-        self.wait_rest(before)
+        self.wait_paused(before)
 
-    def look(self, name):
+    def match_screenshot(self, name):
         """Waits until the game holds, and compares the screen with its approved picture."""
-        self.wait_rest()
+        self.wait_paused()
         self.match(name)
 
     def see(self, words, timeout=5):
@@ -113,7 +113,7 @@ class GameSession(session.Session):
         return any(words in line for line in self.screen.lines)
 
     def wait_for_screen(self, what, test, timeout):
-        self.frames_(2)     # what was on the screen before the last press does not count
+        self.wait_frames(2)  # what was on the screen before the last press does not count
         try:
             self.until(what, test, timeout)
         except session.FlowError as error:
@@ -132,8 +132,8 @@ class GameSession(session.Session):
         if text.startswith('@see '):
             self.hear_screen(text.removeprefix('@see '))
             return
-        if text.startswith('@rest '):
-            self.rests = int(text.removeprefix('@rest '))
+        if text.startswith('@paused '):
+            self.pauses = int(text.removeprefix('@paused '))
         if text.startswith('@gc stopped '):
             self.stopped = text.removeprefix('@gc stopped ').strip()
         if text.startswith('@gc broke '):
@@ -221,9 +221,9 @@ class Controller:
 
     def press(self, button, hold=5):
         self.hold(button)
-        self.game.frames_(hold)
+        self.game.wait_frames(hold)
         self.release(button)
-        self.game.frames_(5)
+        self.game.wait_frames(5)
 
     def stick(self, x, y, which='MAIN'):
         """Up is positive here, as in gcdev."""

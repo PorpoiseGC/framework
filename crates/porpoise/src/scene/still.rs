@@ -1,4 +1,4 @@
-//! Holds the game still after each press, so that a script finds exactly the same picture every time. Only when a script asks for it at the start, with `still`: the number of updates that the game runs before it holds.
+//! Holds the game still after each press, so that a script finds exactly the same picture every time. Only when a script asks for it at the start, with `pause_after`: the number of updates that the game runs before it holds.
 use crate::{save, state::state, sys};
 use alloc::format;
 
@@ -10,12 +10,12 @@ pub struct Still {
     run: u32,
     left: u32,
     pads: [sys::Pad; 4],
-    rests: u32,
+    pauses: u32,
 }
 
 pub(super) fn begin() {
     let still = &mut state().still;
-    still.run = sys::argument("still").parse().unwrap_or(0);
+    still.run = sys::argument("pause_after").parse().unwrap_or(0);
     still.left = still.run;
 }
 
@@ -42,8 +42,8 @@ impl Still {
         }
         self.left -= 1;
         if self.left == 0 {
-            self.rests += 1;
-            sys::say(&format!("@rest {}", self.rests)); // tool/game_session.py listens
+            self.pauses += 1;
+            sys::say(&format!("@paused {}", self.pauses)); // tool/game_session.py listens
         }
         Some(self.pads)
     }

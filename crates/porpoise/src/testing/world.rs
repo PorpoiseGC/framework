@@ -45,9 +45,9 @@ pub fn with_card_work_failing(why: FileError) {
 
 /// What the program asked the cards to do, such as `Copy ADKITHBkites`: the slot, the game and the name.
 #[track_caller]
-pub fn card_work() -> Vec<String> {
-    only_on_the_mac("card_work");
-    console(|c| c.card_work.clone())
+pub fn card_operations() -> Vec<String> {
+    only_on_the_mac("card_operations");
+    console(|c| c.card_operations.clone())
 }
 
 /// Somebody opens a page of the console's own site. Look at the answer with `page()`.
@@ -89,8 +89,8 @@ pub fn with_page(address: &str, bytes: &[u8]) {
 
 /// Another program ran before this one, for launchers.
 #[track_caller]
-pub fn came_back_from(path: &str) {
-    only_on_the_mac("came_back_from");
+pub fn with_last_program(path: &str) {
+    only_on_the_mac("with_last_program");
     console(|c| c.last_program = path.to_string());
 }
 /// The program that was started with `start_program`.

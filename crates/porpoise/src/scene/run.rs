@@ -134,7 +134,7 @@ fn tell_player() {
 fn report() {
     let counts = state().counts;
     sys::count(c"batches", counts.batches);
-    sys::count(c"corners", counts.corners);
+    sys::count(c"all_vertices", counts.corners);
     sys::count(c"triangles", counts.triangles);
     sys::count(c"models", counts.models);
     sys::count(c"hidden", counts.hidden);
