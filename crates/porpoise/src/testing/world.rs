@@ -3,7 +3,7 @@ use super::only_on_the_mac;
 use crate::{
     cards::Slot,
     files::FileError,
-    save::CardStatus,
+    save::{CardStatus, Saveable},
     sys::{PretendCard, console},
 };
 use alloc::{
@@ -22,6 +22,14 @@ pub fn with_card(card: CardStatus) {
 pub fn updates_per_frame(updates: u32) {
     assert!((1..=6).contains(&updates), "a frame has 1 to 6 updates");
     console(|c| c.updates_per_frame = updates);
+}
+
+/// Somebody puts another memory card in while the game runs. It has a save of the game from another day, with this value: `insert_other_card("best", 50)`.
+#[track_caller]
+pub fn insert_other_card(name: &str, value: impl Saveable) {
+    only_on_the_mac("insert_other_card");
+    let card = crate::save::with_one_value(name, value);
+    console(|c| (c.card, c.card_state) = (card, CardStatus::Ready));
 }
 
 /// Puts a file on the SD card. Without any, there is no card.

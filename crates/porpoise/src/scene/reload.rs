@@ -39,6 +39,12 @@ fn keep_values(stage: &mut Stage, new: &'static Scenes, open: Vec<Layer>) {
     }
 }
 
+/// From the first scene, as after switching the console on.
+pub(super) fn begin_again(scenes: &'static Scenes) {
+    state().stage.layers.clear();
+    adopt(scenes, true);
+}
+
 fn start_again(stage: &mut Stage, new: &'static Scenes, open: Vec<Layer>) {
     stage.bright = 0;
     for old in open {

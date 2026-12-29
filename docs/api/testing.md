@@ -66,6 +66,14 @@ A game that draws too slowly: from now on so many updates go by between two fram
 fn updates_per_frame(updates: u32)
 ```
 
+## `insert_other_card`
+
+Somebody puts another memory card in while the game runs. It has a save of the game from another day, with this value: `insert_other_card("best", 50)`.
+
+```rust,ignore
+fn insert_other_card(name: &str, value: impl Saveable)
+```
+
 ## `with_file`
 
 Puts a file on the SD card. Without any, there is no card.

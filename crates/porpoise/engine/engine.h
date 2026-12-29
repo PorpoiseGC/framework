@@ -162,16 +162,18 @@ void eng_stream_volume(int volume);
 
 /* ---- the save on the memory card: save.c. Answers are in the order of SAVE_ ---- */
 
-enum { SAVE_READY, SAVE_NONE_YET, SAVE_NO_CARD, SAVE_FULL, SAVE_DAMAGED, SAVE_WRONG_DEVICE, SAVE_FAILED, SAVE_BUSY };
+enum { SAVE_READY, SAVE_NONE_YET, SAVE_NO_CARD, SAVE_FULL, SAVE_DAMAGED, SAVE_WRONG_DEVICE, SAVE_FAILED, SAVE_BUSY, SAVE_UNREAD };
 
 /* Waits for the card. Free what comes out. */
 int eng_card_read(const char *file, void **out, uint32_t *bytes);
-/* Comes back at once; ask eng_card_state how it goes. `anyway` writes over a damaged save. */
+/* Comes back at once; ask eng_card_state how it goes. A damaged save and one that this program has not read stay as they are, unless `anyway` is given. */
 void eng_card_write(
     const char *file, const char *title, const void *icon, const void *data, uint32_t bytes, int anyway);
 int eng_card_state(void);
 /* Waits until what was started is written. */
 void eng_card_finish(void);
+/* What was read last is no save that this program understands, so it counts as damaged. */
+void eng_card_reject(void);
 
 /* Why a read from the disc waits, if one does: disc.c. */
 enum { DISC_FINE, DISC_LID_OPEN, DISC_MISSING, DISC_WRONG, DISC_UNREADABLE };

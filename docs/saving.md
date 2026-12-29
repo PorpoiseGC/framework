@@ -76,7 +76,26 @@ if just_pressed(X) {
 let still_writing = porpoise::save::card_is_busy(); // now is a bad moment to switch off
 ```
 
-A damaged save is left as it is. Ask the player before you call `save_over_damaged()`. `read_again()` reads the card once more, and forgets what was not saved yet.
+A damaged save is left as it is. Ask the player before you call `replace_save()`. `read_again()` reads the card once more, and forgets what was not saved yet.
+
+## When the player changes the card
+
+A player may put a card in while the game runs, and it may have a save of your game. Porpoise never writes over a save that the game has not read. At the next `save` the game stands still, and Porpoise asks the player: keep that save and play without saving, load it and start again from the first scene, or replace it. Nothing is written before the answer.
+
+After `hide_card_messages()` your game asks this itself. It then gets `CardStatus::Unread`:
+
+```rust
+if porpoise::save::card_status() == porpoise::save::CardStatus::Unread {
+    if just_pressed(X) {
+        porpoise::save::read_again(); // loads the save on the card
+    }
+    if just_pressed(Y) {
+        porpoise::save::replace_save(); // writes this game over it
+    }
+}
+```
+
+A scene that copied a value when it opened still has the old one after `read_again()`, and may save it. So go to your first scene once `card_is_busy()` is false.
 
 ## The picture in the console's own menu
 
@@ -84,6 +103,6 @@ A damaged save is left as it is. Ask the player before you call `save_over_damag
 
 ## In a test
 
-`restart(Title::default)` switches the console off and on, and what was saved is still there. `with_card(CardStatus::Full)` makes the card full, and `with_card(CardStatus::Missing)` takes it out. See [tests](testing.md#break-something-on-purpose).
+`restart(Title::default)` switches the console off and on, and what was saved is still there. `with_card(CardStatus::Full)` makes the card full, and `with_card(CardStatus::Missing)` takes it out. `insert_other_card("best", 50)` puts in one with a save from another day. See [tests](testing.md#break-something-on-purpose).
 
 Look it up: [Saving](api/saving.md).

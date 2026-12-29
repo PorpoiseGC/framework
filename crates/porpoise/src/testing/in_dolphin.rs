@@ -178,6 +178,7 @@ fn show_picture() -> [Pad; 4] {
     });
     scene::draw_all();
     save::look(label());
+    save::wants_new_start(); // a test has no first scene, so the open one goes on
     save::tell();
     input::tell();
     crate::queue::flush();

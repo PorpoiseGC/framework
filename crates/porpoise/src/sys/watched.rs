@@ -44,6 +44,9 @@ pub struct Pretend {
     pub card: Vec<u8>,
     pub card_state: CardStatus,
     pub card_answer: CardStatus,
+    /// What this program read from the card or wrote on it last, and whether it could do nothing with that.
+    pub known_save: Option<Vec<u8>>,
+    pub save_is_rejected: bool,
     /// In Dolphin: whether a test has saved something, and whether it said how the card is. Then the real one is left alone.
     pub has_saved: bool,
     pub card_is_pretended: bool,

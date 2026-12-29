@@ -1,38 +1,105 @@
 //! Checks the memory card on the console itself. Run by tool/check_card.py, which also damages the file in between.
 use porpoise::{
+    cards::{CardList, Slot, copy_to_other_slot, delete, read_card},
+    files::Pending,
     prelude::*,
-    save::{card_status, save_over_damaged},
+    save::{CardStatus, card_is_busy, card_status, replace_save},
     sys::argument,
 };
 
 assets!();
 scenes!(Check);
 
+/// Saves, puts another card in if the script asked for one, saves again and says how that went.
 #[derive(Default)]
 struct Check {
-    asked: bool,
-    told: bool,
+    step: Step,
+    list: Pending<CardList>,
+    work: Pending<()>,
+}
+
+#[derive(Default)]
+enum Step {
+    #[default]
+    Begin,
+    Saved,
+    EmptySlotA,
+    LookInSlotB,
+    FillSlotA,
+    Changed,
+    SavedAgain,
+    End,
 }
 
 impl Scene for Check {
     fn update(&mut self) {
-        if !self.asked {
-            self.asked = true;
-            log!("card start {:?} runs {} big {}", card_status(), load("runs", 0), load("big", Vec::<u8>::new()).len());
-            save("runs", load("runs", 0) + 1);
-            if argument("big") == "1" {
-                save("big", vec![7u8; 20_000]);
+        match self.step {
+            Step::Begin => self.begin(),
+            Step::Saved if card_is_busy() => {}
+            Step::Saved if argument("swap") == "after" && card_status() == CardStatus::Ready => self.change_card(),
+            Step::Saved if argument("big") == "1" => {
+                save("after growing", 1); // into the new file, which must still count as our own
+                self.step = Step::SavedAgain;
             }
-            if argument("over") == "1" {
-                save_over_damaged();
+            Step::Saved => self.end(),
+            // Nobody can put another card into Dolphin. So the save from slot B takes the place of the one in slot A without `save` hearing of it, which is the same to it.
+            Step::EmptySlotA => {
+                if let Some(Ok(card)) = self.list.take() {
+                    if let Some(file) = card.files.first() {
+                        self.work = delete(Slot::A, file);
+                    }
+                    self.list = read_card(Slot::B);
+                    self.step = Step::LookInSlotB;
+                }
             }
-        } else if !self.told && card_status() != porpoise::save::CardStatus::Busy && every(3) {
-            self.told = true;
-            log!("card end {:?}", card_status());
+            Step::LookInSlotB => {
+                if let Some(Ok(card)) = self.list.take() {
+                    self.work = copy_to_other_slot(Slot::B, &card.files[0]);
+                    self.step = Step::FillSlotA;
+                }
+            }
+            Step::FillSlotA => {
+                if let Some(answer) = self.work.take() {
+                    log!("card changed {answer:?}");
+                    self.step = Step::Changed;
+                }
+            }
+            Step::Changed => {
+                save("runs", load("runs", 0) + 1);
+                self.step = Step::SavedAgain;
+            }
+            Step::SavedAgain if !card_is_busy() => self.end(),
+            _ => {}
         }
     }
     fn draw(&self) {
         title!(180, "Card check");
         center!(260, "Runs {}", load("runs", 0));
+    }
+}
+
+impl Check {
+    fn begin(&mut self) {
+        log!("card start {:?} runs {} big {}", card_status(), load("runs", 0), load("big", Vec::<u8>::new()).len());
+        // After a save was loaded in the middle of a run, the game begins again, and the card was changed already.
+        if argument("swap") == "before" && load("runs", 0) == 0 {
+            return self.change_card();
+        }
+        save("runs", load("runs", 0) + 1);
+        if argument("big") == "1" {
+            save("big", vec![7u8; 20_000]);
+        }
+        if argument("over") == "1" {
+            replace_save();
+        }
+        self.step = Step::Saved;
+    }
+    fn change_card(&mut self) {
+        self.list = read_card(Slot::A);
+        self.step = Step::EmptySlotA;
+    }
+    fn end(&mut self) {
+        self.step = Step::End;
+        log!("card end {:?}", card_status());
     }
 }

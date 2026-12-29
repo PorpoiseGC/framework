@@ -18,6 +18,7 @@ unsafe extern "C" {
     );
     fn eng_card_state() -> i32;
     fn eng_card_finish();
+    fn eng_card_reject();
     fn eng_disc_trouble() -> Disc;
     fn eng_file_start(work: FileWork, path: *const c_char, data: *const u8, bytes: u32) -> *mut c_void;
     fn eng_card_start(work: CardWork, what: *const c_char) -> *mut c_void;
@@ -58,6 +59,7 @@ pub fn card_write(label: &Label, data: &[u8], anyway: bool) {
     }) {
         return;
     }
+    let anyway = anyway || cfg!(watched); // the card of a test has what other tests left on it
     unsafe {
         eng_card_write(
             CText::of(label.file).c(),
@@ -76,6 +78,11 @@ pub fn card_state() -> CardStatus {
         return super::console(|c| c.card_state);
     }
     card_says(unsafe { eng_card_state() })
+}
+
+/// What was read last is no save that Porpoise understands.
+pub fn card_reject() {
+    unsafe { eng_card_reject() }
 }
 
 /// Waits until what was started is written.
@@ -97,6 +104,7 @@ fn card_says(answer: i32) -> CardStatus {
         4 => CardStatus::Damaged,
         5 => CardStatus::WrongDevice,
         7 => CardStatus::Busy,
+        8 => CardStatus::Unread,
         _ => CardStatus::Failed,
     }
 }

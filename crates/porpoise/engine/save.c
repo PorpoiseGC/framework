@@ -1,4 +1,6 @@
-/* The save on the memory card. The file has a first part with a name and a picture for the console's own menu, and then two places for the data. A save goes into the older place, so a power cut at any moment leaves the other one whole. A save that outgrows its file goes into a new one with a second name, and only then is the old one dropped. Nothing else is ever erased. */
+/* The save on the memory card. The file has a first part with a name and a picture for the console's own menu, and then two places for the data. A save goes into the older place, so a power cut at any moment leaves the other one whole. A save that outgrows its file goes into a new one with a second name, and only then is the old one dropped. Nothing else is ever erased.
+
+   A player can put another card in at any time. So before each write this looks whether the newest save on the card is one that this program read or wrote itself. */
 #include "internal.h"
 #include <malloc.h>
 #include <stdio.h>
@@ -20,8 +22,14 @@ typedef struct {
 	char name[NAME];
 	int place_bytes;
 	int newest; /* 0 or 1, or -1 when neither place is good */
-	u32 turn;
+	u32 turn, check;
 } Save;
+
+/* The saves that this program knows: the one that it read or wrote last, and the one that it tried to write after that. A write that failed may be on the card all the same. The check value is there because two cards can have the same turn. */
+static struct {
+	bool any, rejected;
+	u32 turn[2], check[2];
+} known;
 
 /* What the thread writes. */
 static struct {
@@ -88,6 +96,23 @@ static s32 read_place(Save *save, int place, u8 *into)
 	return CARD_Read(&save->file, into, save->place_bytes, sector + place * save->place_bytes);
 }
 
+static void know(u32 turn, u32 check)
+{
+	known.any = true;
+	known.rejected = false;
+	known.turn[0] = known.turn[1] = turn;
+	known.check[0] = known.check[1] = check;
+}
+
+static bool is_known(const Save *save)
+{
+	for (int i = 0; i < 2; i++) {
+		if (known.any && known.turn[i] == save->turn && known.check[i] == save->check)
+			return true;
+	}
+	return false;
+}
+
 /* Opens one file and looks at both places. */
 static s32 open_save(Save *save, const char *name)
 {
@@ -97,7 +122,7 @@ static s32 open_save(Save *save, const char *name)
 	strcpy(save->name, name);
 	save->place_bytes = (save->file.len - sector) / 2;
 	save->newest = -1;
-	save->turn = 0;
+	save->turn = save->check = 0;
 	u8 *place = memalign(32, save->place_bytes);
 	for (int i = 0; i < 2; i++) {
 		if (read_place(save, i, place) < 0 || !is_good(place, save->place_bytes))
@@ -107,6 +132,7 @@ static s32 open_save(Save *save, const char *name)
 			continue;
 		save->newest = i;
 		save->turn = turn;
+		save->check = ((const Head *)place)->check;
 	}
 	free(place);
 	return CARD_ERROR_READY;
@@ -161,6 +187,7 @@ static int read_newest(Save *save, void **out, uint32_t *bytes)
 	*bytes = ((const Head *)place)->bytes;
 	memmove(place, place + sizeof(Head), *bytes);
 	*out = place;
+	know(save->turn, save->check);
 	return SAVE_READY;
 }
 
@@ -179,6 +206,11 @@ int eng_card_read(const char *name, void **out, uint32_t *bytes)
 	}
 	CARD_Unmount(CARD_SLOTA);
 	return answer;
+}
+
+void eng_card_reject(void)
+{
+	known.rejected = true;
 }
 
 /* ---- writing ---- */
@@ -217,7 +249,11 @@ static s32 write_place(card_file *file, int place, int place_bytes, u32 turn)
 	memset(all, 0, place_bytes);
 	memcpy(all, &head, sizeof head);
 	memcpy(all + sizeof head, job.data, job.bytes);
+	known.turn[1] = turn;
+	known.check[1] = head.check;
 	s32 error = CARD_Write(file, all, place_bytes, sector + place * place_bytes);
+	if (error >= 0)
+		know(turn, head.check);
 	free(all);
 	return error;
 }
@@ -255,13 +291,16 @@ static int write_save(void)
 	if (error < 0)
 		return explain(error);
 
-	bool damaged = save.newest < 0;
+	bool mine = is_known(&save);
+	bool damaged = save.newest < 0 || (mine && known.rejected);
+	if (!job.anyway && (damaged || !mine)) {
+		CARD_Close(&save.file);
+		return damaged ? SAVE_DAMAGED : SAVE_UNREAD;
+	}
 	bool fits = need <= save.place_bytes;
-	if (fits && (!damaged || job.anyway))
+	if (fits)
 		error = write_place(&save.file, save.newest == 0, save.place_bytes, save.turn + 1);
 	CARD_Close(&save.file);
-	if (damaged && !job.anyway)
-		return SAVE_DAMAGED;
 	return explain(fits ? error : move_to_larger_file(&save, need));
 }
 

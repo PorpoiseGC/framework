@@ -4,6 +4,7 @@ use crate::{prelude::*, save::*, sys::console, testing::*};
 /// Written by a small program with porpoise 0.1.0 from crates.io, which saved the values that the first test here loads. A game must be able to load this for ever.
 const SAVE_OF_0_1_0: &[u8] = include_bytes!("saves/0.1.0.bin");
 
+#[derive(Default)]
 struct Game;
 impl Scene for Game {
     fn draw(&self) {}
@@ -219,7 +220,7 @@ it!("leaves a save that it cannot read as it is, until the game asks to write ov
     expect(on_the_card()).to_be(save_of_a_later_version);
     see("The save is damaged");
 
-    save_over_damaged();
+    replace_save();
     wait(2);
     restart(|| Game);
     expect(load("best", 0)).to_be(12);
@@ -233,4 +234,217 @@ it!("does not write when nothing changed", {
     expect(card_is_busy()).to_be(false);
     save("best", 12u32);
     expect(card_is_busy()).to_be(true);
+});
+
+const QUESTION: &str = "This memory card already has a save of this game";
+
+/// Counts its updates and presses of A, and saves with B.
+#[derive(Default)]
+struct Counter {
+    updates: u32,
+    presses: i32,
+}
+impl Scene for Counter {
+    fn update(&mut self) {
+        self.updates += 1;
+        self.presses += just_pressed(A) as i32;
+        if just_pressed(B) {
+            save("best", 12);
+        }
+    }
+    fn draw(&self) {}
+}
+
+/// The game has saved on its own card, and then somebody puts in another one, where the best is 50.
+fn with_other_card() -> Vec<u8> {
+    start(Counter::default());
+    save("best", 10);
+    wait(2);
+    insert_other_card("best", 50);
+    on_the_card()
+}
+/// Waits until the question takes an answer, and gives the one in this row.
+fn answer(row: usize) {
+    wait(31);
+    (0..row).for_each(|_| press(DOWN));
+    press(A);
+}
+
+it!("asks before it writes over a save that the game has not read, and writes nothing meanwhile", {
+    let other = with_other_card();
+    dont_see(QUESTION);
+    press(B);
+    see(QUESTION);
+    wait(120);
+    expect(on_the_card()).to_be(other.clone());
+    save("coins", 3);
+    wait(5);
+    expect(on_the_card()).to_be(other);
+    see(QUESTION);
+    expect((load("best", 0), load("coins", 0))).to_be((12, 3));
+    expect(card_is_busy()).to_be(false);
+});
+
+it!("asks as well when the first card comes in while the game runs", {
+    with_card(CardStatus::Missing);
+    start(Counter::default());
+    press(B);
+    see("No memory card");
+    insert_other_card("best", 50);
+    save("coins", 3);
+    wait(2);
+    see(QUESTION);
+});
+
+it!("lets the game stand still while it asks, and gives it no button", {
+    with_other_card();
+    press(B);
+    let before = current_scene::<Counter>().updates;
+    press(A);
+    wait(100);
+    expect(current_scene::<Counter>().updates).to_be(before);
+    answer(0);
+    expect(current_scene::<Counter>().presses).to_be(0);
+    expect(current_scene::<Counter>().updates).to_be_greater_than(before);
+    press(A);
+    expect(current_scene::<Counter>().presses).to_be(1);
+});
+
+it!("gives a slow game no button from the answer either", {
+    with_other_card();
+    press(B);
+    updates_per_frame(3);
+    answer(0);
+    expect(current_scene::<Counter>().presses).to_be(0);
+});
+
+it!("does not take a button that was meant for the game as an answer", {
+    with_other_card();
+    press(B);
+    press(A);
+    press(A);
+    see(QUESTION);
+});
+
+it!("keeps the other save when the player wants that, and does not ask again", {
+    let other = with_other_card();
+    press(B);
+    answer(0);
+    dont_see(QUESTION);
+    see("This card has another save. Nothing is kept");
+    save("best", 13);
+    wait(5);
+    dont_see(QUESTION);
+    expect(on_the_card()).to_be(other);
+    expect(load("best", 0)).to_be(13);
+    expect(card_status()).to_be(CardStatus::Unread);
+});
+
+it!("asks again about a card that comes back after another one", {
+    with_other_card();
+    press(B);
+    answer(0);
+    console(|c| c.card.clear());
+    save("best", 13);
+    wait(2);
+    expect(card_status()).to_be(CardStatus::Ready);
+    insert_other_card("best", 50);
+    save("best", 14);
+    wait(2);
+    see(QUESTION);
+});
+
+it!("asks again when the game tries to save again", {
+    with_other_card();
+    press(B);
+    answer(0);
+    save_again();
+    wait(2);
+    see(QUESTION);
+});
+
+it!("loads the other save when the player wants that", {
+    let other = with_other_card();
+    press(B);
+    save("coins", 3);
+    answer(1);
+    dont_see(QUESTION);
+    expect((load("best", 0), load("coins", 0))).to_be((50, 0));
+    expect(on_the_card()).to_be(other);
+    save("best", 51);
+    wait(5);
+    dont_see(QUESTION);
+    restart(|| Game);
+    expect(load("best", 0)).to_be(51);
+});
+
+it!("goes on with its own values when the card is gone before the other save was loaded", {
+    with_other_card();
+    press(B);
+    with_card(CardStatus::Missing);
+    answer(1);
+    expect(load("best", 0)).to_be(12);
+    see("No memory card");
+});
+
+it!("replaces the other save when the player wants that", {
+    with_other_card();
+    press(B);
+    save("coins", 3);
+    answer(2);
+    dont_see(QUESTION);
+    restart(|| Game);
+    expect((load("best", 0), load("coins", 0))).to_be((12, 3));
+});
+
+it!("leaves the other save alone when the game ends without an answer", {
+    let other = with_other_card();
+    save("best", 12);
+    finish();
+    expect(on_the_card()).to_be(other.clone());
+    save("best", 13);
+    finish();
+    expect(console(|c| c.card.clone())).to_be(other);
+});
+
+it!("does not ask about its own saves, or on a card without one", {
+    start(Counter::default());
+    for best in 1..5 {
+        save("best", best);
+        wait(2);
+    }
+    console(|c| c.card.clear());
+    save("best", 6);
+    wait(2);
+    dont_see(QUESTION);
+    expect(card_status()).to_be(CardStatus::Ready);
+});
+
+it!("does not ask in a game that never saves", {
+    start(Counter::default());
+    insert_other_card("best", 50);
+    wait(300);
+    dont_see(QUESTION);
+});
+
+it!("leaves the question to a game that wants to ask itself", {
+    let other = with_other_card();
+    hide_card_messages();
+    press(B);
+    wait(40);
+    dont_see(QUESTION);
+    expect((card_status(), card_is_busy())).to_be((CardStatus::Unread, false));
+    expect(on_the_card()).to_be(other);
+
+    replace_save();
+    wait(2);
+    expect(card_status()).to_be(CardStatus::Ready);
+
+    insert_other_card("best", 60);
+    save("best", 13);
+    wait(2);
+    expect(card_status()).to_be(CardStatus::Unread);
+    read_again();
+    wait(2);
+    expect((card_status(), load("best", 0))).to_be((CardStatus::Ready, 60));
 });

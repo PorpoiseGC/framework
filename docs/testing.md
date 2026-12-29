@@ -180,6 +180,7 @@ with_file("music/song.wav", b"RIFF"); // an SD card; without any file there is n
 with_card_files(Slot::A, 59, 55, &[("DKITHB", "kites", 4, "Paper Kites")]); // a memory card with 59 blocks, for porpoise::cards
 with_card_work_failing(FileError::StorageFull); // copies and deletes go wrong
 with_page("http://192.168.1.10/news.txt", b"News"); // the network
+insert_other_card("best", 50); // after `start`: another card, with a save that the game has not read
 without_network();
 without_controller();
 ```

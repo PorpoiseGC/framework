@@ -1,7 +1,7 @@
 //! The loop that runs everything on the console.
 use super::{
     Scenes,
-    reload::adopt,
+    reload::{adopt, begin_again},
     screen_words,
     stage::{draw_all, update_once},
     still,
@@ -60,6 +60,9 @@ pub fn run(mut scenes: &'static Scenes) -> ! {
             explain(problem, scenes);
         }
         save::look(&scenes.label);
+        if save::wants_new_start() {
+            begin_again(scenes);
+        }
         tell_player();
         screen_words::tell();
         report();

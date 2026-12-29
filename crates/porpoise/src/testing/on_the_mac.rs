@@ -51,6 +51,7 @@ fn frame(updates: u32) {
         scene::update_once();
     }
     save::look(&LABEL);
+    save::wants_new_start(); // a test has no list of scenes to begin with, so the open one goes on
 }
 
 /// Lets the game run for so many updates; 60 are a second. A slow game, with more than one `updates_per_frame`, finishes its last frame.

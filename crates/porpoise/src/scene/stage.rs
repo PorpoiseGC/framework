@@ -1,6 +1,6 @@
 //! Which scenes are open, and how one gives way to another.
 use super::{Entry, Scene};
-use crate::{math::Vec2, menu::Menu, queue::flush, shapes::dim, state::state, text::Pen, view::Ui};
+use crate::{math::Vec2, menu::Menu, queue::flush, save, shapes::dim, state::state, text::Pen, view::Ui};
 use alloc::{boxed::Box, string::String, vec::Vec};
 
 const DARK: u8 = 15; // updates that a fade takes each way: a quarter of a second
@@ -140,9 +140,12 @@ pub(crate) fn begin(first: impl Scene) {
 
 /// One sixtieth of a second of play.
 pub(crate) fn update_once() {
+    state().inputs.step();
+    if save::ask() {
+        return state().inputs.settle();
+    }
     let stage = &mut state().stage;
     stage.updates = stage.updates.wrapping_add(1);
-    state().inputs.step();
     if stage.fade.is_some() {
         stage.darken(); // nothing moves meanwhile
     } else {
