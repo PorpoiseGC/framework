@@ -69,3 +69,37 @@ impl Particles {
         self.particles.len()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{color::RED, image::Image, sys::Texture, testing::*};
+
+    fn particles() -> Particles {
+        static DOT: Texture = Texture::PLAIN;
+        Particles::new(Image { texture: &DOT, part: [0; 4], size: (8, 8) })
+    }
+
+    it!("ends all particles after three quarters of a second", {
+        let mut particles = particles();
+        particles.burst(30, vec2(100, 100), RED);
+        (0..20).for_each(|_| particles.update());
+        expect(particles.count()).to_be(30);
+        (0..25).for_each(|_| particles.update());
+        expect(particles.count()).to_be(0);
+    });
+    it!("has at most 512 particles", {
+        let mut particles = particles();
+        (0..3).for_each(|_| particles.burst(300, vec2(100, 100), RED));
+        expect(particles.count()).to_be(512);
+    });
+    it!("falls as hard as the game says", {
+        let lowest = |gravity: f32| {
+            let mut particles = particles().gravity(gravity);
+            particles.burst(30, vec2(0, 0), RED);
+            (0..19).for_each(|_| particles.update());
+            particles.particles.iter().map(|particle| particle.at.y).sum::<f32>() / 30.0
+        };
+        expect(lowest(1.0) > lowest(0.0) + 50.0).to_be(true);
+    });
+}
