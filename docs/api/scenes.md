@@ -104,7 +104,7 @@ fn close()
 
 ## `quit`
 
-Ends the program, and goes back to where it was started from.
+Ends the program, and goes back to where it was started from. What was saved is on the memory card by then. The Reset button does the same.
 
 ```rust,ignore
 fn quit()

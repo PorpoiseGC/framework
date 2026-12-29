@@ -77,6 +77,12 @@ pub fn zone(_: &'static CStr, _: bool) {}
 pub fn quit() {
     std::panic!("the game ends here")
 }
+pub fn wants_to_leave() -> bool {
+    false
+}
+pub fn disc_trouble() -> super::super::Disc {
+    super::super::Disc::Fine
+}
 pub fn asked() -> u32 {
     0
 }

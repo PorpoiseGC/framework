@@ -62,6 +62,18 @@ pub enum FileWork {
     Write = 2,
     ReadPart = 3,
 }
+/// Why a read from the disc waits. The same as DISC_ in `engine/engine.h`.
+#[repr(i32)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Disc {
+    #[default]
+    Fine = 0,
+    LidOpen = 1,
+    Missing = 2,
+    Wrong = 3,
+    Unreadable = 4,
+}
+
 /// Work for `engine/cards.c`.
 #[repr(i32)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -204,6 +216,8 @@ pub struct Lamp {
 pub struct Pad {
     pub connected: i32,
     pub held: i32,
+    /// Went down since the last picture, also when it is up again by now.
+    pub pressed: i32,
     pub x: i8,
     pub y: i8,
     pub cx: i8,

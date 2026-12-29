@@ -1,5 +1,9 @@
 //! Files on an SD card. Reading goes on beside the game: ask for a file, and look for the answer in later updates.
 use crate::sys::{self, FileWork};
+use crate::{
+    colour::rgb,
+    shapes::{page_width, rectangle},
+};
 use alloc::{
     string::{String, ToString},
     vec::Vec,
@@ -52,6 +56,20 @@ pub fn read_folder(path: &str) -> Reading<Vec<String>> {
 /// Starts writing. The old file stays whole until the new one is.
 pub fn write_file(path: &str, data: &[u8]) -> Reading<()> {
     Reading::new(sys::file_start(FileWork::Write, path, data), |_| ())
+}
+
+/// A read from the disc waits as long as nobody helps it, so Porpoise says how. It goes on by itself after that.
+pub(crate) fn tell() {
+    let help = match sys::disc_trouble() {
+        sys::Disc::Fine => return,
+        sys::Disc::LidOpen => "Close the lid of the disc drive",
+        sys::Disc::Missing => "Put the game disc in, and close the lid",
+        sys::Disc::Wrong => "This is another disc. Put the game disc in",
+        sys::Disc::Unreadable => "The disc cannot be read. Is it clean?",
+    };
+    let below_the_word_about_controllers = 40;
+    rectangle(0, below_the_word_about_controllers, page_width(), 40, rgb(150, 90, 20));
+    crate::center!(below_the_word_about_controllers + 7, "{help}");
 }
 
 impl<T> Reading<T> {

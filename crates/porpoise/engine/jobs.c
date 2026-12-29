@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #define STACK (64 * 1024)
 
@@ -11,17 +12,19 @@ struct Job {
 	lwp_t thread;
 	Worker *worker;
 	Work work;
-	int uses;
+	bool writes;
 	volatile int state;
 	bool dropped; /* nobody wants the answer any more, so the thread cleans up */
 };
 
-static volatile int busy_jobs;
+static volatile int busy_jobs, writing_jobs;
 static mutex_t cards = LWP_MUTEX_NULL; /* only one thread at a time may talk to a card */
+static mutex_t drive = LWP_MUTEX_NULL;
 
 void cards_init(void)
 {
 	LWP_MutexInit(&cards, false);
+	LWP_MutexInit(&drive, false);
 }
 
 /* Waits until no other thread talks to a card. */
@@ -37,6 +40,16 @@ void cards_give_back(void)
 	LWP_MutexUnlock(cards);
 }
 
+void drive_take(void)
+{
+	LWP_MutexLock(drive);
+}
+
+void drive_give_back(void)
+{
+	LWP_MutexUnlock(drive);
+}
+
 static void clean_up(Job *job)
 {
 	free((void *)job->work.input);
@@ -47,29 +60,27 @@ static void clean_up(Job *job)
 static void *run(void *with)
 {
 	Job *job = with;
-	if (job->uses == USES_CARDS)
-		cards_take();
 	int answer = job->worker(&job->work);
-	if (job->uses == USES_CARDS)
-		cards_give_back();
 	u32 level = IRQ_Disable();
 	bool dropped = job->dropped;
 	job->state = answer;
 	busy_jobs--;
+	writing_jobs -= job->writes;
 	IRQ_Restore(level);
 	if (dropped)
 		clean_up(job);
 	return NULL;
 }
 
-Job *job_start(Worker *worker, int uses, int kind, const char *what, const void *input, u32 bytes)
+Job *job_start(Worker *worker, bool writes, int kind, const char *what, const void *input, u32 bytes)
 {
 	Job *job = calloc(1, sizeof *job);
 	job->worker = worker;
-	job->uses = uses;
+	job->writes = writes;
 	job->state = JOB_BUSY;
 	u32 level = IRQ_Disable();
 	busy_jobs++;
+	writing_jobs += writes;
 	IRQ_Restore(level);
 	job->work.kind = kind;
 	snprintf(job->work.what, sizeof job->work.what, "%s", what);
@@ -84,6 +95,12 @@ Job *job_start(Worker *worker, int uses, int kind, const char *what, const void 
 		run(job);
 	}
 	return job;
+}
+
+void jobs_finish_writing(void)
+{
+	while (writing_jobs)
+		usleep(1000);
 }
 
 int eng_busy_jobs(void)

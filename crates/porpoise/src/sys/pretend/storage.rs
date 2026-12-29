@@ -51,6 +51,8 @@ pub fn card_state() -> Card {
     console(|c| c.card_answer)
 }
 
+pub fn card_finish() {}
+
 pub fn card_start(work: CardWork, what: &str) -> Job {
     let slot = what.starts_with('B') as usize;
     Job::with(console(|c| {

@@ -125,3 +125,21 @@ As a trial, the 116 ordinary tests of nine programs ran in Dolphin without anoth
 ## Saving pictures is what takes the time
 
 Dolphin wrote each picture of a test into a file, and that took 87% of the time: 13.8 seconds with it and 1.8 without. Now the tests run without it, and only those that compare a picture, or that failed, run once more.
+
+## Play it slowly too
+
+Rumble and the repeat of a held stick were documented in updates, and counted in pictures. Both are the same in a game that is fast enough, and all of ours are. In a game with thirty pictures a second, rumble lasted twice as long and menus crawled. The tests could not see it, because they show a picture for every update. `tool/check_console.py` now plays a program that is slow on purpose.
+
+The first repair had a fault of its own: at half strength the motor is on in every second step, and with two steps in a picture it was always on or never. So the time counts in updates, and the motor changes once in a picture.
+
+## A console has a lid and a Reset button
+
+Nobody presses Reset in Dolphin, so nobody noticed that it did nothing. And whoever opened the lid while a file was read stopped the memory card as well, because the disc drive and the cards shared one lock. Each now has its own. Dolphin can do both: it presses Reset when B, X and START are held for three seconds, and it opens the lid when the program tells the drive to let the disc go.
+
+## Save, and then leave
+
+`save` followed by `quit()` lost the save, because writing starts when the update is over. Everything that ends a program now waits for the card first.
+
+## An interrupt is no place for a function that somebody may have replaced
+
+Presses are now collected in the interrupt after each picture of the TV. The library's function is safe there. But in development gcdev puts its own around it, and that one tells the Mac about the first controller, over the network. An interrupt cannot wait for a network, so the game stood still before its first picture. Only `tool/check_live.py` could see it, because only that one uses the network.

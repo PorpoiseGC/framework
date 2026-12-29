@@ -109,6 +109,7 @@ pub struct Store {
     over_damaged: bool,
     tell: u16,
     quiet: bool,
+    label: Option<&'static Label>,
 }
 
 /// What the console shows about the save in its own menu.
@@ -152,8 +153,9 @@ pub fn save_over_damaged() {
     state().saved.changed = true;
 }
 
-pub(crate) fn read(label: &Label) {
+pub(crate) fn read(label: &'static Label) {
     let saved = &mut state().saved;
+    saved.label = Some(label);
     let mut bytes = Vec::new();
     saved.values.clear();
     saved.card = sys::card_read(label, &mut bytes);
@@ -166,7 +168,7 @@ pub(crate) fn read(label: &Label) {
 }
 
 /// Once each picture: listens for the card's answer, and starts the next work when it is free.
-pub(crate) fn look(label: &Label) {
+pub(crate) fn look(label: &'static Label) {
     let saved = &mut state().saved;
     if saved.card == Card::Busy {
         saved.card = sys::card_state();
@@ -185,6 +187,16 @@ pub(crate) fn look(label: &Label) {
         sys::card_write(label, &bytes, core::mem::take(&mut saved.over_damaged));
         saved.card = Card::Busy;
     }
+}
+
+/// Before the program ends: writes what was saved a moment ago. At most one write is under way, one waits behind it, and the card may still have to be read.
+pub(crate) fn finish() {
+    let Some(label) = state().saved.label else { return };
+    for _ in 0..3 {
+        sys::card_finish();
+        look(label);
+    }
+    sys::card_finish();
 }
 
 /// A line at the bottom for a few seconds, so trouble never passes in silence.

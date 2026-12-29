@@ -142,6 +142,7 @@ pub(crate) fn begin(first: impl Scene) {
 pub(crate) fn update_once() {
     let stage = &mut state().stage;
     stage.updates = stage.updates.wrapping_add(1);
+    state().inputs.step();
     if stage.fade.is_some() {
         stage.darken(); // nothing moves meanwhile
     } else {
