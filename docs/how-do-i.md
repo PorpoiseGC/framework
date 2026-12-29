@@ -179,12 +179,12 @@ impl Scene for Pause {
 
 ```rust
 play(COIN);
-music(TUNE); // goes round until stop_music()
+play_music(TUNE); // goes round until stop_music()
 music_volume(0.5);
 play_with(COIN, 0.8, 1.5); // how loud, and how high
-let engine = Voice::start(TUNE, 1.0); // one that you keep: it ends when it is dropped
+let engine = LoopingSound::start(TUNE, 1.0); // one that you keep: it ends when it is dropped
 engine.volume(0.3);
-engine.sides(1.0, 0.2); // left and right
+engine.stereo_volume(1.0, 0.2); // left and right
 ```
 
 Sounds that are made while they play, such as a decoder or an emulator:
@@ -192,12 +192,12 @@ Sounds that are made while they play, such as a decoder or an emulator:
 ```rust
 let mut stream = porpoise::stream::Stream::open(32_000);
 let samples = [0i16; 512];
-if stream.room() >= samples.len() {
+if stream.free_samples() >= samples.len() {
     stream.push(&samples); // or push_stereo, with left and right in pairs
 }
-let seconds = stream.heard() / stream.rate();
+let seconds = stream.samples_played() / stream.rate();
 stream.finish(); // nothing more comes, so play it to the last sample
-if stream.is_over() {
+if stream.is_finished() {
     log!("the end");
 }
 ```

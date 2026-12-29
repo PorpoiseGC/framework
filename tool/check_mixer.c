@@ -28,9 +28,9 @@ static void make_steps(void)
 	}
 }
 
-static Start start(int voice, int volume, uint32_t pitch, int repeat_from)
+static Start start(int voice, int volume, uint32_t pitch, int loop_start)
 {
-	return (Start){voice, volume, volume, pitch, 56, repeat_from, 1, {{steps, no_guesses, {0, 0}}}};
+	return (Start){voice, volume, volume, pitch, 56, loop_start, 1, {{steps, no_guesses, {0, 0}}}};
 }
 
 static void check_voices(void)

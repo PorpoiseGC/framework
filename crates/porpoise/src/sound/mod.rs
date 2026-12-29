@@ -1,8 +1,8 @@
 //! Sounds and music.
+mod looping_sound;
 pub mod stream;
-mod voice;
 
-pub use voice::Voice;
+pub use looping_sound::LoopingSound;
 
 use crate::{state::state, sys};
 
@@ -16,22 +16,22 @@ const MIXER_RATE: f32 = 48000.0;
 #[derive(Clone, Copy, Debug)]
 pub struct Sound {
     /// One, or two for left and right.
-    pub tracks: &'static [Track],
+    pub channels: &'static [Channel],
     /// How many samples, and how many of them are played in a second.
     pub length: u32,
     pub rate: u32,
     /// Where it goes on after its end, when it repeats. Otherwise from the start.
-    pub repeat_from: Option<u32>,
+    pub loop_start: Option<u32>,
     pub name: &'static str,
 }
 
 /// One channel, packed to about a quarter of its size: 14 samples in 8 bytes.
 #[derive(Debug)]
-pub struct Track {
+pub struct Channel {
     pub packed: &'static [u8],
     /// Eight pairs of factors, with which a sample is guessed from the two before it.
     pub guesses: [i16; 16],
-    /// Those two at `repeat_from`.
+    /// Those two at `loop_start`.
     pub before: [i16; 2],
 }
 
@@ -68,7 +68,7 @@ pub struct Voices {
     pub sound: f32,
     pub music: f32,
     pub(crate) playing: Option<&'static str>,
-    /// A bit for each voice that a `Voice` holds.
+    /// A bit for each voice that a `LoopingSound` holds.
     held: u32,
     late: u32,
 }
@@ -105,7 +105,7 @@ pub fn play_with(sound: Sound, volume: f32, pitch: f32) {
 }
 
 /// Plays again each time it ends. The same music goes on undisturbed.
-pub fn music(sound: Sound) {
+pub fn play_music(sound: Sound) {
     let voices = &mut state().voices;
     if voices.playing == Some(sound.name) {
         return;

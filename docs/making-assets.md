@@ -11,7 +11,7 @@ This happens in the game's `build.rs`, which runs on the Mac while the game is b
 This `build.rs` makes everything in the picture. `assets_with` first takes the folder `assets` as always, and then what you add.
 
 ```rust,build
-use porpoise_build::{Assets, Format, Geometry, Letter, Sound, Texture, Triangle, assets_with, pack};
+use porpoise_build::{Assets, Format, Geometry, Letter, Sound, Texture, Triangle, assets_with, pack_samples};
 use std::{error::Error, fs};
 
 fn main() {
@@ -89,7 +89,7 @@ fn beep() -> Sound {
     let (rate, length) = (32_000, 6_400);
     let wave = |n: usize| ((n as f32 * 880.0 * std::f32::consts::TAU / rate as f32).sin() * (length - n) as f32 * 3.0) as i16;
     let samples: Vec<i16> = (0..length).map(wave).collect();
-    Sound { length, rate, repeat_from: None, tracks: vec![pack(&samples, 0)] }
+    Sound { length, rate, loop_start: None, channels: vec![pack_samples(&samples, 0)] }
 }
 ```
 
@@ -166,7 +166,7 @@ There is no short way yet to turn a font file, such as a TTF, into letters.
 
 ## Sounds
 
-`pack` packs one channel as the sound chip wants it. Two channels are two `tracks`, left and right. With `repeat_from: Some(sample)` the sound goes back there at its end, and `pack` gets the same number.
+`pack_samples` packs one channel as the sound chip wants it. Two channels are two `channels`, left and right. With `loop_start: Some(sample)` the sound goes back there at its end, and `pack_samples` gets the same number.
 
 ## Anything else
 

@@ -16,7 +16,7 @@ pub use environment::environment;
 pub use letters::fonts;
 pub use model::{Geometry, Triangle};
 pub use own::{Assets, Format, Letter, Texture};
-pub use pack::{Packed, pack};
+pub use pack::{Packed, pack_samples};
 
 use picture::Picture;
 use std::{

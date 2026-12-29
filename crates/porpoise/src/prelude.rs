@@ -24,7 +24,7 @@ pub use crate::shapes::{
     accent, background, circle, dim, draw_behind, gradient, line, page_width, polygon, quad, quad_gradient, rectangle,
     scroll, wide_screen,
 };
-pub use crate::sound::{Sound, Voice, music, music_volume, play, play_with, sound_volume, stop_music};
+pub use crate::sound::{LoopingSound, Sound, music_volume, play, play_music, play_with, sound_volume, stop_music};
 pub use crate::sys::memory_left;
 pub use crate::text::{BIG, Font, SMALL, TINY, font, paragraph, text_color, truncate};
 pub use crate::view::{Area, Ui, area, view, view_file};

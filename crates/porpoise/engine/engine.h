@@ -127,17 +127,17 @@ uint32_t eng_memory_left(void);
 typedef struct {
 	const uint8_t *packed;
 	const int16_t *guesses; /* eight pairs of factors, of 2048, for the two samples before */
-	int16_t before[2]; /* those two at `repeat_from`, the newest first */
-} SoundTrack;
+	int16_t before[2]; /* those two at `loop_start`, the newest first */
+} SoundChannel;
 
 typedef struct {
 	int32_t voice;
 	int32_t left, right;
 	uint32_t pitch; /* 65536 is 48000 samples a second */
 	int32_t length; /* samples */
-	int32_t repeat_from; /* -1: it is played once */
-	int32_t tracks; /* 1, or 2 for left and right */
-	SoundTrack track[2];
+	int32_t loop_start; /* -1: it is played once */
+	int32_t channels; /* 1, or 2 for left and right */
+	SoundChannel channel[2];
 } Start;
 
 /* All begin at the same moment. */

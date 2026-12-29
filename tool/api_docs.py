@@ -29,7 +29,7 @@ PAGES = [
     ('models', 'Models', ['graphics/model.rs', 'graphics/hit.rs', 'graphics/morph.rs'], 'Shape Colors Poses hit_on seen_from'),
     ('meshes', 'Meshes', ['graphics/mesh.rs'], ''),
     ('camera', 'Camera and light', ['graphics/camera.rs', 'graphics/antialias.rs'], 'View Light Antialias of'),
-    ('sound', 'Sound', ['sound/mod.rs', 'sound/voice.rs', 'sound/stream.rs'], 'Track Start Voices late silence'),
+    ('sound', 'Sound', ['sound/mod.rs', 'sound/looping_sound.rs', 'sound/stream.rs'], 'Channel Start Voices late silence'),
     ('saving', 'Saving', ['storage/save.rs', 'storage/keep.rs'], 'Store Label Setting read look tell write'),
     ('files', 'Files on an SD card', ['storage/files.rs'], ''),
     ('memory-cards', 'Memory cards', ['storage/cards.rs'], ''),

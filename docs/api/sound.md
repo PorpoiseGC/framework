@@ -4,7 +4,7 @@
 
 Sounds and music.
 
-From [`crates/porpoise/src/sound/mod.rs`](../../crates/porpoise/src/sound/mod.rs), [`crates/porpoise/src/sound/voice.rs`](../../crates/porpoise/src/sound/voice.rs), [`crates/porpoise/src/sound/stream.rs`](../../crates/porpoise/src/sound/stream.rs).
+From [`crates/porpoise/src/sound/mod.rs`](../../crates/porpoise/src/sound/mod.rs), [`crates/porpoise/src/sound/looping_sound.rs`](../../crates/porpoise/src/sound/looping_sound.rs), [`crates/porpoise/src/sound/stream.rs`](../../crates/porpoise/src/sound/stream.rs).
 
 ## `Sound`
 
@@ -26,12 +26,12 @@ The same, quieter or louder, and higher or lower: 2.0 is twice as high.
 fn play_with(sound: Sound, volume: f32, pitch: f32)
 ```
 
-## `music`
+## `play_music`
 
 Plays again each time it ends. The same music goes on undisturbed.
 
 ```rust,ignore
-fn music(sound: Sound)
+fn play_music(sound: Sound)
 ```
 
 ## `stop_music`
@@ -58,12 +58,12 @@ The same for the music.
 fn music_volume(volume: f32)
 ```
 
-## `Voice`
+## `LoopingSound`
 
 Plays a sound over and over, for as long as you keep it.
 
 ```rust,ignore
-let engine = Voice::start(ENGINE, 0.2);
+let engine = LoopingSound::start(ENGINE, 0.2);
 engine.volume(speed / FASTEST);
 ```
 
@@ -72,7 +72,7 @@ engine.volume(speed / FASTEST);
 `volume`: 0 is silent, and 1 as loud as in the file.
 
 ```rust,ignore
-fn start(sound: Sound, volume: f32) -> Voice
+fn start(sound: Sound, volume: f32) -> LoopingSound
 ```
 
 ### `start_together`
@@ -80,7 +80,7 @@ fn start(sound: Sound, volume: f32) -> Voice
 They stay exactly in step, so layers of the same music can come and go.
 
 ```rust,ignore
-fn start_together<const N: usize>(sounds: [Sound; N], volume: f32) -> [Voice; N]
+fn start_together<const N: usize>(sounds: [Sound; N], volume: f32) -> [LoopingSound; N]
 ```
 
 ### `volume`
@@ -91,12 +91,12 @@ How loud it is from now on.
 fn volume(&self, volume: f32)
 ```
 
-### `sides`
+### `stereo_volume`
 
 How loud it is on the left and on the right.
 
 ```rust,ignore
-fn sides(&self, left: f32, right: f32)
+fn stereo_volume(&self, left: f32, right: f32)
 ```
 
 ## `Stream`
@@ -111,12 +111,12 @@ Plays what is pushed into it, one after the other. Only one can be open.
 fn open(rate: u32) -> Stream
 ```
 
-### `room`
+### `free_samples`
 
 How many samples fit now. Push that many in each update, and it never runs dry.
 
 ```rust,ignore
-fn room(&self) -> usize
+fn free_samples(&self) -> usize
 ```
 
 ### `push`
@@ -143,20 +143,20 @@ Nothing comes after this: plays what is left to its last sample.
 fn finish(&mut self)
 ```
 
-### `heard`
+### `samples_played`
 
 How many samples were heard since the start or since `clear`. Divided by `rate` that is the time in seconds.
 
 ```rust,ignore
-fn heard(&self) -> u32
+fn samples_played(&self) -> u32
 ```
 
-### `is_over`
+### `is_finished`
 
 Whether all that was pushed has been heard.
 
 ```rust,ignore
-fn is_over(&self) -> bool
+fn is_finished(&self) -> bool
 ```
 
 ### `rate`
