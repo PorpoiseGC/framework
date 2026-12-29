@@ -54,14 +54,14 @@ pub fn card_work() -> Vec<String> {
 #[track_caller]
 pub fn visit(path: &str) {
     only_on_the_mac("visit");
-    console(|c| c.visits.push(format!("GET {path} HTTP/1.1\r\n\r\n")));
+    console(|c| c.requests.push(format!("GET {path} HTTP/1.1\r\n\r\n")));
 }
 
 /// Somebody sends a form on a page: `send_form("/message", "words=Hello")`.
 #[track_caller]
 pub fn send_form(path: &str, form: &str) {
     only_on_the_mac("send_form");
-    console(|c| c.visits.push(format!("POST {path} HTTP/1.1\r\nContent-Length: {}\r\n\r\n{form}", form.len())));
+    console(|c| c.requests.push(format!("POST {path} HTTP/1.1\r\nContent-Length: {}\r\n\r\n{form}", form.len())));
 }
 
 /// No network is found.

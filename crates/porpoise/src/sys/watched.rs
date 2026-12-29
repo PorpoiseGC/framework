@@ -53,7 +53,7 @@ pub struct Pretend {
     pub files: Option<BTreeMap<String, Vec<u8>>>,
 
     /// What browsers ask, what they were sent, and what is out there on the network.
-    pub visits: Vec<String>,
+    pub requests: Vec<String>,
     pub pages: Vec<String>,
     pub web: BTreeMap<String, Vec<u8>>,
     pub without_network: bool,

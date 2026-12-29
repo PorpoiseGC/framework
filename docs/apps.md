@@ -120,15 +120,15 @@ title = "Moon Lander"
 
 ```rust,scene
 struct Server {
-    site: porpoise::net::Site,
+    site: porpoise::net::WebServer,
     visits: i32,
 }
 
 impl Scene for Server {
     fn update(&mut self) {
-        if let Some(visit) = self.site.visit() {
+        if let Some(request) = self.site.next_request() {
             self.visits += 1;
-            visit.show(&format!("<h1>Visit {}</h1>", self.visits));
+            request.send_html(&format!("<h1>Visit {}</h1>", self.visits));
         }
     }
 
@@ -144,21 +144,21 @@ impl Scene for Server {
 A form on the page sends what was filled in. An `.html` file in `assets` is text, as a `.txt` file is.
 
 ```rust
-let mut site = porpoise::net::Site::open(80); // with 80 the address needs no number at its end
-if let Some(visit) = site.visit() {
-    match visit.path.as_str() {
+let mut site = porpoise::net::WebServer::open(80); // with 80 the address needs no number at its end
+if let Some(request) = site.next_request() {
+    match request.path.as_str() {
         "/say" => {
-            log!("{}", visit.field("words").unwrap_or_default()); // <input name="words">
-            visit.go_to("/"); // so that loading it again does not send the form again
+            log!("{}", request.field("words").unwrap_or_default()); // <input name="words">
+            request.redirect("/"); // so that loading it again does not send the form again
         }
-        "/" => visit.show("<form action=/say method=post><input name=words></form>"),
-        _ => visit.not_found(),
+        "/" => request.send_html("<form action=/say method=post><input name=words></form>"),
+        _ => request.not_found(),
     }
 }
-let safe = porpoise::net::html_words("a < b"); // what a stranger typed must stay words
+let safe = porpoise::net::escape_html("a < b"); // what a stranger typed must stay words
 ```
 
-`visit.show` sends a page. For anything else, such as data or a picture, `visit.answer("application/json", bytes)` says what it is.
+`request.send_html` sends a page. For anything else, such as data or a picture, `request.respond("application/json", bytes)` says what it is.
 
 A page from another machine comes as a file does: `porpoise::net::fetch("http://192.168.1.10/news.txt")`. Only addresses with numbers work.
 

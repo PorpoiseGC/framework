@@ -186,25 +186,25 @@ without_controller();
 
 ## Programs with a page
 
-`visit("/")` opens a page of your `Site`, `send_form("/say", "words=Hello")` sends a form, and `page()` is the answer.
+`visit("/")` opens a page of your `WebServer`, `send_form("/say", "words=Hello")` sends a form, and `page()` is the answer.
 
 ```rust,tests
 struct Greeter {
-    site: porpoise::net::Site,
+    site: porpoise::net::WebServer,
 }
 
 impl Scene for Greeter {
     fn update(&mut self) {
-        if let Some(visit) = self.site.visit() {
-            let name = visit.field("name").unwrap_or("stranger".to_string());
-            visit.show(&format!("<h1>Hello {}</h1>", porpoise::net::html_words(&name)));
+        if let Some(request) = self.site.next_request() {
+            let name = request.field("name").unwrap_or("stranger".to_string());
+            request.send_html(&format!("<h1>Hello {}</h1>", porpoise::net::escape_html(&name)));
         }
     }
     fn draw(&self) {}
 }
 
 it!("greets whoever visits", {
-    start(Greeter { site: porpoise::net::Site::open(80) });
+    start(Greeter { site: porpoise::net::WebServer::open(80) });
 
     send_form("/", "name=Ann");
     wait(2);

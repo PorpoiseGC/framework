@@ -205,13 +205,13 @@ void eng_file_end(Job *job);
 
 enum { NETWORK_LOOKING, NETWORK_READY, NETWORK_MISSING };
 
-void eng_site_open(int port);
-void eng_site_close(void);
-int eng_site_state(void);
-const char *eng_site_address(void);
+void eng_server_open(int port);
+void eng_server_close(void);
+int eng_server_state(void);
+const char *eng_server_address(void);
 /* What a browser asked, once, or nothing. */
-const char *eng_site_visit(void);
-void eng_site_answer(const void *data, uint32_t bytes);
+const char *eng_server_request(void);
+void eng_server_respond(const void *data, uint32_t bytes);
 
 /* ---- when something goes wrong: trouble.c ---- */
 

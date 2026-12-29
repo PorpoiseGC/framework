@@ -53,12 +53,12 @@ pub fn try_memory(bytes: usize) -> Option<*mut u8> {
     Some(std::boxed::Box::leak(std::vec![0; bytes].into_boxed_slice()).as_mut_ptr())
 }
 
-pub fn site_open(_: u16) {}
-pub fn site_close() {}
-pub fn site_state() -> Network {
+pub fn server_open(_: u16) {}
+pub fn server_close() {}
+pub fn server_state() -> Network {
     if super::console(|c| c.without_network) { Network::Missing } else { Network::Ready }
 }
-pub fn site_address() -> String {
+pub fn server_address() -> String {
     "192.168.1.20".into()
 }
 
