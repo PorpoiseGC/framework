@@ -11,6 +11,7 @@ use crate::{
     files,
     input::{self, Button},
     queue::flush,
+    random::random_seed,
     save,
     shapes::{page_width, rectangle},
     sound,
@@ -82,8 +83,7 @@ impl Clock {
 
 /// Every game is different, but a script can ask for the same chance every time.
 fn roll_dice() {
-    let seed = sys::argument("seed").parse().unwrap_or_else(|_| sys::microseconds() as u32);
-    state().dice = (state().dice ^ seed) | 1;
+    random_seed(sys::argument("seed").parse().unwrap_or_else(|_| sys::microseconds() as u32));
 }
 
 /// Runs the game's own code. A mistake in it ends here, as words for the screen.

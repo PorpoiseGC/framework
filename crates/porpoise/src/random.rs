@@ -1,8 +1,15 @@
 //! Chance. In tests it always starts the same way, so a test always gives the same result.
-use crate::{math::Number, state::state};
+use crate::{
+    math::Number,
+    state::{DICE, state},
+};
 
 fn next() -> u32 {
     let dice = &mut state().dice;
+    if *dice == 0 {
+        *dice = DICE; // the steps below would stay at 0 for ever
+        return 0;
+    }
     *dice ^= *dice << 13;
     *dice ^= *dice >> 17;
     *dice ^= *dice << 5;
@@ -11,7 +18,15 @@ fn next() -> u32 {
 
 /// Starts chance again from a number, so that the same game can be played twice.
 pub fn random_seed(seed: u32) {
-    state().dice = seed | 1;
+    state().dice = scrambled(seed);
+}
+
+/// Spreads a seed over all bits, so that 2 and 3 have nothing in common. No two seeds become the same number: every step can be undone. These are the last steps of MurmurHash3, after an addition so that it is not seed 0 that becomes 0.
+fn scrambled(seed: u32) -> u32 {
+    let mut bits = seed.wrapping_add(0x9E37_79B9);
+    bits = (bits ^ (bits >> 16)).wrapping_mul(0x85EB_CA6B);
+    bits = (bits ^ (bits >> 13)).wrapping_mul(0xC2B2_AE35);
+    bits ^ (bits >> 16)
 }
 
 /// A number from `low` up to `high`: whole numbers give a whole one and may reach `high`, decimals give a decimal.
@@ -40,4 +55,31 @@ impl Range for f32 {
     fn pick(low: f32, high: f32, dice: u32) -> f32 {
         low + (high - low) * ((dice >> 8) as f32 / 16_777_216.0)
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::*;
+    use alloc::vec::Vec;
+
+    fn sequence(seed: u32) -> Vec<i32> {
+        random_seed(seed);
+        (0..20).map(|_| random(0, 999)).collect()
+    }
+
+    it!("gives nearby seeds different first numbers", {
+        let mut firsts: Vec<i32> = (0..8).map(|seed| sequence(seed)[0]).collect();
+        firsts.sort();
+        firsts.dedup();
+        expect(firsts.len()).to_be(8);
+    });
+    it!("plays the same game again for the same seed", {
+        let first = sequence(7);
+        expect(sequence(7)).to_be(first);
+    });
+    it!("goes on after the one seed that becomes 0", {
+        let numbers = sequence(0u32.wrapping_sub(0x9E37_79B9));
+        expect(numbers.iter().filter(|number| **number == 0).count() as i32).to_be_below(3);
+    });
 }

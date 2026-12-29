@@ -14,6 +14,9 @@ use crate::{
 };
 use alloc::boxed::Box;
 
+/// Where chance starts when nobody gives a seed.
+pub const DICE: u32 = 0x2F6E_2B17;
+
 pub struct State {
     pub stage: Stage,
     pub inputs: Inputs,
@@ -68,7 +71,7 @@ impl State {
             smooth: Smooth::default(),
             saved: Store::default(),
             voices: Voices::default(),
-            dice: 0x2F6E_2B17,
+            dice: DICE,
             counts: Counts::default(),
         }
     }
