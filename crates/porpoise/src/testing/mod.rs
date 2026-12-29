@@ -11,6 +11,8 @@ mod in_dolphin;
 mod look;
 #[cfg(not(target_os = "none"))]
 mod on_the_mac;
+#[cfg(test)]
+mod tests;
 mod world;
 
 pub use crate::save::CardStatus;
