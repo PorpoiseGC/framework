@@ -93,7 +93,7 @@ mod tests {
         expect(updates(&mut still, pads(0, 90))).to_be(30);
     });
 
-    it!("counts a press once, though it repeats what the controller said", {
+    it!("leaves out the press between two frames, which the held button already says", {
         let mut still = Still { run: 30, ..Still::default() };
         let mut pads = pads(Button::A as u16, 0);
         pads[0].pressed = Button::A as i32;

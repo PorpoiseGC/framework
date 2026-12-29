@@ -279,3 +279,163 @@ impl Menu {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::{prelude::*, testing::*};
+
+    /// Rows of every kind, and one that comes and goes.
+    #[derive(Default)]
+    struct Options {
+        start_at: usize,
+        said: &'static str,
+        no_load: bool,
+        no_quit: bool,
+        music: bool,
+        speed: i32,
+        level: usize,
+        changes: i32,
+        chosen: usize,
+    }
+    impl Scene for Options {
+        fn menu(&mut self, menu: &mut Menu) {
+            menu.start_at(self.start_at);
+            menu.text("Options");
+            if menu.button("Play") {
+                self.said = "play";
+            }
+            if menu.button_if(!self.no_load, "Load") {
+                self.said = "load";
+            }
+            let changes = [
+                menu.toggle("Music", &mut self.music),
+                menu.slider("Speed", &mut self.speed, -1, 2),
+                menu.select("Level", &mut self.level, &["Easy", "Normal", "Hard"]),
+            ];
+            self.changes += changes.iter().filter(|changed| **changed).count() as i32;
+            if !self.no_quit && menu.button("Quit") {
+                self.said = "quit";
+            }
+            self.chosen = menu.chosen();
+        }
+        fn draw(&self) {}
+    }
+    fn chosen() -> usize {
+        current_scene::<Options>().chosen
+    }
+    fn options() -> &'static Options {
+        current_scene::<Options>()
+    }
+
+    it!("starts on the first row that can be chosen", {
+        start(Options::default());
+        wait(1);
+        expect(chosen()).to_be(1);
+        press(A);
+        expect(options().said).to_be("play");
+    });
+    it!("starts on the row that the scene names, and only at the start", {
+        start(Options { start_at: 3, ..Options::default() });
+        wait(1);
+        expect(chosen()).to_be(3);
+        press(DOWN);
+        expect(chosen()).to_be(4);
+    });
+    it!("passes words and rows that are switched off", {
+        start(Options { no_load: true, ..Options::default() });
+        see("Load");
+        press(DOWN);
+        expect(chosen()).to_be(3);
+        press(UP);
+        expect(chosen()).to_be(1);
+    });
+    it!("goes from the last row to the first, and back", {
+        start(Options::default());
+        press(UP);
+        expect(chosen()).to_be(6);
+        press(A);
+        expect(options().said).to_be("quit");
+        press(DOWN);
+        expect(chosen()).to_be(1);
+    });
+    it!("goes to a row above when the chosen one is gone or switched off", {
+        start(Options { start_at: 6, ..Options::default() });
+        press(A);
+        current_scene_mut::<Options>().no_quit = true;
+        wait(2);
+        expect(chosen()).to_be(5);
+
+        start(Options { start_at: 2, ..Options::default() });
+        wait(1);
+        current_scene_mut::<Options>().no_load = true;
+        press(A);
+        expect((chosen(), options().said)).to_be((1, ""));
+    });
+    it!("switches with A, left and right, and says so once for each", {
+        start(Options { start_at: 3, ..Options::default() });
+        see("Off");
+        for (button, words) in [(A, "On"), (LEFT, "Off"), (RIGHT, "On")] {
+            press(button);
+            see(words);
+        }
+        expect(options().changes).to_be(3);
+    });
+    it!("keeps a number between its limits", {
+        start(Options { start_at: 4, ..Options::default() });
+        for speed in [1, 2, 2] {
+            press(RIGHT);
+            expect(options().speed).to_be(speed);
+        }
+        for speed in [1, 0, -1, -1] {
+            press(LEFT);
+            expect(options().speed).to_be(speed);
+        }
+        press(A); // only left and right change a number
+        expect((options().speed, options().changes)).to_be((-1, 5));
+    });
+    it!("goes through a list in both directions and around", {
+        start(Options { start_at: 5, ..Options::default() });
+        for (button, level) in [(LEFT, "Hard"), (LEFT, "Normal"), (RIGHT, "Hard"), (A, "Easy")] {
+            press(button);
+            see(level);
+        }
+    });
+
+    #[derive(Default)]
+    struct Songs {
+        start_at: usize,
+    }
+    impl Scene for Songs {
+        fn menu(&mut self, menu: &mut Menu) {
+            menu.visible_rows(3);
+            menu.start_at(self.start_at);
+            for number in 1..=9 {
+                menu.button(format_args!("Song {number}"));
+            }
+        }
+        fn draw(&self) {}
+    }
+    /// The numbers of the songs on the screen.
+    fn songs() -> String {
+        screen().chars().filter(|c| c.is_ascii_digit()).collect()
+    }
+
+    it!("scrolls so that the chosen row and the one after it are on the screen", {
+        start(Songs::default());
+        expect(songs()).to_be("123");
+        press(DOWN);
+        expect(songs()).to_be("123");
+        press(DOWN);
+        expect(songs()).to_be("234");
+        press(UP);
+        press(UP);
+        press(UP);
+        expect(songs()).to_be("789");
+        press(DOWN);
+        expect(songs()).to_be("123");
+    });
+    it!("opens at the chosen row of a long list", {
+        start(Songs { start_at: 5 });
+        expect(songs()).to_be("567");
+    });
+}
