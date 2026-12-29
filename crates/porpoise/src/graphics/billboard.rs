@@ -6,28 +6,28 @@ use super::{
 };
 use crate::{math::*, state::state, sys};
 
-/// A picture that stands in the world and always looks at you: `draw(TREE.standing(3), vec3(…))` is 3 high, with its foot on the place.
+/// A picture that stands in the world and always looks at you: `draw(TREE.billboard(3), vec3(…))` is 3 high, with its foot on the place.
 #[derive(Clone, Copy)]
-pub struct Standing {
+pub struct Billboard {
     sprite: Sprite,
     high: f32,
 }
 
 impl Image {
-    /// Stands in the world, this high, and always faces the camera: `draw(TREE.standing(2.0), vec3(0, 0, -5))`.
-    pub fn standing(self, high: impl Number) -> Standing {
-        Sprite::from(self).standing(high)
+    /// Stands in the world, this high, and always faces the camera: `draw(TREE.billboard(2.0), vec3(0, 0, -5))`.
+    pub fn billboard(self, high: impl Number) -> Billboard {
+        Sprite::from(self).billboard(high)
     }
 }
 
 impl Sprite {
-    /// Stands in the world, this high, and always faces the camera: `draw(TREE.standing(2.0), vec3(0, 0, -5))`.
-    pub fn standing(self, high: impl Number) -> Standing {
-        Standing { sprite: self, high: high.float() }
+    /// Stands in the world, this high, and always faces the camera: `draw(TREE.billboard(2.0), vec3(0, 0, -5))`.
+    pub fn billboard(self, high: impl Number) -> Billboard {
+        Billboard { sprite: self, high: high.float() }
     }
 }
 
-impl Drawable for Standing {
+impl Drawable for Billboard {
     type At = Vec3;
     fn draw_at(self, foot: Vec3) {
         let sprite = self.sprite;

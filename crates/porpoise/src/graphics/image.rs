@@ -1,5 +1,5 @@
 //! Flat pictures, and how they are placed, turned and tinted.
-use super::{Drawable, color::Color, color::WHITE, queue::quad};
+use super::{Drawable, color::Color, color::WHITE, queue::push_quad};
 use crate::{
     math::*,
     sys::{self, Blend},
@@ -83,7 +83,7 @@ looks! {
     /// Seen in a mirror, left for right.
     mirror() |s| s.size.x = -s.size.x;
     /// Placed by its top left corner, and not by its middle.
-    corner() |s| s.anchor = Vec2 { x: 0.0, y: 0.0 };
+    anchor_top_left() |s| s.anchor = Vec2 { x: 0.0, y: 0.0 };
     /// Exactly this large, in pixels.
     size(width: f32, height: f32) |s, width, height| s.size = Vec2 { x: width / s.image.size.0 as f32, y: height / s.image.size.1 as f32 };
 }
@@ -94,7 +94,7 @@ impl Drawable for Image {
         #[cfg(watched)]
         sys::note_picture(&self, at);
         let half = vec2(self.width() * 0.5, self.height() * 0.5);
-        quad(self.texture, Blend::Normal, upright(at - half, at + half), self.part, WHITE);
+        push_quad(self.texture, Blend::Normal, upright(at - half, at + half), self.part, WHITE);
     }
 }
 
@@ -112,7 +112,7 @@ impl Drawable for Sprite {
             let (sine, cosine) = (self.rotation.sin_degrees(), self.rotation.cos_degrees());
             corners.map(|c| vec2(at.x + c.x * cosine - c.y * sine, at.y + c.x * sine + c.y * cosine))
         };
-        quad(self.image.texture, self.blend, corners, self.image.part, self.tint);
+        push_quad(self.image.texture, self.blend, corners, self.image.part, self.tint);
     }
 }
 

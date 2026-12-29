@@ -24,15 +24,15 @@ struct Corner {
     v: i16,
 }
 
-/// Collects faces. `Mesh::new()` has plain colors, `Mesh::with(BRICKS)` a picture.
-pub struct Mesh {
+/// Collects faces. `MeshBuilder::new()` has plain colors, `MeshBuilder::with(BRICKS)` a picture.
+pub struct MeshBuilder {
     corners: Vec<Corner>,
     image: Option<Image>,
     lit: bool,
 }
 
 /// A finished shape. It is drawn with `draw(&self.maze, place)`, or as `self.maze.model().rotate(20)`.
-pub struct Solid {
+pub struct Mesh {
     shape: Box<Shape>,
     _list: Vec<Line>,
     parts: Box<[sys::Part]>,
@@ -42,41 +42,41 @@ pub struct Solid {
 #[derive(Clone, Copy)]
 struct Line([u8; 32]);
 
-impl Default for Mesh {
-    fn default() -> Mesh {
-        Mesh::new()
+impl Default for MeshBuilder {
+    fn default() -> MeshBuilder {
+        MeshBuilder::new()
     }
 }
 
-impl Mesh {
+impl MeshBuilder {
     /// An empty mesh with plain colors.
-    pub fn new() -> Mesh {
-        Mesh { corners: Vec::new(), image: None, lit: true }
+    pub fn new() -> MeshBuilder {
+        MeshBuilder { corners: Vec::new(), image: None, lit: true }
     }
 
     /// Faces show a picture, or a part of one.
-    pub fn with(image: Image) -> Mesh {
-        Mesh { image: Some(image), ..Mesh::new() }
+    pub fn with(image: Image) -> MeshBuilder {
+        MeshBuilder { image: Some(image), ..MeshBuilder::new() }
     }
 
     /// Shows colors as they are, without light and shade.
-    pub fn unlit(mut self) -> Mesh {
+    pub fn unlit(mut self) -> MeshBuilder {
         self.lit = false;
         self
     }
 
     /// A face with four corners, counter-clockwise as seen from its front. The picture stands upright when they start at the bottom left.
     pub fn face(&mut self, corners: [Vec3; 4], color: Color) {
-        self.face_with(corners, color, self.image);
+        self.face_with_image(corners, color, self.image);
     }
 
-    /// The same with another part of the same sheet: `mesh.face_with(…, OFF_WHITE, Some(TILES.frame(3, 4, 4)))`.
-    pub fn face_with(&mut self, corners: [Vec3; 4], color: Color, image: Option<Image>) {
+    /// The same with another part of the same sheet: `mesh.face_with_image(…, OFF_WHITE, Some(TILES.frame(3, 4, 4)))`.
+    pub fn face_with_image(&mut self, corners: [Vec3; 4], color: Color, image: Option<Image>) {
         self.add(corners, [color; 4], image);
     }
 
     /// A face with a color at each corner, which flow into each other: for soft shadows where walls meet.
-    pub fn face_shaded(&mut self, corners: [Vec3; 4], colors: [Color; 4], image: Option<Image>) {
+    pub fn face_with_colors(&mut self, corners: [Vec3; 4], colors: [Color; 4], image: Option<Image>) {
         self.add(corners, colors, image);
     }
 
@@ -93,7 +93,7 @@ impl Mesh {
     }
 
     /// A face whose corners each have a color and a spot on the picture, where 1 is its whole width. More than 1 repeats it, if its sides are 2, 4, 8, 16 and so on.
-    pub fn free_face(&mut self, corners: [(Vec3, Color, Vec2); 4]) {
+    pub fn face_with_uvs(&mut self, corners: [(Vec3, Color, Vec2); 4]) {
         let places = corners.map(|(at, ..)| at);
         let normal = (places[1] - places[0]).cross(places[2] - places[0]).direction();
         let to_chip = |v: f32| (v * 1024.0) as i16;
@@ -126,7 +126,7 @@ impl Mesh {
     }
 
     /// Turns the faces into a list that the graphics chip reads by itself. This costs some time, so not in every update.
-    pub fn build(self) -> Solid {
+    pub fn build(self) -> Mesh {
         let largest = |most: f32, c: &Corner| most.max(c.at.x.abs()).max(c.at.y.abs()).max(c.at.z.abs());
         let scale = scale_for(self.corners.iter().fold(0.0, largest));
         let reach = self.corners.iter().map(|c| c.at.length()).fold(0.0, f32::max);
@@ -146,7 +146,7 @@ impl Mesh {
             pieces: &[],
         };
         let parts: Box<[sys::Part]> = if self.is_empty() { Box::new([]) } else { Box::new([part]) };
-        // The shape points at the parts and the parts at the list. All three are in this Solid, in boxes that never move.
+        // The shape points at the parts and the parts at the list. All three are in this Mesh, in boxes that never move.
         let shape = Box::new(Shape {
             parts: unsafe { &*(&*parts as *const [sys::Part]) },
             places: core::ptr::null(),
@@ -154,7 +154,7 @@ impl Mesh {
             reach,
             scale,
         });
-        Solid { shape, _list: list, parts }
+        Mesh { shape, _list: list, parts }
     }
 
     fn commands(&self, scale: f32) -> Vec<u8> {
@@ -210,7 +210,7 @@ fn in_lines(bytes: &[u8]) -> Vec<Line> {
     bytes.chunks(32).map(line).collect()
 }
 
-impl Solid {
+impl Mesh {
     /// The same as a model, so that it can be turned, tinted and scaled.
     pub fn model(&self) -> Model {
         Model::new(unsafe { &*(&*self.shape as *const Shape) })
@@ -221,14 +221,14 @@ impl Solid {
     }
 }
 
-impl Drop for Solid {
+impl Drop for Mesh {
     fn drop(&mut self) {
         flush();
         sys::wait_graphics();
     }
 }
 
-impl Drawable for &Solid {
+impl Drawable for &Mesh {
     type At = Vec3;
     fn draw_at(self, at: Vec3) {
         if !self.is_empty() {

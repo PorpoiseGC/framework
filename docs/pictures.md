@@ -35,7 +35,7 @@ draw(STAR.scale(2.0).glow(), vec2(550, 320));
 | `.glow()` | adds its light to what is behind it, for fire and magic |
 | `.mirror()` | left for right |
 | `.size(100.0, 40.0)` | exactly this large |
-| `.corner()` | placed by its top left corner, and not by its middle |
+| `.anchor_top_left()` | placed by its top left corner, and not by its middle |
 
 A tint takes color away, and never adds any: the blue ship with `RED` becomes brown. Draw a picture in white or gray if you want to give it any color.
 
@@ -51,16 +51,16 @@ draw(WALK.frame(time() / 8 % 4, 4, 1), ship);
 
 ## Sparks
 
-One `Sparks` holds all sparks of a scene.
+One `Particles` holds all sparks of a scene.
 
 ```rust,scene,show=sparks
 struct Fireworks {
-    sparks: Sparks,
+    sparks: Particles,
 }
 
 impl Default for Fireworks {
     fn default() -> Self {
-        Fireworks { sparks: Sparks::new(STAR).pull(0.05) } // how hard they fall
+        Fireworks { sparks: Particles::new(STAR).gravity(0.05) } // how hard they fall
     }
 }
 
@@ -89,7 +89,7 @@ rectangle(60, 80, 140, 100, ORANGE);
 circle(vec2(320, 130), 55, SKY);
 polygon(&[vec2(510, 75), vec2(580, 185), vec2(440, 185)], GREEN);
 line(vec2(60, 260), vec2(580, 260), 4, GOLD);
-blend([vec2(60, 310), vec2(580, 310), vec2(580, 400), vec2(60, 400)], [RED, PURPLE, SKY, GREEN]);
+quad_gradient([vec2(60, 310), vec2(580, 310), vec2(580, 400), vec2(60, 400)], [RED, PURPLE, SKY, GREEN]);
 ```
 
 ![An orange box, a blue circle, a green triangle, a gold line, and a band in which four colors flow into each other](pictures/shapes.png)
@@ -103,7 +103,7 @@ Titles and the chosen row of a menu have the **accent color**, which is gold at 
 For an emulator, a map or a scope. Its dots can stay sharp when it is drawn larger.
 
 ```rust
-let mut screen = Picture::new(64, 32).sharp();
+let mut screen = Canvas::new(64, 32).sharp();
 screen.paint(|x, y| if (x + y) % 2 == 0 { OFF_WHITE } else { NIGHT });
 screen.set(3, 4, RED);
 draw(screen.image().scale(8.0), vec2(320, 240));

@@ -8,15 +8,15 @@ This happens in the game's `build.rs`, which runs on the Mac while the game is b
 
 ## The whole thing
 
-This `build.rs` makes everything in the picture. `assets_and` first takes the folder `assets` as always, and then what you add.
+This `build.rs` makes everything in the picture. `assets_with` first takes the folder `assets` as always, and then what you add.
 
 ```rust,build
-use porpoise_build::{Assets, Format, Geometry, Letter, Sound, Texture, Triangle, assets_and, pack};
+use porpoise_build::{Assets, Format, Geometry, Letter, Sound, Texture, Triangle, assets_with, pack};
 use std::{error::Error, fs};
 
 fn main() {
     println!("cargo::rerun-if-changed=letters.gray"); // build again when this file changes
-    assets_and(|assets| {
+    assets_with(|assets| {
         assets.model("HILLS", surface(12, [60, 150, 70, 255], |x, z| [x * 10.0 - 5.0, (x * 9.0).sin() * (z * 7.0).cos(), z * 10.0 - 5.0]))?;
         assets.colors("WINTER", &[[230, 240, 255, 255]])?;
         assets.poses("FLAG", &[flag(-0.3), flag(0.3)])?;
@@ -96,15 +96,15 @@ fn beep() -> Sound {
 And this is the scene:
 
 ```rust,scene,show=meadow
-use porpoise::bend::Bend;
+use porpoise::morph::Morph;
 
 struct Meadow {
-    flag: Bend,
+    flag: Morph,
 }
 
 impl Default for Meadow {
     fn default() -> Self {
-        Meadow { flag: Bend::new(&FLAG) }
+        Meadow { flag: Morph::new(&FLAG) }
     }
 }
 
@@ -132,11 +132,11 @@ impl Scene for Meadow {
 
 `assets.model(name, geometry)` takes triangles. Their corners go counter-clockwise when you look at the front, as in most 3D programs. A normal says which way a corner faces, and is one long. `color` is the number of a color in `colors`.
 
-`assets.colors` makes another set for the same shape, in the same order: `HILLS.colors(WINTER)`. With `.glossy()` behind it, the fourth number of each color says how much it shines, and no longer how solid it is.
+`assets.colors` makes another set for the same shape, in the same order: `HILLS.colors(WINTER)`. With `.reflection_from_alpha()` behind it, the fourth number of each color says how much it shines, and no longer how solid it is.
 
 ## Shapes that bend
 
-A flag, a cable, somebody who walks. `assets.poses` takes the same shape in several poses, with the same triangles in the same order. In the game a `Bend` mixes the two nearest: `pose(0.0)` is the first, `pose(1.0)` the second, and `pose(0.5)` halfway between them. Call it in `update`. Two flags that wave differently are two `Bend`s.
+A flag, a cable, somebody who walks. `assets.poses` takes the same shape in several poses, with the same triangles in the same order. In the game a `Morph` mixes the two nearest: `pose(0.0)` is the first, `pose(1.0)` the second, and `pose(0.5)` halfway between them. Call it in `update`. Two flags that wave differently are two `Morph`s.
 
 ## Pictures
 
@@ -150,7 +150,7 @@ A PNG in `assets` is easier, and Porpoise then also finds the best format. Make 
 
 `assets.image` names a part of a texture, by its left, top, width and height, so many pictures can share one.
 
-`Texture::new` is enough for most. For a surface in the world set `repeat`, and give it smaller copies: put them behind the picture in `pixels`, each half as large as the one before, and their number with the picture itself in `levels`. `sharper` uses them later, in tenths of a level. `slanted`, from 0 to 2, takes more care of surfaces that are seen from the side. `quick` mixes no two copies.
+`Texture::new` is enough for most. For a surface in the world set `repeat`, and give it smaller copies: put them behind the picture in `pixels`, each half as large as the one before, and their number with the picture itself in `mip_levels`. `lod_bias` uses them later, in tenths of a level. `anisotropy`, from 0 to 2, takes more care of surfaces that are seen from the side. `nearest_mipmap` mixes no two copies.
 
 ## Letters
 

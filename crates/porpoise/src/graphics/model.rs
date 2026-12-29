@@ -12,7 +12,7 @@ use crate::{
     sys::{self, Blend, Depth, Texture},
 };
 
-include!(concat!(env!("OUT_DIR"), "/room.rs"));
+include!(concat!(env!("OUT_DIR"), "/environment.rs"));
 
 /// The data of a model. `reach` is how far it goes from its middle.
 #[derive(Debug)]
@@ -33,12 +33,12 @@ pub struct Colors(pub &'static [u8]);
 
 /// What shines on things: a room seen from its middle, once sharp and once out of focus, for surfaces that are dull. Each is a round picture of all directions, with straight ahead in its middle.
 #[derive(Debug)]
-pub struct Room {
+pub struct EnvironmentMap {
     pub sharp: &'static Texture,
     pub dull: &'static Texture,
 }
 
-static ROOM: Room = Room { sharp: &ROOM_TEXTURE, dull: &ROOM_TEXTURE };
+static ENVIRONMENT: EnvironmentMap = EnvironmentMap { sharp: &ENVIRONMENT_TEXTURE, dull: &ENVIRONMENT_TEXTURE };
 
 /// A model from the `assets` folder, and how it looks this time: `SHIP.rotate(90.0).tint(RED)`.
 #[derive(Clone, Copy)]
@@ -48,9 +48,9 @@ pub struct Model {
     rotation: Vec3,
     tint: Color,
     highlight: Color,
-    room: &'static Room,
-    shine: f32,
-    glossy: bool,
+    environment: &'static EnvironmentMap,
+    reflection: f32,
+    reflection_from_alpha: bool,
     blend: Blend,
     depth: Depth,
     colors: Option<Colors>,
@@ -64,9 +64,9 @@ impl Model {
             rotation: Vec3 { x: 0.0, y: 0.0, z: 0.0 },
             tint: WHITE,
             highlight: Color(0),
-            room: &ROOM,
-            shine: 0.0,
-            glossy: false,
+            environment: &ENVIRONMENT,
+            reflection: 0.0,
+            reflection_from_alpha: false,
             blend: Blend::Solid,
             depth: Depth::Solid,
             colors: None,
@@ -108,18 +108,18 @@ impl Model {
         self
     }
     /// How much a room shows on it: 0.1 for plastic, 0.5 for metal, 1 for a mirror.
-    pub fn shine(mut self, amount: f32) -> Model {
-        self.shine = amount;
+    pub fn reflection(mut self, amount: f32) -> Model {
+        self.reflection = amount;
         self
     }
-    /// Another room to shine on it.
-    pub fn room(mut self, room: &'static Room) -> Model {
-        self.room = room;
+    /// Other surroundings to reflect.
+    pub fn environment(mut self, environment: &'static EnvironmentMap) -> Model {
+        self.environment = environment;
         self
     }
     /// Each color has its own gloss: in `colors`, the fourth number says how much, and not how solid it is. Plastic is about 40 of 255, and metal 215.
-    pub fn glossy(mut self) -> Model {
-        self.glossy = true;
+    pub fn reflection_from_alpha(mut self) -> Model {
+        self.reflection_from_alpha = true;
         self
     }
     /// Its own colors, exchanged for others.
@@ -130,16 +130,16 @@ impl Model {
     /// Less than 1 lets you see through it. Draw those last.
     pub fn fade(mut self, amount: f32) -> Model {
         self.tint = self.tint.fade(amount);
-        if amount < 1.0 { self.see_through() } else { self }
+        if amount < 1.0 { self.transparent() } else { self }
     }
     /// For a model whose own colors or picture let you see through it. Draw those last.
-    pub fn see_through(mut self) -> Model {
+    pub fn transparent(mut self) -> Model {
         self.blend = Blend::Normal;
         self.depth = Depth::SeeThrough;
         self
     }
     /// Less than 1 lets you see through it, but not to its own inside: for something that goes away as a whole.
-    pub fn dissolve(mut self, amount: f32) -> Model {
+    pub fn fade_whole(mut self, amount: f32) -> Model {
         self.tint = self.tint.fade(amount);
         self.blend = Blend::Normal;
         self
@@ -151,7 +151,7 @@ impl Model {
         self
     }
     /// Only drawn where something else hides it, to show where it is. Draw it after what is in front.
-    pub fn where_hidden(mut self) -> Model {
+    pub fn only_where_hidden(mut self) -> Model {
         self.depth = Depth::Hidden;
         self
     }
@@ -212,20 +212,24 @@ impl Model {
     }
 
     fn look(&self) -> sys::Look {
-        let shine = (WHITE.0 & 255) | (((self.shine * 255.0) as u32).min(255) * 0x0101_0100);
+        let reflection = (WHITE.0 & 255) | (((self.reflection * 255.0) as u32).min(255) * 0x0101_0100);
         sys::Look {
             tint: self.tint.0,
             highlight: self.highlight.0,
-            room: if self.glossy || self.shine > 0.0 { self.room.sharp } else { core::ptr::null() },
-            dull: if self.glossy { self.room.dull } else { core::ptr::null() },
-            shine,
+            environment: if self.reflection_from_alpha || self.reflection > 0.0 {
+                self.environment.sharp
+            } else {
+                core::ptr::null()
+            },
+            dull: if self.reflection_from_alpha { self.environment.dull } else { core::ptr::null() },
+            reflection,
             blend: self.blend,
             depth: self.depth,
         }
     }
 
     /// How far along a ray this model is hit, when it is drawn at this place. `None` for a miss.
-    pub fn hit(self, at: impl Into<Vec3>, ray: Ray) -> Option<f32> {
+    pub fn raycast(self, at: impl Into<Vec3>, ray: Ray) -> Option<f32> {
         self.hit_on(&Matrix::rotated(0.0, 0.0, 0.0, at.into()), ray)
     }
 }

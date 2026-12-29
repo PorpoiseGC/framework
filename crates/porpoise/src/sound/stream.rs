@@ -16,7 +16,7 @@ impl Stream {
     }
     /// How many samples fit now. Push that many in each update, and it never runs dry.
     pub fn room(&self) -> usize {
-        sys::stream_room()
+        sys::stream_free_samples()
     }
     /// Signed samples, the same for both sides. Says how many it took.
     pub fn push(&mut self, samples: &[i16]) -> usize {
@@ -40,7 +40,7 @@ impl Stream {
     }
     /// How many samples were heard since the start or since `clear`. Divided by `rate` that is the time in seconds.
     pub fn heard(&self) -> u32 {
-        sys::stream_heard()
+        sys::stream_samples_played()
     }
     /// Whether all that was pushed has been heard.
     pub fn is_over(&self) -> bool {

@@ -112,13 +112,13 @@ pub struct Texture {
     pub format: u8,
     pub repeat: u8,
     pub smooth: u8,
-    pub levels: u8,
+    pub mip_levels: u8,
     /// Tenths of a level: how much later the smaller copies are used.
-    pub sharper: i8,
+    pub lod_bias: i8,
     /// 0 to 2: how much work goes into surfaces that are seen from the side.
-    pub slanted: u8,
+    pub anisotropy: u8,
     /// Takes the nearest smaller copy, and mixes no two.
-    pub quick: u8,
+    pub nearest_mipmap: u8,
     pub unused: u8,
 }
 
@@ -132,10 +132,10 @@ impl Texture {
         format: format::RGB565,
         repeat: 0,
         smooth: 1,
-        levels: 1,
-        sharper: 0,
-        slanted: 0,
-        quick: 0,
+        mip_levels: 1,
+        lod_bias: 0,
+        anisotropy: 0,
+        nearest_mipmap: 0,
         unused: 0,
     };
 }
@@ -194,9 +194,9 @@ pub struct Run {
 pub struct Look {
     pub tint: u32,
     pub highlight: u32,
-    pub room: *const Texture,
+    pub environment: *const Texture,
     pub dull: *const Texture,
-    pub shine: u32,
+    pub reflection: u32,
     pub blend: Blend,
     pub depth: Depth,
 }

@@ -60,4 +60,4 @@ const fn rgb(red: u8, green: u8, blue: u8) -> Color
 | `PURPLE` | rgb(180, 120, 255) |
 | `PINK` | rgb(255, 130, 190) |
 | `BROWN` | rgb(154, 106, 72) |
-| `ACCENT` | The program's own color, which `accent` chooses: titles and the chosen row of a menu have it. Works for everything flat, and with `fade`, but not in a mesh, a model or a `Picture`. |
+| `ACCENT` | The program's own color, which `accent` chooses: titles and the chosen row of a menu have it. Works for everything flat, and with `fade`, but not in a mesh, a model or a `Canvas`. |

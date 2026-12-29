@@ -14,7 +14,7 @@ unsafe extern "C" {
     fn eng_model(place: *const [[f32; 4]; 3], normals: *const [[f32; 4]; 3], look: *const Look);
     fn eng_part(part: *const Surface, runs: *const Run, count: i32);
     fn eng_page(width: f32);
-    fn eng_behind(on: i32);
+    fn eng_draw_behind(on: i32);
     fn eng_picture_bytes() -> u32;
     fn eng_keep_picture(pixels: *mut u8);
     fn eng_show_picture(pixels: *const u8, share: i32);
@@ -52,8 +52,8 @@ pub fn page(width: f32) {
     unsafe { eng_page(width) }
 }
 
-pub fn behind(on: bool) {
-    unsafe { eng_behind(on as i32) }
+pub fn draw_behind(on: bool) {
+    unsafe { eng_draw_behind(on as i32) }
 }
 
 pub fn picture_bytes() -> usize {

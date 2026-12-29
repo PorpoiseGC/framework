@@ -73,7 +73,7 @@ class LiveCheck:
         self.check_mistake_in_code()
 
     def check_new_code(self):
-        self.change('Green words, same game', (WORDS, 'ink(GREEN); ' + WORDS.replace('Jumps', 'Jumped')))
+        self.change('Green words, same game', (WORDS, 'text_color(GREEN); ' + WORDS.replace('Jumps', 'Jumped')))
         self.console.shot('green words')
         self.change('A larger star', ('draw(STAR, self.star)', 'draw(STAR.scale(3.0), self.star)'))
         self.console.shot('larger')

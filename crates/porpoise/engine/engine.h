@@ -19,10 +19,10 @@ enum { BLEND_NORMAL, BLEND_GLOW, BLEND_SOLID };
 typedef struct {
 	const void *pixels;
 	uint16_t width, height;
-	uint8_t format, repeat, smooth, levels;
-	int8_t sharper; /* tenths of a level: how much later the smaller copies are used */
-	uint8_t slanted; /* 0 to 2: how much work goes into surfaces that are seen from the side */
-	uint8_t quick; /* takes the nearest smaller copy and mixes no two */
+	uint8_t format, repeat, smooth, mip_levels;
+	int8_t lod_bias; /* tenths of a level: how much later the smaller copies are used */
+	uint8_t anisotropy; /* 0 to 2: how much work goes into surfaces that are seen from the side */
+	uint8_t nearest_mipmap; /* takes the nearest smaller copy and mixes no two */
 	uint8_t unused;
 } Texture;
 
@@ -37,7 +37,7 @@ void eng_flat(const Texture *texture, const Corner *corners, int count, int blen
 /* How wide the page is from here on, always for the whole screen. A wide TV stretches it. */
 void eng_page(float width);
 /* While this is on, flat drawing only shows where nothing with depth was drawn. */
-void eng_behind(int on);
+void eng_draw_behind(int on);
 
 /* The picture so far, kept in memory of this size, and shown again: `share` of 255 is all of it. */
 uint32_t eng_picture_bytes(void);
@@ -69,10 +69,10 @@ enum { DEPTH_OFF, DEPTH_ON, DEPTH_LOOK_ONLY, DEPTH_HIDDEN };
 typedef struct {
 	uint32_t tint;
 	uint32_t highlight; /* a color to mix in, as much as it is solid */
-	const Texture *room; /* what shines on it, or nothing */
+	const Texture *environment; /* what shines on it, or nothing */
 	const Texture *
-	    dull; /* the same out of focus. With this one, each color says how glossy it is, and `shine` and the color of the tint count for nothing */
-	uint32_t shine;
+	    dull; /* the same out of focus. With this one, each color says how glossy it is, and `reflection` and the color of the tint count for nothing */
+	uint32_t reflection;
 	int32_t blend, depth;
 } Look;
 
@@ -152,10 +152,10 @@ int eng_sound_late(void);
 void eng_stream_open(int rate);
 void eng_stream_close(void);
 /* How many pairs fit now. */
-int eng_stream_room(void);
+int eng_stream_free_samples(void);
 void eng_stream_push(const int16_t *samples, int count);
 void eng_stream_finish(void);
-uint32_t eng_stream_heard(void); /* pairs, since it was opened */
+uint32_t eng_stream_samples_played(void); /* pairs, since it was opened */
 int eng_stream_waiting(void);
 void eng_stream_pause(int paused);
 void eng_stream_volume(int volume);

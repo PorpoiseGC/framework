@@ -1,11 +1,11 @@
-//! Sparks: many small pictures that fly apart and fade.
+//! Particles: many small pictures, such as sparks, that fly apart and fade.
 
 use super::{color::Color, draw, image::Image};
 use crate::{math::*, random::random};
 
 use alloc::vec::Vec;
 
-struct Spark {
+struct Particle {
     at: Vec2,
     speed: Vec2,
     left: f32,
@@ -13,32 +13,32 @@ struct Spark {
     tint: Color,
 }
 
-/// Holds all sparks of a scene. Update and draw it once.
-pub struct Sparks {
+/// Holds all particles of a scene. Update and draw it once.
+pub struct Particles {
     image: Image,
-    sparks: Vec<Spark>,
-    pull: f32,
+    particles: Vec<Particle>,
+    gravity: f32,
 }
 
-impl Sparks {
+impl Particles {
     const MOST: usize = 512;
 
-    /// No sparks yet. Each one will be this picture.
-    pub fn new(image: Image) -> Sparks {
-        Sparks { image, sparks: Vec::with_capacity(128), pull: 0.12 }
+    /// No particles yet. Each one will be this picture.
+    pub fn new(image: Image) -> Particles {
+        Particles { image, particles: Vec::with_capacity(128), gravity: 0.12 }
     }
     /// How hard they fall. 0 lets them float.
-    pub fn pull(mut self, pull: f32) -> Sparks {
-        self.pull = pull;
+    pub fn gravity(mut self, gravity: f32) -> Particles {
+        self.gravity = gravity;
         self
     }
     /// So many at once, in all directions.
     pub fn burst(&mut self, many: usize, at: impl Into<Vec2>, tint: Color) {
         let at = at.into();
-        let many = many.min(Sparks::MOST.saturating_sub(self.sparks.len()));
+        let many = many.min(Particles::MOST.saturating_sub(self.particles.len()));
         for _ in 0..many {
             let life = random(20.0, 45.0);
-            self.sparks.push(Spark {
+            self.particles.push(Particle {
                 at,
                 speed: vec2(random(1.0, 5.0), 0).rotated(random(0.0, 360.0)),
                 left: life,
@@ -49,23 +49,23 @@ impl Sparks {
     }
     /// Moves them. Call it once in `update`.
     pub fn update(&mut self) {
-        for s in &mut self.sparks {
+        for s in &mut self.particles {
             s.at += s.speed;
             s.speed = s.speed * 0.95;
-            s.speed.y += self.pull;
+            s.speed.y += self.gravity;
             s.left -= 1.0;
         }
-        self.sparks.retain(|s| s.left > 0.0);
+        self.particles.retain(|s| s.left > 0.0);
     }
     /// Shows them. Call it once in `draw`.
     pub fn draw(&self) {
-        for s in &self.sparks {
+        for s in &self.particles {
             let part = s.left / s.life;
             draw(self.image.scale(0.3 + part * 0.7).tint(s.tint).fade(part).glow(), s.at);
         }
     }
     /// How many there are now.
     pub fn count(&self) -> usize {
-        self.sparks.len()
+        self.particles.len()
     }
 }

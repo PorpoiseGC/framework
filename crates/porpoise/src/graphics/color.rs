@@ -37,7 +37,7 @@ pub const PINK: Color = rgb(255, 130, 190);
 
 pub const BROWN: Color = rgb(154, 106, 72);
 
-/// The program's own color, which `accent` chooses: titles and the chosen row of a menu have it. Works for everything flat, and with `fade`, but not in a mesh, a model or a `Picture`.
+/// The program's own color, which `accent` chooses: titles and the chosen row of a menu have it. Works for everything flat, and with `fade`, but not in a mesh, a model or a `Canvas`.
 pub const ACCENT: Color = Color(0x0102_03FF);
 
 impl Color {

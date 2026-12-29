@@ -22,12 +22,12 @@ A rectangle that goes from one color at the top to another at the bottom.
 fn gradient(x: impl Number, y: impl Number, width: impl Number, height: impl Number, top: Color, bottom: Color)
 ```
 
-## `shape`
+## `quad`
 
 Any shape with four corners, given clockwise or the other way round.
 
 ```rust,ignore
-fn shape(corners: [Vec2; 4], color: Color)
+fn quad(corners: [Vec2; 4], color: Color)
 ```
 
 ## `polygon`
@@ -46,20 +46,20 @@ A filled circle.
 fn circle(middle: impl Into<Vec2>, radius: impl Number, color: Color)
 ```
 
-## `blend`
+## `quad_gradient`
 
 The same with a color at each corner, which flow into each other.
 
 ```rust,ignore
-fn blend(corners: [Vec2; 4], colors: [Color; 4])
+fn quad_gradient(corners: [Vec2; 4], colors: [Color; 4])
 ```
 
-## `behind`
+## `draw_behind`
 
 What is drawn in here goes behind everything with depth that is there already. For a background this is quicker than drawing it first, because what is covered costs nothing.
 
 ```rust,ignore
-fn behind(draw: impl FnOnce())
+fn draw_behind(draw: impl FnOnce())
 ```
 
 ## `wide_screen`

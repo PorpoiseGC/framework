@@ -14,7 +14,7 @@ use crate::{
 use alloc::{boxed::Box, vec::Vec};
 
 /// A picture of its own. It can be painted, and drawn like one from `assets`.
-pub struct Picture {
+pub struct Canvas {
     texture: Box<sys::Texture>,
     dots: Vec<Block>,
     size: (u16, u16),
@@ -25,12 +25,12 @@ pub struct Picture {
 #[derive(Clone, Copy)]
 struct Block([u16; 16]); // 4 by 4 dots, as the chip reads them
 
-impl Picture {
+impl Canvas {
     /// Clear all over. The sides are rounded up to a multiple of 4.
-    pub fn new(width: u16, height: u16) -> Picture {
+    pub fn new(width: u16, height: u16) -> Canvas {
         let (across, down) = (width.div_ceil(4), height.div_ceil(4));
         let dots = alloc::vec![Block([0; 16]); across as usize * down as usize];
-        Picture {
+        Canvas {
             texture: Box::new(sys::Texture {
                 pixels: dots.as_ptr() as *const u8,
                 width: across * 4,
@@ -44,8 +44,8 @@ impl Picture {
         }
     }
     /// From bytes that a tool already put in the chip's order: RGB565, in blocks of 4 by 4.
-    pub fn from_blocks(width: u16, height: u16, bytes: &[u8]) -> Option<Picture> {
-        let mut new = Picture::new(width, height);
+    pub fn from_blocks(width: u16, height: u16, bytes: &[u8]) -> Option<Canvas> {
+        let mut new = Canvas::new(width, height);
         if bytes.len() < new.dots.len() * 32 {
             return None;
         }
@@ -58,7 +58,7 @@ impl Picture {
         Some(new)
     }
     /// Keeps the dots sharp when it is drawn larger.
-    pub fn sharp(mut self) -> Picture {
+    pub fn sharp(mut self) -> Canvas {
         self.texture.smooth = 0;
         self
     }
@@ -124,14 +124,14 @@ fn dot(color: Color) -> u16 {
     }
 }
 
-impl Drop for Picture {
+impl Drop for Canvas {
     fn drop(&mut self) {
         forget(&*self.texture);
         sys::wait_graphics();
     }
 }
 
-impl Drawable for &Picture {
+impl Drawable for &Canvas {
     type At = Vec2;
     fn draw_at(self, at: Vec2) {
         Sprite::from(self.image()).draw_at(at)

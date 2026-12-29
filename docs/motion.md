@@ -26,7 +26,7 @@ impl Scene for Won {
             let late = (self.age * 1.6 - number as f32 * 0.3).clamp(0.0, 1.0);
             draw(STAR.scale(3.0 * ease_out_back(late)), vec2(200 + 120 * number, 200));
         }
-        ink(GOLD.fade(smoothstep(self.age)));
+        text_color(GOLD.fade(smoothstep(self.age)));
         center!(290, "Three stars!");
     }
 }

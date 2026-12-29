@@ -45,11 +45,11 @@ pub fn stream_pause(paused: bool) {
 
 pub fn stream_finish() {}
 
-pub fn stream_room() -> usize {
+pub fn stream_free_samples() -> usize {
     console(|c| ROOM - c.listening.waiting())
 }
 
-pub fn stream_heard() -> u32 {
+pub fn stream_samples_played() -> u32 {
     console(|c| c.listening.heard as u32)
 }
 

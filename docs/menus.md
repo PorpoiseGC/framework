@@ -76,7 +76,7 @@ impl Scene for Songs {
         menu.column(40, 560); // from the left, and how wide
         menu.show(8); // rows at once; the others scroll into view
         for (name, size) in &self.names {
-            if menu.button_with(cut(name, 400), format_args!("{size} KB")) {
+            if menu.button_with(truncate(name, 400), format_args!("{size} KB")) {
                 log!("play {name}");
             }
         }

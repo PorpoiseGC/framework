@@ -10,6 +10,6 @@ fn main() {
 }
 ```
 
-`porpoise new` writes it for you. With `porpoise_build::assets_and` a game can add shapes, textures, letters and sounds that it makes itself: [Assets](https://gamecube.guide/porpoise/docs/assets/) tells more.
+`porpoise new` writes it for you. With `porpoise_build::assets_with` a game can add shapes, textures, letters and sounds that it makes itself: [Assets](https://gamecube.guide/porpoise/docs/assets/) tells more.
 
 MIT.

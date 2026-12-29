@@ -41,14 +41,14 @@ pub struct Camera {
     pub eye: Vec3,
     pub at: Vec3,
     pub up: Vec3,
-    pub angle: f32,
+    pub fov: f32,
     pub near: f32,
     pub far: f32,
     lamps: [Lamp; sys::MOST_LAMPS],
     lamp_count: usize,
     pub shade: Color,
     pub fog: Option<(f32, f32, Color)>,
-    pub middle: Vec2,
+    pub screen_center: Vec2,
 }
 
 impl Camera {
@@ -58,19 +58,19 @@ impl Camera {
             eye,
             at,
             up: vec3(0, 1, 0),
-            angle: 45.0,
+            fov: 45.0,
             near: 0.5,
             far: 200.0,
             lamps: [Lamp { from: From::Far(vec3(-0.45, 0.8, 0.45)), color: rgb(255, 250, 235) }; sys::MOST_LAMPS],
             lamp_count: 1,
             shade: rgb(70, 74, 96),
             fog: None,
-            middle: vec2(page_width() / 2.0, 240),
+            screen_center: vec2(page_width() / 2.0, 240),
         }
     }
     /// How much it sees from top to bottom, in degrees. Less brings things nearer, like a zoom.
-    pub fn angle(mut self, degrees: f32) -> Camera {
-        self.angle = degrees;
+    pub fn fov(mut self, degrees: f32) -> Camera {
+        self.fov = degrees;
         self
     }
     /// How near and how far things are still drawn.
@@ -80,8 +80,8 @@ impl Camera {
         self
     }
     /// Where on the screen the place it looks at is, for a picture that leaves room for words.
-    pub fn middle(mut self, at: Vec2) -> Camera {
-        self.middle = at;
+    pub fn screen_center(mut self, at: Vec2) -> Camera {
+        self.screen_center = at;
         self
     }
     /// Far things turn into this color.
@@ -91,10 +91,10 @@ impl Camera {
     }
     /// Which way the light comes from, its color, and the color of the shade.
     pub fn light(self, from: Vec3, sun: Color, shade: Color) -> Camera {
-        self.dark(shade).sun(from, sun)
+        self.ambient(shade).sun(from, sun)
     }
     /// No light yet, only the color of the shade. Then up to three of the lights below.
-    pub fn dark(mut self, shade: Color) -> Camera {
+    pub fn ambient(mut self, shade: Color) -> Camera {
         self.shade = shade;
         self.lamp_count = 0;
         self
@@ -126,9 +126,9 @@ impl Camera {
         View::of(self).ray_through(at)
     }
 
-    /// Where this camera shows a place in the world. `on_screen` does this for the camera that is in use.
-    pub fn on_screen(&self, at: Vec3) -> Option<Vec2> {
-        View::of(self).on_screen(at)
+    /// Where this camera shows a place in the world. `world_to_screen` does this for the camera that is in use.
+    pub fn world_to_screen(&self, at: Vec3) -> Option<Vec2> {
+        View::of(self).world_to_screen(at)
     }
 }
 
@@ -138,7 +138,7 @@ pub struct View {
     pub matrix: Matrix,
     /// How many pixels something is wide and high that is as large as it is far away.
     zoom: Vec2,
-    middle: Vec2,
+    screen_center: Vec2,
     /// The four sides of what can be seen, as directions that point outwards. The eye is at 0.
     pub(super) sides: [Vec3; 4],
     near: f32,
@@ -151,7 +151,7 @@ impl Default for View {
         View {
             matrix: Matrix::STILL,
             zoom: vec2(320, 240),
-            middle: vec2(320, 240),
+            screen_center: vec2(320, 240),
             sides: [vec3(0, 0, 0); 4],
             near: 0.5,
             far: 200.0,
@@ -183,13 +183,13 @@ pub fn camera(camera: Camera) {
 
 impl View {
     pub fn of(camera: &Camera) -> View {
-        let half = camera.angle / 2.0;
+        let half = camera.fov / 2.0;
         let zoom = 240.0 * half.cos_degrees() / half.sin_degrees();
         // A wide TV stretches the page back, so there a pixel of the page is as wide as it is high too.
         let mut view = View {
             matrix: Matrix::look_at(camera.eye, camera.at, camera.up),
             zoom: vec2(zoom, zoom),
-            middle: camera.middle,
+            screen_center: camera.screen_center,
             sides: [vec3(0, 0, 0); 4],
             near: camera.near,
             far: camera.far,
@@ -209,25 +209,28 @@ impl View {
     /// The zoom and the middle as the chip wants them: -1 and 1 are the edges of the screen, and up is positive.
     fn in_halves(&self) -> (Vec2, Vec2) {
         let wide = page_width() / 2.0;
-        (vec2(self.zoom.x / wide, self.zoom.y / 240.0), vec2(self.middle.x / wide - 1.0, 1.0 - self.middle.y / 240.0))
+        (
+            vec2(self.zoom.x / wide, self.zoom.y / 240.0),
+            vec2(self.screen_center.x / wide - 1.0, 1.0 - self.screen_center.y / 240.0),
+        )
     }
 
     /// Where on the screen something is that is already seen from the camera, and in front of it.
     pub(super) fn project(&self, seen: Vec3) -> Vec2 {
-        self.middle + vec2(-seen.x / seen.z * self.zoom.x, seen.y / seen.z * self.zoom.y)
+        self.screen_center + vec2(-seen.x / seen.z * self.zoom.x, seen.y / seen.z * self.zoom.y)
     }
 
-    fn on_screen(&self, at: Vec3) -> Option<Vec2> {
+    fn world_to_screen(&self, at: Vec3) -> Option<Vec2> {
         let seen = self.matrix.transform_point(at);
         (seen.z < -self.near).then(|| self.project(seen))
     }
 
     fn ray_through(&self, at: Vec2) -> Ray {
-        let from_middle = at - self.middle;
+        let from_middle = at - self.screen_center;
         let seen = vec3(from_middle.x / self.zoom.x, -from_middle.y / self.zoom.y, -1.0);
         Ray {
-            from: self.matrix.inverse_transform_point(vec3(0, 0, 0)),
-            way: self.matrix.inverse_rotate(seen).direction(),
+            origin: self.matrix.inverse_transform_point(vec3(0, 0, 0)),
+            direction: self.matrix.inverse_rotate(seen).direction(),
         }
     }
 
@@ -239,15 +242,15 @@ impl View {
 }
 
 /// Where a place in the world is on the screen, or `None` when it is behind the eye.
-pub fn on_screen(at: Vec3) -> Option<Vec2> {
-    state().view.on_screen(at)
+pub fn world_to_screen(at: Vec3) -> Option<Vec2> {
+    state().view.world_to_screen(at)
 }
 
-/// A straight line from somewhere into the world: what a shot or a pointer goes along. `way` is one long.
+/// A straight line from somewhere into the world: what a shot or a pointer goes along. `direction` is one long.
 #[derive(Clone, Copy, Debug)]
 pub struct Ray {
-    pub from: Vec3,
-    pub way: Vec3,
+    pub origin: Vec3,
+    pub direction: Vec3,
 }
 
 /// The line from the eye through a point on the screen, to find out what is under a pointer.

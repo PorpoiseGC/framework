@@ -31,12 +31,12 @@ pub struct Options {
 /// Writes `NAME_TEXTURE`.
 pub fn write(code: &mut String, name: &str, picture: &Picture, format: Format, options: Options) -> Result<()> {
     let mut bytes = encode(picture, format);
-    let mut levels = 1;
+    let mut mip_levels = 1;
     if options.smaller_copies {
         let mut small = picture.half();
         while small.width >= 8 && small.height >= 8 {
             bytes.extend(encode(&small, format));
-            levels += 1;
+            mip_levels += 1;
             small = small.half();
         }
     }
@@ -45,7 +45,7 @@ pub fn write(code: &mut String, name: &str, picture: &Picture, format: Format, o
     writeln!(
         code,
         "pub static {name}_TEXTURE: ::porpoise::sys::Texture = ::porpoise::sys::Texture {{ pixels: {name}_PIXELS.0.as_ptr(), \
-         width: {width}, height: {height}, format: {format}, repeat: {repeat}, levels: {levels}, \
+         width: {width}, height: {height}, format: {format}, repeat: {repeat}, mip_levels: {mip_levels}, \
          ..::porpoise::sys::Texture::PLAIN }};"
     )?;
     Ok(())

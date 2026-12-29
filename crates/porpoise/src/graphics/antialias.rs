@@ -12,7 +12,7 @@ const STILL: f32 = 0.03; // pixels; less than this is no movement
 const KEPT: f32 = 0.68; // of the past, when things hardly move
 
 #[derive(Default)]
-pub struct Smooth {
+pub struct Antialias {
     /// The picture that everything is mixed with, or nothing when there was no memory for it.
     kept: Option<*mut u8>,
     asked: bool,
@@ -35,7 +35,7 @@ struct Before {
 /// - `eye`: the camera. `draw` needs no other.
 /// - `moved`: everything that moves by itself, each as a number of pixels. The faster it goes, the less of the past is kept, or it would leave a trail.
 /// - `state`: everything else, such as what is chosen. When it changes, the past is dropped.
-pub fn smooth(eye: Camera, moved: &[f32], state: &[i32], draw: impl FnOnce()) {
+pub fn antialias(eye: Camera, moved: &[f32], state: &[i32], draw: impl FnOnce()) {
     flush();
     let Some(kept) = memory() else {
         camera(eye);
@@ -45,7 +45,7 @@ pub fn smooth(eye: Camera, moved: &[f32], state: &[i32], draw: impl FnOnce()) {
         Past::Enough => return sys::show_picture(kept, 255),
         Past::Share(share) => share,
     };
-    camera(eye.middle(eye.middle + shake()));
+    camera(eye.screen_center(eye.screen_center + shake()));
     draw();
     flush();
     if share > 0 {
@@ -55,13 +55,13 @@ pub fn smooth(eye: Camera, moved: &[f32], state: &[i32], draw: impl FnOnce()) {
 }
 
 fn memory() -> Option<*mut u8> {
-    let smooth = &mut state().smooth;
-    if !smooth.asked {
-        smooth.asked = true;
-        smooth.always = !sys::argument("perf").is_empty();
-        smooth.kept = sys::try_memory(sys::picture_bytes());
+    let antialias = &mut state().antialias;
+    if !antialias.asked {
+        antialias.asked = true;
+        antialias.always = !sys::argument("perf").is_empty();
+        antialias.kept = sys::try_memory(sys::picture_bytes());
     }
-    smooth.kept
+    antialias.kept
 }
 
 enum Past {
@@ -74,31 +74,31 @@ enum Past {
 fn share_of_the_past(eye: &Camera, moved: &[f32], numbers: &[i32]) -> Past {
     let state = state();
     let update = state.stage.updates;
-    let smooth = &mut state.smooth;
+    let antialias = &mut state.antialias;
     let now = Before { view: View::of(eye), moved: moved.to_vec(), state: numbers.to_vec(), update };
-    smooth.pictures = smooth.pictures.wrapping_add(1);
+    antialias.pictures = antialias.pictures.wrapping_add(1);
 
     let seen_lately = |before: &Before| update.wrapping_sub(before.update) < 12;
-    let Some(before) = smooth.before.as_mut().filter(|before| before.state == numbers && seen_lately(before)) else {
-        smooth.before = Some(now);
-        smooth.still = 0;
+    let Some(before) = antialias.before.as_mut().filter(|before| before.state == numbers && seen_lately(before)) else {
+        antialias.before = Some(now);
+        antialias.still = 0;
         return Past::Share(0);
     };
     let far = distance(before, &now, eye);
     if far < STILL {
         before.update = update; // the rest stays, so that a very slow movement is noticed in the end
-        smooth.still += 1;
-        if smooth.still > ENOUGH && !smooth.always {
-            if smooth.still == ENOUGH + 1 {
+        antialias.still += 1;
+        if antialias.still > ENOUGH && !antialias.always {
+            if antialias.still == ENOUGH + 1 {
                 sys::mark(c"settled");
             }
             return Past::Enough;
         }
-        let averaged = smooth.still.min(ENOUGH - 1);
+        let averaged = antialias.still.min(ENOUGH - 1);
         return Past::Share((255 * averaged / (averaged + 1)) as u8);
     }
-    smooth.before = Some(now);
-    smooth.still = 1;
+    antialias.before = Some(now);
+    antialias.still = 1;
     let share = KEPT / (1.0 + 0.6 * far);
     Past::Share(if share < 0.08 { 0 } else { (255.0 * share) as u8 })
 }
@@ -123,8 +123,8 @@ fn distance(before: &Before, now: &Before, eye: &Camera) -> f32 {
 
 /// Less than a pixel, another way each time, and evenly spread wherever it stops.
 fn shake() -> Vec2 {
-    let smooth = &state().smooth;
-    let number = if smooth.still > 0 { smooth.still } else { smooth.pictures } % ENOUGH + 1;
+    let antialias = &state().antialias;
+    let number = if antialias.still > 0 { antialias.still } else { antialias.pictures } % ENOUGH + 1;
     vec2(-spread(number, 2) * page_width() / 640.0, spread(number, 3))
 }
 

@@ -1,5 +1,6 @@
 //! The one record Porpoise keeps. A console has one of everything, so this is one thing too.
 use crate::{
+    antialias::Antialias,
     camera::View,
     color::{Color, GOLD, NIGHT},
     input::Inputs,
@@ -7,7 +8,6 @@ use crate::{
     queue::Queue,
     save::Store,
     scene::{ScreenWords, Stage, Still},
-    smooth::Smooth,
     sound::Voices,
     sys::Piece,
     text::Pen,
@@ -29,7 +29,7 @@ pub struct State {
     pub background: Color,
     pub accent: Color,
     pub wide: bool,
-    pub smooth: Smooth,
+    pub antialias: Antialias,
     pub saved: Store,
     pub voices: Voices,
     pub dice: u32,
@@ -68,7 +68,7 @@ impl State {
             background: NIGHT,
             accent: GOLD,
             wide: false,
-            smooth: Smooth::default(),
+            antialias: Antialias::default(),
             saved: Store::default(),
             voices: Voices::default(),
             dice: DICE,

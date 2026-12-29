@@ -37,7 +37,7 @@ draw(SHIP.scale(2.0).rotate(45.0), ship);
 draw(SHIP.tint(RED).fade(0.5), ship);
 draw(WALK.frame(time() / 8 % 4, 4, 1), ship); // the picture has 4 frames beside each other
 draw(SHIP.mirror(), ship); // left for right
-draw(SHIP.corner(), vec2(0, 0)); // placed by its top left corner, and not by its middle
+draw(SHIP.anchor_top_left(), vec2(0, 0)); // placed by its top left corner, and not by its middle
 draw(SHIP.size(64.0, 48.0), ship); // exactly this large
 draw(STAR.glow(), ship); // adds its light to what is behind it
 ```
@@ -47,7 +47,7 @@ Everything lies in the order in which you draw it. Porpoise sends neighbours fro
 ## Sparks
 
 ```rust
-let mut sparks = Sparks::new(STAR).pull(0.1); // how hard they fall
+let mut sparks = Particles::new(STAR).gravity(0.1); // how hard they fall
 sparks.burst(20, ship, GOLD);
 sparks.update();
 sparks.draw();
@@ -56,7 +56,7 @@ sparks.draw();
 ## A picture that the game paints
 
 ```rust
-let mut screen = Picture::new(64, 32).sharp(); // sharp: no blur when it is drawn larger
+let mut screen = Canvas::new(64, 32).sharp(); // sharp: no blur when it is drawn larger
 screen.paint(|x, y| if (x + y) % 2 == 0 { OFF_WHITE } else { NIGHT });
 screen.set(3, 4, RED);
 draw(screen.image().scale(8.0), vec2(320, 240));
@@ -77,7 +77,7 @@ text!(40, 30, "Score {}", score);
 right!(600, 30, "Lives {}", 3);
 center!(240, "Ready?");
 title!(120, "PAUSED");
-ink(GOLD); // the color of the words after this
+text_color(GOLD); // the color of the words after this
 rectangle(40, 60, 200, 8, GRAY);
 line(vec2(0, 0), ship, 2, GOLD);
 circle(ship, 20, SKY);
@@ -92,7 +92,7 @@ There are three sizes of letters: `TINY`, `SMALL`, which is the usual one, and `
 ```rust
 font(&TINY); // for the words after this
 center_at!(300, 200, "OK"); // with its middle at 300
-text!(40, 100, "{}", cut("A name that may be far too long", 200)); // its end becomes dots
+text!(40, 100, "{}", truncate("A name that may be far too long", 200)); // its end becomes dots
 let below = paragraph(40, 130, 300, "As many lines as it needs, none wider than 300.");
 let width = BIG.width(format_args!("{score}"));
 ```

@@ -17,7 +17,7 @@ pub struct Poses {
 unsafe impl Sync for Poses {}
 
 /// One thing in a pose of its own. Two that differ need two of these.
-pub struct Bend {
+pub struct Morph {
     poses: &'static Poses,
     /// The graphics chip reads these two.
     places: Vec<Line<i16, 16>>,
@@ -30,9 +30,9 @@ pub struct Bend {
 #[derive(Clone, Copy)]
 struct Line<T, const N: usize>([T; N]);
 
-impl Bend {
-    /// In the first pose: `Bend::new(&FLAG)`.
-    pub fn new(poses: &'static Poses) -> Bend {
+impl Morph {
+    /// In the first pose: `Morph::new(&FLAG)`.
+    pub fn new(poses: &'static Poses) -> Morph {
         let places = alloc::vec![Line([0; 16]); poses.places[0].len().div_ceil(16)];
         let normals = alloc::vec![Line([0; 32]); poses.normals[0].len().div_ceil(32)];
         let shape = Box::new(Shape {
@@ -40,7 +40,7 @@ impl Bend {
             normals: normals.as_ptr() as *const u8,
             ..poses.shape
         });
-        let mut new = Bend { poses, places, normals, shape, now: -1.0 };
+        let mut new = Morph { poses, places, normals, shape, now: -1.0 };
         new.pose(0.0);
         new
     }
@@ -92,7 +92,7 @@ fn mix<'a, T: Copy + Into<i32> + TryFrom<i32> + 'a>(
     }
 }
 
-impl Drop for Bend {
+impl Drop for Morph {
     fn drop(&mut self) {
         flush();
         sys::wait_graphics();

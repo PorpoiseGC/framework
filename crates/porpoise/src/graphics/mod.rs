@@ -1,17 +1,17 @@
 //! Everything that ends up in the picture.
-pub mod bend;
+pub mod antialias;
+pub mod billboard;
 pub mod camera;
+pub mod canvas;
 pub mod color;
 mod hit;
 pub mod image;
 pub mod mesh;
 pub mod model;
-pub mod picture;
+pub mod morph;
+pub mod particles;
 pub(crate) mod queue;
 pub mod shapes;
-pub mod smooth;
-pub mod sparks;
-pub mod standing;
 pub mod text;
 mod visible;
 

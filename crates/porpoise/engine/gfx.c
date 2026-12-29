@@ -17,9 +17,9 @@ enum { NOTHING, FLAT_SPACE, DEEP_SPACE };
 /* What the chip has been told. */
 static struct {
 	int space, blend, kind, depth, cull;
-	const Texture *texture, *room, *dull;
+	const Texture *texture, *environment, *dull;
 	const void *places, *normals, *palette;
-	uint32_t material, tint, highlight, shine;
+	uint32_t material, tint, highlight, reflection;
 } now;
 
 static Mtx44 deep_projection;
@@ -38,10 +38,10 @@ static struct {
 void gfx_forget(void)
 {
 	memset(&now, 0xFF, sizeof now); /* -1 is no setting at all, so everything is sent again */
-	now.texture = now.room = now.dull = NULL;
+	now.texture = now.environment = now.dull = NULL;
 	now.places = now.normals = now.palette = NULL;
 	now.space = NOTHING;
-	now.material = now.tint = now.highlight = now.shine = 0;
+	now.material = now.tint = now.highlight = now.reflection = 0;
 	GX_SetChanMatColor(GX_COLOR0A0, color_of(0));
 	GX_SetTevColor(GX_TEVREG0, color_of(0));
 	GX_SetTevColor(GX_TEVREG1, color_of(0));
@@ -96,13 +96,13 @@ static void set_blend(int blend)
 static void load_texture(const Texture *t, u8 slot)
 {
 	GXTexObj object;
-	bool levels = t->levels > 1;
+	bool levels = t->mip_levels > 1;
 	u8 wrap = t->repeat ? GX_REPEAT : GX_CLAMP;
 	u8 near = t->smooth ? GX_LINEAR : GX_NEAR;
-	u8 far = levels ? (t->quick ? GX_LIN_MIP_NEAR : GX_LIN_MIP_LIN) : near;
+	u8 far = levels ? (t->nearest_mipmap ? GX_LIN_MIP_NEAR : GX_LIN_MIP_LIN) : near;
 	GX_InitTexObj(&object, (void *)t->pixels, t->width, t->height, t->format, wrap, wrap, levels);
-	f32 bias = (f32)t->sharper * -.1f;
-	GX_InitTexObjLOD(&object, far, near, 0, (f32)(t->levels - 1), bias, GX_FALSE, t->slanted > 0, t->slanted);
+	f32 bias = (f32)t->lod_bias * -.1f;
+	GX_InitTexObjLOD(&object, far, near, 0, (f32)(t->mip_levels - 1), bias, GX_FALSE, t->anisotropy > 0, t->anisotropy);
 	GX_LoadTexObj(&object, slot);
 }
 
@@ -229,19 +229,19 @@ static void set_highlight(uint32_t color)
 	GX_SetTevColor(GX_TEVREG1, color_of(color));
 }
 
-static void set_shine(const Texture *room, const Texture *dull, uint32_t amount)
+static void set_reflection(const Texture *environment, const Texture *dull, uint32_t amount)
 {
-	if (now.room != room) {
-		now.room = room;
-		load_texture(room, GX_TEXMAP1);
+	if (now.environment != environment) {
+		now.environment = environment;
+		load_texture(environment, GX_TEXMAP1);
 	}
 	if (dull && now.dull != dull) {
 		now.dull = dull;
 		load_texture(dull, GX_TEXMAP2);
 	}
-	if (now.shine == amount)
+	if (now.reflection == amount)
 		return;
-	now.shine = amount;
+	now.reflection = amount;
 	GX_SetTevKColor(GX_KCOLOR0, color_of(amount));
 }
 
@@ -289,7 +289,7 @@ void eng_page(float width)
 	now.space = NOTHING;
 }
 
-void eng_behind(int on)
+void eng_draw_behind(int on)
 {
 	behind = on;
 	now.space = NOTHING;
@@ -399,9 +399,9 @@ void eng_model(const float place[3][4], const float normals[3][4], const Look *w
 	set_cull(GX_CULL_BACK);
 	GX_LoadPosMtxImm((MtxP)place, GX_PNMTX0);
 	GX_LoadNrmMtxImm((MtxP)normals, GX_PNMTX0);
-	if (look.room) {
+	if (look.environment) {
 		load_room_matrix(normals);
-		set_shine(look.room, look.dull, look.shine);
+		set_reflection(look.environment, look.dull, look.reflection);
 	}
 	if (look.highlight & 255)
 		set_highlight(look.highlight);
@@ -413,7 +413,7 @@ void eng_part(const Part *part, const Run *runs, int count)
 	bool textured = part->texture != NULL;
 	if (look.highlight & 255)
 		kind |= KIND_HIGHLIGHT;
-	if (look.room && kind & PART_NORMALS)
+	if (look.environment && kind & PART_NORMALS)
 		kind |= look.dull && !textured ? KIND_GLOSS : KIND_SHINE;
 	if (textured && kind & PART_COLORS && look.tint != 0xFFFFFFFFu)
 		kind |= KIND_TINT;
@@ -475,7 +475,7 @@ void eng_keep_picture(void *pixels)
 
 void eng_show_picture(const void *pixels, int share)
 {
-	const Texture kept = {pixels, 640, 480, GX_TF_RGBA8, .smooth = 0, .levels = 1};
+	const Texture kept = {pixels, 640, 480, GX_TF_RGBA8, .smooth = 0, .mip_levels = 1};
 	const uint32_t color = 0xFFFFFF00u | (uint32_t)share;
 	const s16 right = 640 * 16, down = 480 * 16;
 	const f32 width = page;

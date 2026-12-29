@@ -4,14 +4,14 @@
 
 Models: things with depth. Their commands were made on the Mac, so the console only says where they go and leaves out what nobody can see.
 
-From [`crates/porpoise/src/graphics/model.rs`](../../crates/porpoise/src/graphics/model.rs), [`crates/porpoise/src/graphics/hit.rs`](../../crates/porpoise/src/graphics/hit.rs), [`crates/porpoise/src/graphics/bend.rs`](../../crates/porpoise/src/graphics/bend.rs).
+From [`crates/porpoise/src/graphics/model.rs`](../../crates/porpoise/src/graphics/model.rs), [`crates/porpoise/src/graphics/hit.rs`](../../crates/porpoise/src/graphics/hit.rs), [`crates/porpoise/src/graphics/morph.rs`](../../crates/porpoise/src/graphics/morph.rs).
 
-## `Room`
+## `EnvironmentMap`
 
 What shines on things: a room seen from its middle, once sharp and once out of focus, for surfaces that are dull. Each is a round picture of all directions, with straight ahead in its middle.
 
 ```rust,ignore
-struct Room {
+struct EnvironmentMap {
     sharp: &'static Texture,
     dull: &'static Texture,
 }
@@ -83,28 +83,28 @@ Mixes a color in, also a lighter one: `.highlight(OFF_WHITE.fade(0.5))` for some
 fn highlight(mut self, color: Color) -> Model
 ```
 
-### `shine`
+### `reflection`
 
 How much a room shows on it: 0.1 for plastic, 0.5 for metal, 1 for a mirror.
 
 ```rust,ignore
-fn shine(mut self, amount: f32) -> Model
+fn reflection(mut self, amount: f32) -> Model
 ```
 
-### `room`
+### `environment`
 
-Another room to shine on it.
+Other surroundings to reflect.
 
 ```rust,ignore
-fn room(mut self, room: &'static Room) -> Model
+fn environment(mut self, environment: &'static EnvironmentMap) -> Model
 ```
 
-### `glossy`
+### `reflection_from_alpha`
 
 Each color has its own gloss: in `colors`, the fourth number says how much, and not how solid it is. Plastic is about 40 of 255, and metal 215.
 
 ```rust,ignore
-fn glossy(mut self) -> Model
+fn reflection_from_alpha(mut self) -> Model
 ```
 
 ### `colors`
@@ -123,20 +123,20 @@ Less than 1 lets you see through it. Draw those last.
 fn fade(mut self, amount: f32) -> Model
 ```
 
-### `see_through`
+### `transparent`
 
 For a model whose own colors or picture let you see through it. Draw those last.
 
 ```rust,ignore
-fn see_through(mut self) -> Model
+fn transparent(mut self) -> Model
 ```
 
-### `dissolve`
+### `fade_whole`
 
 Less than 1 lets you see through it, but not to its own inside: for something that goes away as a whole.
 
 ```rust,ignore
-fn dissolve(mut self, amount: f32) -> Model
+fn fade_whole(mut self, amount: f32) -> Model
 ```
 
 ### `glow`
@@ -147,12 +147,12 @@ Adds its light to what is behind it. Draw those last.
 fn glow(mut self) -> Model
 ```
 
-### `where_hidden`
+### `only_where_hidden`
 
 Only drawn where something else hides it, to show where it is. Draw it after what is in front.
 
 ```rust,ignore
-fn where_hidden(mut self) -> Model
+fn only_where_hidden(mut self) -> Model
 ```
 
 ### `draw_on`
@@ -163,24 +163,24 @@ Where it stands when it is part of something else: `WHEEL.draw_on(&car)`, where 
 fn draw_on(self, whole: &Matrix)
 ```
 
-### `hit`
+### `raycast`
 
 How far along a ray this model is hit, when it is drawn at this place. `None` for a miss.
 
 ```rust,ignore
-fn hit(self, at: impl Into<Vec3>, ray: Ray) -> Option<f32>
+fn raycast(self, at: impl Into<Vec3>, ray: Ray) -> Option<f32>
 ```
 
-## `Bend`
+## `Morph`
 
 One thing in a pose of its own. Two that differ need two of these.
 
 ### `new`
 
-In the first pose: `Bend::new(&FLAG)`.
+In the first pose: `Morph::new(&FLAG)`.
 
 ```rust,ignore
-fn new(poses: &'static Poses) -> Bend
+fn new(poses: &'static Poses) -> Morph
 ```
 
 ### `pose`

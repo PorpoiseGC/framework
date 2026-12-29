@@ -5,8 +5,8 @@
 ```rust,draw,show=world
 camera(Camera::new(vec3(0, 6, 10), vec3(0, 0, 0)).fog(20.0, 40.0, NIGHT));
 draw(BOULDER.rotate(time() as f32), vec3(2, 0, -3));
-draw(STAR.standing(1.0), vec3(0, 0, 0)); // a picture that stands in the world and faces the camera
-if let Some(at) = on_screen(vec3(2, 1, -3)) {
+draw(STAR.billboard(1.0), vec3(0, 0, 0)); // a picture that stands in the world and faces the camera
+if let Some(at) = world_to_screen(vec3(2, 1, -3)) {
     draw(STAR, at); // a mark over something in the world
 }
 ```
@@ -21,14 +21,14 @@ Models hide each other by how far away they are, in any order. What you can see 
 let at = vec3(0, 0, -4);
 draw(BOULDER.scale(2.0).tint(RED), at); // only darker, or more of one color
 draw(BOULDER.highlight(OFF_WHITE.fade(0.5)), at); // lighter too, for something that was hit
-draw(BOULDER.shine(0.5), at); // metal
+draw(BOULDER.reflection(0.5), at); // metal
 draw(BOULDER.fade(0.4), at); // see-through
-draw(BOULDER.where_hidden().tint(SKY), at); // only where something else hides it
+draw(BOULDER.only_where_hidden().tint(SKY), at); // only where something else hides it
 draw(BOULDER.glow(), at); // adds its light to what is behind it
-draw(BOULDER.dissolve(0.4), at); // see-through as a whole, without its own inside
+draw(BOULDER.fade_whole(0.4), at); // see-through as a whole, without its own inside
 ```
 
-`see_through()` is for a model whose own colors or picture let you see through it.
+`transparent()` is for a model whose own colors or picture let you see through it.
 
 ## Turn it any way
 
@@ -57,26 +57,26 @@ let lamp = car.transform_point(vec3(0, 1, -2)); // where a place on the car is i
 
 ## Shapes that bend
 
-A flag that waves or somebody who walks is a few poses, and a `Bend` mixes them. The build makes the poses: see [assets from your own code](making-assets.md#shapes-that-bend).
+A flag that waves or somebody who walks is a few poses, and a `Morph` mixes them. The build makes the poses: see [assets from your own code](making-assets.md#shapes-that-bend).
 
 ## Light
 
 ```rust
-let eye = Camera::new(vec3(0, 6, 10), vec3(0, 0, 0)).angle(50.0).range(0.1, 200.0);
+let eye = Camera::new(vec3(0, 6, 10), vec3(0, 0, 0)).fov(50.0).range(0.1, 200.0);
 camera(eye.light(vec3(1, 2, 1), OFF_WHITE, rgb(60, 60, 80))); // from where, the sun, and the shade
-camera(eye.dark(NIGHT).lamp(vec3(0, 3, 0), GOLD).headlight(GRAY)); // up to three, one after the other
+camera(eye.ambient(NIGHT).lamp(vec3(0, 3, 0), GOLD).headlight(GRAY)); // up to three, one after the other
 ```
 
-`angle` is how much the eye sees, so less is a zoom. `range` is how near and how far things are drawn. `middle(vec2(420, 240))` moves the middle of the view aside, when words need the room.
+`fov` is how much the eye sees, so less is a zoom. `range` is how near and how far things are drawn. `screen_center(vec2(420, 240))` moves the middle of the view aside, when words need the room.
 
 ## Smooth edges
 
-`smooth` mixes each picture with those before it, so that edges have no steps. It suits things that are looked at calmly, such as a model on a table. You tell it what moves and what else can change, or it would show an old picture:
+`antialias` mixes each picture with those before it, so that edges have no steps. It suits things that are looked at calmly, such as a model on a table. You tell it what moves and what else can change, or it would show an old picture:
 
 ```rust
 let (turn, chosen) = (time() as f32, 2);
 let eye = Camera::new(vec3(0, 2, 6), vec3(0, 0, 0));
-smooth(eye, &[turn], &[chosen], || {
+antialias(eye, &[turn], &[chosen], || {
     draw(BOULDER.rotate(turn), vec3(0, 0, 0));
 });
 ```
@@ -89,7 +89,7 @@ Mazes, hills and worlds of blocks. Build it once, and draw it like a model.
 
 ```rust,draw,show=mesh
 camera(Camera::new(vec3(2, 3, 3), vec3(1, 0, -4)));
-let mut mesh = Mesh::new(); // or Mesh::with(BRICKS), to show a picture on every face
+let mut mesh = MeshBuilder::new(); // or MeshBuilder::with(BRICKS), to show a picture on every face
 mesh.block(vec3(0, 0, 0), vec3(1, 1, 1), GREEN);
 mesh.face([vec3(0, 0, 2), vec3(1, 0, 2), vec3(1, 1, 2), vec3(0, 1, 2)], RED); // bottom left first, and counter-clockwise
 let block = mesh.build(); // once, not each time
@@ -101,13 +101,13 @@ draw(block.model().rotate(30.0), vec3(2, 0, -5));
 
 In a game, build the mesh in `enter` or when the world changes, and keep it in the scene.
 
-`face_shaded` takes a color for each corner, for soft shadows where walls meet. In a mesh with a picture use `WHITE` for a face without shade: `OFF_WHITE` is a little darker. `face_with` gives a face another part of the same sheet. `free_face` takes a color and a spot on the picture for each corner, so a picture can repeat. `Mesh::new().unlit()` shows colors as they are, without light and shade.
+`face_with_colors` takes a color for each corner, for soft shadows where walls meet. In a mesh with a picture use `WHITE` for a face without shade: `OFF_WHITE` is a little darker. `face_with_image` gives a face another part of the same sheet. `face_with_uvs` takes a color and a spot on the picture for each corner, so a picture can repeat. `MeshBuilder::new().unlit()` shows colors as they are, without light and shade.
 
 ## What the player points at
 
 ```rust
 let ray = ray_through(vec2(320, 240)); // from the eye through the middle of the screen
-if let Some(far) = BOULDER.hit(vec3(0, 0, -4), ray) {
+if let Some(far) = BOULDER.raycast(vec3(0, 0, -4), ray) {
     log!("it is {far} away");
 }
 if ray.enters(vec3(0, 1, -6), vec3(1, 1, 1)).is_some() {

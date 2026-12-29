@@ -9,10 +9,10 @@ const STRIP: u8 = 0x98; // any other command here is single triangles
 const ONE: f32 = 16384.0; // places are sent as numbers between -2 and 2, in steps of this
 
 impl Model {
-    /// The same as `hit`, for a model that is part of something else.
+    /// The same as `raycast`, for a model that is part of something else.
     pub fn hit_on(self, whole: &Matrix, ray: Ray) -> Option<f32> {
-        let middle = whole.position() - ray.from;
-        let along = middle.dot(ray.way);
+        let middle = whole.position() - ray.origin;
+        let along = middle.dot(ray.direction);
         let reach = self.shape.reach * self.scale.x.abs().max(self.scale.y.abs()).max(self.scale.z.abs());
         if middle.dot(middle) - along * along > reach * reach || along + reach < 0.0 {
             return None;
@@ -21,8 +21,8 @@ impl Model {
         let rotated = self.rotated_in(whole);
         let shrink = |p: Vec3| vec3(p.x / self.scale.x, p.y / self.scale.y, p.z / self.scale.z);
         let inside = Ray {
-            from: shrink(rotated.inverse_transform_point(ray.from)),
-            way: shrink(rotated.inverse_rotate(ray.way)),
+            origin: shrink(rotated.inverse_transform_point(ray.origin)),
+            direction: shrink(rotated.inverse_rotate(ray.direction)),
         };
         let inside = Aim::new(inside);
         let mut nearest = f32::MAX;
@@ -95,8 +95,8 @@ impl List<'_> {
 /// Whether the ray goes through the ball around a piece.
 fn could_hit(piece: &Piece, ray: &Ray) -> bool {
     let [x, y, z] = piece.middle;
-    let to = vec3(x, y, z) - ray.from;
-    let (along, long) = (to.dot(ray.way), ray.way.dot(ray.way));
+    let to = vec3(x, y, z) - ray.origin;
+    let (along, long) = (to.dot(ray.direction), ray.direction.dot(ray.direction));
     to.dot(to) * long - along * along <= piece.radius * piece.radius * long
 }
 
@@ -129,7 +129,7 @@ impl Axis {
 
 impl Aim {
     fn new(ray: Ray) -> Aim {
-        let (x, y, z) = (ray.way.x.abs(), ray.way.y.abs(), ray.way.z.abs());
+        let (x, y, z) = (ray.direction.x.abs(), ray.direction.y.abs(), ray.direction.z.abs());
         let longest = if x > y && x > z {
             Axis::X
         } else if y > z {
@@ -137,7 +137,7 @@ impl Aim {
         } else {
             Axis::Z
         };
-        let (right, up, along) = longest.last(ray.way);
+        let (right, up, along) = longest.last(ray.direction);
         Aim { ray, longest, lean: (right / along, up / along) }
     }
 
@@ -145,7 +145,7 @@ impl Aim {
     fn hit_triangle(&self, a: Vec3, b: Vec3, c: Vec3) -> Option<f32> {
         // A corner comes out the same in every triangle that has it.
         let flat = |corner: Vec3| {
-            let (right, up, along) = self.longest.last(corner - self.ray.from);
+            let (right, up, along) = self.longest.last(corner - self.ray.origin);
             (right - self.lean.0 * along, up - self.lean.1 * along, along)
         };
         let (a, b, c) = (flat(a), flat(b), flat(c));
@@ -161,7 +161,7 @@ impl Aim {
             return None; // seen from the side
         }
         let along = (u * a.2 as f64 + v * b.2 as f64 + w * c.2 as f64) / whole;
-        let distance = along as f32 / self.longest.last(self.ray.way).2;
+        let distance = along as f32 / self.longest.last(self.ray.direction).2;
         (distance > 0.0).then_some(distance)
     }
 }
@@ -169,13 +169,17 @@ impl Aim {
 impl Ray {
     /// The same line as seen by something that was turned and moved.
     pub fn seen_from(self, thing: &Matrix) -> Ray {
-        Ray { from: thing.inverse_transform_point(self.from), way: thing.inverse_rotate(self.way) }
+        Ray { origin: thing.inverse_transform_point(self.origin), direction: thing.inverse_rotate(self.direction) }
     }
 
     /// How far along it enters a box, given by its middle and half its size. 0 from inside, and `None` for a miss.
     pub fn enters(self, middle: Vec3, half: Vec3) -> Option<f32> {
-        let from = self.from - middle;
-        let sides = [(from.x, self.way.x, half.x), (from.y, self.way.y, half.y), (from.z, self.way.z, half.z)];
+        let from = self.origin - middle;
+        let sides = [
+            (from.x, self.direction.x, half.x),
+            (from.y, self.direction.y, half.y),
+            (from.z, self.direction.z, half.z),
+        ];
         let (mut enters, mut leaves) = (0.0f32, f32::MAX);
         for (from, way, half) in sides {
             if way.abs() < 1e-9 {
@@ -232,7 +236,7 @@ mod tests {
     }
 
     fn straight_down(x: f32, z: f32) -> Ray {
-        Ray { from: vec3(x, 5, z), way: vec3(0, -1, 0) }
+        Ray { origin: vec3(x, 5, z), direction: vec3(0, -1, 0) }
     }
 
     fn floor() -> Model {
@@ -252,22 +256,22 @@ mod tests {
                 continue; // from the side there is nothing to hit
             }
             let halves = model(&[a, b, half + side, b, a, half - side]);
-            missed += halves.hit(Vec3::default(), Ray { from, way }).is_none() as i32;
+            missed += halves.raycast(Vec3::default(), Ray { origin: from, direction: way }).is_none() as i32;
         }
         expect(missed).to_be(0);
     });
     it!("says how far away a triangle is", {
-        expect(floor().hit(Vec3::default(), straight_down(-0.5, -0.5)).unwrap()).to_be_near(5);
+        expect(floor().raycast(Vec3::default(), straight_down(-0.5, -0.5)).unwrap()).to_be_near(5);
     });
     it!("hits a triangle from behind", {
-        let up = Ray { from: vec3(-0.5, -3, -0.5), way: vec3(0, 1, 0) };
-        expect(floor().hit(Vec3::default(), up).unwrap()).to_be_near(3);
+        let up = Ray { origin: vec3(-0.5, -3, -0.5), direction: vec3(0, 1, 0) };
+        expect(floor().raycast(Vec3::default(), up).unwrap()).to_be_near(3);
     });
     it!("misses beside a triangle", {
-        expect(floor().hit(Vec3::default(), straight_down(0.5, 0.5))).to_be(None);
+        expect(floor().raycast(Vec3::default(), straight_down(0.5, 0.5))).to_be(None);
     });
     it!("does not hit what is behind the ray", {
-        let away = Ray { from: vec3(-0.5, 1, -0.5), way: vec3(0, 1, 0) };
-        expect(floor().hit(Vec3::default(), away)).to_be(None);
+        let away = Ray { origin: vec3(-0.5, 1, -0.5), direction: vec3(0, 1, 0) };
+        expect(floor().raycast(Vec3::default(), away)).to_be(None);
     });
 }

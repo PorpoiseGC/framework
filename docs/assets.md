@@ -45,7 +45,7 @@ Save a picture or a sound during `porpoise dev`, and the running game has it. Se
 
 ## Shapes and pictures from your own code
 
-`build.rs` runs on the Mac when the game is built. With `porpoise_build::assets_and` it can add shapes, textures, letters and sounds that it makes itself. [Cubeaway](samples.md#cubeaway) does this for formats that Porpoise does not know.
+`build.rs` runs on the Mac when the game is built. With `porpoise_build::assets_with` it can add shapes, textures, letters and sounds that it makes itself. [Cubeaway](samples.md#cubeaway) does this for formats that Porpoise does not know.
 
 ## Too large for the program
 

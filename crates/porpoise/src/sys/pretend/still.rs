@@ -22,7 +22,7 @@ pub fn frame_end(_: Color) {}
 pub fn flat(_: *const Texture, _: &[Corner], _: Blend) {}
 pub fn space(_: &[[f32; 4]; 4], _: &[Lamp], _: u32) {}
 pub fn page(_: f32) {}
-pub fn behind(_: bool) {}
+pub fn draw_behind(_: bool) {}
 pub fn picture_bytes() -> usize {
     32
 }

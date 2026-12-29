@@ -3,7 +3,7 @@
 use super::{
     color::{Color, OFF_WHITE},
     image::{Image, upright},
-    queue::quad,
+    queue::push_quad,
 };
 use crate::{
     math::{Number, Vec2, vec2},
@@ -84,7 +84,7 @@ impl Font {
         words.len()
     }
     /// Words that fit in this width. When they are too long, their end becomes dots.
-    pub fn cut(&self, words: &str, width: impl Number) -> String {
+    pub fn truncate(&self, words: &str, width: impl Number) -> String {
         let (words, dots) = self.fit(words, width.float());
         String::from(words) + dots
     }
@@ -137,7 +137,7 @@ pub struct Pen {
 }
 
 /// The color of the words that follow, until this scene has been drawn.
-pub fn ink(color: Color) {
+pub fn text_color(color: Color) {
     state().pen.color = Some(color);
 }
 
@@ -152,9 +152,9 @@ pub fn chosen_font() -> &'static Font {
     state().pen.font.unwrap_or(&SMALL)
 }
 
-/// Words that fit in this width. When they are too long, their end becomes dots: `text!(40, 30, "{}", cut(&name, 300))`.
-pub fn cut(words: &str, width: impl Number) -> String {
-    chosen_font().cut(words, width)
+/// Words that fit in this width. When they are too long, their end becomes dots: `text!(40, 30, "{}", truncate(&name, 300))`.
+pub fn truncate(words: &str, width: impl Number) -> String {
+    chosen_font().truncate(words, width)
 }
 
 struct Line {
@@ -178,7 +178,7 @@ impl Write for Line {
                 let start =
                     vec2((self.at.x + 0.5) as i32 + letter.offset.0 as i32, self.at.y as i32 + letter.offset.1 as i32);
                 let corners = upright(start, start + vec2(letter.size.0, letter.size.1));
-                quad(self.font.texture, Blend::Normal, corners, letter.part, self.color);
+                push_quad(self.font.texture, Blend::Normal, corners, letter.part, self.color);
             }
             self.at.x += letter.step as f32 / STEPS;
         }

@@ -2,7 +2,7 @@
 use super::{
     color::*,
     image::upright,
-    queue::{flush, quad, quad_of},
+    queue::{flush, push_quad, push_quad_of},
     text::WHITE_DOT,
 };
 use crate::{
@@ -23,11 +23,11 @@ pub fn rectangle(x: impl Number, y: impl Number, width: impl Number, height: imp
 pub fn gradient(x: impl Number, y: impl Number, width: impl Number, height: impl Number, top: Color, bottom: Color) {
     let start = vec2(x, y);
     let corners = upright(start, start + vec2(width, height));
-    quad_of(WHITE_DOT.texture, Blend::Normal, corners, WHITE_DOT.part, [top, top, bottom, bottom]);
+    push_quad_of(WHITE_DOT.texture, Blend::Normal, corners, WHITE_DOT.part, [top, top, bottom, bottom]);
 }
 
 /// Any shape with four corners, given clockwise or the other way round.
-pub fn shape(corners: [Vec2; 4], color: Color) {
+pub fn quad(corners: [Vec2; 4], color: Color) {
     fill(corners, color);
 }
 
@@ -51,17 +51,17 @@ pub fn circle(middle: impl Into<Vec2>, radius: impl Number, color: Color) {
 }
 
 /// The same with a color at each corner, which flow into each other.
-pub fn blend(corners: [Vec2; 4], colors: [Color; 4]) {
-    quad_of(WHITE_DOT.texture, Blend::Normal, corners, WHITE_DOT.part, colors);
+pub fn quad_gradient(corners: [Vec2; 4], colors: [Color; 4]) {
+    push_quad_of(WHITE_DOT.texture, Blend::Normal, corners, WHITE_DOT.part, colors);
 }
 
 /// What is drawn in here goes behind everything with depth that is there already. For a background this is quicker than drawing it first, because what is covered costs nothing.
-pub fn behind(draw: impl FnOnce()) {
+pub fn draw_behind(draw: impl FnOnce()) {
     flush();
-    sys::behind(true);
+    sys::draw_behind(true);
     draw();
     flush();
-    sys::behind(false);
+    sys::draw_behind(false);
 }
 
 /// For a wide TV, which makes the picture a third wider. From here on the page is 853 wide and not 640, and everything keeps its shape.
@@ -88,7 +88,7 @@ pub fn line(from: impl Into<Vec2>, to: impl Into<Vec2>, thickness: impl Number, 
 
 /// Plain color is a stretched white dot from the sheet of letters, so boxes and words go out in one piece.
 fn fill(corners: [Vec2; 4], color: Color) {
-    quad(WHITE_DOT.texture, Blend::Normal, corners, WHITE_DOT.part, color);
+    push_quad(WHITE_DOT.texture, Blend::Normal, corners, WHITE_DOT.part, color);
 }
 
 /// Moves everything flat that is drawn after this: `scroll(self.view)` puts this place in the top left corner. Go back to `scroll((0, 0))` for the words on top. It starts at 0 for every scene.

@@ -217,7 +217,7 @@ pub fn write_poses(code: &mut String, name: &str, poses: &[Geometry]) -> Result<
         code,
         "static {name}_PIECES: &[::porpoise::sys::Piece] = &[::porpoise::sys::Piece {{ start: 0, bytes: {}, corners: {corners}, \
          triangles: {triangles}, axis: [0.0; 3], near: 0.0, lean: 2.0, middle: [0.0; 3], radius: {reach:?} }}];\n\
-         pub static {name}: ::porpoise::bend::Poses = ::porpoise::bend::Poses {{ shape: ::porpoise::model::Shape {{ parts: \
+         pub static {name}: ::porpoise::morph::Poses = ::porpoise::morph::Poses {{ shape: ::porpoise::model::Shape {{ parts: \
          &[::porpoise::sys::Part {{ list: {name}_LIST.0.as_ptr(), bytes: {name}_LIST.0.len() as u32, texture: \
          ::core::ptr::null(), palette: {palette}.0.as_ptr(), color: {WHITE}, kind: {kind}, pieces: {name}_PIECES }}], \
          places: ::core::ptr::null(), normals: ::core::ptr::null(), reach: {reach:?}, scale: {scale:?} }}, places: \

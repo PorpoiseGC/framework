@@ -31,10 +31,10 @@ unsafe extern "C" {
     fn eng_sound_late() -> i32;
     fn eng_stream_open(rate: i32);
     fn eng_stream_close();
-    fn eng_stream_room() -> i32;
+    fn eng_stream_free_samples() -> i32;
     fn eng_stream_push(samples: *const i16, count: i32);
     fn eng_stream_finish();
-    fn eng_stream_heard() -> u32;
+    fn eng_stream_samples_played() -> u32;
     fn eng_stream_waiting() -> i32;
     fn eng_stream_pause(paused: i32);
     fn eng_stream_volume(volume: i32);
@@ -91,8 +91,8 @@ pub fn stream_close() {
     unsafe { eng_stream_close() }
 }
 
-pub fn stream_room() -> usize {
-    unsafe { eng_stream_room() as usize }
+pub fn stream_free_samples() -> usize {
+    unsafe { eng_stream_free_samples() as usize }
 }
 
 /// Left and right in turn. The caller has looked whether they fit.
@@ -104,8 +104,8 @@ pub fn stream_finish() {
     unsafe { eng_stream_finish() }
 }
 
-pub fn stream_heard() -> u32 {
-    unsafe { eng_stream_heard() }
+pub fn stream_samples_played() -> u32 {
+    unsafe { eng_stream_samples_played() }
 }
 
 pub fn stream_waiting() -> usize {

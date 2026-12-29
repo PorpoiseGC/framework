@@ -100,10 +100,10 @@ static void check_stream(void)
 	mixer_mix(out, PAIRS);
 	check(out[2 * 100] == 200 && out[2 * 101] == 202, "24000 samples a second become 48000");
 
-	int room = stream_room();
+	int room = stream_free_samples();
 	stream_pause(true);
 	mixer_mix(out, PAIRS);
-	check(out[2 * 100] == 0 && stream_room() == room, "a paused stream is silent and keeps its place");
+	check(out[2 * 100] == 0 && stream_free_samples() == room, "a paused stream is silent and keeps its place");
 	stream_pause(false);
 	for (int i = 0; i < 20; i++)
 		mixer_mix(out, PAIRS);
@@ -115,7 +115,7 @@ static void check_stream(void)
 	bool waits = out[2 * 50] == 0;
 	stream_finish();
 	mixer_mix(out, PAIRS);
-	check(waits && out[2 * 99] == 400 && out[2 * 100] == 0 && stream_heard() == 100 && stream_waiting() == 1,
+	check(waits && out[2 * 99] == 400 && out[2 * 100] == 0 && stream_samples_played() == 100 && stream_waiting() == 1,
 	    "a finished stream is heard to its last sample, and says so");
 	stream_close();
 }

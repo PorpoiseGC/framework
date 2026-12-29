@@ -4,7 +4,7 @@
 
 The eye: where it is, what it looks at, and what can be seen from there.
 
-From [`crates/porpoise/src/graphics/camera.rs`](../../crates/porpoise/src/graphics/camera.rs), [`crates/porpoise/src/graphics/smooth.rs`](../../crates/porpoise/src/graphics/smooth.rs).
+From [`crates/porpoise/src/graphics/camera.rs`](../../crates/porpoise/src/graphics/camera.rs), [`crates/porpoise/src/graphics/antialias.rs`](../../crates/porpoise/src/graphics/antialias.rs).
 
 ## `Camera`
 
@@ -15,12 +15,12 @@ struct Camera {
     eye: Vec3,
     at: Vec3,
     up: Vec3,
-    angle: f32,
+    fov: f32,
     near: f32,
     far: f32,
     shade: Color,
     fog: Option<(f32, f32, Color)>,
-    middle: Vec2,
+    screen_center: Vec2,
 }
 ```
 
@@ -32,12 +32,12 @@ An eye at one place that looks at another.
 fn new(eye: Vec3, at: Vec3) -> Camera
 ```
 
-### `angle`
+### `fov`
 
 How much it sees from top to bottom, in degrees. Less brings things nearer, like a zoom.
 
 ```rust,ignore
-fn angle(mut self, degrees: f32) -> Camera
+fn fov(mut self, degrees: f32) -> Camera
 ```
 
 ### `range`
@@ -48,12 +48,12 @@ How near and how far things are still drawn.
 fn range(mut self, near: f32, far: f32) -> Camera
 ```
 
-### `middle`
+### `screen_center`
 
 Where on the screen the place it looks at is, for a picture that leaves room for words.
 
 ```rust,ignore
-fn middle(mut self, at: Vec2) -> Camera
+fn screen_center(mut self, at: Vec2) -> Camera
 ```
 
 ### `fog`
@@ -72,12 +72,12 @@ Which way the light comes from, its color, and the color of the shade.
 fn light(self, from: Vec3, sun: Color, shade: Color) -> Camera
 ```
 
-### `dark`
+### `ambient`
 
 No light yet, only the color of the shade. Then up to three of the lights below.
 
 ```rust,ignore
-fn dark(mut self, shade: Color) -> Camera
+fn ambient(mut self, shade: Color) -> Camera
 ```
 
 ### `sun`
@@ -112,12 +112,12 @@ The line from the eye through a point on the screen. `ray_through` does this for
 fn ray_through(&self, at: Vec2) -> Ray
 ```
 
-### `on_screen`
+### `world_to_screen`
 
-Where this camera shows a place in the world. `on_screen` does this for the camera that is in use.
+Where this camera shows a place in the world. `world_to_screen` does this for the camera that is in use.
 
 ```rust,ignore
-fn on_screen(&self, at: Vec3) -> Option<Vec2>
+fn world_to_screen(&self, at: Vec3) -> Option<Vec2>
 ```
 
 ## `camera`
@@ -128,22 +128,22 @@ Looks into the world. Models drawn after this are seen from here.
 fn camera(camera: Camera)
 ```
 
-## `on_screen`
+## `world_to_screen`
 
 Where a place in the world is on the screen, or `None` when it is behind the eye.
 
 ```rust,ignore
-fn on_screen(at: Vec3) -> Option<Vec2>
+fn world_to_screen(at: Vec3) -> Option<Vec2>
 ```
 
 ## `Ray`
 
-A straight line from somewhere into the world: what a shot or a pointer goes along. `way` is one long.
+A straight line from somewhere into the world: what a shot or a pointer goes along. `direction` is one long.
 
 ```rust,ignore
 struct Ray {
-    from: Vec3,
-    way: Vec3,
+    origin: Vec3,
+    direction: Vec3,
 }
 ```
 
@@ -171,7 +171,7 @@ The line from the eye through a point on the screen, to find out what is under a
 fn ray_through(at: Vec2) -> Ray
 ```
 
-## `smooth`
+## `antialias`
 
 Draws the part of the picture with depth, with smooth edges. What `draw` draws must not depend on anything that is not in the other three, or it will not be seen:
 
@@ -180,5 +180,5 @@ Draws the part of the picture with depth, with smooth edges. What `draw` draws m
 - `state`: everything else, such as what is chosen. When it changes, the past is dropped.
 
 ```rust,ignore
-fn smooth(eye: Camera, moved: &[f32], state: &[i32], draw: impl FnOnce())
+fn antialias(eye: Camera, moved: &[f32], state: &[i32], draw: impl FnOnce())
 ```
