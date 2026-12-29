@@ -109,11 +109,15 @@ impl<T> Grid<T> {
         None
     }
     /// Moves a box through the map and stops it at solid squares. `at` is its middle, `half` half its size. Says what it touched.
+    #[track_caller]
     pub fn slide(
         &self, at: &mut Point, speed: &mut Point, half: Point, size: impl Number, solid: impl Fn(&T) -> bool,
     ) -> Touch {
         let size = size.float();
         let mut touch = Touch::default();
+        if !can_slide(*at, *speed, half, size) {
+            return touch;
+        }
         let cell = |v: f32| square_at(v, size);
         let hits = |at: Point| self.touching(at, half, size).any(|(_, _, square)| solid(square));
         // In steps of less than a square, so nothing fast flies through a wall.
@@ -154,6 +158,20 @@ impl<T> Grid<T> {
         touch
     }
 }
+
+/// Whether a box can be moved with these. A development build stops at a value that is no number or has no end, and names it.
+#[track_caller]
+fn can_slide(at: Point, speed: Point, half: Point, size: f32) -> bool {
+    let values = [("at", at), ("speed", speed), ("half", half), ("size", point(size, size))];
+    let wrong = values.iter().find(|(_, value)| !(value.x.is_finite() && value.y.is_finite()));
+    if cfg!(debug_assertions)
+        && let Some((name, Point { x, y })) = wrong
+    {
+        panic!("slide cannot move a box when its {name} is ({x}, {y}). Look for a division by 0 where {name} is made");
+    }
+    wrong.is_none()
+}
+
 /// Where a look or a shot met something.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Hit {
@@ -257,5 +275,37 @@ mod tests {
         expect(touch.right).to_be(true);
         expect(at.x).to_be_near(86);
         expect(at.y).to_be_near(53);
+    });
+
+    fn slide_in_room(at: Point, speed: Point) -> Point {
+        let (mut at, mut speed) = (at, speed);
+        room().slide(&mut at, &mut speed, point(10, 10), 32, |c| *c == '#');
+        at
+    }
+
+    #[test]
+    #[cfg(debug_assertions)]
+    #[should_panic(expected = "speed is (NaN, 0)")]
+    fn stops_at_a_speed_that_is_not_a_number() {
+        slide_in_room(point(50, 50), point(f32::NAN, 0));
+    }
+    #[test]
+    #[cfg(debug_assertions)]
+    #[should_panic(expected = "speed is (0, inf)")]
+    fn stops_at_a_speed_without_end() {
+        slide_in_room(point(50, 50), point(0, f32::INFINITY));
+    }
+    #[test]
+    #[cfg(debug_assertions)]
+    #[should_panic(expected = "at is (50, NaN)")]
+    fn stops_at_a_place_that_is_not_a_number() {
+        slide_in_room(point(50, f32::NAN), point(1, 1));
+    }
+    // Only `cargo test --release` runs this one.
+    #[cfg(not(debug_assertions))]
+    it!("leaves a box where it is when its speed is not a number", {
+        for speed in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            expect(slide_in_room(point(50, 50), point(speed, 1))).to_be(point(50, 50));
+        }
     });
 }
