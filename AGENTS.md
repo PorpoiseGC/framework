@@ -1,6 +1,7 @@
 # Working on Porpoise
 
-- Read [docs/how-it-is-made.md](docs/how-it-is-made.md) before you change Porpoise, and follow its rules and its list of checks.
+- Read [docs/how-it-is-made.md](docs/how-it-is-made.md) before you change Porpoise, and follow its rules.
+- Run `python3 tool/check_all.py` while you work and before each commit. It takes less than a minute, and runs every check that needs no Dolphin, also the tests of the sample programs.
 - To write a game, read [docs/how-do-i.md](docs/how-do-i.md) and look at [Star Catcher](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/star-catcher). Start with `porpoise new NAME`.
 - A game is finished when its tests pass on the Mac, a script plays it in Dolphin, somebody looked at the pictures, and `porpoise perf` is inside the budget.
 - `porpoise` is a file at the top of this repository. It needs [gcdev](https://github.com/PorpoiseGC/gcdev) in a folder beside this one, on the `PATH`, or `GCDEV` set to where it is. `porpoise doctor` says what is missing.
