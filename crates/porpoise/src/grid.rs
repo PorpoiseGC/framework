@@ -60,8 +60,8 @@ impl<T> Grid<T> {
             *cell = value;
         }
     }
-    /// Every square with its place: `for (x, y, cell) in board.each() { … }`.
-    pub fn each(&self) -> impl Iterator<Item = (i32, i32, &T)> {
+    /// Every square with its place: `for (x, y, cell) in board.iter() { … }`.
+    pub fn iter(&self) -> impl Iterator<Item = (i32, i32, &T)> {
         self.cells.iter().enumerate().map(|(i, cell)| (i as i32 % self.width, i as i32 / self.width, cell))
     }
     /// One row, from the left. Outside the board it is empty.
@@ -74,7 +74,7 @@ impl<T> Grid<T> {
         rows.flat_map(move |y| columns.clone().filter_map(move |x| Some((x, y, self.get(x, y)?))))
     }
     /// Only the squares that can be on the screen, when the top left corner of the screen is at `view`.
-    pub fn on_screen(&self, view: Vec2, size: impl Number) -> impl Iterator<Item = (i32, i32, &T)> {
+    pub fn cells_on_screen(&self, view: Vec2, size: impl Number) -> impl Iterator<Item = (i32, i32, &T)> {
         let size = size.float();
         let first = move |v: f32| (v / size) as i32;
         let last = move |v: f32, most: i32| ((v / size) as i32 + 1).min(most);
@@ -84,7 +84,9 @@ impl<T> Grid<T> {
         })
     }
     /// Looks along a line, square by square, until one is solid. `None` when the line leaves the board first.
-    pub fn first_hit(&self, from: Vec2, direction: Vec2, size: impl Number, solid: impl Fn(&T) -> bool) -> Option<Hit> {
+    pub fn raycast(
+        &self, from: Vec2, direction: Vec2, size: impl Number, solid: impl Fn(&T) -> bool,
+    ) -> Option<RayHit> {
         let size = size.float();
         let direction = direction.direction();
         let (mut x, mut y) = (square_at(from.x, size), square_at(from.y, size));
@@ -92,7 +94,7 @@ impl<T> Grid<T> {
         let mut far = 0.0;
         while let Some(square) = self.get(x, y) {
             if solid(square) {
-                return Some(Hit { at: from + direction * far, square: (x, y), far });
+                return Some(RayHit { at: from + direction * far, cell: (x, y), distance: far });
             }
             if across.next < down.next {
                 x += across.step;
@@ -108,11 +110,11 @@ impl<T> Grid<T> {
     }
     /// Moves a box through the map and stops it at solid squares. `at` is its middle, `half` half its size. Says what it touched.
     #[track_caller]
-    pub fn slide(
+    pub fn move_and_slide(
         &self, at: &mut Vec2, speed: &mut Vec2, half: Vec2, size: impl Number, solid: impl Fn(&T) -> bool,
-    ) -> Touch {
+    ) -> Contacts {
         let size = size.float();
-        let mut touch = Touch::default();
+        let mut touch = Contacts::default();
         if !can_slide(*at, *speed, half, size) {
             return touch;
         }
@@ -165,18 +167,20 @@ fn can_slide(at: Vec2, speed: Vec2, half: Vec2, size: f32) -> bool {
     if cfg!(debug_assertions)
         && let Some((name, Vec2 { x, y })) = wrong
     {
-        panic!("slide cannot move a box when its {name} is ({x}, {y}). Look for a division by 0 where {name} is made");
+        panic!(
+            "move_and_slide cannot move a box when its {name} is ({x}, {y}). Look for a division by 0 where {name} is made"
+        );
     }
     wrong.is_none()
 }
 
 /// Where a look or a shot met something.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Hit {
+pub struct RayHit {
     pub at: Vec2,
-    pub square: (i32, i32),
+    pub cell: (i32, i32),
     /// How far it went.
-    pub far: f32,
+    pub distance: f32,
 }
 
 /// One direction of a walk from square to square: how far it is to the next border, and from one border to the next.
@@ -220,7 +224,7 @@ fn covered(at: Vec2, half: Vec2, size: f32) -> (RangeInclusive<i32>, RangeInclus
 
 /// Which sides of a box met a wall.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Touch {
+pub struct Contacts {
     pub left: bool,
     pub right: bool,
     pub ceiling: bool,
@@ -251,24 +255,24 @@ mod tests {
     });
     it!("looks along a line to the first wall", {
         let solid = |square: &char| *square == '#';
-        let hit = room().first_hit(vec2(48, 48), vec2(1, 0), 32, solid).unwrap();
-        expect(hit.square).to_be((3, 1));
-        expect(hit.far).to_be_near(48);
-        let hit = room().first_hit(vec2(80, 60), vec2(-1, 1), 32, solid).unwrap();
-        expect(hit.square).to_be((1, 3));
+        let hit = room().raycast(vec2(48, 48), vec2(1, 0), 32, solid).unwrap();
+        expect(hit.cell).to_be((3, 1));
+        expect(hit.distance).to_be_near(48);
+        let hit = room().raycast(vec2(80, 60), vec2(-1, 1), 32, solid).unwrap();
+        expect(hit.cell).to_be((1, 3));
         expect(hit.at.y).to_be_near(96);
-        expect(room().first_hit(vec2(48, 48), vec2(0, -1), 32, |_| false)).to_be(None);
+        expect(room().raycast(vec2(48, 48), vec2(0, -1), 32, |_| false)).to_be(None);
     });
     it!("stops a falling box on the ground", {
         let (mut at, mut speed) = (vec2(48, 48), vec2(0, 100));
-        let touch = room().slide(&mut at, &mut speed, vec2(10, 10), 32, |c| *c == '#');
+        let touch = room().move_and_slide(&mut at, &mut speed, vec2(10, 10), 32, |c| *c == '#');
         expect(touch.ground).to_be(true);
         expect(at.y).to_be_near(86);
         expect(speed.y).to_be(0.0);
     });
     it!("slides along a wall", {
         let (mut at, mut speed) = (vec2(80, 48), vec2(10, 5));
-        let touch = room().slide(&mut at, &mut speed, vec2(10, 10), 32, |c| *c == '#');
+        let touch = room().move_and_slide(&mut at, &mut speed, vec2(10, 10), 32, |c| *c == '#');
         expect(touch.right).to_be(true);
         expect(at.x).to_be_near(86);
         expect(at.y).to_be_near(53);
@@ -276,7 +280,7 @@ mod tests {
 
     fn slide_in_room(at: Vec2, speed: Vec2) -> Vec2 {
         let (mut at, mut speed) = (at, speed);
-        room().slide(&mut at, &mut speed, vec2(10, 10), 32, |c| *c == '#');
+        room().move_and_slide(&mut at, &mut speed, vec2(10, 10), 32, |c| *c == '#');
         at
     }
 

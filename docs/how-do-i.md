@@ -221,7 +221,7 @@ Porpoise tells the player when there is no card or no room. For a screen of your
 
 ```rust
 let level = Grid::from_text(LEVEL);
-for (x, y, square) in level.on_screen(vec2(0, 0), 32) {
+for (x, y, square) in level.cells_on_screen(vec2(0, 0), 32) {
     if *square == '#' {
         rectangle(x * 32, y * 32, 32, 32, BROWN);
     }
@@ -234,7 +234,7 @@ A box that moves through the level and stops at walls:
 let level = Grid::from_text(LEVEL);
 let mut speed = vec2(2, 4);
 let half = vec2(12, 14); // half as wide and as high as the hero
-let touch = level.slide(&mut ship, &mut speed, half, 32, |square| *square == '#');
+let touch = level.move_and_slide(&mut ship, &mut speed, half, 32, |square| *square == '#');
 if touch.ground {
     log!("on the ground");
 }
