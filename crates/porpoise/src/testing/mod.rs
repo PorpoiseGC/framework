@@ -13,7 +13,7 @@ mod look;
 mod on_the_mac;
 mod world;
 
-pub use crate::save::Card;
+pub use crate::save::CardStatus;
 pub use expect::{Expect, expect};
 pub use hands::*;
 #[cfg(target_os = "none")]

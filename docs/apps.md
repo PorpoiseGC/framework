@@ -40,7 +40,7 @@ Reading goes on beside the game, so the picture never waits. Ask each update whe
 ```rust,scene
 #[derive(Default)]
 struct Reader {
-    file: Reading,
+    file: Pending,
     words: String,
 }
 
@@ -52,7 +52,7 @@ impl Scene for Reader {
     fn update(&mut self) {
         match self.file.take() {
             Some(Ok(bytes)) => self.words = String::from_utf8_lossy(&bytes).to_string(),
-            Some(Err(why)) => self.words = why.words().to_string(), // "There is no card"
+            Some(Err(why)) => self.words = why.message().to_string(), // "There is no card"
             None => {} // not yet
         }
     }
@@ -76,8 +76,8 @@ use porpoise::cards::{CardList, Slot, copy_to_other_slot, read_card};
 
 #[derive(Default)]
 struct Card {
-    list: Reading<CardList>,
-    copy: Reading<()>,
+    list: Pending<CardList>,
+    copy: Pending<()>,
 }
 
 impl Scene for Card {
@@ -93,7 +93,7 @@ impl Scene for Card {
             }
         }
         if let Some(Err(why)) = self.copy.take() {
-            log!("{}", why.words()); // for example "It is there already"
+            log!("{}", why.message()); // for example "It is there already"
         }
     }
 

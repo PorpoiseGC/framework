@@ -162,7 +162,7 @@ void eng_stream_volume(int volume);
 
 /* ---- the save on the memory card: save.c. Answers are in the order of SAVE_ ---- */
 
-enum { SAVE_FINE, SAVE_NONE_YET, SAVE_NO_CARD, SAVE_FULL, SAVE_DAMAGED, SAVE_NOT_A_CARD, SAVE_FAILED, SAVE_BUSY };
+enum { SAVE_READY, SAVE_NONE_YET, SAVE_NO_CARD, SAVE_FULL, SAVE_DAMAGED, SAVE_WRONG_DEVICE, SAVE_FAILED, SAVE_BUSY };
 
 /* Waits for the card. Free what comes out. */
 int eng_card_read(const char *file, void **out, uint32_t *bytes);
@@ -180,7 +180,7 @@ int eng_disc_trouble(void);
 
 /* ---- work beside the game: jobs.c. Answers are in the order of JOB_ ---- */
 
-enum { JOB_FINE, JOB_NO_CARD, JOB_MISSING, JOB_FAILED, JOB_FULL, JOB_THERE_ALREADY, JOB_BUSY };
+enum { JOB_FINE, JOB_NO_CARD, JOB_NOT_FOUND, JOB_FAILED, JOB_STORAGE_FULL, JOB_ALREADY_EXISTS, JOB_BUSY };
 
 enum { FILE_READ, FILE_LIST, FILE_WRITE, FILE_READ_PART };
 

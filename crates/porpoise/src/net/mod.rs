@@ -3,14 +3,14 @@
 mod form;
 
 use crate::{
-    files::Reading,
+    files::Pending,
     sys::{self, Network},
 };
 use alloc::{format, string::String, vec::Vec};
 
 /// Starts fetching an address that begins with `http://` and a number, such as `http://192.168.1.10/news.txt`. Names such as `example.com` do not work yet. Take the answer as with a file.
-pub fn fetch(address: &str) -> Reading {
-    Reading::new(sys::fetch_start(address), |bytes| bytes)
+pub fn fetch(address: &str) -> Pending {
+    Pending::new(sys::fetch_start(address), |bytes| bytes)
 }
 
 /// A small web server. Look at `visit` in every update.

@@ -29,20 +29,20 @@ class CardCheck:
 
     def run_all(self):
         self.expect('no card', 'Missing runs 0 big 0', 'Missing', has_card=False)
-        self.expect('first start', 'NoSave runs 0 big 0', 'Fine')
-        self.expect('second start', 'Fine runs 1 big 0', 'Fine')
-        self.expect('a save that grows', 'Fine runs 2 big 0', 'Fine', big=1)
-        self.expect('after growing', 'Fine runs 3 big 20000', 'Fine')
+        self.expect('first start', 'NoSave runs 0 big 0', 'Ready')
+        self.expect('second start', 'Ready runs 1 big 0', 'Ready')
+        self.expect('a save that grows', 'Ready runs 2 big 0', 'Ready', big=1)
+        self.expect('after growing', 'Ready runs 3 big 20000', 'Ready')
         print('  files:', [f'{file.name} {file.stat().st_size}' for file in self.card.rglob('*.gci')])
 
         self.damage_newest_copy()
-        self.expect('newest copy damaged', 'Fine runs 3 big 20000', 'Fine')
-        self.expect('good again', 'Fine runs 4 big 20000', 'Fine')
+        self.expect('newest copy damaged', 'Ready runs 3 big 20000', 'Ready')
+        self.expect('good again', 'Ready runs 4 big 20000', 'Ready')
 
         self.damage_both_copies()
         self.expect('both damaged', 'Damaged runs 0 big 0', 'Damaged')
-        self.expect('over it, when asked', 'Damaged runs 0 big 0', 'Fine', over=1)
-        self.expect('at last', 'Fine runs 1 big 0', 'Fine')
+        self.expect('over it, when asked', 'Damaged runs 0 big 0', 'Ready', over=1)
+        self.expect('at last', 'Ready runs 1 big 0', 'Ready')
 
     def expect(self, what, at_start, at_end, has_card=True, **settings):
         """Starts the game once with these settings, and compares what it says."""

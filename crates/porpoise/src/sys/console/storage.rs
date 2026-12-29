@@ -1,8 +1,8 @@
 //! Memory cards and SD cards: `engine/card.c`, `engine/cards.c` and `engine/files.c`.
 use super::{CText, eng_free};
 use crate::{
-    files::NoFile,
-    save::{Card, Label},
+    files::FileError,
+    save::{CardStatus, Label},
     sys::{CardWork, Disc, FileWork},
 };
 use alloc::{string::String, vec::Vec};
@@ -38,7 +38,7 @@ pub fn last_program() -> String {
     unsafe { CStr::from_ptr(eng_last_program()) }.to_string_lossy().into_owned()
 }
 
-pub fn card_read(label: &Label, into: &mut Vec<u8>) -> Card {
+pub fn card_read(label: &Label, into: &mut Vec<u8>) -> CardStatus {
     let (mut data, mut bytes) = (null_mut(), 0);
     let answer = unsafe { eng_card_read(CText::of(label.file).c(), &mut data, &mut bytes) };
     if !data.is_null() {
@@ -70,7 +70,7 @@ pub fn card_write(label: &Label, data: &[u8], anyway: bool) {
     }
 }
 
-pub fn card_state() -> Card {
+pub fn card_state() -> CardStatus {
     #[cfg(watched)]
     if super::console(|c| c.card_is_pretended) {
         return super::console(|c| c.card_state);
@@ -88,16 +88,16 @@ pub fn disc_trouble() -> Disc {
 }
 
 /// The order is that of the answers in `engine/card.c`.
-fn card_says(answer: i32) -> Card {
+fn card_says(answer: i32) -> CardStatus {
     match answer {
-        0 => Card::Fine,
-        1 => Card::NoSave,
-        2 => Card::Missing,
-        3 => Card::Full,
-        4 => Card::Damaged,
-        5 => Card::NotACard,
-        7 => Card::Busy,
-        _ => Card::Failed,
+        0 => CardStatus::Ready,
+        1 => CardStatus::NoSave,
+        2 => CardStatus::Missing,
+        3 => CardStatus::Full,
+        4 => CardStatus::Damaged,
+        5 => CardStatus::WrongDevice,
+        7 => CardStatus::Busy,
+        _ => CardStatus::Failed,
     }
 }
 
@@ -121,16 +121,16 @@ pub fn work_beside_the_game() -> bool {
     unsafe { eng_busy_jobs() > 0 }
 }
 /// The answer, or nothing while it is still busy.
-pub fn file_state(job: &Job) -> Option<Result<Vec<u8>, NoFile>> {
+pub fn file_state(job: &Job) -> Option<Result<Vec<u8>, FileError>> {
     let (mut data, mut bytes) = (null(), 0);
     match unsafe { eng_file_state(job.0, &mut data, &mut bytes) } {
         0 if data.is_null() => Some(Ok(Vec::new())),
         0 => Some(Ok(unsafe { core::slice::from_raw_parts(data, bytes as usize) }.to_vec())),
-        1 => Some(Err(NoFile::NoCard)),
-        2 => Some(Err(NoFile::Missing)),
-        3 => Some(Err(NoFile::Failed)),
-        4 => Some(Err(NoFile::Full)),
-        5 => Some(Err(NoFile::ThereAlready)),
+        1 => Some(Err(FileError::NoCard)),
+        2 => Some(Err(FileError::NotFound)),
+        3 => Some(Err(FileError::Failed)),
+        4 => Some(Err(FileError::StorageFull)),
+        5 => Some(Err(FileError::AlreadyExists)),
         _ => None,
     }
 }

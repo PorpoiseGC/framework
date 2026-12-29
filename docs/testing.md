@@ -175,10 +175,10 @@ it!("keeps the best score", {
 What rarely happens on your desk happens to players. Each of these is one line. Put it in before `start`:
 
 ```rust,check
-with_card(porpoise::testing::Card::Full); // the card for `save`: also Missing, Damaged and NotACard
+with_card(porpoise::testing::CardStatus::Full); // the card for `save`: also Missing, Damaged and WrongDevice
 with_file("music/song.wav", b"RIFF"); // an SD card; without any file there is no card
 with_card_files(Slot::A, 59, 55, &[("DKITHB", "kites", 4, "Paper Kites")]); // a memory card with 59 blocks, for porpoise::cards
-with_card_work_failing(NoFile::Full); // copies and deletes go wrong
+with_card_work_failing(FileError::StorageFull); // copies and deletes go wrong
 with_page("http://192.168.1.10/news.txt", b"News"); // the network
 without_network();
 without_controller();

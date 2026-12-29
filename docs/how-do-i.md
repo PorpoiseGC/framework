@@ -213,7 +213,7 @@ let left = porpoise::save::card_is_busy(); // true until it is on the card
 
 Used in more than one place? Then write the name and the first value once: `const BEST: Saved<i32> = Saved::new("best", 0);`, and `BEST.load()` and `BEST.save(score)` everywhere.
 
-Porpoise tells the player when there is no card or no room. For a screen of your own there is `porpoise::save::card_trouble_is_mine()`, and `porpoise::save::card()` says what is wrong.
+Porpoise tells the player when there is no card or no room. For a screen of your own there is `porpoise::save::hide_card_messages()`, and `porpoise::save::card_status()` says what is wrong.
 
 ## A level from text
 

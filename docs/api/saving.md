@@ -4,14 +4,14 @@
 
 What stays when the console is off. Each value has a name: `save("best", 12)`, and later `load("best", 0)`.
 
-From [`crates/porpoise/src/storage/save.rs`](../../crates/porpoise/src/storage/save.rs), [`crates/porpoise/src/storage/keep.rs`](../../crates/porpoise/src/storage/keep.rs).
+From [`crates/porpoise/src/storage/save.rs`](../../crates/porpoise/src/storage/save.rs), [`crates/porpoise/src/storage/saveable.rs`](../../crates/porpoise/src/storage/saveable.rs).
 
 ## `save`
 
 Keeps a value under a name.
 
 ```rust,ignore
-fn save<T: Keep>(name: &str, value: T)
+fn save<T: Saveable>(name: &str, value: T)
 ```
 
 ## `load`
@@ -19,7 +19,7 @@ fn save<T: Keep>(name: &str, value: T)
 The value with this name, or the second one if nothing was saved yet.
 
 ```rust,ignore
-fn load<T: Keep>(name: &str, otherwise: T) -> T
+fn load<T: Saveable>(name: &str, otherwise: T) -> T
 ```
 
 ## `Saved`
@@ -50,46 +50,46 @@ Keeps this from now on.
 fn save(&self, value: T)
 ```
 
-## `Card`
+## `CardStatus`
 
 What the memory card said last.
 
 ```rust,ignore
-enum Card {
-    Fine,
+enum CardStatus {
+    Ready,
     #[default]
     NoSave,
     Missing,
     Full,
     Damaged,
-    NotACard,
+    WrongDevice,
     Failed,
     Busy,
 }
 ```
 
-### `trouble`
+### `message`
 
 What to tell the player, or nothing when all is well.
 
 ```rust,ignore
-fn trouble(self) -> &'static str
+fn message(self) -> &'static str
 ```
 
-## `card`
+## `card_status`
 
 What the memory card said last. Porpoise already tells the player about trouble; ask this for a screen of your own.
 
 ```rust,ignore
-fn card() -> Card
+fn card_status() -> CardStatus
 ```
 
-## `card_trouble_is_mine`
+## `hide_card_messages`
 
 Leaves telling the player to the game.
 
 ```rust,ignore
-fn card_trouble_is_mine()
+fn hide_card_messages()
 ```
 
 ## `card_is_busy`
@@ -124,10 +124,10 @@ Writes over a damaged save. Ask the player first.
 fn save_over_damaged()
 ```
 
-## `Keep`
+## `Saveable`
 
 Something that can be kept. The bytes are the same on every machine.
 
 ```rust,ignore
-trait Keep: Sized
+trait Saveable: Sized
 ```

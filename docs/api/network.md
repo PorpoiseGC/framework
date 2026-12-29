@@ -11,7 +11,7 @@ From [`crates/porpoise/src/net/mod.rs`](../../crates/porpoise/src/net/mod.rs).
 Starts fetching an address that begins with `http://` and a number, such as `http://192.168.1.10/news.txt`. Names such as `example.com` do not work yet. Take the answer as with a file.
 
 ```rust,ignore
-fn fetch(address: &str) -> Reading
+fn fetch(address: &str) -> Pending
 ```
 
 ## `Site`

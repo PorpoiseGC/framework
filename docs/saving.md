@@ -53,8 +53,8 @@ A missing card, a full card, a damaged save: Porpoise tells the player in a line
 For a screen of your own, take that over and ask what is wrong:
 
 ```rust
-porpoise::save::card_trouble_is_mine();
-let trouble = porpoise::save::card().trouble(); // "The memory card is full. Nothing is kept"
+porpoise::save::hide_card_messages();
+let trouble = porpoise::save::card_status().message(); // "The memory card is full. Nothing is kept"
 if !trouble.is_empty() {
     center!(400, "{trouble}");
 }
@@ -72,6 +72,6 @@ A damaged save is left as it is. Ask the player before you call `save_over_damag
 
 ## In a test
 
-`restart(Title::default)` switches the console off and on, and what was saved is still there. `with_card(Card::Full)` makes the card full, and `with_card(Card::Missing)` takes it out. See [tests](testing.md#break-something-on-purpose).
+`restart(Title::default)` switches the console off and on, and what was saved is still there. `with_card(CardStatus::Full)` makes the card full, and `with_card(CardStatus::Missing)` takes it out. See [tests](testing.md#break-something-on-purpose).
 
 Look it up: [Saving](api/saving.md).

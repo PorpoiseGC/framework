@@ -48,7 +48,7 @@ struct CardList {
 Starts reading what is on a card.
 
 ```rust,ignore
-fn read_card(slot: Slot) -> Reading<CardList>
+fn read_card(slot: Slot) -> Pending<CardList>
 ```
 
 ## `copy_to_other_slot`
@@ -56,7 +56,7 @@ fn read_card(slot: Slot) -> Reading<CardList>
 Copies a file to the other slot. It fails if a file with this name is there already.
 
 ```rust,ignore
-fn copy_to_other_slot(slot: Slot, file: &CardFile) -> Reading<()>
+fn copy_to_other_slot(slot: Slot, file: &CardFile) -> Pending<()>
 ```
 
 ## `delete`
@@ -64,5 +64,5 @@ fn copy_to_other_slot(slot: Slot, file: &CardFile) -> Reading<()>
 Deletes a file for good. Ask the player first.
 
 ```rust,ignore
-fn delete(slot: Slot, file: &CardFile) -> Reading<()>
+fn delete(slot: Slot, file: &CardFile) -> Pending<()>
 ```

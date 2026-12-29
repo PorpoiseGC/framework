@@ -109,7 +109,7 @@ A film waits a moment before each button, so that people can follow. The game do
 
 ## What is different from the Mac
 
-- `with_card(Card::Missing)` works. A pretend file, `with_file`, does not: the SD card is real here, and has what the program's `card.py` puts on it. The network is not there. A test that asks for these fails, and says so.
+- `with_card(CardStatus::Missing)` works. A pretend file, `with_file`, does not: the SD card is real here, and has what the program's `card.py` puts on it. The network is not there. A test that asks for these fails, and says so.
 - Reading and saving take no time in the game, as on the Mac. Porpoise waits for the card between two updates.
 - `restart` starts your scene again and reads the card. It does not start the whole program again; a [script](scripts.md) does that.
 - `porpoise check` also plays these tests in a Dolphin that is stricter, more like a console.

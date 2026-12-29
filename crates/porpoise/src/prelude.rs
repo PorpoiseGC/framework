@@ -3,7 +3,7 @@ pub use crate::antialias::antialias;
 pub use crate::camera::{Camera, Ray, camera, ray_through, world_to_screen};
 pub use crate::canvas::Canvas;
 pub use crate::color::*;
-pub use crate::files::{NoFile, Reading, read_file, read_folder, write_file};
+pub use crate::files::{FileError, Pending, read_file, read_folder, write_file};
 pub use crate::graphics::{Drawable, draw};
 pub use crate::grid::{Contacts, Grid};
 pub use crate::image::{Image, Sprite};

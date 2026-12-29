@@ -2,8 +2,8 @@
 use super::only_on_the_mac;
 use crate::{
     cards::Slot,
-    files::NoFile,
-    save::Card,
+    files::FileError,
+    save::CardStatus,
     sys::{PretendCard, console},
 };
 use alloc::{
@@ -12,9 +12,9 @@ use alloc::{
     vec::Vec,
 };
 
-/// The memory card is not there, or full, or damaged: `with_card(Card::Full)`.
+/// The memory card is not there, or full, or damaged: `with_card(CardStatus::Full)`.
 #[track_caller]
-pub fn with_card(card: Card) {
+pub fn with_card(card: CardStatus) {
     console(|c| (c.card_state, c.card_is_pretended) = (card, true));
 }
 
@@ -38,7 +38,7 @@ pub fn with_card_files(slot: Slot, blocks: u32, free: u32, files: &[(&str, &str,
 
 /// From now on copies and deletes on memory cards fail.
 #[track_caller]
-pub fn with_card_work_failing(why: NoFile) {
+pub fn with_card_work_failing(why: FileError) {
     only_on_the_mac("with_card_work_failing");
     console(|c| c.card_work_fails = Some(why));
 }

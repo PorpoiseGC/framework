@@ -52,10 +52,10 @@ fn step(_: impl Display)
 
 ## `with_card`
 
-The memory card is not there, or full, or damaged: `with_card(Card::Full)`.
+The memory card is not there, or full, or damaged: `with_card(CardStatus::Full)`.
 
 ```rust,ignore
-fn with_card(card: Card)
+fn with_card(card: CardStatus)
 ```
 
 ## `with_file`
@@ -79,7 +79,7 @@ fn with_card_files(slot: Slot, blocks: u32, free: u32, files: &[(&str, &str, u32
 From now on copies and deletes on memory cards fail.
 
 ```rust,ignore
-fn with_card_work_failing(why: NoFile)
+fn with_card_work_failing(why: FileError)
 ```
 
 ## `card_work`

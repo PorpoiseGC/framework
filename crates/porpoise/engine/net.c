@@ -286,7 +286,7 @@ static int keep_body(Work *work, char *all, u32 bytes)
 	int code = body && bytes > 12 ? atoi(all + strlen("HTTP/1.1 ")) : 0;
 	if (code != 200) {
 		free(all);
-		return code == 404 ? JOB_MISSING : JOB_FAILED;
+		return code == 404 ? JOB_NOT_FOUND : JOB_FAILED;
 	}
 	body += 4;
 	work->bytes = bytes - (u32)(body - all);
@@ -316,7 +316,7 @@ static int fetch(Work *work)
 	    snprintf(ask, sizeof ask, "GET %s HTTP/1.0\r\nHost: %s\r\nConnection: close\r\n\r\n", url.page, url.host);
 	if (net_connect(to, (struct sockaddr *)&there, sizeof there) < 0 || !send_all(to, ask, (u32)length)) {
 		net_close(to);
-		return JOB_MISSING;
+		return JOB_NOT_FOUND;
 	}
 	u32 bytes;
 	char *all = receive_all(to, &bytes);

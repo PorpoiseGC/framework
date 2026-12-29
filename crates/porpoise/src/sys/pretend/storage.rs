@@ -2,8 +2,8 @@
 use super::console;
 use crate::sys::PretendCard;
 use crate::{
-    files::NoFile,
-    save::{Card, Label},
+    files::FileError,
+    save::{CardStatus, Label},
     sys::{CardWork, FileWork},
 };
 use std::{
@@ -14,7 +14,7 @@ use std::{
     vec::Vec,
 };
 
-type Answer = Result<Vec<u8>, NoFile>;
+type Answer = Result<Vec<u8>, FileError>;
 
 pub struct Job {
     questions: Cell<u8>,
@@ -26,12 +26,12 @@ impl Job {
     }
 }
 
-pub fn card_read(_: &Label, into: &mut Vec<u8>) -> Card {
+pub fn card_read(_: &Label, into: &mut Vec<u8>) -> CardStatus {
     console(|c| match c.card_state {
-        Card::Fine if c.card.is_empty() => Card::NoSave,
-        Card::Fine => {
+        CardStatus::Ready if c.card.is_empty() => CardStatus::NoSave,
+        CardStatus::Ready => {
             into.extend(&c.card);
-            Card::Fine
+            CardStatus::Ready
         }
         other => other,
     })
@@ -39,15 +39,15 @@ pub fn card_read(_: &Label, into: &mut Vec<u8>) -> Card {
 
 pub fn card_write(_: &Label, data: &[u8], anyway: bool) {
     console(|c| {
-        c.card_answer = if c.card_state == Card::Damaged && anyway { Card::Fine } else { c.card_state };
-        if c.card_answer == Card::Fine {
-            c.card_state = Card::Fine;
+        c.card_answer = if c.card_state == CardStatus::Damaged && anyway { CardStatus::Ready } else { c.card_state };
+        if c.card_answer == CardStatus::Ready {
+            c.card_state = CardStatus::Ready;
             c.card = data.to_vec();
         }
     })
 }
 
-pub fn card_state() -> Card {
+pub fn card_state() -> CardStatus {
     console(|c| c.card_answer)
 }
 
@@ -77,28 +77,28 @@ pub fn card_start(work: CardWork, what: &str) -> Job {
     }))
 }
 
-fn card_in(cards: &mut [Option<PretendCard>; 2], slot: usize) -> Result<&mut PretendCard, NoFile> {
-    cards[slot].as_mut().ok_or(NoFile::NoCard)
+fn card_in(cards: &mut [Option<PretendCard>; 2], slot: usize) -> Result<&mut PretendCard, FileError> {
+    cards[slot].as_mut().ok_or(FileError::NoCard)
 }
 
 impl PretendCard {
     /// `file` is the game and the name in one piece.
-    fn at(&self, file: &str) -> Result<usize, NoFile> {
-        self.files.iter().position(|line| is_line_of(line, file)).ok_or(NoFile::Missing)
+    fn at(&self, file: &str) -> Result<usize, FileError> {
+        self.files.iter().position(|line| is_line_of(line, file)).ok_or(FileError::NotFound)
     }
-    fn find(&self, file: &str) -> Result<String, NoFile> {
+    fn find(&self, file: &str) -> Result<String, FileError> {
         Ok(self.files[self.at(file)?].clone())
     }
-    fn take(&mut self, file: &str) -> Result<(), NoFile> {
+    fn take(&mut self, file: &str) -> Result<(), FileError> {
         let line = self.files.remove(self.at(file)?);
         self.free += blocks_in(&line);
         Ok(())
     }
-    fn add(&mut self, file: &str, line: String) -> Result<(), NoFile> {
+    fn add(&mut self, file: &str, line: String) -> Result<(), FileError> {
         if self.at(file).is_ok() {
-            return Err(NoFile::ThereAlready);
+            return Err(FileError::AlreadyExists);
         }
-        self.free = self.free.checked_sub(blocks_in(&line)).ok_or(NoFile::Full)?;
+        self.free = self.free.checked_sub(blocks_in(&line)).ok_or(FileError::StorageFull)?;
         self.files.push(line);
         Ok(())
     }
@@ -116,14 +116,14 @@ fn blocks_in(line: &str) -> u32 {
 }
 
 pub fn fetch_start(address: &str) -> Job {
-    Job::with(console(|c| c.web.get(address).cloned().ok_or(NoFile::Missing)))
+    Job::with(console(|c| c.web.get(address).cloned().ok_or(FileError::NotFound)))
 }
 pub fn file_start(work: FileWork, path: &str, data: &[u8]) -> Job {
     Job::with(console(|c| {
-        let files = c.files.as_mut().ok_or(NoFile::NoCard)?;
+        let files = c.files.as_mut().ok_or(FileError::NoCard)?;
         match work {
-            FileWork::Read => files.get(path).cloned().ok_or(NoFile::Missing),
-            FileWork::ReadPart => files.get(path).map(|all| part(all, data)).ok_or(NoFile::Missing),
+            FileWork::Read => files.get(path).cloned().ok_or(FileError::NotFound),
+            FileWork::ReadPart => files.get(path).map(|all| part(all, data)).ok_or(FileError::NotFound),
             FileWork::List => list(files, path),
             FileWork::Write => {
                 files.insert(path.to_string(), data.to_vec());
@@ -150,7 +150,7 @@ fn list(files: &BTreeMap<String, Vec<u8>>, folder: &str) -> Answer {
     let inside = files.keys().filter_map(|path| path.strip_prefix(&start));
     let mut names: Vec<&str> = inside.filter_map(|path| path.split_inclusive('/').next()).collect();
     names.dedup();
-    if names.is_empty() { Err(NoFile::Missing) } else { Ok(names.join("\n").into_bytes()) }
+    if names.is_empty() { Err(FileError::NotFound) } else { Ok(names.join("\n").into_bytes()) }
 }
 
 pub fn start_program(path: &str) {

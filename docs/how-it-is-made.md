@@ -34,7 +34,7 @@ Three of these are [on crates.io](https://crates.io/crates/porpoise): `porpoise`
 
 **Simple as possible, no simpler.** Add something when a real program needed it, not before. Two programs that write the same helper are a reason to add it.
 
-**Plain words.** `Reading`, not `AsyncFileHandle`. Say what it is for the person who makes a game.
+**Plain words.** `Pending`, not `AsyncFileHandle`. Say what it is for the person who makes a game.
 
 **A file is one subject**, and starts with a line that says which. When it grows past about 300 lines it is usually two. A function does one thing and fits on a screen.
 

@@ -1,10 +1,10 @@
 //! What a test puts into a console, and what a player would see and hear. The pretend console on the Mac works with all of it. In Dolphin the console is real, so there it is only for the controllers, for how the memory card is, and for looking.
 use super::{Pad, Texture, console};
 use crate::{
-    files::NoFile,
+    files::FileError,
     image::Image,
     math::{Vec2, Vec3},
-    save::Card,
+    save::CardStatus,
 };
 use alloc::{
     collections::BTreeMap,
@@ -40,8 +40,8 @@ pub struct Pretend {
 
     /// The save on the memory card, how the card is, and what it says next.
     pub card: Vec<u8>,
-    pub card_state: Card,
-    pub card_answer: Card,
+    pub card_state: CardStatus,
+    pub card_answer: CardStatus,
     /// In Dolphin: whether a test has saved something, and whether it said how the card is. Then the real one is left alone.
     pub has_saved: bool,
     pub card_is_pretended: bool,
@@ -49,7 +49,7 @@ pub struct Pretend {
     pub cards: [Option<PretendCard>; 2],
     /// What was copied or deleted, and why the next work fails.
     pub card_work: Vec<String>,
-    pub card_work_fails: Option<NoFile>,
+    pub card_work_fails: Option<FileError>,
     pub files: Option<BTreeMap<String, Vec<u8>>>,
 
     /// What browsers ask, what they were sent, and what is out there on the network.
@@ -62,7 +62,7 @@ pub struct Pretend {
 impl Pretend {
     pub fn new() -> Pretend {
         Pretend {
-            card_state: Card::Fine,
+            card_state: CardStatus::Ready,
             pads: [Pad { connected: 1, ..Pad::default() }, Pad::default(), Pad::default(), Pad::default()],
             ..Pretend::default()
         }

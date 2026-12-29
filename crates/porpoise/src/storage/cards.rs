@@ -1,5 +1,5 @@
 //! Memory cards as they are: every file of every game. For saves of your own use `save` and `load`.
-use super::files::{Reading, lines};
+use super::files::{Pending, lines};
 use crate::sys::{self, CardWork};
 use alloc::{
     format,
@@ -33,16 +33,16 @@ pub struct CardList {
 }
 
 /// Starts reading what is on a card.
-pub fn read_card(slot: Slot) -> Reading<CardList> {
-    Reading::new(sys::card_start(CardWork::List, slot.letter()), understand)
+pub fn read_card(slot: Slot) -> Pending<CardList> {
+    Pending::new(sys::card_start(CardWork::List, slot.letter()), understand)
 }
 /// Copies a file to the other slot. It fails if a file with this name is there already.
-pub fn copy_to_other_slot(slot: Slot, file: &CardFile) -> Reading<()> {
-    Reading::new(sys::card_start(CardWork::Copy, &file.address(slot)), |_| ())
+pub fn copy_to_other_slot(slot: Slot, file: &CardFile) -> Pending<()> {
+    Pending::new(sys::card_start(CardWork::Copy, &file.address(slot)), |_| ())
 }
 /// Deletes a file for good. Ask the player first.
-pub fn delete(slot: Slot, file: &CardFile) -> Reading<()> {
-    Reading::new(sys::card_start(CardWork::Delete, &file.address(slot)), |_| ())
+pub fn delete(slot: Slot, file: &CardFile) -> Pending<()> {
+    Pending::new(sys::card_start(CardWork::Delete, &file.address(slot)), |_| ())
 }
 
 impl Slot {

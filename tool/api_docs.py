@@ -30,7 +30,7 @@ PAGES = [
     ('meshes', 'Meshes', ['graphics/mesh.rs'], ''),
     ('camera', 'Camera and light', ['graphics/camera.rs', 'graphics/antialias.rs'], 'View Light Antialias of'),
     ('sound', 'Sound', ['sound/mod.rs', 'sound/looping_sound.rs', 'sound/stream.rs'], 'Channel Start Voices late silence'),
-    ('saving', 'Saving', ['storage/save.rs', 'storage/keep.rs'], 'Store Label Setting read look tell write'),
+    ('saving', 'Saving', ['storage/save.rs', 'storage/saveable.rs'], 'Store Label Setting read look tell write'),
     ('files', 'Files on an SD card', ['storage/files.rs'], ''),
     ('memory-cards', 'Memory cards', ['storage/cards.rs'], ''),
     ('network', 'Network', ['net/mod.rs'], ''),
