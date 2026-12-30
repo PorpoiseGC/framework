@@ -92,6 +92,7 @@ PAGES = [
         'Write a test': 'it! start wait restart updates_per_frame',
         'Use the first controller': 'press hold release push_stick push_c_stick pull_triggers without_controller',
         'Use any controller': 'controller Controller',
+        'Press the Reset button': 'press_reset',
         'Check the screen': 'see dont_see screen count matches_screenshot caption',
         'Check the sound': 'hear times_heard hear_music streamed',
         'Check values and scenes': 'expect Expect current_scene current_scene_mut scene_name',

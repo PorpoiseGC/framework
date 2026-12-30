@@ -70,7 +70,7 @@ static void crash_screen(const char *message, const char *file, int line)
 	void *screen = VIDEO_GetCurrentFramebuffer();
 	console_init(screen, 40, 60, mode->fbWidth - 80, mode->xfbHeight - 120, mode->fbWidth * VI_DISPLAY_PIX_SZ);
 	printf("\n\n  The game stopped\n\n  %s\n\n  %s line %d\n\n\n  Hold START to leave\n", message, file, line);
-	for (int held = 0; held < 30; VIDEO_WaitVSync()) {
+	for (int held = 0; held < 30 && !eng_reset_was_pressed(); VIDEO_WaitVSync()) {
 		PAD_ScanPads();
 		held = PAD_ButtonsHeld(0) & PAD_BUTTON_START ? held + 1 : 0;
 	}
@@ -88,5 +88,5 @@ void eng_stop(const char *message, const char *file, int line)
 	}
 #endif
 	crash_screen(message, file, line);
-	exit(1);
+	eng_quit();
 }

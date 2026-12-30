@@ -31,14 +31,16 @@ static struct {
 	u32 turn[2], check[2];
 } known;
 
-/* What the thread writes. */
-static struct {
+typedef struct {
 	char file[NAME], title[NAME], comment[NAME];
 	const void *icon;
 	u8 *data;
 	u32 bytes;
 	bool anyway;
-} job;
+} Order;
+
+/* What the thread writes now, and what it writes after that. The thread takes `next` by itself, so that it reaches the card even when the game is frozen. */
+static Order job, next; /* `next` without data is no order */
 
 static u8 area[CARD_WORKAREA] __attribute__((aligned(32)));
 static s32 sector = 8192;
@@ -304,9 +306,8 @@ static int write_save(void)
 	return explain(fits ? error : move_to_larger_file(&save, need));
 }
 
-static void *writer(void *unused)
+static int write_job(void)
 {
-	(void)unused;
 	cards_take();
 	s32 error = card_mount(CARD_SLOTA, area, &sector);
 	int answer = explain(error);
@@ -315,8 +316,47 @@ static void *writer(void *unused)
 		CARD_Unmount(CARD_SLOTA);
 	}
 	cards_give_back();
-	state = answer;
+	return answer;
+}
+
+/* Starts with the next order. Without one, the thread is done. When the card has a save that the game has not read, the player must decide first. */
+static bool take_next(int answer)
+{
+	u32 level = IRQ_Disable();
+	bool more = next.data && (answer != SAVE_UNREAD || next.anyway);
+	u8 *old = more ? job.data : next.data;
+	if (more)
+		job = next;
+	else
+		state = answer;
+	next.data = NULL;
+	IRQ_Restore(level);
+	free(old);
+	return more;
+}
+
+static void *writer(void *unused)
+{
+	(void)unused;
+	while (take_next(write_job()))
+		;
 	return NULL;
+}
+
+/* Leaves the order to the thread if it is still writing. */
+static bool put_next(Order *order)
+{
+	u32 level = IRQ_Disable();
+	bool is_writing = state == SAVE_BUSY;
+	u8 *old = NULL;
+	if (is_writing) {
+		old = next.data;
+		order->anyway |= old && next.anyway;
+		next = *order;
+	}
+	IRQ_Restore(level);
+	free(old);
+	return is_writing;
 }
 
 void eng_card_finish(void)
@@ -329,17 +369,16 @@ void eng_card_finish(void)
 /* Copies the data and returns at once. A thread writes the copy to the card. */
 void eng_card_write(const char *file, const char *title, const void *icon, const void *data, uint32_t bytes, int anyway)
 {
+	Order order = {.comment = "Saved game", .icon = icon, .bytes = bytes, .anyway = anyway};
+	strncpy(order.file, file, NAME - 1);
+	strncpy(order.title, title, NAME - 1);
+	order.data = malloc(bytes ? bytes : 1);
+	memcpy(order.data, data, bytes);
+	if (put_next(&order))
+		return;
 	eng_card_finish();
 	free(job.data);
-	memset(&job, 0, sizeof job);
-	strncpy(job.file, file, NAME - 1);
-	strncpy(job.title, title, NAME - 1);
-	strcpy(job.comment, "Saved game");
-	job.icon = icon;
-	job.bytes = bytes;
-	job.anyway = anyway;
-	job.data = malloc(bytes ? bytes : 1);
-	memcpy(job.data, data, bytes);
+	job = order;
 	state = SAVE_BUSY;
 	if (LWP_CreateThread(&thread, writer, NULL, NULL, 32 * 1024, BACKGROUND_PRIORITY) != 0) {
 		thread = LWP_THREAD_NULL;

@@ -38,6 +38,10 @@ Start your test file with `use porpoise::testing::*;`. New to this? Read [Tests]
 | [`Controller::plug_in`](#controllerplug_in) | Plugs the controller in. |
 | [`Controller::unplug`](#controllerunplug) | Unplugs the controller, and releases everything on it. |
 
+| Press the Reset button |  |
+| --- | --- |
+| [`press_reset`](#press_reset) | Presses the Reset button of the console, which calls [`Scene::reset`](scenes.md#scenereset) of the scene on top. |
+
 | Check the screen |  |
 | --- | --- |
 | [`see`](#see) | Fails the test if no text on the screen contains `words`. |
@@ -330,6 +334,40 @@ fn unplug(&self)
 ```
 
 Unplugs the controller, and releases everything on it.
+
+## Press the Reset button
+
+### `press_reset`
+
+```rust,ignore
+fn press_reset()
+```
+
+Presses the Reset button of the console, which calls [`Scene::reset`](scenes.md#scenereset) of the scene on top. Takes 1 update.
+
+A scene without its own `reset` then calls `quit`, which fails the test. During a fade, `reset` runs when the new scene is open, so call [`wait`](#wait) after it.
+
+**Example**
+
+```rust
+struct Title;
+impl Scene for Title {}
+
+struct Play;
+impl Scene for Play {
+    fn reset(&mut self) {
+        go(Title);
+    }
+}
+
+fn goes_to_the_title() {
+    use porpoise::testing::*;
+
+    start(Play);
+    press_reset();
+    expect(scene_name()).to_be("Title");
+}
+```
 
 ## Check the screen
 

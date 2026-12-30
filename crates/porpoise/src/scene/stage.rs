@@ -1,5 +1,5 @@
 //! The open scenes, and the changes between them.
-use super::{Entry, Scene};
+use super::{Entry, Scene, quit};
 use crate::{math::Vec2, menu::Menu, queue::flush, save, shapes::dim, state::state, text::Pen, view::Ui};
 use alloc::{boxed::Box, string::String, vec::Vec};
 
@@ -31,6 +31,8 @@ pub struct Stage {
     pub(super) fade: Option<(Layer, u8)>,
     /// The updates left until a new scene is fully bright.
     pub(super) bright: u8,
+    /// The player pressed Reset, and the scene does not know it yet.
+    pub(super) reset: bool,
     /// Why the game crashed, in a debug build.
     pub(super) trouble: Option<String>,
 }
@@ -138,10 +140,32 @@ pub(crate) fn begin(first: impl Scene) {
     push(Layer::of(first));
 }
 
+/// Passes a press of the Reset button on to the scene on top, in the next update. After a crash, no code of the game runs, so the program ends.
+pub(crate) fn press_reset() {
+    if state().stage.trouble.is_some() {
+        quit();
+    }
+    state().stage.reset = true;
+}
+
+/// Tells the scene on top that the player pressed Reset. Returns `true` if the scene changes because of it. During a fade, the press waits, because a second `fade_to` would be lost.
+fn tell_reset() -> bool {
+    let stage = &mut state().stage;
+    if stage.fade.is_some() || !core::mem::take(&mut stage.reset) {
+        return false;
+    }
+    stage.layers.iter_mut().for_each(Layer::enter);
+    if let Some(top) = stage.layers.last_mut() {
+        top.scene.reset();
+    }
+    !state().stage.changes.is_empty()
+}
+
 /// Runs one update: 1/60 of a second of the game.
 pub(crate) fn update_once() {
     state().inputs.step();
-    if save::ask() {
+    let is_leaving = tell_reset();
+    if !is_leaving && save::ask() {
         return state().inputs.settle();
     }
     let stage = &mut state().stage;
@@ -150,9 +174,11 @@ pub(crate) fn update_once() {
         stage.darken();
     } else {
         stage.bright = stage.bright.saturating_sub(1);
-        stage.layers.iter_mut().for_each(Layer::enter); // scenes from `scenes!` were not entered yet
-        if let Some(top) = stage.layers.last_mut() {
-            top.update();
+        if !is_leaving {
+            stage.layers.iter_mut().for_each(Layer::enter); // scenes from `scenes!` were not entered yet
+            if let Some(top) = stage.layers.last_mut() {
+                top.update();
+            }
         }
     }
     make_changes();

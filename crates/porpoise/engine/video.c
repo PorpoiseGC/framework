@@ -122,6 +122,7 @@ int main(void)
 	pads_start();
 	sound_start();
 	cards_init();
+	reset_start();
 	porpoise_main(game_patch);
 	return 0;
 }

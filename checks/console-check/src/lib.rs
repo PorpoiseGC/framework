@@ -2,6 +2,7 @@
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use porpoise::{
     prelude::*,
+    programs::{last_program, start_program},
     save::{CardStatus, card_status},
     sys::argument,
 };
@@ -14,18 +15,55 @@ unsafe extern "C" {
     fn PAD_SetSamplingCallback(call: extern "C" fn()) -> usize;
     fn SYS_Report(words: *const core::ffi::c_char, ...);
     fn atexit(call: extern "C" fn()) -> i32;
+    fn SYS_RegisterResetFunc(info: *mut AtTheEnd);
+    fn SYS_ResetButtonDown() -> u32;
 }
 
-/// Runs when the program ends normally, and not after a crash. It cannot use `log!`, which waits for the next frame.
-extern "C" fn at_the_end() {
-    unsafe { SYS_Report(c"check ends\n".as_ptr()) };
+/// `sys_resetinfo` of libogc2.
+#[repr(C)]
+struct AtTheEnd {
+    links: [usize; 2],
+    call: extern "C" fn(i32) -> i32,
+    order: u32,
+}
+static mut AT_THE_END: AtTheEnd = AtTheEnd { links: [0; 2], call: tell_the_end, order: 0 };
+
+/// Runs when the program ends in good order, from any thread, and not after a crash. libogc2 can call it several times. It cannot use `log!`, which waits for the next frame.
+///
+/// `exit` closes the log before libogc2 comes here, so `atexit` calls it too.
+extern "C" fn tell_the_end(_: i32) -> i32 {
+    static TOLD: AtomicU32 = AtomicU32::new(0);
+    if TOLD.swap(1, Relaxed) == 0 {
+        let down = RESET_AT.load(Relaxed);
+        let waited = if down == 0 { 0 } else { milliseconds() - down };
+        unsafe { SYS_Report(c"check ends, %d ms after Reset\n".as_ptr(), waited) };
+    }
+    1
+}
+
+extern "C" fn tell_the_exit() {
+    tell_the_end(0);
+}
+
+/// When the Reset button went down for the first time, or 0.
+static RESET_AT: AtomicU32 = AtomicU32::new(0);
+
+/// Runs each time the console has read the controllers, also while the game is frozen.
+extern "C" fn look_at_reset() {
+    if RESET_AT.load(Relaxed) == 0 && unsafe { SYS_ResetButtonDown() } != 0 {
+        RESET_AT.store(milliseconds(), Relaxed);
+    }
+}
+
+fn milliseconds() -> u32 {
+    unsafe { (eng_microseconds() / 1000) as u32 }
 }
 
 /// Numbers that the script on the Mac reads from the console's memory. The log cannot give them, because it waits while a card is busy.
 macro_rules! numbers {
     ($($name:ident)*) => { $(#[unsafe(no_mangle)] #[allow(non_upper_case_globals)] static $name: AtomicU32 = AtomicU32::new(0);)* };
 }
-numbers!(check_updates check_real_presses check_presses check_files check_bytes check_save check_kept);
+numbers!(check_updates check_real_presses check_presses check_files check_bytes check_save check_kept check_later check_frozen);
 
 const MOTOR: *const u32 = 0xCC00_6400 as *const u32; // the command for controller 1. Its last two bits are the motor
 const CONTROLLER: *const u32 = 0xCC00_6404 as *const u32; // the last answer of controller 1. The top bit is an error
@@ -45,6 +83,8 @@ struct Check {
     shook: Option<u32>,
     file: Pending,
     is_behind: bool,
+    resets: u32,
+    reset_at: Option<u32>,
 }
 
 impl Scene for Check {
@@ -55,7 +95,14 @@ impl Scene for Check {
         if self.what == "presses" {
             unsafe { PAD_SetSamplingCallback(count_real_presses) };
         }
-        unsafe { atexit(at_the_end) };
+        check_later.store(load("later", 0), Relaxed);
+        if matches!(&*self.what, "reset" | "own_reset" | "frozen" | "frozen_save") {
+            unsafe { PAD_SetSamplingCallback(look_at_reset) };
+        }
+        unsafe {
+            SYS_RegisterResetFunc(&raw mut AT_THE_END);
+            atexit(tell_the_exit);
+        }
         log!("check begins");
     }
 
@@ -70,11 +117,31 @@ impl Scene for Check {
             "lid" => self.lid(),
             "model" => self.is_behind |= just_pressed(A),
             "quit" if self.updates == 60 => {
-                save("kept", 1);
+                save("kept", 1u32);
                 porpoise::scene::quit();
             }
+            "own_reset" if self.reset_at.is_some_and(|at| milliseconds() - at > 5000) => {
+                self.reset_at = None;
+                log!("still runs 5 seconds after Reset");
+            }
+            "frozen" if self.updates == 60 => freeze(),
+            "frozen_save" => self.freeze_while_saving(),
+            "launcher" if self.updates == 60 => match &*last_program() {
+                "" => start_program("frozen.dol"),
+                other => log!("back from {other}"),
+            },
+            "launcher" if self.updates == 300 => log!("still runs after 300 updates"),
             _ => {}
         }
+    }
+
+    fn reset(&mut self) {
+        if self.what != "own_reset" {
+            return porpoise::scene::quit();
+        }
+        self.resets += 1;
+        self.reset_at = Some(milliseconds());
+        log!("the scene hears of Reset {}", self.resets);
     }
 
     fn draw(&self) {
@@ -120,6 +187,22 @@ impl Check {
         }
     }
 
+    /// Freezes while one save is being written and a second one waits. The first is large, so that it takes many frames.
+    fn freeze_while_saving(&mut self) {
+        match self.updates {
+            60 => {
+                save("large", vec![7u8; 100_000]);
+                save("kept", 1u32);
+            }
+            65 => save("later", 2u32),
+            70 => {
+                assert!(card_status() == CardStatus::Busy, "the save was written before the game froze");
+                freeze();
+            }
+            _ => {}
+        }
+    }
+
     fn repeat(&mut self) {
         if menu_x() != 0 {
             log!("menu step at {}", self.updates);
@@ -148,6 +231,15 @@ impl Check {
         if self.updates > 185 && card_status() == CardStatus::Ready {
             check_save.store(1, Relaxed);
         }
+    }
+}
+
+/// Never returns. It takes memory all the time, because the thread that writes a save needs the same lock.
+fn freeze() {
+    check_frozen.store(1, Relaxed);
+    unsafe { SYS_Report(c"check freezes\n".as_ptr()) }; // lost while a card is busy
+    loop {
+        core::hint::black_box(Vec::<u8>::with_capacity(100));
     }
 }
 
