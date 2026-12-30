@@ -4,8 +4,8 @@ import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from messages import MESSAGE_FORMAT, readable, views_in
-from workspace import BOLD, DIM, END, GREEN, RED, cargo
+from messages import MESSAGE_FORMAT, clash, readable, views_in
+from workspace import BOLD, DIM, END, GREEN, RED, cargo, home
 
 PACKAGES_AT_ONCE = 4
 LONGEST = 120       # seconds for the tests of one package. After that, one of them is in an endless loop
@@ -44,7 +44,7 @@ def compile_tests(packages):
         options += ['-p', package]
     compiled = readable(cargo('test', *options))
     if compiled.stderr:
-        print(compiled.stderr)
+        print(compiled.stderr + clash(compiled.stderr, [home(package) / 'assets' for package in packages]))
     return compiled.returncode == 0
 
 

@@ -115,3 +115,14 @@ def views_in(text, game):
         return f'{short(found[0])}:{found[1]}' if found else match[0]
     return re.sub(rf'({MADE_FROM_VIEW.pattern}):(\d+)', place, text)
 
+
+def clash(messages, folders):
+    """Returns what to do when two things have one name, or an empty text. `folders` are the places with the game's assets."""
+    names = re.findall(r'`(\w+)` is ambiguous', messages)
+    if not names:
+        return ''
+    for file in sorted(file for folder in folders if folder.is_dir() for file in folder.iterdir()):
+        name = re.sub('[^A-Za-z0-9]', '_', file.stem).upper()
+        if name in names:
+            return f'\nassets/{file.name} has the name {name} in the game, and Porpoise uses that name too. Rename the file.'
+    return '\nTwo imports have the same name, and one of them may be from Porpoise. In a file other than lib.rs, write only `use crate::*;`. It imports Porpoise too, and your own name wins. The button START is also `Button::START`.'

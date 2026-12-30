@@ -34,7 +34,7 @@ These names stop the build:
 
 - **A name that starts with a digit,** such as `1up.png`.
 - **Two files with one name,** such as `ship.png` and `ship.wav`.
-- **A name that Porpoise uses,** such as `gold.png` for the color `GOLD`. The compiler says "`GOLD` is ambiguous" where you use it.
+- **A name that Porpoise uses,** such as `gold.png` for the color `GOLD`. The build stops where you use it, and names the file.
 
 Rename the file in each case.
 
