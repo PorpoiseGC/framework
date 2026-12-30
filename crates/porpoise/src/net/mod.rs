@@ -94,3 +94,16 @@ impl Request {
 pub fn escape_html(words: &str) -> String {
     words.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::*;
+
+    it!("escapes words for a page", {
+        expect(escape_html("<b title=\"x\">Tom & Ann</b>").as_str())
+            .to_be("&lt;b title=&quot;x&quot;&gt;Tom &amp; Ann&lt;/b&gt;");
+        expect(escape_html("&lt;").as_str()).to_be("&amp;lt;");
+        expect(escape_html("plain words").as_str()).to_be("plain words");
+    });
+}

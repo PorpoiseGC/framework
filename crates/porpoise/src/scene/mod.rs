@@ -175,6 +175,89 @@ mod tests {
         fn draw(&self) {}
     }
 
+    #[derive(Default)]
+    struct Pages;
+    impl Scene for Pages {
+        fn update(&mut self) {
+            if just_pressed(A) {
+                open(Pages);
+            }
+            if just_pressed(B) {
+                close();
+            }
+        }
+        fn draw(&self) {}
+    }
+    fn open_pages() -> usize {
+        crate::state::state().stage.layers.len()
+    }
+
+    it!("opens and closes one scene for one press, also in a slow game", {
+        for updates in 1..=3 {
+            start(Pages);
+            updates_per_frame(updates);
+            press(A);
+            press(A);
+            expect((updates, open_pages())).to_be((updates, 3));
+            press(B);
+            expect((updates, open_pages())).to_be((updates, 2));
+        }
+    });
+
+    struct Words(&'static str, bool);
+    impl Scene for Words {
+        fn is_overlay(&self) -> bool {
+            self.1
+        }
+        fn draw(&self) {
+            crate::text!(0, 0, "{}", self.0);
+        }
+    }
+
+    it!("draws the scenes below an overlay, down to the first that covers everything", {
+        start(Words("bottom", false));
+        open(Words("middle", false));
+        open(Words("first overlay", true));
+        open(Words("second overlay", true));
+        wait(1);
+        dont_see("bottom");
+        expect(screen()).to_be("  middle\n  first overlay\n  second overlay");
+    });
+    it!("does not draw the scene below one that covers everything", {
+        start(Words("bottom", false));
+        see("bottom");
+        open(Words("top", false));
+        wait(1);
+        see("top");
+        dont_see("bottom");
+    });
+
+    #[derive(Default)]
+    struct Fading {
+        updates: i32,
+    }
+    impl Scene for Fading {
+        fn update(&mut self) {
+            self.updates += 1;
+            if self.updates == 3 {
+                fade_to(Second::default());
+            }
+        }
+        fn draw(&self) {
+            crate::text!(0, 0, "first scene");
+        }
+    }
+
+    it!("holds the old scene while it fades out, and then shows the next one", {
+        start(Fading::default());
+        wait(17);
+        see("first scene");
+        expect(current_scene::<Fading>().updates).to_be(3);
+        wait(1);
+        see("entered");
+        expect(scene_name()).to_be("Second");
+    });
+
     it!("enters a scene before it is drawn or asked for its menu", {
         start(Second::default());
         see("entered");

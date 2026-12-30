@@ -109,3 +109,60 @@ impl Wav<'_> {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A WAV file with 8000 samples a second.
+    fn wav(channels: u16, bits: u16, samples: &[u8]) -> Vec<u8> {
+        let mut form = Vec::new();
+        form.extend(1u16.to_le_bytes());
+        form.extend(channels.to_le_bytes());
+        form.extend(8000u32.to_le_bytes());
+        form.extend([0; 6]); // bytes a second and for each moment, which nobody reads
+        form.extend(bits.to_le_bytes());
+        let piece = |name: &[u8], body: &[u8]| {
+            let mut all = [name, &(body.len() as u32).to_le_bytes(), body].concat();
+            all.resize(all.len().next_multiple_of(2), 0);
+            all
+        };
+        let pieces = [piece(b"fmt ", &form), piece(b"LIST", b"odd"), piece(b"data", samples)].concat();
+        [&b"RIFF"[..], &(pieces.len() as u32 + 4).to_le_bytes(), b"WAVE", &pieces].concat()
+    }
+    fn values(file: &[u8]) -> Vec<i32> {
+        Wav::read(file).unwrap().values().unwrap()
+    }
+    fn problem(file: &[u8]) -> String {
+        let sound = Wav::read(file).and_then(|wav| wav.sound());
+        sound.err().expect("this file is wrong").to_string()
+    }
+
+    #[test]
+    fn reads_the_same_sound_from_8_16_and_24_bits() {
+        let sound = [0i32, 0x4000, -0x4000, 0x7F00, -0x8000];
+        let in_8 = sound.map(|v| ((v >> 8) + 128) as u8);
+        let in_16: Vec<u8> = sound.iter().flat_map(|v| (*v as i16).to_le_bytes()).collect();
+        let in_24: Vec<u8> = sound.iter().flat_map(|v| (v << 8).to_le_bytes()[..3].to_vec()).collect();
+        assert_eq!(values(&wav(1, 8, &in_8)), sound);
+        assert_eq!(values(&wav(1, 16, &in_16)), sound);
+        assert_eq!(values(&wav(1, 24, &in_24)), sound);
+    }
+
+    #[test]
+    fn keeps_left_and_right_apart() {
+        let both: Vec<u8> = (0..100).flat_map(|_| [100i16, -5000]).flat_map(i16::to_le_bytes).collect();
+        let sound = Wav::read(&wav(2, 16, &both)).unwrap().sound().unwrap();
+        assert_eq!((sound.length, sound.rate, sound.loop_start), (100, 8000, None));
+        assert_eq!(sound.channels.len(), 2);
+        assert_eq!(sound.channels[0].bytes, pack_samples(&[100; 100], 0).bytes);
+        assert_eq!(sound.channels[1].bytes, pack_samples(&[-5000; 100], 0).bytes);
+    }
+
+    #[test]
+    fn says_what_is_wrong_with_a_file() {
+        assert_eq!(problem(b"ID3 this is an MP3"), "is not a WAV file");
+        assert_eq!(problem(b"RIFF\x04\0\0\0WAVE"), "has no sound in it");
+        assert_eq!(problem(&wav(1, 32, &[0; 8])), "has samples of 32 bits. Use 16");
+    }
+}

@@ -119,3 +119,54 @@ fn shelves(sizes: &[Size], (width, height): Size) -> Option<Vec<Spot>> {
     }
     Some(places)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Sizes from 1 to 100 that look random and are always the same.
+    fn sizes(seed: usize, many: usize) -> Vec<Size> {
+        let number = |i: usize| (i.wrapping_mul(7919) ^ (i >> 3)).wrapping_mul(2_654_435_761) >> 7;
+        (0..many).map(|i| (1 + number(seed * 1000 + i) % 100, 1 + number(seed * 1000 + i + 500) % 100)).collect()
+    }
+
+    #[test]
+    fn leaves_two_dots_between_pictures_and_one_at_the_edge() {
+        for seed in 0..50 {
+            let sizes = sizes(seed, 1 + seed);
+            let Layout { size: (width, height), spots } = Layout::of(&sizes).expect("they fit");
+            let all: Vec<_> = spots.iter().zip(&sizes).map(|(&(x, y), &(w, h))| (x, y, x + w, y + h)).collect();
+            for (i, a) in all.iter().enumerate() {
+                assert!(a.0 >= 1 && a.1 >= 1 && a.2 < width && a.3 < height, "{a:?} leaves {width}×{height}");
+                for b in &all[i + 1..] {
+                    let apart = a.2 + 2 <= b.0 || b.2 + 2 <= a.0 || a.3 + 2 <= b.1 || b.3 + 2 <= a.1;
+                    assert!(apart, "{a:?} and {b:?} are too close, with seed {seed}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn takes_the_smallest_sheet_that_is_large_enough() {
+        assert_eq!(Layout::of(&[(62, 62)]).unwrap().size, (64, 64));
+        assert_eq!(Layout::of(&[(63, 62)]).unwrap().size, (128, 64));
+        assert_eq!(
+            Layout::of(&[(30, 5), (30, 40), (30, 5), (30, 40)]).unwrap().size,
+            (64, 64),
+            "high ones share a row"
+        );
+        assert!(Layout::of(&[(256, 256); 17]).is_none());
+    }
+
+    #[test]
+    fn begins_another_sheet_when_one_is_full() {
+        let pictures: Vec<_> = (0..10).map(|i| (format!("P{i}"), Picture::blank(256, 256))).collect();
+        assert_eq!(fill_sheet(&pictures).1, 9);
+    }
+
+    #[test]
+    fn shows_only_the_picture_itself() {
+        assert_eq!(part((1, 1), (62, 30), (64, 64)), "[512, 512, 32256, 15872]");
+        assert_eq!(part((0, 0), (64, 64), (64, 64)), "[0, 0, 32768, 32768]");
+    }
+}

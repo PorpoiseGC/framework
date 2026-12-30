@@ -142,3 +142,125 @@ pub(crate) fn hush() {
     OTHERS.for_each(sys::silence);
     stop_music();
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        scene::Scene,
+        sys::{Voice, console},
+        testing::*,
+    };
+
+    /// A quarter of a second.
+    const fn beep(name: &'static str) -> Sound {
+        Sound { channels: &[], length: 6000, rate: 24000, loop_start: None, name }
+    }
+    const SHOT: Sound = beep("SHOT");
+    const ENGINE: Sound = beep("ENGINE");
+    const WIND: Sound = beep("WIND");
+    const TUNE: Sound = beep("TUNE");
+    const OTHER_TUNE: Sound = beep("OTHER_TUNE");
+
+    const NONE: Vec<&str> = Vec::new();
+
+    struct Quiet;
+    impl Scene for Quiet {
+        fn draw(&self) {}
+    }
+
+    fn voices() -> [Option<Voice>; 16] {
+        console(|c| c.voices.0)
+    }
+    fn playing() -> Vec<&'static str> {
+        voices().iter().flatten().map(|voice| voice.name).collect()
+    }
+    fn voice(sound: Sound) -> Voice {
+        *voices().iter().flatten().find(|voice| voice.name == sound.name).expect("this sound plays")
+    }
+
+    it!("plays a sound once, as loud and as high as the game wants", {
+        start(Quiet);
+        play_with(SHOT, 0.5, 2.0);
+        let voice = voice(SHOT);
+        expect((voice.volume, voice.pitch, voice.repeats)).to_be(((13107, 13107), 65536, false));
+        wait(7); // twice as high is twice as short
+        expect(playing()).to_be(vec!["SHOT"]);
+        wait(1);
+        expect(playing()).to_be(NONE);
+    });
+
+    it!("plays fifteen sounds at a time, and leaves out one more", {
+        start(Quiet);
+        play_music(TUNE);
+        (0..16).for_each(|_| play(SHOT));
+        expect(playing().len()).to_be(16);
+        expect(voices()[0].unwrap().name).to_be("TUNE");
+    });
+
+    it!("keeps a looping sound until it is dropped, though many others come and go", {
+        start(Quiet);
+        let engine = LoopingSound::start(ENGINE, 0.25);
+        for _ in 0..40 {
+            play(SHOT);
+            wait(1);
+        }
+        expect((voice(ENGINE).repeats, voice(ENGINE).volume)).to_be((true, (8192, 8192)));
+        engine.stereo_volume(1.0, 0.5);
+        expect(voice(ENGINE).volume).to_be((32768, 16384));
+        engine.volume(7.0);
+        expect(voice(ENGINE).volume).to_be((32768, 32768));
+        drop(engine);
+        wait(20);
+        expect(playing()).to_be(NONE);
+        (0..15).for_each(|_| play(SHOT));
+        expect(playing().len()).to_be(15); // its voice is free again
+    });
+
+    it!("starts all layers of a tune, or none when there are too few voices", {
+        start(Quiet);
+        let layers = LoopingSound::start_together([ENGINE, WIND], 1.0);
+        expect(playing()).to_be(vec!["ENGINE", "WIND"]);
+        drop(layers);
+        (0..14).for_each(|_| play(SHOT));
+        let layers = LoopingSound::start_together([ENGINE, WIND], 1.0);
+        expect(playing()).to_be(vec!["SHOT"; 14]);
+        layers[0].volume(0.5); // and nothing happens
+        drop(layers);
+        play(WIND);
+        expect(playing().len()).to_be(15);
+    });
+
+    it!("repeats music, and does not begin the same music again", {
+        start(Quiet);
+        play_music(TUNE);
+        let first = voice(TUNE);
+        expect((first.repeats, first.volume)).to_be((true, (16384, 16384)));
+        wait(5);
+        let later = voice(TUNE);
+        play_music(TUNE);
+        expect(voice(TUNE)).to_be(later);
+        play_music(OTHER_TUNE);
+        expect(playing()).to_be(vec!["OTHER_TUNE"]);
+        stop_music();
+        expect(playing()).to_be(NONE);
+        play_music(OTHER_TUNE);
+        hear_music(OTHER_TUNE);
+        expect(playing()).to_be(vec!["OTHER_TUNE"]);
+    });
+
+    it!("obeys the volume that the player chose", {
+        start(Quiet);
+        play_music(TUNE);
+        music_volume(0.25);
+        expect(voice(TUNE).volume).to_be((8192, 8192));
+        play_music(OTHER_TUNE);
+        expect(voice(OTHER_TUNE).volume).to_be((8192, 8192));
+        sound_volume(0.5);
+        play_with(SHOT, 0.5, 1.0);
+        expect(voice(SHOT).volume).to_be((8192, 8192));
+        sound_volume(0.0);
+        play(WIND);
+        expect(playing()).to_be(vec!["OTHER_TUNE", "SHOT"]);
+    });
+}

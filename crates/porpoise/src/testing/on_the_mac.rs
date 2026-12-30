@@ -37,24 +37,33 @@ fn picture() {
         c.words.clear();
         c.pictures.clear();
         c.models.clear();
+        c.sent.clear();
     });
     scene::draw_all();
     save::tell();
     input::tell();
 }
 
-fn update() {
+/// Everything that the loop on the console does for one frame, except drawing it.
+fn frame(updates: u32) {
     state().inputs.update(&sys::pads());
-    console(|c| c.listening.go_on());
-    scene::update_once();
+    for _ in 0..updates {
+        console(|c| {
+            c.listening.go_on();
+            c.voices.go_on();
+        });
+        scene::update_once();
+    }
     save::look(&LABEL);
+    save::wants_new_start(); // a test has no list of scenes to begin with, so the open one goes on
 }
 
-/// Lets the game run for so many updates; 60 are a second.
+/// Lets the game run for so many updates; 60 are a second. A slow game, with more than one `updates_per_frame`, finishes its last frame.
 #[track_caller]
 pub fn wait(updates: u32) {
-    for _ in 0..updates {
-        update();
+    let in_a_frame = console(|c| c.updates_per_frame).max(1);
+    for _ in 0..updates.div_ceil(in_a_frame) {
+        frame(in_a_frame);
     }
     picture();
 }

@@ -220,10 +220,7 @@ mod tests {
     #[test]
     fn says_what_to_write_instead() {
         assert!(mistake("txt-gold").ends_with("Did you mean `text-gold`?"));
-        assert!(
-            mistake("items-centre").ends_with("Did you mean `items-center`?")
-                || mistake("items-centre").contains("items-")
-        );
+        assert!(mistake("items-centre").ends_with("Did you mean `items-center`?"));
         assert!(mistake("mt-4").contains("no margins"));
         assert!(mistake("hover:text-gold").contains("focus:"));
         assert!(mistake("rounded-lg").contains("round"));

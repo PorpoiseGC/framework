@@ -274,4 +274,11 @@ mod tests {
         let away = Ray { origin: vec3(-0.5, 1, -0.5), direction: vec3(0, 1, 0) };
         expect(floor().raycast(Vec3::default(), away)).to_be(None);
     });
+    it!("hits the nearest of two triangles, in either order", {
+        let at = |y: f32| [vec3(-1, y, -1), vec3(1, y, -1), vec3(-1, y, 1)];
+        for corners in [[at(0.0), at(1.0)], [at(1.0), at(0.0)]] {
+            let both = model(corners.as_flattened());
+            expect(both.raycast(Vec3::default(), straight_down(-0.5, -0.5)).unwrap()).to_be_close_to(4);
+        }
+    });
 }

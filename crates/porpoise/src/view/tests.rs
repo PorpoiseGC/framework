@@ -93,18 +93,30 @@ impl Scene for Options {
     }
 }
 
-it!("changes values with left, right and A", {
+it!("switches with A", {
     start(Options::default());
     see("Off");
     press(A);
     see("On");
+    see("1 changes");
+});
+
+it!("keeps a slider between its limits, and says so only when it changed", {
+    start(Options::default());
     press(DOWN);
     press(A); // a slider only listens to left and right
-    see("1 changes, volume 0");
+    see("0 changes, volume 0");
+    press(LEFT);
+    see("0 changes, volume 0");
     for _ in 0..5 {
         press(RIGHT);
     }
-    see("4 changes, volume 3");
+    see("3 changes, volume 3");
+});
+
+it!("goes through a list in both directions and around", {
+    start(Options::default());
+    press(DOWN);
     press(DOWN);
     see("<  Easy  >");
     press(LEFT);
@@ -232,6 +244,7 @@ it!("keeps a list where it is when the focus leaves it", {
     press(UP);
     wait(1);
     see("at 4"); // the last row that is in sight
+    see("row 4.");
     for _ in 0..5 {
         press(DOWN);
     }

@@ -142,11 +142,72 @@ fn spread(mut number: u32, base: u32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::*;
+    use crate::{scene::Scene, testing::*};
 
-    crate::testing::it!("spreads evenly", {
-        expect(spread(1, 2)).to_be(0.0);
-        expect(spread(2, 2)).to_be(-0.25);
-        expect(spread(3, 2)).to_be(0.25);
+    /// Counts how often it is really drawn.
+    #[derive(Default)]
+    struct Shown {
+        moves: bool,
+        place: f32,
+        chosen: i32,
+        drawn: core::cell::Cell<u32>,
+    }
+    impl Scene for Shown {
+        fn update(&mut self) {
+            self.place += self.moves as i32 as f32;
+        }
+        fn draw(&self) {
+            let eye = Camera::new(vec3(0, 0, 10), vec3(0, 0, 0));
+            antialias(eye, &[self.place], &[self.chosen], || self.drawn.set(self.drawn.get() + 1));
+        }
+    }
+    /// `wait` draws only once, at its end.
+    fn frames(many: u32) {
+        (0..many).for_each(|_| wait(1));
+    }
+    fn drawn() -> u32 {
+        current_scene::<Shown>().drawn.get()
+    }
+    /// What went into the last frame from those before it.
+    fn blended() -> Option<u8> {
+        sys::console(|c| c.blended.last().copied())
+    }
+
+    it!("stops drawing once nothing moved for sixteen frames, and shows the average", {
+        start(Shown::default());
+        expect(blended()).to_be(None); // there is no past yet
+        frames(1);
+        expect(blended()).to_be(Some(127)); // half of each
+        frames(1);
+        expect(blended()).to_be(Some(170)); // two parts of three
+        frames(40);
+        expect(drawn()).to_be(ENOUGH + 1);
+        expect(blended()).to_be(Some(255));
+    });
+    it!("draws again when something moves, and keeps less of the past then", {
+        start(Shown::default());
+        frames(40);
+        let before = drawn();
+        current_scene_mut::<Shown>().moves = true;
+        frames(5);
+        expect(drawn()).to_be(before + 5);
+        expect(blended()).to_be(Some(108));
+    });
+    it!("drops the past when something else changes", {
+        start(Shown::default());
+        frames(40);
+        let before = (drawn(), sys::console(|c| c.blended.len()));
+        current_scene_mut::<Shown>().chosen = 1;
+        frames(1);
+        expect((drawn(), sys::console(|c| c.blended.len()))).to_be((before.0 + 1, before.1));
+    });
+    it!("moves each of the sixteen frames another way, by at most half a pixel, and all together by nothing", {
+        let ways: alloc::vec::Vec<_> = (1..=ENOUGH).map(|number| (spread(number, 2), spread(number, 3))).collect();
+        for (i, way) in ways.iter().enumerate() {
+            expect(way.0.abs() <= 0.5 && way.1.abs() <= 0.5).to_be(true);
+            expect(ways[..i].contains(way)).to_be(false);
+        }
+        let sum = ways.iter().fold((0.0, 0.0), |sum, way| (sum.0 + way.0, sum.1 + way.1));
+        expect(sum.0.abs() < 1.0 && sum.1.abs() < 1.0).to_be(true); // less than a sixteenth of a pixel for each
     });
 }

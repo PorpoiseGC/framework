@@ -1,0 +1,135 @@
+{
+ "samples": {
+  "block-world": {
+   "draws": 2,
+   "memory": 982,
+   "overdraw": 0.95,
+   "program": 702,
+   "requests": 18,
+   "triangles": 0,
+   "vertices": 64
+  },
+  "card-manager": {
+   "draws": 1,
+   "memory": 939,
+   "overdraw": 0.3,
+   "program": 579,
+   "requests": 1,
+   "triangles": 0,
+   "vertices": 780
+  },
+  "chip-8": {
+   "draws": 1,
+   "memory": 981,
+   "overdraw": 0.11,
+   "program": 682,
+   "requests": 0,
+   "triangles": 0,
+   "vertices": 440
+  },
+  "comet-courier": {
+   "memory": 1490,
+   "program": 1191
+  },
+  "controller-tester": {
+   "draws": 3,
+   "memory": 836,
+   "overdraw": 0.79,
+   "program": 557,
+   "requests": 0,
+   "triangles": 0,
+   "vertices": 572
+  },
+  "elements": {
+   "draws": 1,
+   "memory": 815,
+   "overdraw": 0.45,
+   "program": 535,
+   "requests": 0,
+   "triangles": 0,
+   "vertices": 372
+  },
+  "launcher": {
+   "draws": 2,
+   "memory": 958,
+   "overdraw": 0.08,
+   "program": 658,
+   "requests": 0,
+   "triangles": 0,
+   "vertices": 324
+  },
+  "maze-shooter": {
+   "draws": 16,
+   "memory": 1160,
+   "overdraw": 1.48,
+   "program": 880,
+   "requests": 44,
+   "triangles": 0,
+   "vertices": 504
+  },
+  "music-player": {
+   "draws": 3,
+   "memory": 1001,
+   "overdraw": 0.1,
+   "program": 701,
+   "requests": 8,
+   "triangles": 0,
+   "vertices": 276
+  },
+  "number-puzzles": {
+   "draws": 1,
+   "memory": 844,
+   "overdraw": 0.39,
+   "program": 564,
+   "requests": 372,
+   "triangles": 0,
+   "vertices": 832
+  },
+  "pinball": {
+   "draws": 10,
+   "memory": 2788,
+   "overdraw": 0.73,
+   "program": 2489,
+   "requests": 113,
+   "triangles": 0,
+   "vertices": 696
+  },
+  "platformer": {
+   "draws": 4,
+   "memory": 1154,
+   "overdraw": 1.2,
+   "program": 874,
+   "requests": 0,
+   "triangles": 0,
+   "vertices": 640
+  },
+  "spinning-cube": {
+   "draws": 1,
+   "memory": 792,
+   "overdraw": 0.19,
+   "program": 512,
+   "requests": 0,
+   "triangles": 12,
+   "vertices": 116
+  },
+  "star-catcher": {
+   "draws": 1,
+   "memory": 828,
+   "overdraw": 0.06,
+   "program": 548,
+   "requests": 0,
+   "triangles": 0,
+   "vertices": 136
+  },
+  "web-panel": {
+   "draws": 3,
+   "memory": 1239,
+   "overdraw": 0.31,
+   "program": 697,
+   "requests": 0,
+   "triangles": 0,
+   "vertices": 532
+  }
+ },
+ "version": "0.1.0"
+}

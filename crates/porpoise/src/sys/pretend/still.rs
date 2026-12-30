@@ -2,7 +2,6 @@
 use crate::{
     color::Color,
     scene::Scenes,
-    sound::Start,
     sys::{Blend, Corner, Lamp, Look, Network, Run, Surface, Texture},
 };
 use core::ffi::CStr;
@@ -19,7 +18,9 @@ pub fn work_beside_the_game() -> bool {
     false
 }
 pub fn frame_end(_: Color) {}
-pub fn flat(_: *const Texture, _: &[Corner], _: Blend) {}
+pub fn flat(texture: *const Texture, corners: &[Corner], _: Blend) {
+    super::console(|c| c.sent.push((texture as usize, corners.to_vec())));
+}
 pub fn space(_: &[[f32; 4]; 4], _: &[Lamp], _: u32) {}
 pub fn page(_: f32) {}
 pub fn draw_behind(_: bool) {}
@@ -27,7 +28,9 @@ pub fn picture_bytes() -> usize {
     32
 }
 pub fn keep_picture(_: *mut u8) {}
-pub fn show_picture(_: *const u8, _: u8) {}
+pub fn show_picture(_: *const u8, share: u8) {
+    super::console(|c| c.blended.push(share));
+}
 pub fn fog(_: f32, _: f32, _: f32, _: f32, _: u32) {}
 pub fn model(_: &[[f32; 4]; 3], _: &[[f32; 4]; 3], _: &Look) {}
 pub fn part(_: &Surface, _: &[Run]) {}
@@ -35,14 +38,8 @@ pub fn board(_: &[[f32; 3]; 4], _: &[u16; 4], _: *const Texture, _: u32, _: Blen
 pub fn flush_memory(_: *const u8, _: usize) {}
 pub fn wait_graphics() {}
 
-pub fn play<const N: usize>(_: [Start; N]) {}
-pub fn volume(_: i32, _: (i32, i32)) {}
 pub fn sound_late() -> u32 {
     0
-}
-pub fn silence(_: i32) {}
-pub fn busy(_: i32) -> bool {
-    false
 }
 pub fn memory_left() -> usize {
     16 << 20

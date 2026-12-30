@@ -78,6 +78,46 @@ mod tests {
         let first = sequence(7);
         expect(sequence(7)).to_be(first);
     });
+    it!("plays another game for each of the first hundred seeds", {
+        let mut games: Vec<_> = (0..100).map(sequence).collect();
+        games.sort();
+        games.dedup();
+        expect(games.len()).to_be(100);
+    });
+    it!("reaches both ends of a range, and every number between them", {
+        set_random_seed(1);
+        let mut found: Vec<i32> = (0..200).map(|_| random(-2, 3)).collect();
+        found.sort();
+        found.dedup();
+        expect(found).to_be([-2, -1, 0, 1, 2, 3]);
+
+        let mut found: Vec<usize> = (0..200).map(|_| random(4, 6)).collect();
+        found.sort();
+        found.dedup();
+        expect(found).to_be([4, 5, 6]);
+    });
+    it!("spreads decimals over the whole range", {
+        set_random_seed(1);
+        let found: Vec<f32> = (0..1000).map(|_| random(-1.0, 1.0)).collect();
+        let lowest = found.iter().copied().fold(f32::MAX, f32::min);
+        let highest = found.iter().copied().fold(f32::MIN, f32::max);
+        expect(lowest).not().to_be_less_than(-1);
+        expect(highest).to_be_less_than(1);
+        expect(lowest).to_be_less_than(-0.98);
+        expect(highest).to_be_greater_than(0.98);
+    });
+    it!("says yes about once in so many times", {
+        for times in [2, 6, 50] {
+            set_random_seed(1);
+            let yes = (0..times * 1000).filter(|_| one_in(times)).count() as i32;
+            assert!(
+                (900..1100).contains(&yes),
+                "{yes} times and not about 1000 of {}, for one in {times}",
+                times * 1000
+            );
+        }
+        expect((0..100).all(|_| one_in(1))).to_be(true);
+    });
     it!("goes on after the one seed that becomes 0", {
         let numbers = sequence(0u32.wrapping_sub(0x9E37_79B9));
         expect(numbers.iter().filter(|number| **number == 0).count() as i32).to_be_less_than(3);

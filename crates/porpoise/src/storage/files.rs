@@ -104,3 +104,25 @@ impl<T> Default for Pending<T> {
 pub(crate) fn lines(bytes: &[u8]) -> Vec<String> {
     String::from_utf8_lossy(bytes).lines().map(|line| line.to_string()).collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::*;
+
+    fn part(from: u32, bytes: u32) -> Vec<u8> {
+        let mut reading = read_part("song.raw", from, bytes);
+        loop {
+            if let Some(answer) = reading.take() {
+                return answer.expect("the file is there");
+            }
+        }
+    }
+
+    it!("reads a part from the middle of a file, and what is left at its end", {
+        with_file("song.raw", b"0123456789");
+        expect(part(3, 4)).to_be(b"3456".to_vec());
+        expect(part(8, 4)).to_be(b"89".to_vec());
+        expect(part(20, 4)).to_be(Vec::new());
+    });
+}

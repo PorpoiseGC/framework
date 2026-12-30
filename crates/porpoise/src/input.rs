@@ -251,17 +251,18 @@ pub fn rumble_player(number: usize, strength: f32, updates: u16) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::*;
     use std::vec::Vec;
 
-    /// Shows pictures that are worth so many updates each. `each` looks after every update, and the answer is the updates in which it said yes.
-    fn play(inputs: &mut Inputs, pad: sys::Pad, pictures: u32, worth: u32, each: impl Fn(&Port) -> bool) -> Vec<u32> {
+    /// Plays frames that are worth so many updates each. `each` looks after every update, and the answer is the updates in which it said yes.
+    fn play(inputs: &mut Inputs, pad: sys::Pad, frames: u32, worth: u32, each: impl Fn(&Port) -> bool) -> Vec<u32> {
         let mut yes = Vec::new();
-        for picture in 0..pictures {
+        for frame in 0..frames {
             inputs.update(&[pad; 4]);
             for update in 0..worth {
                 inputs.step();
                 if each(&inputs.ports[0]) {
-                    yes.push(picture * worth + update);
+                    yes.push(frame * worth + update);
                 }
                 inputs.settle();
             }
@@ -273,44 +274,94 @@ mod tests {
         sys::Pad { connected: 1, x: 100, ..Default::default() }
     }
 
-    #[test]
-    fn a_held_direction_repeats_as_fast_in_slow_pictures() {
+    /// What the motor does for one start of it.
+    fn shaking(updates: u16, strength: f32, frames: u32, worth: u32) -> usize {
+        let mut inputs = Inputs::default();
+        inputs.ports[0].rumble = Rumble { left: updates, strength, ..Default::default() };
+        play(&mut inputs, right(), frames, worth, |port| port.rumble.on).len()
+    }
+
+    it!("repeats a held direction as fast in a slow game", {
         for worth in 1..=3 {
             let steps = play(&mut Inputs::default(), right(), 42 / worth, worth, |port| port.repeat[0].now == 1);
-            assert_eq!(steps, [0, 23, 30, 37], "{worth} updates in a picture");
+            assert_eq!(steps, [0, 23, 30, 37], "{worth} updates in a frame");
         }
-    }
-
-    #[test]
-    fn rumble_lasts_as_long_in_slow_pictures() {
+    });
+    it!("rumbles as long in a slow game", {
         for worth in 1..=3 {
-            let mut inputs = Inputs::default();
-            inputs.ports[0].rumble = Rumble { left: 12, strength: 1.0, ..Default::default() };
-            let shaking = play(&mut inputs, right(), 20, worth, |port| port.rumble.on);
-            assert_eq!(shaking.len(), 12, "{worth} updates in a picture");
+            assert_eq!(shaking(12, 1.0, 20, worth), 12, "{worth} updates in a frame");
         }
-    }
-
-    #[test]
-    fn the_shortest_rumble_is_felt_when_it_starts_before_another_update() {
+    });
+    it!("rumbles in half of the updates for half the strength, also in a slow game", {
+        for worth in 1..=3 {
+            let on = shaking(60, 0.5, 60 / worth + 2, worth);
+            assert!((27..=33).contains(&on), "on for {on} of 60 updates, with {worth} in a frame");
+        }
+    });
+    it!("feels the shortest rumble when it starts before another update", {
         let mut inputs = Inputs::default();
         inputs.ports[0].rumble = Rumble { left: 1, strength: 1.0, ..Default::default() };
         inputs.step();
-        assert!(!play(&mut inputs, right(), 2, 2, |port| port.rumble.on).is_empty());
-    }
-
-    #[test]
-    fn half_strength_is_half_in_slow_pictures_too() {
-        let mut inputs = Inputs::default();
-        inputs.ports[0].rumble = Rumble { left: 40, strength: 0.5, ..Default::default() };
-        assert_eq!(play(&mut inputs, right(), 20, 2, |port| port.rumble.on).len(), 20);
-    }
-
-    #[test]
-    fn a_press_between_two_pictures_counts_once() {
+        expect(play(&mut inputs, right(), 2, 2, |port| port.rumble.on)).not().to_be([]);
+    });
+    it!("counts a press between two frames once", {
         let mut inputs = Inputs::default();
         let tap = sys::Pad { connected: 1, pressed: Button::A as i32, ..Default::default() };
-        assert_eq!(play(&mut inputs, tap, 1, 2, |port| port.just_pressed(Button::A) && !port.held(Button::A)), [0]);
-        assert!(play(&mut inputs, right(), 1, 2, |port| port.just_pressed(Button::A)).is_empty());
+        let taps = play(&mut inputs, tap, 1, 2, |port| port.just_pressed(Button::A) && !port.held(Button::A));
+        expect(taps).to_be([0]);
+        expect(play(&mut inputs, right(), 1, 2, |port| port.just_pressed(Button::A))).to_be([]);
+    });
+
+    struct Quiet;
+    impl crate::scene::Scene for Quiet {
+        fn draw(&self) {}
     }
+
+    it!("gives nothing for a stick that rests a little off its middle", {
+        expect(even(10, -10)).to_be(vec2(0, 0));
+        expect(even(0, 14)).to_be(vec2(0, 0));
+        expect(even(0, 20).length()).to_be_greater_than(0.0);
+    });
+
+    it!("moves up on the screen when the stick goes up", {
+        expect(even(0, 127)).to_be(vec2(0, -1));
+        expect(even(127, 0)).to_be(vec2(1, 0));
+    });
+
+    it!("shakes only the controller that was asked, and stops by itself", {
+        start(Quiet);
+        (1..=4).for_each(|number| controller(number).plug_in());
+        let shaking = || [1, 2, 3, 4].map(|number| controller(number).is_rumbling());
+        rumble_player(3, 1.0, 5);
+        wait(1);
+        expect(shaking()).to_be([false, false, true, false]);
+        rumble(1.0, 2);
+        wait(1);
+        expect(shaking()).to_be([true, false, true, false]);
+        wait(10);
+        expect(shaking()).to_be([false; 4]);
+    });
+    it!("tells the player to plug in a controller, half a second after it is gone", {
+        start(Quiet);
+        without_controller();
+        wait(29);
+        dont_see("Plug a controller into port 1");
+        wait(1);
+        see("Plug a controller into port 1");
+        controller(2).plug_in();
+        wait(1);
+        see("Plug a controller into port 1");
+        controller(1).plug_in();
+        wait(1);
+        dont_see("Plug a controller into port 1");
+    });
+    it!("says nothing about controllers when the game does that itself", {
+        start(Quiet);
+        without_controller();
+        wait(30);
+        see("Plug a controller into port 1");
+        hide_controller_message();
+        wait(1);
+        dont_see("Plug a controller into port 1");
+    });
 }

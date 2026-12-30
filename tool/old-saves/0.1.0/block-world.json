@@ -1,0 +1,11 @@
+{
+ "scene": "Title",
+ "lines": [
+  "BLOCK WORLD",
+  "Stick: walk      C-stick: look      A: jump",
+  "R: dig      L: put a block      D-pad: which block",
+  "START: save and pause",
+  "Go on in your world",
+  "Make a new world"
+ ]
+}

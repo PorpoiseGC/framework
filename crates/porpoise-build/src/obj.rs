@@ -132,3 +132,82 @@ fn read_materials(file: &Path, to: &mut HashMap<String, Material>) -> Result<()>
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn square() -> Lists {
+        Lists {
+            places: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0]],
+            normals: vec![[1.0, 0.0, 0.0]],
+            uvs: vec![[0.0, 0.0], [0.5, 1.0]],
+        }
+    }
+    fn places(face: &str) -> Vec<[[f32; 3]; 3]> {
+        square().face(face).unwrap().iter().map(|triangle| triangle.map(|corner| corner.at)).collect()
+    }
+    /// Reads files with this in them. The folder is for this test alone.
+    fn read_words(test: &str, model: &str, materials: &str) -> Result<Vec<Group>> {
+        let folder = std::env::temp_dir().join(format!("porpoise-obj-{}-{test}", std::process::id()));
+        fs::create_dir_all(&folder)?;
+        fs::write(folder.join("ship.obj"), model)?;
+        fs::write(folder.join("ship.mtl"), materials)?;
+        let read = read(&folder.join("ship.obj"));
+        fs::remove_dir_all(folder)?;
+        read
+    }
+
+    #[test]
+    fn counts_corners_from_1_and_backwards_from_the_end() {
+        let [a, b, c, d] = square().places[..] else { panic!("a square") };
+        assert_eq!(places("1 2 3"), [[a, b, c]]);
+        assert_eq!(places("-4 -3 -1"), [[a, b, d]]);
+    }
+
+    #[test]
+    fn makes_triangles_of_a_face_with_more_corners() {
+        let [a, b, c, d] = square().places[..] else { panic!("a square") };
+        assert_eq!(places("1 2 3 4"), [[a, b, c], [a, c, d]]);
+    }
+
+    #[test]
+    fn refuses_a_corner_that_does_not_exist() {
+        for face in ["0 1 2", "1 2 5", "1 2 -5", "1 2 x"] {
+            assert_eq!(square().face(face).err().as_deref(), Some("a corner that does not exist"), "{face}");
+        }
+    }
+
+    #[test]
+    fn reads_the_spot_on_the_picture_and_the_normal_after_slashes() {
+        let triangle = square().face("1/2/1 2//1 3/1/1").unwrap()[0];
+        assert_eq!(triangle.map(|corner| corner.uv), [[0.5, 1.0], [0.0, 0.0], [0.0, 0.0]]);
+        assert_eq!(triangle.map(|corner| corner.normal), [[1.0, 0.0, 0.0]; 3]);
+    }
+
+    #[test]
+    fn makes_the_normal_of_a_flat_face_itself() {
+        assert_eq!(square().face("1 2 3").unwrap()[0].map(|corner| corner.normal), [[0.0, 0.0, 1.0]; 3]);
+        assert_eq!(square().face("3 2 1").unwrap()[0].map(|corner| corner.normal), [[0.0, 0.0, -1.0]; 3]);
+    }
+
+    #[test]
+    fn gives_each_group_its_material() {
+        let model = "mtllib ship.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl red\nf 1 2 3\nusemtl glass\nf 1 2 3\nf 3 2 1\n";
+        let materials = "newmtl red\nKd 1 0 0\nnewmtl glass\nKd 0 0.5 1\nd 0.25\nmap_Kd glass.png\n";
+        let groups = read_words("materials", model, materials).unwrap();
+        let found: Vec<_> = groups.iter().map(|group| (group.material.color, group.triangles.len())).collect();
+        assert_eq!(found, [([1.0, 0.0, 0.0, 1.0], 1), ([0.0, 0.5, 1.0, 0.25], 2)]);
+        assert_eq!(groups[1].material.picture.as_deref(), Some("glass.png"));
+    }
+
+    #[test]
+    fn names_the_line_with_a_mistake() {
+        let problem = |model: &str| read_words("mistakes", model, "").err().expect("a mistake").to_string();
+        assert!(
+            problem("v 0 0 0\nv 1 zero 0").ends_with("ship.obj line 2: 3 numbers are needed here, not \"1 zero 0\"")
+        );
+        assert!(problem("v 0 0 0\n\nf 1 2 3").ends_with("ship.obj line 3: a corner that does not exist"));
+        assert!(problem("usemtl gold").ends_with("ship.obj line 1: gold is not in the .mtl file"));
+    }
+}

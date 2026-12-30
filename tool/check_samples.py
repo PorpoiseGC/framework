@@ -6,13 +6,12 @@ from concurrent.futures import ThreadPoolExecutor
 
 import workspace  # noqa: F401, first because it tells Python where gcdev is
 from samples import LAUNCHER, make_disc, samples
-from workspace import home, output
+from workspace import DOLPHINS, home, output
 
 from gcdev import media
 from gcdev.project import Project
 from gcdev.session import Dolphin
 
-AT_ONCE = 3     # Dolphins
 SAME = .002     # the share of dots that may differ
 SECONDS_TO_START = 6
 SECONDS_TO_COME_BACK = 15
@@ -28,7 +27,7 @@ class Round:
 
     def __init__(self, disc, number):
         self.names = samples()
-        self.mine = range(number, len(self.names), AT_ONCE)
+        self.mine = range(number, len(self.names), DOLPHINS)
         self.label = f'samples-{number + 1}'
         self.disc = disc
 
@@ -88,8 +87,8 @@ class Round:
 
 def main():
     disc = make_disc()
-    rounds = [Round(disc, number) for number in range(AT_ONCE)]
-    with ThreadPoolExecutor(AT_ONCE) as pool:
+    rounds = [Round(disc, number) for number in range(DOLPHINS)]
+    with ThreadPoolExecutor(DOLPHINS) as pool:
         reports = list(pool.map(Round.run, rounds))
     for report in reports:
         print('PASS' if report['pass'] else 'FAIL', report['label'], report['error'] or '', report['folder'])

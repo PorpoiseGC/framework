@@ -257,3 +257,30 @@ pub struct Ray {
 pub fn ray_through(at: Vec2) -> Ray {
     state().view.ray_through(at)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::*;
+
+    it!("looks up through the upper half of the screen, and to the right through the right half", {
+        let camera = Camera::new(vec3(0, 0, 10), vec3(0, 0, 0)).fov(90.0);
+        let way = |x: i32, y: i32| camera.ray_through(vec2(x, y)).direction;
+        expect(way(320, 240).z).to_be_close_to(-1);
+        let half = 0.5f32.sqrt();
+        expect(way(320, 0).y).to_be_close_to(half);
+        expect(way(320, 480).y).to_be_close_to(-half);
+        expect(way(560, 240).x).to_be_close_to(half);
+        expect(way(80, 240).x).to_be_close_to(-half);
+    });
+
+    it!("finds each place again through the point of the screen where it shows", {
+        let camera = Camera::new(vec3(3, 5, 12), vec3(1, 0, -2)).screen_center(vec2(200, 300));
+        for place in [vec3(0, 0, 0), vec3(2, 3, -4), vec3(-3, -1, 5)] {
+            let Ray { origin, direction } = camera.ray_through(camera.world_to_screen(place).unwrap());
+            let found = origin + direction * (place - origin).length();
+            expect((found - place).length()).to_be_close_to(0);
+        }
+        expect(camera.world_to_screen(vec3(5, 10, 26)).is_none()).to_be(true);
+    });
+}

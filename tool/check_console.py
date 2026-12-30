@@ -1,6 +1,7 @@
-"""Checks what a console does to a game, in Dolphin: slow pictures, the Reset button, and a disc lid that is opened.
+"""Checks what a console does to a game, in Dolphin: slow pictures, the Reset button, and a disc lid that is opened, a model with many faces.
 
 The program console-check does one of these at a time and says what it saw. `python3 tool/check_console.py rumble` runs only that one."""
+import argparse
 import re
 import shutil
 import sys
@@ -22,7 +23,7 @@ GAME = 'console-check'
 SLOW = 25               # milliseconds, so each picture takes two of the TV's
 VERY_SLOW = 200
 PRESSES = 8
-AT_ONCE = 6             # Dolphins
+AT_ONCE = 6             # Dolphins, unless --jobs says otherwise
 NUMBERS = ['check_updates', 'check_real_presses', 'check_presses', 'check_files', 'check_bytes', 'check_save', 'check_kept']
 
 
@@ -35,6 +36,8 @@ class ConsoleCheck:
     def all(self):
         """The name of each check, what it does, how slow a picture is, and whether it starts from a disc."""
         return [
+            ('speed', self.speed, 0, False),
+            ('speed, slow', self.speed, SLOW, False),
             ('rumble', self.rumble, 0, False),
             ('rumble, slow', self.rumble, SLOW, False),
             ('repeat', self.repeat, 0, False),
@@ -42,6 +45,7 @@ class ConsoleCheck:
             ('presses', self.presses, VERY_SLOW, False),
             ('reset', self.reset, 0, False),
             ('quit', self.quit, 0, False),
+            ('model', self.model, 0, False),
             ('lid', self.lid, 0, True),
             ('lid closes', self.lid_closes, 0, True),
         ]
@@ -56,6 +60,7 @@ class ConsoleCheck:
             Project(home(GAME)), self.elf, label=label, args={'what': what, 'slow': slow}, watch=NUMBERS, video=False, quiet=True,
             settings={'SlotA': '8', 'GCIFolderAPath': card, 'GCIFolderAPathOverride': card, 'AutoDiscChange': 'True'},
         )
+        dolphin.approved = home(GAME) / 'approved'
         if from_disc:
             dolphin.program = self.disc(label, f'what={what}', twice=flow == self.lid_closes)
         self.cards[label] = card
@@ -66,6 +71,11 @@ class ConsoleCheck:
         return name, report['pass'], report['error'] or ''
 
     # ---- the checks ----
+
+    def speed(self, gc):
+        """A game that draws slowly has the same number of updates in a second."""
+        took = int(gc.wait_log(r'300 updates took (\d+) ms', 30)[1])
+        gc.expect(4750 <= took <= 5250, f'300 updates took {took} ms, and 5000 were right')
 
     def rumble(self, gc):
         ran = int(gc.wait_log(r'motor ran (\d+) updates', 20)[1])
@@ -106,11 +116,20 @@ class ConsoleCheck:
         gc.expect(files, 'the save reached the memory card before the program ended')
 
     def wait_for_the_end(self, gc, reason):
-        """Dolphin closes when a program that nothing started ends."""
+        """Dolphin closes when a program that nothing started ends. It also does that after a crash, so the program says that it ended in good order."""
         end = time.time() + 8
         while gc.alive() and time.time() < end:
             time.sleep(.05)
         gc.expect(not gc.alive(), f'the program ended after {reason}')
+        gc.pump()
+        gc.expect('check ends' in gc.text, f'after {reason} the program stopped without ending in good order, as in a crash')
+
+    def model(self, gc):
+        """A model of many faces is cut into pieces, and those that face away are left out. A hole would show from one side or the other."""
+        gc.wait_log('check begins')
+        gc.match('model from the front')
+        gc.press('A')
+        gc.match('model from behind')
 
     def lid(self, gc):
         """The disc never comes back. The player must be told, and the memory card must still work."""
@@ -151,11 +170,15 @@ class ConsoleCheck:
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('wanted', nargs='*', metavar='CHECK', help='only checks whose name begins like this')
+    parser.add_argument('--jobs', type=int, default=AT_ONCE, help='how many Dolphins play at once')
+    args = parser.parse_args()
     use_project(ROOT)
     console = ConsoleCheck()
-    wanted = sys.argv[1:]
+    wanted = args.wanted
     checks = [check for check in console.all() if not wanted or any(check[0].startswith(word) for word in wanted)]
-    with ThreadPoolExecutor(AT_ONCE) as pool:
+    with ThreadPoolExecutor(args.jobs) as pool:
         results = list(pool.map(console.run, checks))
     for name, passed, error in results:
         print('PASS' if passed else 'FAIL', name, error)

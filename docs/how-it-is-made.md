@@ -55,34 +55,21 @@ Three of these are [on crates.io](https://crates.io/crates/porpoise): `porpoise`
 ## Before a commit
 
 ```bash
-cargo fmt --all && cargo clippy --lib --workspace -- -D warnings
+python3 tool/check_all.py
 ```
 
-```bash
-porpoise test
-```
+It runs every check that needs no Dolphin, all at the same time, in less than a minute: formatting, lints, the tests, the examples in the docs, the rules for tests, the mixer, the views, and the tests of the sample programs with your copy of Porpoise. The samples are in [porpoise-samples](https://github.com/PorpoiseGC/porpoise-samples) beside this folder, or where `--samples` says. If it says that `docs/api` is out of date, run `python3 tool/api_docs.py`.
 
-```bash
-python3 tool/check_docs.py && python3 tool/api_docs.py --check
-```
+At its end it names the checks that your change needs in Dolphin, such as `python3 tool/check_card.py` after a change in the memory card code.
 
-If the second one says that `docs/api` is out of date, run it without `--check`. After a change in `mixer.c`, also run `python3 tool/check_mixer.py`.
-
-After a change in `porpoise-macros` or `tool/messages.py`:
-
-```bash
-python3 tool/check_views.py
-```
-
-After a change in `engine`, `sys` or `storage`, also run the parts that need Dolphin: `python3 tool/check_card.py`, `python3 tool/check_console.py` and `python3 tool/check_live.py`.
-
-Then try the samples with your change. In the folder of [porpoise-samples](https://github.com/PorpoiseGC/porpoise-samples), let the two lines in `Cargo.toml` name your copy, `porpoise = { path = "…/framework/crates/porpoise" }` and the same for `porpoise-build`. Do not commit that. There, run `python3 …/framework/tool/check_samples.py`, `python3 …/framework/tool/check_visitors.py`, and for each game `porpoise flow` and `porpoise check`. The last one finds what Dolphin otherwise forgives. Look at the pictures. A passing script does not see a wrong color.
+To look at one sample with your change, let the two lines in its `Cargo.toml` name your copy, `porpoise = { path = "…/framework/crates/porpoise" }` and the same for `porpoise-build`. Do not commit that.
 
 C is formatted with `clang-format -i` and the `.clang-format` here, except for the gcdev files.
 
 ## A new version
 
-1. Raise `version` in the main `Cargo.toml`, there and in the three lines under `[workspace.dependencies]`. Run all checks, commit and push.
-2. `cargo publish --workspace --dry-run`, and then the same without `--dry-run`.
-3. Mark that commit and push the mark: `git tag v0.1.0`, `git push origin v0.1.0`. `porpoise new` looks for it, and names the version on crates.io only when the packages are still as they were at that mark.
-4. Let porpoise-samples name the new version, and run its checks.
+1. Raise `version` in the main `Cargo.toml`, there and in the three lines under `[workspace.dependencies]`.
+2. Run `python3 tool/check_release.py`. It builds each sample from nothing with the packages as they would be published, plays its scripts and random buttons in Dolphin, loads the saves of earlier versions, and measures it. Look at the pictures in `target/release-check/report.html`, and play some games by hand. When all is right, run it with `--save-numbers`, and `python3 …/framework/tool/old_saves.py GAME --write VERSION` for each sample that saves. Commit and push.
+3. `cargo publish --workspace --dry-run`, and then the same without `--dry-run`.
+4. Mark that commit and push the mark: `git tag v0.1.0`, `git push origin v0.1.0`. `porpoise new` looks for it, and names the version on crates.io only when the packages are still as they were at that mark.
+5. Let porpoise-samples name the new version, and run its checks.

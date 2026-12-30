@@ -1,4 +1,4 @@
-//! Does what a console does to a game: slow pictures, the Reset button, an open disc lid. Run by tool/check_console.py, which presses the buttons and reads what this says.
+//! Does what a console does to a game: slow pictures, the Reset button, an open disc lid, a model with many faces. Run by tool/check_console.py, which presses the buttons and reads what this says.
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use porpoise::{
     prelude::*,
@@ -12,6 +12,13 @@ scenes!(Check);
 unsafe extern "C" {
     fn eng_microseconds() -> u64;
     fn PAD_SetSamplingCallback(call: extern "C" fn()) -> usize;
+    fn SYS_Report(words: *const core::ffi::c_char, ...);
+    fn atexit(call: extern "C" fn()) -> i32;
+}
+
+/// Runs when the program ends in good order, and not when it crashes. `log!` waits for the next frame, and there is none.
+extern "C" fn at_the_end() {
+    unsafe { SYS_Report(c"check ends\n".as_ptr()) };
 }
 
 /// Numbers for the script on the Mac, which reads them from memory. The log would not do, because it waits while a card is busy.
@@ -34,8 +41,10 @@ struct Check {
     what: String,
     slow: u64,
     updates: u32,
+    began: u64,
     shook: Option<u32>,
     file: Pending,
+    is_behind: bool,
 }
 
 impl Scene for Check {
@@ -46,6 +55,7 @@ impl Scene for Check {
         if self.what == "presses" {
             unsafe { PAD_SetSamplingCallback(count_real_presses) };
         }
+        unsafe { atexit(at_the_end) };
         log!("check begins");
     }
 
@@ -53,10 +63,12 @@ impl Scene for Check {
         self.updates += 1;
         check_updates.store(self.updates, Relaxed);
         match &*self.what {
+            "speed" => self.speed(),
             "rumble" => self.rumble(),
             "repeat" => self.repeat(),
             "presses" if just_pressed(A) => add_one(&check_presses),
             "lid" => self.lid(),
+            "model" => self.is_behind |= just_pressed(A),
             "quit" if self.updates == 60 => {
                 save("kept", 1);
                 porpoise::scene::quit();
@@ -66,6 +78,9 @@ impl Scene for Check {
     }
 
     fn draw(&self) {
+        if self.what == "model" {
+            return self.model();
+        }
         title!(180, "Console check");
         center!(260, "{} {}", self.what, self.updates);
         let until = unsafe { eng_microseconds() } + self.slow * 1000;
@@ -74,6 +89,23 @@ impl Scene for Check {
 }
 
 impl Check {
+    /// Holds still until A is pressed. Then it shows the other side.
+    fn model(&self) {
+        let side = if self.is_behind { -1 } else { 1 };
+        camera(Camera::new(vec3(2 * side, 2, 4 * side), vec3(0, 0, 0)));
+        draw(BALL, vec3(0, 0, 0));
+    }
+
+    /// Says how long 300 updates took by the console's own clock, which must be five seconds.
+    fn speed(&mut self) {
+        let now = unsafe { eng_microseconds() };
+        match self.updates {
+            60 => self.began = now,
+            360 => log!("300 updates took {} ms", (now - self.began) / 1000),
+            _ => {}
+        }
+    }
+
     /// Says for how many updates the motor really ran.
     fn rumble(&mut self) {
         let on = unsafe { MOTOR.read_volatile() } & 3 == 1;

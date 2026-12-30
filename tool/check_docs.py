@@ -103,30 +103,7 @@ def write():
     return len(recipes) + 1
 
 
-def missing_samples():
-    page = (ROOT / 'docs/samples.md').read_text()
-    return [picture.parent.name for picture in (ROOT / 'games').glob('*/picture.png') if f'samples/{picture.parent.name}.png' not in page]
-
-
-def lines_of(code):
-    return [line.strip() for line in code.split('\n') if line.strip()]
-
-
-def misquoted():
-    """A sample's README shows pieces of its code. Each must still be there, word for word."""
-    for readme in sorted((ROOT / 'games').glob('*/README.md')):
-        for language, files in (('rust', 'src/**/*.rs'), ('blade', 'views/**/*.blade')):
-            code = '\n'.join('\n'.join(lines_of(file.read_text())) for file in readme.parent.glob(files))
-            for piece in re.findall(rf'^```{language}\n(.*?)^```', readme.read_text(), re.M | re.S):
-                if '\n'.join(lines_of(piece)) not in code:
-                    yield f'{readme.relative_to(ROOT)} shows code that the program does not have:\n{piece}'
-
-
 def main():
-    if wrong := list(misquoted()):
-        sys.exit('\n'.join(wrong))
-    if missing_samples():
-        sys.exit(f'docs/samples.md does not show {", ".join(missing_samples())}')
     many = write()
     command = ['cargo', 'test', '-q', '--lib', '--target-dir', ROOT / 'target/docs-check-out']
     result = subprocess.run(command, cwd=HOME, capture_output=True, text=True)

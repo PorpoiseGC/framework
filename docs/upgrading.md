@@ -11,7 +11,7 @@ Let the new version into your `Cargo.toml` and build. The compiler stops at each
 
 `Mesh` also has a new meaning: it was the thing that you build, and is now the finished one, which was `Solid`. The compiler finds these.
 
-What a game saved stays as it is, and approved screenshots stay right.
+What a game saved with 0.1.0 still loads, and approved screenshots stay right. New saves also have the [type of each value](saving.md#when-a-value-changes-its-type), so a game that still uses 0.1.0 cannot read them. And Porpoise now [asks the player](saving.md#when-the-player-changes-the-card) before it writes over a save that the game has not read.
 
 ## In a game
 
@@ -91,6 +91,7 @@ What a game saved stays as it is, and approved screenshots stay right.
 | `Room, .room()` | `EnvironmentMap, .environment()` |
 | `.root()` | `.sqrt()` |
 | `save::Card, save::card()` | `save::CardStatus, save::card_status()` |
+| `save_over_damaged()` | `replace_save()` |
 | `Scene::back()` | `Scene::resume()` |
 | `Scene::see_through()` | `Scene::is_overlay()` |
 | `shape(corners, …)` | `quad(corners, …)` |

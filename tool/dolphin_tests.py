@@ -11,13 +11,12 @@ from builder import TESTS, build
 from game_session import GameDolphin
 from sd_card import make_card
 from unit_tests import print_test, print_total
-from workspace import BOLD, DIM, END, home, short
+from workspace import BOLD, DIM, DOLPHINS, END, home, short
 
 from gcdev.project import Project
 
 AS_FAST_AS_IT_CAN = '0'     # Dolphin's setting for the speed
 LONGEST_TEST = 60           # seconds of the Mac
-AT_ONCE = 3                 # Dolphins
 MOST_IN_A_ROUND = 8         # tests with pictures in one Dolphin. A setting has room for 63 letters
 FAILURE = '@failure'        # as in crates/porpoise/src/testing/in_dolphin.rs
 MARK = re.compile(r'\bin_dolphin\s*,\s*\{')
@@ -77,7 +76,7 @@ def run_dolphin_tests(game, only=None, settings=None, args=None):
     results = first_round(session, only)
     again = [result for result in results if result.needs_pictures or not result.passed]
     rounds = [again[start:start + MOST_IN_A_ROUND] for start in range(0, len(again), MOST_IN_A_ROUND)]
-    with ThreadPoolExecutor(AT_ONCE) as pool:
+    with ThreadPoolExecutor(DOLPHINS) as pool:
         reports = list(pool.map(lambda numbered: round_with_pictures(session, *numbered), enumerate(rounds, 1)))
     write_last(game, reports)
     return results

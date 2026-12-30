@@ -67,7 +67,7 @@ gc.wait_scene(name, timeout=10)
 Waits until the game holds still, and has done so more than `after` times.
 
 ```python
-gc.wait_paused(after=0, timeout=20)
+gc.wait_paused(after=0, timeout=None)
 ```
 
 ## `tap`

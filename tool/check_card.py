@@ -1,4 +1,4 @@
-"""Checks saves on a memory card in Dolphin: a second start, a save that grows, a damaged newest copy, and a file with nothing good left.
+"""Checks saves on a memory card in Dolphin: a second start, a save that grows, a damaged newest copy, a file with nothing good left, and the saves that older versions of Porpoise wrote.
 
 The game card-check prints what it finds on the card at its start, and how saving went at its end."""
 import re
@@ -19,11 +19,17 @@ GAME = 'card-check'
 COPIES_START = 64 + 8192
 COUNTER = slice(4, 8)       # in a copy: a number that is higher in the newer one
 DAMAGED_BYTE = 20           # in a copy: any byte of what it keeps
+QUESTION = 'This memory card already has a save of this game'
+OLD_SAVES = ROOT / 'checks/card-check/saves'     # one for each version, with `runs` at 7
 
 
 class CardCheck:
     def __init__(self, card):
-        self.card = card
+        self.card = card / 'a'
+        self.other_card = card / 'b'     # with a save of the same game, where `runs` is 7
+        self.card.mkdir()
+        self.other_card.mkdir()
+        shutil.copy(OLD_SAVES / '0.1.0.gci', self.other_card)
         self.elf, _ = build(GAME)
         self.failures = 0
 
@@ -44,15 +50,57 @@ class CardCheck:
         self.expect('over it, when asked', 'Damaged runs 0 big 0', 'Ready', over=1)
         self.expect('at last', 'Ready runs 1 big 0', 'Ready')
 
-    def expect(self, what, at_start, at_end, has_card=True, **settings):
-        """Starts the game once with these settings, and compares what it says."""
+        for save in sorted(OLD_SAVES.glob('*.gci')):
+            self.put_in(save)
+            self.expect(f'a save of {save.stem}', 'Ready runs 7 big 0', 'Ready')
+            self.expect(f'{save.stem} saved again', 'Ready runs 8 big 0', 'Ready', big=1)
+            self.expect(f'{save.stem} after growing', 'Ready runs 9 big 20000', 'Ready')
+
+        self.another_card()
+
+    def another_card(self):
+        """The player puts in a card with a save that the game has not read, before the first save of the game or after it. That save must stay until the player decides."""
+        for swap in ('before', 'after'):
+            self.empty(self.card)
+            self.expect(f'another card, {swap} a save', 'NoSave runs 0 big 0', 'Unread', swap=swap, answer=('A',))
+            self.expect(f'its save is still there, {swap}', 'Ready runs 7 big 0', 'Ready')
+
+        self.empty(self.card)
+        self.expect('no answer before the end', 'NoSave runs 0 big 0', 'question', swap='after')
+        self.expect('that save is still there', 'Ready runs 7 big 0', 'Ready')
+        self.empty(self.card)
+        self.expect('load the other save', 'NoSave runs 0 big 0', 'Ready runs 7 big 0', swap='before', answer=('D_DOWN', 'A'))
+        self.expect('and go on from it', 'Ready runs 8 big 0', 'Ready')
+        self.empty(self.card)
+        self.expect('replace the other save', 'NoSave runs 0 big 0', 'Ready', swap='after', answer=('D_DOWN', 'D_DOWN', 'A'))
+        self.expect('ours is there now', 'Ready runs 2 big 0', 'Ready')
+
+    def empty(self, card):
+        for file in card.rglob('*.gci'):
+            file.unlink()
+
+    def expect(self, what, at_start, at_end, has_card=True, answer=None, **settings):
+        """Starts the game once with these settings, and compares what it says. `answer` are the buttons for the question what to do with another save."""
         said = []
 
         def flow(dolphin):
             said.append(dolphin.wait_log(r'card start (.*)', 10)[1])
-            said.append(dolphin.wait_log(r'card end (.*)', 15)[1])
-            dolphin.wait_frames(20)
+            if 'swap' in settings:
+                dolphin.wait_log(r'card changed Ok', 15)
+                dolphin.see(QUESTION)
+                dolphin.wait_seconds(1)
+                dolphin.shot(what)
+                if not answer:
+                    said.append('question')
+                    return
+                for button in answer:
+                    dolphin.press(button)
+            # A game that loaded another save starts again and says so.
+            said.append(dolphin.wait_log(r'card (?:end|start) (.*)', 15)[1])
+            if said[-1].startswith('Ready runs'):
+                dolphin.wait_log(r'card end Ready', 15)
             dolphin.shot(what)
+            self.wait_for_the_file(dolphin)
 
         dolphin = GameDolphin(
             Project(home(GAME)), self.elf, label=re.sub(r'\W+', '-', what), args=settings,
@@ -66,11 +114,25 @@ class CardCheck:
         self.failures += 1
         print('FAIL', what, f'{said}, not {wanted}. {report["error"] or ""}')
 
+    def wait_for_the_file(self, dolphin):
+        """Dolphin writes the card to the Mac a moment after the game did, and a file that is cut off there is a fault of this check."""
+        content = lambda: [file.read_bytes() for file in sorted(self.card.rglob('*.gci'))]
+        before = None
+        while (now := content()) != before:
+            before = now
+            dolphin.wait_seconds(1.5)
+
     def dolphin_settings(self, has_card):
         """Slot A is a memory card kept as a folder (8), or empty (255)."""
         if not has_card:
             return {'SlotA': '255'}
-        return {'SlotA': '8', 'GCIFolderAPath': self.card, 'GCIFolderAPathOverride': self.card}
+        other = {'SlotB': '8', 'GCIFolderBPath': self.other_card, 'GCIFolderBPathOverride': self.other_card}
+        return {'SlotA': '8', 'GCIFolderAPath': self.card, 'GCIFolderAPathOverride': self.card} | other
+
+    def put_in(self, save):
+        """Puts a file from another version in the place of ours, under the name that Porpoise gave it."""
+        ours = next(self.card.rglob('*.gci'))
+        ours.write_bytes(save.read_bytes())
 
     def damage_newest_copy(self):
         self.damage(1)

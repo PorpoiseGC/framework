@@ -28,9 +28,12 @@ impl Job {
 
 pub fn card_read(_: &Label, into: &mut Vec<u8>) -> CardStatus {
     console(|c| match c.card_state {
-        CardStatus::Ready if c.card.is_empty() => CardStatus::NoSave,
-        CardStatus::Ready => {
+        CardStatus::Ready | CardStatus::Unread if c.card.is_empty() => CardStatus::NoSave,
+        CardStatus::Ready | CardStatus::Unread => {
             into.extend(&c.card);
+            c.known_save = Some(c.card.clone());
+            c.save_is_rejected = false;
+            c.card_state = CardStatus::Ready;
             CardStatus::Ready
         }
         other => other,
@@ -39,12 +42,25 @@ pub fn card_read(_: &Label, into: &mut Vec<u8>) -> CardStatus {
 
 pub fn card_write(_: &Label, data: &[u8], anyway: bool) {
     console(|c| {
-        c.card_answer = if c.card_state == CardStatus::Damaged && anyway { CardStatus::Ready } else { c.card_state };
+        let is_known = c.known_save.as_ref() == Some(&c.card);
+        c.card_answer = match c.card_state {
+            CardStatus::Ready | CardStatus::Damaged | CardStatus::Unread if anyway => CardStatus::Ready,
+            CardStatus::Ready if c.card.is_empty() => CardStatus::Ready,
+            CardStatus::Ready if !is_known => CardStatus::Unread,
+            CardStatus::Ready if c.save_is_rejected => CardStatus::Damaged,
+            other => other,
+        };
         if c.card_answer == CardStatus::Ready {
             c.card_state = CardStatus::Ready;
             c.card = data.to_vec();
+            c.known_save = Some(data.to_vec());
+            c.save_is_rejected = false;
         }
     })
+}
+
+pub fn card_reject() {
+    console(|c| c.save_is_rejected = true);
 }
 
 pub fn card_state() -> CardStatus {

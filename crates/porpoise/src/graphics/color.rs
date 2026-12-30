@@ -65,11 +65,22 @@ impl Color {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::*;
 
-    #[test]
-    fn the_accent_stands_for_another_color_and_can_fade() {
-        assert_eq!(ACCENT.or_accent(PINK), PINK);
-        assert_eq!(ACCENT.fade(0.5).or_accent(PINK), PINK.fade(0.5));
-        assert_eq!(GOLD.or_accent(PINK), GOLD);
-    }
+    it!("stands for the color that the game chose, also when it fades", {
+        expect(ACCENT.or_accent(PINK)).to_be(PINK);
+        expect(ACCENT.fade(0.5).or_accent(PINK)).to_be(PINK.fade(0.5));
+        expect(GOLD.or_accent(PINK)).to_be(GOLD);
+    });
+    it!("fades only how solid a color is", {
+        expect(Color(0x1122_33C8).fade(0.5)).to_be(Color(0x1122_3364));
+        expect(Color(0x1122_33C8).fade(7.0)).to_be(Color(0x1122_33C8));
+        expect(Color(0x1122_33C8).fade(-1.0)).to_be(Color(0x1122_3300));
+        expect(Color(0x1122_33C8).percent(25)).to_be(Color(0x1122_3332));
+    });
+    it!("mixes each part of two colors", {
+        let (one, other) = (Color(0x0064_C8FF), Color(0x6464_00FF));
+        expect(one.mix(other, 0.25)).to_be(Color(0x1964_96FF));
+        expect((one.mix(other, 0.0), one.mix(other, 1.0))).to_be((one, other));
+    });
 }

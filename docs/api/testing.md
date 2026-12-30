@@ -20,7 +20,7 @@ fn start(first: impl Scene)
 
 ## `wait`
 
-Lets the game run for so many updates; 60 are a second.
+Lets the game run for so many updates; 60 are a second. A slow game, with more than one `updates_per_frame`, finishes its last frame.
 
 ```rust,ignore
 fn wait(updates: u32)
@@ -56,6 +56,22 @@ The memory card is not there, or full, or damaged: `with_card(CardStatus::Full)`
 
 ```rust,ignore
 fn with_card(card: CardStatus)
+```
+
+## `updates_per_frame`
+
+A game that draws too slowly: from now on so many updates go by between two frames, and the controllers are read once for all of them. 1 is a game that is fast enough, and 6 is the most that Porpoise ever does.
+
+```rust,ignore
+fn updates_per_frame(updates: u32)
+```
+
+## `insert_other_card`
+
+Somebody puts another memory card in while the game runs. It has a save of the game from another day, with this value: `insert_other_card("best", 50)`.
+
+```rust,ignore
+fn insert_other_card(name: &str, value: impl Saveable)
 ```
 
 ## `with_file`
