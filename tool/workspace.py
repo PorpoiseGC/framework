@@ -17,6 +17,7 @@ TEMPLATE = ROOT / 'template'
 DOLPHIN = '/Applications/Dolphin.app/Contents/MacOS/Dolphin'
 CARGO_SETTINGS = ROOT / 'tool/cargo.toml'
 LIBRARY = 'porpoise'
+DOLPHINS = int(os.environ.get('PORPOISE_DOLPHINS', 3))      # how many of them one command starts at once
 
 IN_COLOR = sys.stdout.isatty()
 GREEN, RED, YELLOW, BLUE, DIM, BOLD, END = (

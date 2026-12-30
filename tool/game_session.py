@@ -26,6 +26,7 @@ class GameSession(session.Session):
     stopped = None      # why the game stopped, once it has
     pauses = 0          # how often a game held still, when ARGS has `pause_after`
     limit = 150         # seconds of the Mac for a whole script, if it does not say so itself. A busy Mac is slow
+    patience = 20       # seconds of the Mac until a game that should hold still does
     may_stop = False    # a flow sets this when it makes the game stop on purpose
 
     def __init__(self, *arguments, watch=(), args=None, **options):
@@ -64,9 +65,9 @@ class GameSession(session.Session):
 
     # ---- games that hold still: ARGS = {'pause_after': '90', 'seed': '1'} at the top of the flow ----
 
-    def wait_paused(self, after=0, timeout=20):
+    def wait_paused(self, after=0, timeout=None):
         """Waits until the game holds still, and has done so more than `after` times."""
-        self.until('the game to hold still', lambda: self.pauses > after, timeout)
+        self.until('the game to hold still', lambda: self.pauses > after, timeout or self.patience)
 
     def tap(self, *buttons):
         """Presses and lets go, and the game runs on until it holds again. The same taps always lead to the same picture."""

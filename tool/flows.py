@@ -7,7 +7,7 @@ from builder import build
 from dolphin_tests import count_dolphin_tests, test_in_dolphin
 from game_session import use_game_sessions
 from sd_card import make_card
-from workspace import choose_game, home, short
+from workspace import DOLPHINS, choose_game, home, short
 
 from gcdev import cli
 
@@ -26,7 +26,7 @@ GCDEV_OPTIONS = {
     'backend': None,
     'arg': [],
     'set': [],
-    'jobs': 3,
+    'jobs': DOLPHINS,
     'no_video': True,
     'speed': '1.0',
     'scene': None,
