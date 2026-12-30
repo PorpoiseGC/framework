@@ -21,6 +21,8 @@ paragraph(60, 310, 240, "A paragraph starts a new line where it must. No line is
 text!(340, 310, "{}", truncate("A name that is too long for the space it has", 240));
 ```
 
+Reference: [`title!`](api/words.md#title), [`center!`](api/words.md#center), [`text!`](api/words.md#text-1), [`right!`](api/words.md#right), [`text_color`](api/words.md#text_color), [`font`](api/words.md#font), [`paragraph`](api/words.md#paragraph), [`truncate`](api/words.md#truncate)
+
 ![A large gold title, a centered line, a line at each side, a gold line, small text, a paragraph on three lines, and a long name that ends in three dots](pictures/words.png)
 
 | Call | Where the text goes |
@@ -59,3 +61,5 @@ let width = BIG.width(format_args!("{score}"));
 rectangle(320.0 - width / 2.0 - 10.0, 100, width + 20.0, 66, BLUE);
 title!(100, "{score}");
 ```
+
+Reference: [`Font::width`](api/words.md#fontwidth), [`rectangle`](api/shapes.md#rectangle), [`title!`](api/words.md#title)

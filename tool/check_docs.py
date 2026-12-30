@@ -1,4 +1,4 @@
-"""Compiles every example in the README, in docs and in the folders inside it.
+"""Compiles every example in the README, in docs and in the folders inside it. Below each example in docs there must be links to the functions that it calls. `--write` writes them.
 
 A block that starts with ```rust is a few lines for `update`. A word after a comma says where else it belongs:
 
@@ -22,6 +22,8 @@ import sys
 from pathlib import Path
 
 from new import make
+from sample_calls import calls_in, known_entries, with_references
+from tutorial import HOME as TUTORIAL
 from tutorial import PAGE, Stuck, follow
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -97,6 +99,51 @@ def write():
     return len(recipes)
 
 
+def references():
+    """Yields each page of docs, and its text with the right links below the examples. The examples must compile already, and the game of the tutorial must be finished."""
+    entries = known_entries()
+    calls, = (lines for name, lines in calls_in(HOME).items() if name == 'lib.rs')
+    starts = {int(number): line for line, text in enumerate((HOME / 'src/lib.rs').read_text().split('\n'), 1) for number in re.findall(r'^mod recipe_(\d+) \{$', text)}
+    end = max(calls) + 1
+    recipe = 0
+    for file in RECIPES:
+        numbers = []
+        for kind in re.findall(r'^```rust(?:,([^\s,]+)\S*)?\n', file.read_text(), re.M):
+            is_compiled = kind not in ('ignore', 'build')
+            numbers.append(recipe if is_compiled else None)
+            recipe += is_compiled
+
+        def calls_of(number, numbers=numbers):
+            if numbers[number] is None:
+                return []
+            first, last = starts[numbers[number]], starts.get(numbers[number] + 1, end)
+            return [name for line in range(first, last) for name in calls.get(line, [])]
+
+        if file.is_relative_to(ROOT / 'docs') and not file.is_relative_to(ROOT / 'docs/api'):
+            yield file, with_references(file.read_text(), calls_of, entries, to_docs='../' * (len(file.relative_to(ROOT / 'docs').parts) - 1))
+    yield PAGE, with_references(PAGE.read_text(), calls_of_tutorial(), entries)
+
+
+def calls_of_tutorial():
+    """The steps of the tutorial are pieces of one game. So a name in a step means what it means in the finished game."""
+    game, = TUTORIAL.iterdir()
+    names = {name for lines in calls_in(game).values() for line in lines.values() for name in line}
+
+    return lambda number: names
+
+
+def check_references(is_writing):
+    old = [(file, text) for file, text in references() if file.read_text() != text]
+    if is_writing:
+        for file, text in old:
+            file.write_text(text)
+        print(f'Wrote the links below the examples of {len(old)} pages')
+    elif old:
+        sys.exit(f'The links below the examples are out of date: {", ".join(str(file.relative_to(ROOT)) for file, _ in old)}. Run python3 tool/check_docs.py --write')
+    else:
+        print('PASS each example has links to the functions that it calls')
+
+
 def main():
     many = write()
     command = ['cargo', 'test', '-q', '--lib', '--target-dir', ROOT / 'target/docs-check-out']
@@ -109,6 +156,7 @@ def main():
         print(f'PASS a new game passes its tests after each of {follow(PAGE)} parts of {PAGE.name}')
     except Stuck as problem:
         sys.exit(f'A reader gets stuck. {problem}')
+    check_references(is_writing='--write' in sys.argv)
 
 
 if __name__ == '__main__':

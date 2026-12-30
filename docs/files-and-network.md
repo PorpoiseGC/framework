@@ -41,6 +41,8 @@ it!("shows the note", {
 });
 ```
 
+Reference: [`read_file`](api/files.md#read_file), [`Pending::take`](api/files.md#pendingtake), [`FileError::message`](api/files.md#fileerrormessage), [`text!`](api/words.md#text-1), [`it!`](api/testing.md#it), [`with_file`](api/testing.md#with_file), [`start`](api/testing.md#start), [`wait`](api/testing.md#wait), [`see`](api/testing.md#see)
+
 The last part is a [test](testing.md) and belongs in `src/tests.rs`. `with_file` puts a file on a simulated SD card.
 
 | Function | Result |
@@ -116,6 +118,8 @@ impl Scene for Board {
 }
 ```
 
+Reference: [`WebServer::open`](api/network.md#webserveropen), [`WebServer::next_request`](api/network.md#webservernext_request), [`escape_html`](api/network.md#escape_html), [`Request::send_html`](api/network.md#requestsend_html), [`Request::field`](api/network.md#requestfield), [`Request::redirect`](api/network.md#requestredirect), [`Request::not_found`](api/network.md#requestnot_found), [`WebServer::address`](api/network.md#webserveraddress), [`center!`](api/words.md#center)
+
 - **Redirect after a form,** so that a reload does not send the form again.
 - **Use `escape_html`** for all text that a visitor typed. Without it, a visitor can put HTML into your page.
 - **Keep the page in a file** if it is long. `assets/page.html` is the text `PAGE` in your code.
@@ -150,6 +154,8 @@ if let Some(Ok(bytes)) = news.take() {
 }
 ```
 
+Reference: [`fetch`](api/network.md#fetch), [`Pending::take`](api/files.md#pendingtake), [`log!`](api/scenes.md#log)
+
 Keep the `Pending` in your scene. The address must start with `http://` and an IP address. Names such as `example.com` and `https` do not work.
 
 Without a network, the error is `NoCard`, and its message is about a card. Show a text of your own for this case.
@@ -162,6 +168,8 @@ Without a network, the error is `NoCard`, and its message is about a card. Show 
 porpoise::programs::start_program("programs/pinball/program.dol");
 log!("this program is not on the disc");
 ```
+
+Reference: [`start_program`](api/programs.md#start_program), [`log!`](api/scenes.md#log)
 
 The call returns only if the disc has no such program. The other program returns to the one that the disc started with, when it ends or when the player holds START and Z.
 

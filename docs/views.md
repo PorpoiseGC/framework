@@ -21,6 +21,8 @@ impl Scene for Door {
 }
 ```
 
+Reference: [`view!`](api/views.md#view)
+
 ![The title The door in gold, the text It is closed, and a blue button that says Try the handle](pictures/view.png)
 
 To see it, put the scene first in `scenes!`, and press A. Porpoise builds the view again after each [update](glossary.md#update). So change a field, and the screen shows the new value. The first tag always fills the whole screen.
@@ -89,6 +91,8 @@ impl Scene for Songs {
     }
 }
 ```
+
+Reference: [`log!`](api/scenes.md#log), [`view_file!`](api/views.md#view_file)
 
 The file can use `self` and your variables. While `porpoise dev` runs, save the file, and the screen changes about a second later.
 
@@ -202,6 +206,8 @@ impl Scene for Shop {
     }
 }
 ```
+
+Reference: [`view_file!`](api/views.md#view_file), [`view!`](api/views.md#view)
 
 ![A box with a thin border, the heading Shop, the text You have 0 coins, and a button that says Find one](pictures/shop.png)
 

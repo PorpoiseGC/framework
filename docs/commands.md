@@ -75,6 +75,8 @@ To print a value in the terminal while you play, use `log!`:
 log!("the ship is at {} {}", ship.x, ship.y);
 ```
 
+Reference: [`log!`](api/scenes.md#log)
+
 To play without your old saves, see [Start again while you develop](saving.md#start-again-while-you-develop).
 
 ## Files of a new game

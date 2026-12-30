@@ -29,6 +29,8 @@ for (x, y, square) in level.cells_on_screen(vec2(0, 0), 40) {
 }
 ```
 
+Reference: [`Grid::from_text`](api/grids.md#gridfrom_text), [`Grid::cells_on_screen`](api/grids.md#gridcells_on_screen), [`vec2`](api/numbers.md#vec2), [`rectangle`](api/shapes.md#rectangle), [`draw`](api/pictures.md#draw)
+
 ![Brown blocks as ground and platforms, with stars where the letter o was](pictures/level.png)
 
 `x` and `y` count squares from the top left, from 0. The example multiplies them by 40, the size of a square in pixels. In a game, keep the `Grid` in a field of your scene, so that the text is read only once.
@@ -97,6 +99,8 @@ impl Scene for Walker {
 }
 ```
 
+Reference: [`Grid::from_text`](api/grids.md#gridfrom_text), [`stick`](api/controllers.md#stick), [`just_pressed`](api/controllers.md#just_pressed), [`Grid::move_and_slide`](api/grids.md#gridmove_and_slide), [`Grid::touching`](api/grids.md#gridtouching), [`Grid::set`](api/grids.md#gridset), [`play`](api/sound.md#play), [`draw`](api/pictures.md#draw), [`scroll`](api/shapes.md#scroll), [`Grid::cells_on_screen`](api/grids.md#gridcells_on_screen), [`rectangle`](api/shapes.md#rectangle)
+
 - **The box:** `position` is its center. `HALF` is half its width and half its height, so this box is 24 by 28 pixels.
 - **The result:** `contacts` has `left`, `right`, `ceiling` and `ground`, and each is true when that side hit a solid square. The speed in that direction is then 0.
 - **The edge of the level:** there are no walls outside the grid. Put solid squares around the level, or the player falls out.
@@ -116,6 +120,8 @@ if let Some(hit) = level.raycast(ship, right, 32, |square| *square == '#') {
 }
 ```
 
+Reference: [`Grid::from_text`](api/grids.md#gridfrom_text), [`Grid::raycast`](api/grids.md#gridraycast), [`log!`](api/scenes.md#log)
+
 `raycast` returns `None` when the line leaves the grid first, or starts outside it.
 
 ## Make a board
@@ -127,5 +133,7 @@ let mut board = Grid::new(10, 20, NIGHT);
 board.set(4, 19, RED);
 let is_full = board.row(19).iter().all(|color| *color != NIGHT);
 ```
+
+Reference: [`Grid::new`](api/grids.md#gridnew), [`Grid::set`](api/grids.md#gridset), [`Grid::row`](api/grids.md#gridrow)
 
 Outside the grid, `get` returns `None` and `set` does nothing. `get_mut` returns a square that you can change.

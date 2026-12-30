@@ -17,6 +17,8 @@ if held(B) {
 }
 ```
 
+Reference: [`just_pressed`](api/controllers.md#just_pressed), [`play`](api/sound.md#play), [`held`](api/controllers.md#held)
+
 The buttons are `A`, `B`, `X`, `Y`, `Z`, `L`, `R` and `START`. The D-pad is `UP`, `DOWN`, `LEFT` and `RIGHT`.
 
 `just_pressed` also reports a press that was shorter than a [frame](glossary.md#frame), so a slow game loses no press.
@@ -29,6 +31,8 @@ The buttons are `A`, `B`, `X`, `Y`, `Z`, `L`, `R` and `START`. The D-pad is `UP`
 ship += stick() * 5;
 ship.keep_on_screen();
 ```
+
+Reference: [`stick`](api/controllers.md#stick), [`Vec2::keep_on_screen`](api/numbers.md#vec2keep_on_screen)
 
 | The player pushes | `stick()` returns |
 |---|---|
@@ -49,6 +53,8 @@ if just_pressed(R) {
 }
 ```
 
+Reference: [`trigger_right`](api/controllers.md#trigger_right), [`trigger_left`](api/controllers.md#trigger_left), [`just_pressed`](api/controllers.md#just_pressed), [`log!`](api/scenes.md#log)
+
 ## Move a cursor
 
 `menu_x()` and `menu_y()` read the stick and the D-pad, and return -1, 0 or 1. Add them to the position in a grid:
@@ -59,6 +65,8 @@ cursor.0 = (cursor.0 + menu_x()).clamp(0, 9);
 cursor.1 = (cursor.1 + menu_y()).clamp(0, 9);
 ```
 
+Reference: [`menu_x`](api/controllers.md#menu_x), [`menu_y`](api/controllers.md#menu_y)
+
 The cursor moves one step at once. While the player holds the direction, it moves again after 0.38 seconds, and then every 0.12 seconds. A [menu](menus.md) does this for you.
 
 ## Make the controller rumble
@@ -68,6 +76,8 @@ Give `rumble` a strength from 0 to 1, and a time in updates. 60 updates are one 
 ```rust
 rumble(0.8, 15);
 ```
+
+Reference: [`rumble`](api/controllers.md#rumble)
 
 The rumble stops by itself. A new call replaces the one before.
 
@@ -116,6 +126,8 @@ it!("moves the second ship with the second controller", {
 });
 ```
 
+Reference: [`vec2`](api/numbers.md#vec2), [`player`](api/controllers.md#player), [`Port::just_pressed`](api/controllers.md#portjust_pressed), [`rumble_player`](api/controllers.md#rumble_player), [`draw`](api/pictures.md#draw), [`it!`](api/testing.md#it), [`start`](api/testing.md#start), [`controller`](api/testing.md#controller), [`Controller::push_stick`](api/testing.md#controllerpush_stick), [`wait`](api/testing.md#wait), [`expect`](api/testing.md#expect), [`current_scene`](api/testing.md#current_scene), [`Expect::to_be`](api/testing.md#expectto_be), [`Expect::to_be_greater_than`](api/testing.md#expectto_be_greater_than)
+
 - `stick`, `c_stick`, `left` and `right` are fields of a controller, so write them without `()`. `left` and `right` are the triggers.
 - `just_pressed`, `held` and `connected` are functions. `connected()` is false when no controller is plugged into the port.
 - Ports count from 1. Lists count from 0, so the example uses `port - 1`.
@@ -142,6 +154,8 @@ impl Scene for Title {
     }
 }
 ```
+
+Reference: [`hide_controller_message`](api/controllers.md#hide_controller_message), [`connected`](api/controllers.md#connected), [`center!`](api/words.md#center)
 
 ## Play with the keyboard
 

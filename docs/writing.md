@@ -56,6 +56,16 @@ These everyday words have more than one meaning. Write the exact one:
 
 Names in the code stay as they are, such as `Canvas` or `is_overlay`.
 
+## Links below an example
+
+Below each Rust example in a page, a line that starts with `Reference:` links the functions of Porpoise that the example calls. Do not write this line by hand. After you change an example, run:
+
+```bash
+python3 tool/check_docs.py --write
+```
+
+The website also turns the calls inside the example into links.
+
 ## Doc comments
 
 The comments that start with `///` are shown in the editor and in the [API reference](api/README.md). Someone may see only that one text.

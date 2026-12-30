@@ -7,6 +7,8 @@ draw(SHIP, vec2(320, 240)); // assets/ship.png
 play(COIN); // assets/coin.wav
 ```
 
+Reference: [`draw`](api/pictures.md#draw), [`vec2`](api/numbers.md#vec2), [`play`](api/sound.md#play)
+
 The line `assets!();` at the top of `src/lib.rs` makes the names. `porpoise new` writes it for you.
 
 While `porpoise dev` runs, save a file in `assets` again, and the game uses the new one.

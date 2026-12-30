@@ -35,6 +35,8 @@ it!("opens with A", {
 });
 ```
 
+Reference: [`just_pressed`](api/controllers.md#just_pressed), [`play`](api/sound.md#play), [`center!`](api/words.md#center), [`it!`](api/testing.md#it), [`start`](api/testing.md#start), [`see`](api/testing.md#see), [`press`](api/testing.md#press), [`hear`](api/testing.md#hear)
+
 Run the tests of your game:
 
 ```bash
@@ -113,6 +115,8 @@ it!("flies to the right", {
 });
 ```
 
+Reference: [`stick`](api/controllers.md#stick), [`Vec2::near`](api/numbers.md#vec2near), [`vec2`](api/numbers.md#vec2), [`random`](api/numbers.md#random), [`it!`](api/testing.md#it), [`start`](api/testing.md#start), [`wait`](api/testing.md#wait), [`expect`](api/testing.md#expect), [`current_scene`](api/testing.md#current_scene), [`Expect::to_be`](api/testing.md#expectto_be), [`push_stick`](api/testing.md#push_stick), [`Expect::to_be_greater_than`](api/testing.md#expectto_be_greater_than), [`Expect::to_be_close_to`](api/testing.md#expectto_be_close_to)
+
 `current_scene_mut::<Play>().score = 5` changes a value in the middle of a test. Use both only for what the player cannot see. For the rest, use `see`.
 
 ## Use the controller
@@ -180,6 +184,8 @@ it!("goes on at the saved level", {
 });
 ```
 
+Reference: [`load`](api/saving.md#load), [`center!`](api/words.md#center), [`it!`](api/testing.md#it), [`start`](api/testing.md#start), [`save`](api/saving.md#save), [`wait`](api/testing.md#wait), [`restart`](api/testing.md#restart), [`see`](api/testing.md#see)
+
 ## Break something on purpose
 
 Test what happens when a card, a file or a controller is missing. Put these lines before `start`:
@@ -192,6 +198,8 @@ without_network();
 without_controller();
 ```
 
+Reference: [`with_card`](api/testing.md#with_card), [`with_file`](api/testing.md#with_file), [`with_page`](api/testing.md#with_page), [`without_network`](api/testing.md#without_network), [`without_controller`](api/testing.md#without_controller)
+
 For a program with a `WebServer`, `visit("/")` and `send_form("/", "name=Ann")` act as a browser, and `page()` returns the answer. The [reference](api/testing.md) also has functions that set up whole memory cards.
 
 To test a player who changes the memory card, call `insert_other_card` after `start`. The new card has a save with one value, which the game has not read. At the next `save`, Porpoise [asks what to do with it](saving.md#when-the-player-changes-the-card):
@@ -203,6 +211,8 @@ wait(2);
 see("This memory card already has a save of this game");
 ```
 
+Reference: [`insert_other_card`](api/testing.md#insert_other_card), [`save`](api/saving.md#save), [`wait`](api/testing.md#wait), [`see`](api/testing.md#see)
+
 ## Test a slow game
 
 A game that draws too slowly runs several [updates](glossary.md#update) for each [frame](glossary.md#frame). It must still count each press once. Call `updates_per_frame` after `start`, with a number from 1 to 6:
@@ -211,6 +221,8 @@ A game that draws too slowly runs several [updates](glossary.md#update) for each
 updates_per_frame(2);
 press(A);
 ```
+
+Reference: [`updates_per_frame`](api/testing.md#updates_per_frame), [`press`](api/testing.md#press)
 
 ## Test the real program in Dolphin
 
@@ -255,6 +267,8 @@ mod tests {
     });
 }
 ```
+
+Reference: [`load`](api/saving.md#load), [`just_pressed`](api/controllers.md#just_pressed), [`save`](api/saving.md#save), [`title!`](api/words.md#title), [`it!`](api/testing.md#it), [`start`](api/testing.md#start), [`press`](api/testing.md#press), [`see`](api/testing.md#see), [`matches_screenshot`](api/testing.md#matches_screenshot), [`restart`](api/testing.md#restart)
 
 These tests need a Dolphin without a window, which [gcdev](glossary.md#gcdev) builds. Set it up once, in the folder that has `gcdev` in it. Building takes a few minutes:
 

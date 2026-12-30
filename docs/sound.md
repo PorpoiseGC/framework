@@ -13,6 +13,8 @@ play(COIN);
 play_with(COIN, 0.8, 1.5);
 ```
 
+Reference: [`play`](api/sound.md#play), [`play_with`](api/sound.md#play_with)
+
 - **Volume:** 0 is silent, and 1 is the full volume of sounds, which [starts at 0.8](#set-the-volume).
 - **Pitch:** 2 is one octave higher and takes half the time. 0.5 is one octave lower.
 
@@ -25,6 +27,8 @@ Up to 15 sounds play at the same time, and the music in addition. If all 15 are 
 ```rust
 play_music(TUNE);
 ```
+
+Reference: [`play_music`](api/sound.md#play_music)
 
 The music goes on when the scene changes. `stop_music()` ends it, and `play_music` with other music replaces it. If `TUNE` already plays, `play_music(TUNE)` does nothing, so you can call it in `enter` of every scene.
 
@@ -46,6 +50,8 @@ Music and sounds each have a volume from 0 to 1:
 music_volume(0.5);
 sound_volume(0.8);
 ```
+
+Reference: [`music_volume`](api/sound.md#music_volume), [`sound_volume`](api/sound.md#sound_volume)
 
 The game starts with these values. `play_with` multiplies its own volume by the one for sounds. `music_volume` also changes the music that plays. `sound_volume` changes only the sounds that `play` and `play_with` start afterwards, and no `LoopingSound`.
 
@@ -91,6 +97,8 @@ impl Scene for Options {
 }
 ```
 
+Reference: [`Saved::new`](api/saving.md#savednew), [`Saved::load`](api/saving.md#savedload), [`play_music`](api/sound.md#play_music), [`just_pressed`](api/controllers.md#just_pressed), [`open`](api/scenes.md#open), [`center!`](api/words.md#center), [`view!`](api/views.md#view), [`close`](api/scenes.md#close)
+
 The tags are those of a [view](views.md). A [menu](menus.md) has a slider too.
 
 ## A sound that you keep
@@ -118,6 +126,8 @@ impl Scene for Race {
 }
 ```
 
+Reference: [`LoopingSound::start`](api/sound.md#loopingsoundstart), [`held`](api/controllers.md#held), [`FloatExt::move_towards`](api/numbers.md#floatextmove_towards), [`LoopingSound::volume`](api/sound.md#loopingsoundvolume)
+
 The engine stops when the scene closes, because its field is dropped then. If you open a pause menu on top, the engine goes on. Call `volume(0.0)` before you open the menu, and set the volume again in `resume`.
 
 `stereo_volume(1.0, 0.4)` sets the left and the right speaker. A `LoopingSound` uses one of the 15 sounds, and music does not. If none is free, it stays silent.
@@ -130,6 +140,8 @@ The engine stops when the scene closes, because its field is dropped then. If yo
 let [calm, drums] = LoopingSound::start_together([TUNE, DRUMS], 1.0);
 drums.volume(0.0);
 ```
+
+Reference: [`LoopingSound::start_together`](api/sound.md#loopingsoundstart_together), [`LoopingSound::volume`](api/sound.md#loopingsoundvolume)
 
 Keep both in fields of the scene. When the fight starts, call `drums.volume(1.0)`.
 
@@ -162,6 +174,8 @@ impl Scene for Tone {
     }
 }
 ```
+
+Reference: [`Stream::open`](api/sound.md#streamopen), [`Stream::free_samples`](api/sound.md#streamfree_samples), [`FloatExt::sin_degrees`](api/numbers.md#floatextsin_degrees), [`Stream::push`](api/sound.md#streampush)
 
 - **Fill the stream in every update.** It holds 8192 samples, about a quarter of a second at this rate. If it runs empty, the sound pauses until 1024 samples wait.
 - **For stereo,** use `push_stereo` with pairs of left and right.

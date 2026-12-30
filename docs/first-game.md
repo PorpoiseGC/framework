@@ -48,6 +48,8 @@ In `src/lib.rs`, add this code below the line `self.ship.keep_on_screen();`:
         }
 ```
 
+Reference: [`Vec2::is_below_screen`](api/numbers.md#vec2is_below_screen), [`vec2`](api/numbers.md#vec2), [`random`](api/numbers.md#random)
+
 Save the file. The star falls off the screen, and then falls again from another place at the top.
 
 Your game came with two tests, in `src/tests.rs`. Open a second terminal in the folder `star-fall` and run them:
@@ -114,6 +116,8 @@ impl Scene for Play {
 }
 ```
 
+Reference: [`stick`](api/controllers.md#stick), [`Vec2::keep_on_screen`](api/numbers.md#vec2keep_on_screen), [`every`](api/scenes.md#every), [`random`](api/numbers.md#random), [`List::remove_if`](api/numbers.md#listremove_if), [`Vec2::near`](api/numbers.md#vec2near), [`play`](api/sound.md#play), [`Vec2::is_below_screen`](api/numbers.md#vec2is_below_screen), [`draw`](api/pictures.md#draw), [`center!`](api/words.md#center)
+
 - `impl Default for Play` says how a new game starts. `Play::default()` makes one, as `new Play()` does in PHP or JavaScript.
 - `&mut self` lets `update` change the fields. `&self` lets `draw` only read them.
 - `|star| …` is a function without a name, as `star => …` is in JavaScript. [Rust for PHP and JavaScript developers](rust.md#rust-for-php-and-javascript-developers) explains more of these signs.
@@ -138,11 +142,15 @@ In `src/lib.rs`, add this code below the line `play(COIN);`:
             }
 ```
 
+Reference: [`load`](api/saving.md#load), [`save`](api/saving.md#save)
+
 Then show the best score. In `src/lib.rs`, add this code below the line `draw(SHIP, self.ship);`:
 
 ```rust
         center!(40, "Best: {}", load("best", 0));
 ```
+
+Reference: [`center!`](api/words.md#center)
 
 At the end of `src/tests.rs`, add this code:
 
@@ -158,6 +166,8 @@ it!("keeps the best score", {
     see("Best: 1");
 });
 ```
+
+Reference: [`it!`](api/testing.md#it), [`start`](api/testing.md#start), [`wait`](api/testing.md#wait), [`restart`](api/testing.md#restart), [`see`](api/testing.md#see)
 
 `restart` acts as if the player switched the console off and on again. Only saved values are left.
 
@@ -185,6 +195,8 @@ impl Scene for Title {
     }
 }
 ```
+
+Reference: [`just_pressed`](api/controllers.md#just_pressed), [`go`](api/scenes.md#go), [`draw`](api/pictures.md#draw), [`title!`](api/words.md#title), [`center!`](api/words.md#center), [`load`](api/saving.md#load)
 
 A game starts with the first scene in `scenes!`. In `src/lib.rs`, change `scenes!(Play);` to `scenes!(Title, Play);`.
 
@@ -214,6 +226,8 @@ it!("ends after five missed stars", {
     see("Press A to start");
 });
 ```
+
+Reference: [`it!`](api/testing.md#it), [`start`](api/testing.md#start), [`press`](api/testing.md#press), [`see`](api/testing.md#see), [`wait`](api/testing.md#wait)
 
 Save both files. The window still shows `Play`. Let five stars fall, and the title appears. Press A to play again. On the keyboard, A is the X key.
 

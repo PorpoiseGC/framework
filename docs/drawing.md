@@ -12,6 +12,8 @@ Save an image as `assets/ship.png`, and your code can use it as `SHIP`. `draw` p
 draw(SHIP, vec2(320, 240));
 ```
 
+Reference: [`draw`](api/pictures.md#draw), [`vec2`](api/numbers.md#vec2)
+
 The screen is 640 pixels wide and 480 high. `vec2(0, 0)` is the top left, and `y` grows downwards. What you draw later covers what you drew before.
 
 ## Turn, tint and fade
@@ -31,6 +33,8 @@ draw(STAR.scale(2.0).mirror(), vec2(320, 320));
 draw(STAR.scale(2.0).tint(SKY), vec2(435, 320));
 draw(STAR.scale(2.0).glow(), vec2(550, 320));
 ```
+
+Reference: [`draw`](api/pictures.md#draw), [`Image::scale`](api/pictures.md#imagescale), [`Image::rotate`](api/pictures.md#imagerotate), [`Image::tint`](api/pictures.md#imagetint), [`Image::fade`](api/pictures.md#imagefade), [`Image::size`](api/pictures.md#imagesize), [`Image::mirror`](api/pictures.md#imagemirror), [`Image::glow`](api/pictures.md#imageglow)
 
 ![Two rows of images in the order of the code. A blue ship: plain, larger, rotated, tinted brown and faded. A yellow star: larger, stretched, mirrored, tinted green and glowing](pictures/looks.png)
 
@@ -56,6 +60,8 @@ A [sprite sheet](glossary.md#sprite-sheet) is one PNG with several drawings of e
 ```rust
 draw(WALK.frame(update_count() / 8 % 4, 4, 1), ship);
 ```
+
+Reference: [`draw`](api/pictures.md#draw), [`Image::frame`](api/pictures.md#imageframe), [`update_count`](api/scenes.md#update_count)
 
 <a id="sparks"></a>
 
@@ -89,6 +95,8 @@ impl Scene for Fireworks {
 }
 ```
 
+Reference: [`Particles::new`](api/pictures.md#particlesnew), [`Particles::gravity`](api/pictures.md#particlesgravity), [`Particles::update`](api/pictures.md#particlesupdate), [`every`](api/scenes.md#every), [`random`](api/numbers.md#random), [`Particles::burst`](api/pictures.md#particlesburst), [`Particles::draw`](api/pictures.md#particlesdraw)
+
 ![Two bursts of gold stars on a dark sky](pictures/sparks.png)
 
 A particle lives for 20 to 45 updates. One `Particles` holds up to 512, and `burst` leaves out the rest. With a gravity of 0, they do not fall.
@@ -106,6 +114,8 @@ line(vec2(60, 260), vec2(580, 260), 4, GOLD); // from, to, thickness
 quad_gradient([vec2(60, 310), vec2(580, 310), vec2(580, 400), vec2(60, 400)], [RED, PURPLE, SKY, GREEN]);
 ```
 
+Reference: [`gradient`](api/shapes.md#gradient), [`rectangle`](api/shapes.md#rectangle), [`circle`](api/shapes.md#circle), [`polygon`](api/shapes.md#polygon), [`line`](api/shapes.md#line), [`quad_gradient`](api/shapes.md#quad_gradient)
+
 ![An orange rectangle, a blue circle, a green triangle, a gold line, and a band with a different color in each corner](pictures/shapes.png)
 
 A `polygon` must be convex: no corner may point inwards. Build other shapes from several polygons.
@@ -120,12 +130,16 @@ rectangle(40, 80, 200, 8, GOLD.fade(0.5)); // half transparent
 rectangle(40, 100, 200, 8, GOLD.mix(RED, 0.3)); // 30% of the way to red
 ```
 
+Reference: [`rectangle`](api/shapes.md#rectangle), [`rgb`](api/colors.md#rgb), [`Color::fade`](api/colors.md#colorfade), [`Color::mix`](api/colors.md#colormix)
+
 Two colors belong to the whole game. Set them in `enter` of your first scene:
 
 ```rust
 background(BLACK); // behind everything, NIGHT if you do not set it
 accent(PINK); // titles and the chosen row of a menu, GOLD if you do not set it
 ```
+
+Reference: [`background`](api/shapes.md#background), [`accent`](api/shapes.md#accent)
 
 To use the [accent color](glossary.md#accent) in your own drawing, write `ACCENT`. It works for images, shapes and text, but not in a 3D model, a [mesh](glossary.md#mesh) or a `Canvas`.
 
@@ -142,6 +156,8 @@ screen.set(3, 4, RED);
 draw(screen.image().scale(8.0), vec2(320, 240));
 ```
 
+Reference: [`Canvas::new`](api/pictures.md#canvasnew), [`Canvas::sharp`](api/pictures.md#canvassharp), [`Canvas::paint`](api/pictures.md#canvaspaint), [`Canvas::set`](api/pictures.md#canvasset), [`draw`](api/pictures.md#draw), [`Canvas::image`](api/pictures.md#canvasimage), [`Image::scale`](api/pictures.md#imagescale)
+
 `sharp` keeps hard edges between the pixels when you scale the canvas.
 
 Keep the canvas in your scene, and paint it only when something changes. After each change, the next `draw` waits until the graphics chip has finished its work.
@@ -156,6 +172,8 @@ draw(STAR, vec2(900, 200));
 scroll((0, 0)); // back to the screen, for the score
 text!(40, 30, "Score {}", score);
 ```
+
+Reference: [`scroll`](api/shapes.md#scroll), [`draw`](api/pictures.md#draw), [`text!`](api/words.md#text-1)
 
 For a level made of squares, see [tile maps](tile-maps.md).
 

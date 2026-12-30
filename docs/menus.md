@@ -34,6 +34,8 @@ impl Scene for Options {
 }
 ```
 
+Reference: [`Saved::new`](api/saving.md#savednew), [`Menu::top`](api/menus.md#menutop), [`Menu::column`](api/menus.md#menucolumn), [`Menu::toggle`](api/menus.md#menutoggle), [`music_volume`](api/sound.md#music_volume), [`Saved::load`](api/saving.md#savedload), [`Menu::select`](api/menus.md#menuselect), [`Menu::slider`](api/menus.md#menuslider), [`Menu::button_if`](api/menus.md#menubutton_if), [`Menu::button`](api/menus.md#menubutton), [`close`](api/scenes.md#close), [`title!`](api/words.md#title)
+
 ![The title Options above five rows: Music On, which is chosen, Level Normal, Speed 0, Continue in gray, and Back](pictures/options.png)
 
 Open this scene from another one with `open(Options::default())`, and `close()` goes back. See [Scenes](scenes.md).
@@ -102,6 +104,8 @@ impl Scene for Songs {
     }
 }
 ```
+
+Reference: [`Menu::top`](api/menus.md#menutop), [`Menu::column`](api/menus.md#menucolumn), [`Menu::visible_rows`](api/menus.md#menuvisible_rows), [`Menu::button_with`](api/menus.md#menubutton_with), [`truncate`](api/words.md#truncate), [`log!`](api/scenes.md#log), [`text!`](api/words.md#text-1)
 
 ![Eight songs with their sizes at the right, and a small arrow below the last one](pictures/list.png)
 

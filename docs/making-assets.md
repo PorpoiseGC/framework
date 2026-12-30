@@ -210,3 +210,5 @@ impl Scene for Meadow {
     }
 }
 ```
+
+Reference: [`Camera::new`](api/camera.md#cameranew), [`Morph::new`](api/models.md#morphnew), [`Morph::pose`](api/models.md#morphpose), [`update_count`](api/scenes.md#update_count), [`FloatExt::sin_degrees`](api/numbers.md#floatextsin_degrees), [`draw`](api/pictures.md#draw), [`camera`](api/camera.md#camera), [`vec3`](api/numbers.md#vec3), [`Image::scale`](api/pictures.md#imagescale), [`Model::scale`](api/models.md#modelscale), [`Model::colors`](api/models.md#modelcolors), [`Morph::model`](api/models.md#morphmodel), [`vec2`](api/numbers.md#vec2), [`font`](api/words.md#font), [`text!`](api/words.md#text-1)

@@ -32,6 +32,8 @@ impl Scene for Countdown {
 }
 ```
 
+Reference: [`log!`](api/scenes.md#log), [`title!`](api/words.md#title), [`center!`](api/words.md#center)
+
 ![The number 5 in large gold letters, with the words Get ready below it](pictures/scene.png)
 
 `left` counts [updates](glossary.md#update), and 60 of them are one second.
@@ -113,6 +115,8 @@ impl Scene for GameOver {
 }
 ```
 
+Reference: [`just_pressed`](api/controllers.md#just_pressed), [`go`](api/scenes.md#go), [`center!`](api/words.md#center), [`fade_to`](api/scenes.md#fade_to)
+
 To give a value to the next scene, put it in a field, as `GameOver` does with `score`.
 
 | Call | What happens | Use it for |
@@ -131,6 +135,8 @@ The change happens after the current `update`, so the lines after the call still
 ```rust,ignore
 scenes!(Title, Play);
 ```
+
+Reference: [`scenes!`](api/scenes.md#scenes-1)
 
 Each scene in the list needs `Default`, because Porpoise creates it. Leave out a scene that needs a value, such as `GameOver`. When you change code while that scene is open, `porpoise dev` cannot keep it, and starts from the list again.
 
@@ -162,6 +168,8 @@ impl Scene for Pause {
     }
 }
 ```
+
+Reference: [`Menu::button`](api/menus.md#menubutton), [`close`](api/scenes.md#close), [`quit`](api/scenes.md#quit), [`dim`](api/shapes.md#dim), [`title!`](api/words.md#title)
 
 ![The word Paused above two rows: Resume, which is chosen, and Leave the game](pictures/pause.png)
 
@@ -223,6 +231,8 @@ it!("goes from the pause menu to the title", {
 });
 ```
 
+Reference: [`just_pressed`](api/controllers.md#just_pressed), [`open`](api/scenes.md#open), [`go`](api/scenes.md#go), [`it!`](api/testing.md#it), [`start`](api/testing.md#start), [`press`](api/testing.md#press), [`see`](api/testing.md#see), [`dont_see`](api/testing.md#dont_see), [`expect`](api/testing.md#expect), [`scene_name`](api/testing.md#scene_name), [`Expect::to_be`](api/testing.md#expectto_be)
+
 <a id="time"></a>
 
 ## Do something every second
@@ -235,5 +245,7 @@ if every(60) {
 }
 let blink = update_count() / 30 % 2 == 0; // true for half a second, then false for half a second
 ```
+
+Reference: [`every`](api/scenes.md#every), [`update_count`](api/scenes.md#update_count)
 
 Count time in updates, not in frames. `update` runs 60 times a second on every TV, also on a European one with 50 frames a second. Porpoise then sometimes calls it twice before a frame. Only a game with fewer than 10 frames a second plays in slow motion.

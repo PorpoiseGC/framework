@@ -9,6 +9,8 @@ save("best", score);
 let best = load("best", 0);
 ```
 
+Reference: [`save`](api/saving.md#save), [`load`](api/saving.md#load)
+
 Porpoise makes the file, reads it when the game starts, and writes it in the background. Save when something happens, such as at the end of a level. If the value is the same as before, `save` writes nothing.
 
 ## Save a value from several places
@@ -43,6 +45,8 @@ it!("keeps the best score", {
 });
 ```
 
+Reference: [`Saved::new`](api/saving.md#savednew), [`Saved::load`](api/saving.md#savedload), [`Saved::save`](api/saving.md#savedsave), [`center!`](api/words.md#center), [`it!`](api/testing.md#it), [`start`](api/testing.md#start), [`wait`](api/testing.md#wait), [`restart`](api/testing.md#restart), [`see`](api/testing.md#see)
+
 The last part is a [test](testing.md) and belongs in `src/tests.rs`. `restart` acts as if the player switched the console off and on again.
 
 A [menu row](menus.md#options-that-remember-themselves) can use a `Saved` directly, and saves it when the player changes it.
@@ -58,6 +62,8 @@ let mut stars: BTreeMap<String, i32> = load("stars", BTreeMap::new());
 stars.insert("cave".to_string(), 3);
 save("stars", stars);
 ```
+
+Reference: [`save`](api/saving.md#save), [`load`](api/saving.md#load)
 
 `save` does not accept a struct or an enum of your own. Save each field under its own name, and an enum as a number. Or write the trait [`Saveable`](api/saving.md#saveable) for your type. For a list of structs, save one list for each field, as this top ten does:
 
@@ -86,6 +92,8 @@ To keep a value when its type changes, give it a new name and use the old value 
 ```rust
 let best_time = load("best time", load("best", 0) as f32);
 ```
+
+Reference: [`load`](api/saving.md#load)
 
 A save from Porpoise 0.1.0 has no types. Porpoise loads such a value without a check, until your game saves it again. [Upgrade a game from 0.1.0](upgrading.md#saves-from-010) has more about old saves.
 
@@ -125,6 +133,8 @@ impl Scene for Title {
 }
 ```
 
+Reference: [`hide_card_messages`](api/saving.md#hide_card_messages), [`just_pressed`](api/controllers.md#just_pressed), [`save_again`](api/saving.md#save_again), [`card_status`](api/saving.md#card_status), [`CardStatus::message`](api/saving.md#cardstatusmessage), [`center!`](api/words.md#center)
+
 These functions are in `porpoise::save` too:
 
 | Function | Use it when |
@@ -162,6 +172,8 @@ if card_status() == CardStatus::Unread {
     }
 }
 ```
+
+Reference: [`card_status`](api/saving.md#card_status), [`just_pressed`](api/controllers.md#just_pressed), [`read_again`](api/saving.md#read_again), [`replace_save`](api/saving.md#replace_save)
 
 A scene that copied a value before `read_again` still has the old value, and may save it. So go to your first scene as soon as `card_is_busy()` is false.
 

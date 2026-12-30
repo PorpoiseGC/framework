@@ -49,6 +49,8 @@ impl Scene for Won {
 }
 ```
 
+Reference: [`FloatExt::move_towards`](api/numbers.md#floatextmove_towards), [`draw`](api/pictures.md#draw), [`Image::scale`](api/pictures.md#imagescale), [`ease_out_back`](api/numbers.md#ease_out_back), [`vec2`](api/numbers.md#vec2), [`text_color`](api/words.md#text_color), [`Color::fade`](api/colors.md#colorfade), [`smoothstep`](api/numbers.md#smoothstep), [`center!`](api/words.md#center)
+
 ![Three large stars in a row above the words Three stars](pictures/pop.png)
 
 ## Waves
@@ -60,6 +62,8 @@ let offset = (update_count() as f32 * 4.0).sin_degrees() * 6.0;
 draw(STAR, ship + vec2(0, offset));
 ```
 
+Reference: [`update_count`](api/scenes.md#update_count), [`FloatExt::sin_degrees`](api/numbers.md#floatextsin_degrees), [`draw`](api/pictures.md#draw)
+
 ## Aim at a target
 
 Subtract two positions to get the way from one to the other. `direction()` gives it the length 1, so you can multiply it by a speed:
@@ -70,6 +74,8 @@ let direction = (target - ship).direction();
 ship += direction * 2;
 draw(SHIP.rotate(direction.angle() + 90.0), ship);
 ```
+
+Reference: [`Vec2::direction`](api/numbers.md#vec2direction), [`draw`](api/pictures.md#draw), [`Image::rotate`](api/pictures.md#imagerotate), [`Vec2::angle`](api/numbers.md#vec2angle)
 
 `angle()` returns degrees, clockwise from the right. The image of the ship points up, so the example adds 90.
 
@@ -92,6 +98,8 @@ let mut stars = vec![vec2(100, 530), vec2(200, 100)];
 let missed = stars.remove_if(|star| star.is_below_screen());
 ```
 
+Reference: [`Vec2::keep_on_screen`](api/numbers.md#vec2keep_on_screen), [`List::remove_if`](api/numbers.md#listremove_if), [`Vec2::is_below_screen`](api/numbers.md#vec2is_below_screen)
+
 `remove_if` works on every `Vec`. It removes the items for which the condition is true, and returns how many it removed.
 
 These functions expect a screen of 640 by 480 pixels, also after `wide_screen(true)`.
@@ -107,6 +115,8 @@ if one_in(60) {
     log!("a star appears");
 }
 ```
+
+Reference: [`random`](api/numbers.md#random), [`one_in`](api/numbers.md#one_in), [`log!`](api/scenes.md#log)
 
 With integers, both ends can come up. With decimals, the result is any number between them.
 

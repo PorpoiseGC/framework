@@ -70,6 +70,8 @@ The console has 24 MB of main memory for your program, its assets and everything
 log!("{} KB are free", memory_left() / 1024);
 ```
 
+Reference: [`log!`](api/scenes.md#log)
+
 Create long lists and images in `enter`, not in every `update`. Large music and other files can stay on an [SD card](files-and-network.md), where you read them in parts.
 
 ## Know what stops the game

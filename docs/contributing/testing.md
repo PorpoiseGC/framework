@@ -29,6 +29,8 @@ it!("opens the door with A", {
 });
 ```
 
+Reference: [`just_pressed`](../api/controllers.md#just_pressed), [`center!`](../api/words.md#center), [`it!`](../api/testing.md#it), [`start`](../api/testing.md#start), [`see`](../api/testing.md#see), [`press`](../api/testing.md#press), [`dont_see`](../api/testing.md#dont_see)
+
 ## What needs a test
 
 Write a test in the same change for what a game or a player relies on: a public function, what the player sees, hears or saves, a file format, and an error message.

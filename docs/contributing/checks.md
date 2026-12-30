@@ -25,7 +25,7 @@ To run only one check, use its own command:
 | `cargo test --lib --workspace` | a broken behavior, see [Write a test](testing.md) |
 | `python3 tool/check_sample_tests.py` | a sample whose tests fail with your copy of Porpoise |
 | `python3 tool/check_tests.py` | a test that breaks [the rules](testing.md#rules-that-a-script-checks). Add `--samples FOLDER` to check the samples too |
-| `python3 tool/check_docs.py` | an example in the docs that does not compile, and a first game that does not work |
+| `python3 tool/check_docs.py` | an example in the docs that does not compile, a first game that does not work, and missing links below an example |
 | `python3 tool/api_docs.py --check` | an [API reference](../api/README.md) that is older than the comments. Without `--check`, it writes the pages |
 | `python3 tool/check_mixer.py` | wrong sound from `mixer.c` and `stream.c` |
 | `python3 tool/check_views.py` | a mistake in a view that gets the wrong line or message |
