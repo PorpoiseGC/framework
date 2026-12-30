@@ -107,12 +107,6 @@ impl Stage {
         self.layers.last().map(|layer| &*layer.scene)
     }
 
-    /// Puts a scene on top.
-    fn push(&mut self, mut layer: Layer) {
-        layer.enter();
-        self.layers.push(layer);
-    }
-
     /// Fades out by one update. Opens the new scene when the screen is black.
     fn darken(&mut self) {
         let Some((next, left)) = self.fade.take() else { return };
@@ -132,10 +126,16 @@ impl Stage {
     }
 }
 
+/// Puts a scene on top. Its `enter` runs first, and can call every function of Porpoise, so nothing here may hold the state meanwhile.
+fn push(mut layer: Layer) {
+    layer.enter();
+    state().stage.layers.push(layer);
+}
+
 /// Opens the first scene of a test.
 #[cfg(watched)]
 pub(crate) fn begin(first: impl Scene) {
-    state().stage.push(Layer::of(first));
+    push(Layer::of(first));
 }
 
 /// Runs one update: 1/60 of a second of the game.
@@ -165,14 +165,15 @@ fn make_changes() {
         let stage = &mut state().stage;
         match change {
             Change::Go(next) => {
-                stage.layers.clear();
-                stage.fade = None;
-                stage.push(next);
+                let old = (core::mem::take(&mut stage.layers), stage.fade.take());
+                drop(old); // can run the game's own code too
+                push(next);
             }
-            Change::Open(next) => stage.push(next),
+            Change::Open(next) => push(next),
             Change::Close if stage.layers.len() > 1 => {
-                stage.layers.pop();
-                if let Some(top) = stage.layers.last_mut() {
+                let closed = stage.layers.pop();
+                drop(closed);
+                if let Some(top) = state().stage.layers.last_mut() {
                     top.scene.resume();
                 }
             }
@@ -185,12 +186,12 @@ fn make_changes() {
 }
 
 pub(crate) fn draw_all() {
-    let stage = &state().stage;
-    let lowest = stage.layers.iter().rposition(|layer| !layer.scene.is_overlay()).unwrap_or(0);
-    for layer in &stage.layers[lowest..] {
+    let layers = state().stage.layers.as_slice();
+    let lowest = layers.iter().rposition(|layer| !layer.scene.is_overlay()).unwrap_or(0);
+    for layer in &layers[lowest..] {
         layer.draw();
     }
-    let darkness = stage.darkness();
+    let darkness = state().stage.darkness();
     if darkness > 0.0 {
         dim(darkness);
     }

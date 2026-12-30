@@ -81,7 +81,7 @@ impl State {
 pub use place::end;
 pub use place::{start, state};
 
-/// Only one thread runs game code, and nothing keeps a reference to the state between calls.
+/// Only one thread runs game code. Do not keep what `state()` returns while a scene's own code runs, because that code reaches the state too: call `state()` again after it.
 #[cfg(target_os = "none")]
 mod place {
     use super::*;
