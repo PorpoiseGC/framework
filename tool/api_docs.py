@@ -174,6 +174,11 @@ def sections(docs):
     return first.strip(), {name: named[name].strip() for name in SECTIONS if name in named}
 
 
+def labelled(below):
+    """Returns the sections of a comment with a bold label in place of each heading."""
+    return ''.join(f'**{"Example" if name == "Examples" else name}**\n\n{text}\n\n' for name, text in below.items())
+
+
 def first_sentence(docs):
     paragraph = docs.strip().split('\n\n')[0].split('\n```')[0].replace('\n', ' ')
     return re.split(r'(?<=[.!?]) (?=[A-Z`])', paragraph)[0]
@@ -198,8 +203,7 @@ class Entry:
         if self.owner and kind_of(self.owner) == 'trait' and self.item['inner']['function']['has_body']:
             out += 'This function is optional.\n\n'
         out += '' if self.is_macro else self.parts(link, hidden)
-        for name, text in below.items():
-            out += f'**{name.removesuffix("s") if name == "Examples" else name}**\n\n{text}\n\n'
+        out += labelled(below)
         return link(out, self.item.get('links') or {})
 
     def parts(self, link, hidden):
@@ -321,7 +325,8 @@ def make(code, page):
         groups[title] = [] if names == CONSTANTS else [one for name in names.split() for one in with_methods(code, page, entries, name)]
     module = next((item for item in code.index.values() if kind_of(item) == 'module' and item['span'] and item['span']['filename'] == sources[0]), {})
     # A page that is not rewritten yet shows only the first paragraph of its introduction.
-    intro = (module.get('docs') or f'{page.title}.').strip()
+    words, below = sections((module.get('docs') or f'{page.title}.').strip())
+    intro = f'{words}\n\n{labelled(below)}'.strip()
     intro = intro.split('\n\n')[0] if page.file in NOT_REWRITTEN else intro
     return Made(page, groups, constants, sources, intro, module.get('links') or {})
 

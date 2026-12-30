@@ -6,7 +6,8 @@ Draw with the graphics chip's own settings: several textures at once, your own l
 
 Porpoise's `draw`, `text!` and shapes are enough for most games. Use `gx` for a look that they cannot make. The names are close to those of GX, the library that most guides for the GameCube describe: `GX_SetTevColorIn` is [`Gx::tev_color_in`](#gxtev_color_in). Each function here says what it is in C.
 
-# Examples
+**Example**
+
 ```rust
 use porpoise::gx::{self, Attribute, ColorSize, Input, Primitive, Size};
 
