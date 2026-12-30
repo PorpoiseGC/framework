@@ -104,7 +104,7 @@ pub fn send_form(path: &str, form: &str) {
     console(|c| c.requests.push(format!("POST {path} HTTP/1.1\r\nContent-Length: {}\r\n\r\n{form}", form.len())));
 }
 
-/// Removes the network. `fetch` still answers from [`with_page`]. Does not work in Dolphin.
+/// Removes the network, so `fetch` answers `FileError::NoNetwork`. Does not work in Dolphin.
 #[track_caller]
 pub fn without_network() {
     only_on_the_mac("without_network");

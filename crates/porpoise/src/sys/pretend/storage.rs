@@ -132,7 +132,10 @@ fn blocks_in(line: &str) -> u32 {
 }
 
 pub fn fetch_start(address: &str) -> Job {
-    Job::with(console(|c| c.web.get(address).cloned().ok_or(FileError::NotFound)))
+    Job::with(console(|c| match c.web.get(address) {
+        _ if c.without_network => Err(FileError::NoNetwork),
+        page => page.cloned().ok_or(FileError::NotFound),
+    }))
 }
 pub fn file_start(work: FileWork, path: &str, data: &[u8]) -> Job {
     Job::with(console(|c| {

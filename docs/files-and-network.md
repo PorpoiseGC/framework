@@ -158,7 +158,7 @@ Reference: [`fetch`](api/network.md#fetch), [`Pending::take`](api/files.md#pendi
 
 Keep the `Pending` in your scene. The address must start with `http://` and an IP address. Names such as `example.com` and `https` do not work.
 
-Without a network, the error is `NoCard`, and its message is about a card. Show a text of your own for this case.
+Without a network, the error is `NoNetwork`. To test this case, call [`without_network`](api/testing.md#without_network) before `start`.
 
 ## Start another program
 

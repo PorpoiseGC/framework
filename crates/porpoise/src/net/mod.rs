@@ -13,7 +13,7 @@ use alloc::{format, string::String, vec::Vec};
 /// `address` has an IP address, such as `http://192.168.1.10/news.txt`, and can have a port. Names such as `example.com` and `https` do not work.
 ///
 /// # Errors
-/// The result is `NoCard` if there is no network. It is `NotFound` if the other computer does not answer or does not have the page. For a wrong address and all other answers, it is `Failed`.
+/// The result is `NoNetwork` if there is no network. It is `NotFound` if the other computer does not answer or does not have the page. For a wrong address and all other answers, it is `Failed`.
 pub fn fetch(address: &str) -> Pending {
     Pending::new(sys::fetch_start(address), |bytes| bytes)
 }
@@ -126,8 +126,23 @@ pub fn escape_html(words: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::*;
+    use crate::{files::FileError, testing::*};
 
+    fn answer(address: &str) -> FileError {
+        let mut page = fetch(address);
+        core::iter::from_fn(|| Some(page.take())).flatten().next().unwrap().unwrap_err()
+    }
+
+    it!("says that there is no network, and not that there is no card", {
+        without_network();
+        with_page("http://192.168.1.10/news.txt", b"News");
+        let error = answer("http://192.168.1.10/news.txt");
+        expect(error).to_be(FileError::NoNetwork);
+        expect(error.message()).to_be("There is no network");
+    });
+    it!("does not find a page that nobody has", {
+        expect(answer("http://192.168.1.10/none.txt")).to_be(FileError::NotFound);
+    });
     it!("escapes words for a page", {
         expect(escape_html("<b title=\"x\">Tom & Ann</b>").as_str())
             .to_be("&lt;b title=&quot;x&quot;&gt;Tom &amp; Ann&lt;/b&gt;");

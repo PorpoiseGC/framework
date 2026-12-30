@@ -139,6 +139,7 @@ pub fn file_state(job: &Job) -> Option<Result<Vec<u8>, FileError>> {
         3 => Some(Err(FileError::Failed)),
         4 => Some(Err(FileError::StorageFull)),
         5 => Some(Err(FileError::AlreadyExists)),
+        6 => Some(Err(FileError::NoNetwork)),
         _ => None,
     }
 }

@@ -182,7 +182,7 @@ int eng_disc_trouble(void);
 
 /* ---- work in the background: jobs.c. Results are JOB_ values ---- */
 
-enum { JOB_FINE, JOB_NO_CARD, JOB_NOT_FOUND, JOB_FAILED, JOB_STORAGE_FULL, JOB_ALREADY_EXISTS, JOB_BUSY };
+enum { JOB_FINE, JOB_NO_CARD, JOB_NOT_FOUND, JOB_FAILED, JOB_STORAGE_FULL, JOB_ALREADY_EXISTS, JOB_NO_NETWORK, JOB_BUSY };
 
 enum { FILE_READ, FILE_LIST, FILE_WRITE, FILE_READ_PART };
 
