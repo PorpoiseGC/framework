@@ -1,7 +1,7 @@
 //! Make colors, change their opacity and mix them.
 /// A color with an opacity: red, green, blue and alpha, one byte each.
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Color(pub u32);
 
 /// Returns an opaque color from red, green and blue, each from 0 to 255.

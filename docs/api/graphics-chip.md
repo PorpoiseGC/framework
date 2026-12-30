@@ -95,7 +95,7 @@ Not included in `porpoise::prelude`: each entry shows the `use` line that it nee
 | [`Gx::cull`](#gxcull) | Skips the triangles that show this side. |
 | [`Gx::write_color`](#gxwrite_color) | Turns the color of new pixels on or off. |
 | [`Gx::point_size`](#gxpoint_size) | Sets the size of points, in sixths of a pixel. |
-| [`Gx::fog`](#gxfog) | Sets the fog. |
+| [`Gx::fog`](#gxfog) | Sets the fog of a perspective view. |
 | [`Gx::no_fog`](#gxno_fog) | Turns the fog off. |
 | [`Gx::raw_register`](#gxraw_register) | Writes a register of the pixel pipeline as the chip has it, for what GX has no function for. |
 | [`Gx::copy_screen`](#gxcopy_screen) | Copies a rectangle of the screen to a texture, and keeps drawing on the screen. |
@@ -215,7 +215,7 @@ In `enter` or `update`, use it only to make display lists and textures. What you
 ```rust,ignore
 use porpoise::gx::Gx;
 
-struct Gx(PhantomData<*mut ()>)
+struct Gx
 ```
 
 The graphics chip. [`draw`](#draw) lends it to you.
@@ -228,7 +228,7 @@ fn viewport(&mut self, x: f32, y: f32, width: f32, height: f32, near: f32, far: 
 
 Sets the part of the screen that is drawn to, and the range of depths from 0.0 to 1.0.
 
-0.0 is near and 1.0 is far. Two worlds in two halves of the range never cut each other.
+0.0 is near and 1.0 is far. Two worlds in two halves of the range never cut each other. Set the fog again after this.
 
 #### `Gx::scissor`
 
@@ -745,7 +745,7 @@ Sets the size of points, in sixths of a pixel.
 fn fog(&mut self, kind: Fog, start: f32, end: f32, near: f32, far: f32, color: Color)
 ```
 
-Sets the fog. `near` and `far` are those of the projection.
+Sets the fog of a perspective view. `near` and `far` are those of [`perspective`](#gxperspective). It is also right when the [`viewport`](#gxviewport) has only a part of the depth range.
 
 #### `Gx::no_fog`
 
