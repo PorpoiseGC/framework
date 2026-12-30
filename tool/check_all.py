@@ -15,7 +15,7 @@ from workspace import BOLD, DIM, END, GREEN, RED, ROOT, capture
 LONGEST_TESTS = 2   # seconds, for the tests of one package without compiling
 LONGEST = 60        # seconds, for all checks when everything is compiled and the Mac is not busy
 PYTHON = sys.executable
-LINTS = ['cargo', 'clippy', '-q', '--lib', '--workspace', '--target-dir', 'target/lints', '--', '-D', 'warnings']
+LINTS = ['cargo', 'clippy', '-q', '--all-targets', '--workspace', '--target-dir', 'target/lints', '--', '-D', 'warnings']
 # The checks in Dolphin, and the files that each is for.
 IN_DOLPHIN = {
     'check_card.py': ('crates/porpoise/engine/save.c', 'crates/porpoise/engine/card', 'crates/porpoise/src/storage/', 'checks/card-check/', 'tool/check_card.py'),

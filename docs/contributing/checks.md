@@ -21,7 +21,7 @@ To run only one check, use its own command:
 | Command | What it finds |
 |---|---|
 | `cargo fmt --all --check` | Rust code that is not formatted. Without `--check`, it formats |
-| `cargo clippy --lib --workspace -- -D warnings` | common mistakes in Rust |
+| `cargo clippy --all-targets --workspace -- -D warnings` | common mistakes in Rust |
 | `cargo test --lib --workspace` | a broken behavior, see [Write a test](testing.md) |
 | `python3 tool/check_sample_tests.py` | a sample whose tests fail with your copy of Porpoise |
 | `python3 tool/check_tests.py` | a test that breaks [the rules](testing.md#rules-that-a-script-checks). Add `--samples FOLDER` to check the samples too |

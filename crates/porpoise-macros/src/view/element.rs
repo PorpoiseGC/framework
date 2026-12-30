@@ -193,7 +193,9 @@ impl Writer<'_> {
             .collect();
         let mut fields = TokenStream::new();
         for attribute in element.attributes.iter().filter(|attribute| attribute.name != "@press") {
-            fields.extend(parse(&format!("{}:", attribute.name.replace('-', "_")), attribute.place)?);
+            // The name counts as written by the macro. Otherwise Clippy wants `title` for `title={title}`, which no view can write.
+            let place = Place { span: Span::mixed_site().located_at(attribute.place.span), ..attribute.place };
+            fields.extend(parse(&format!("{}:", attribute.name.replace('-', "_")), place)?);
             fields.extend(match &attribute.value {
                 Value::Nothing => parse("true", attribute.place)?,
                 Value::Words(words) => parse(&format!("{words:?}"), attribute.place)?,
