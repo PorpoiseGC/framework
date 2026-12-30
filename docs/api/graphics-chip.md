@@ -1047,7 +1047,7 @@ struct Buffer<T: Plain>
 
 A list of numbers for the graphics chip, such as positions, colors or the pixels of a texture. It starts with zeros.
 
-Use it like a slice. After a change, call [`flush`](#bufferflush), or the chip reads old values.
+Use it like a slice. After a change, call [`flush`](#bufferflush), or the chip reads old values. Work in the background cannot have a buffer: let it return a `Vec`, and copy that.
 
 #### `Buffer::new`
 

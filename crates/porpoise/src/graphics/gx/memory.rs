@@ -29,11 +29,11 @@ struct Line([u8; 32]);
 
 /// A list of numbers for the graphics chip, such as positions, colors or the pixels of a texture. It starts with zeros.
 ///
-/// Use it like a slice. After a change, call [`flush`](Buffer::flush), or the chip reads old values.
+/// Use it like a slice. After a change, call [`flush`](Buffer::flush), or the chip reads old values. Work in the background cannot have a buffer: let it return a `Vec`, and copy that.
 pub struct Buffer<T: Plain> {
     lines: Box<[Line]>,
     length: usize,
-    kind: core::marker::PhantomData<T>,
+    kind: core::marker::PhantomData<*mut T>, // so that no other thread can have one, because `flush` and `drop` talk to the chip
 }
 
 impl<T: Plain> Buffer<T> {
