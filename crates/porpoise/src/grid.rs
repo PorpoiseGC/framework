@@ -1,11 +1,19 @@
-//! Maps made of squares: levels, boards, puzzles.
+//! Levels and boards made of equal squares.
 use crate::math::*;
 use alloc::vec::Vec;
 use core::ops::RangeInclusive;
 
-const NOT_QUITE: f32 = 0.01; // of a pixel
+const NOT_QUITE: f32 = 0.01; // pixels
 
-/// A board of equal squares, with one value in each.
+/// A level or a board made of equal squares (a tile map), with one value in each square.
+///
+/// Squares count from 0, from the top left. Functions with a parameter `size` take the size of a square in pixels.
+///
+/// # Examples
+/// ```ignore
+/// let mut board = Grid::new(10, 20, NIGHT);
+/// board.set(4, 19, RED);
+/// ```
 #[derive(Clone, Debug)]
 pub struct Grid<T> {
     width: i32,
@@ -14,7 +22,9 @@ pub struct Grid<T> {
 }
 
 impl Grid<char> {
-    /// From a text file with one letter for each square. Short lines are filled up with spaces.
+    /// Makes a grid from a text, with one character for each square.
+    ///
+    /// The longest line gives the width. Shorter lines are filled with spaces.
     pub fn from_text(text: &str) -> Grid<char> {
         let width = text.lines().map(|l| l.chars().count()).max().unwrap_or(0);
         let height = text.lines().count();
@@ -26,17 +36,17 @@ impl Grid<char> {
     }
 }
 impl<T: Clone> Grid<T> {
-    /// A board with the same value in every square.
+    /// Makes a grid with the value `all` in every square. `width` and `height` are in squares.
     pub fn new(width: i32, height: i32, all: T) -> Grid<T> {
         Grid { width, height, cells: alloc::vec![all; (width * height) as usize] }
     }
 }
 impl<T> Grid<T> {
-    /// How many squares across.
+    /// Returns the number of columns.
     pub fn width(&self) -> i32 {
         self.width
     }
-    /// How many squares down.
+    /// Returns the number of rows.
     pub fn height(&self) -> i32 {
         self.height
     }
@@ -44,36 +54,40 @@ impl<T> Grid<T> {
     fn index(&self, x: i32, y: i32) -> Option<usize> {
         (x >= 0 && y >= 0 && x < self.width && y < self.height).then(|| (y * self.width + x) as usize)
     }
-    /// The value of a square, or `None` outside the board.
+    /// Returns the value of a square, or `None` outside the grid.
     #[inline]
     pub fn get(&self, x: i32, y: i32) -> Option<&T> {
         self.index(x, y).map(|i| &self.cells[i])
     }
-    /// The same, to change it.
+    /// Returns the value of a square so that you can change it, or `None` outside the grid.
     #[inline]
     pub fn get_mut(&mut self, x: i32, y: i32) -> Option<&mut T> {
         self.index(x, y).map(|i| &mut self.cells[i])
     }
-    /// Changes a square. Outside the board nothing happens.
+    /// Puts a value into a square. Outside the grid, nothing happens.
     pub fn set(&mut self, x: i32, y: i32, value: T) {
         if let Some(cell) = self.get_mut(x, y) {
             *cell = value;
         }
     }
-    /// Every square with its place: `for (x, y, cell) in board.iter() { … }`.
+    /// Returns every square with its column and row: `for (x, y, cell) in board.iter()`.
     pub fn iter(&self) -> impl Iterator<Item = (i32, i32, &T)> {
         self.cells.iter().enumerate().map(|(i, cell)| (i as i32 % self.width, i as i32 / self.width, cell))
     }
-    /// One row, from the left. Outside the board it is empty.
+    /// Returns the values of one row, from left to right. Row 0 is at the top. Outside the grid, the result is empty.
     pub fn row(&self, y: i32) -> &[T] {
         self.index(0, y).map_or(&[], |start| &self.cells[start..start + self.width as usize])
     }
-    /// The squares that a box touches, with their places. `at` is its middle, `half` half its size.
+    /// Returns the squares that a box covers, each with its column and row.
+    ///
+    /// `at` is the center of the box in pixels, and `half` is half its width and half its height. A square that only borders on the box is not in the result.
     pub fn touching(&self, at: Vec2, half: Vec2, size: impl Number) -> impl Iterator<Item = (i32, i32, &T)> {
         let (columns, rows) = covered(at, half, size.float());
         rows.flat_map(move |y| columns.clone().filter_map(move |x| Some((x, y, self.get(x, y)?))))
     }
-    /// Only the squares that can be on the screen, when the top left corner of the screen is at `view`.
+    /// Returns the squares in an area of 640 by 480 pixels, each with its column and row.
+    ///
+    /// `view` is the position in the level of the top left corner of the screen, in pixels. The area does not grow with `wide_screen`, so squares at the right edge are missing there.
     pub fn cells_on_screen(&self, view: Vec2, size: impl Number) -> impl Iterator<Item = (i32, i32, &T)> {
         let size = size.float();
         let first = move |v: f32| (v / size) as i32;
@@ -83,7 +97,18 @@ impl<T> Grid<T> {
                 .map(move |x| (x, y, &self.cells[(y * self.width + x) as usize]))
         })
     }
-    /// Looks along a line, square by square, until one is solid. `None` when the line leaves the board first.
+    /// Follows a line to the first solid square. Returns `None` if the line leaves the grid first or starts outside it.
+    ///
+    /// `from` is the start in pixels. `direction` can have any length, but with the length 0 the result is `None`, unless the start is in a solid square. `solid` returns `true` for a square that stops the line.
+    ///
+    /// # Examples
+    /// ```ignore
+    /// let level = Grid::from_text(LEVEL);
+    /// let to_the_right = vec2(1, 0);
+    /// if let Some(hit) = level.raycast(vec2(80, 80), to_the_right, 32, |square| *square == '#') {
+    ///     log!("a wall after {} pixels", hit.distance);
+    /// }
+    /// ```
     pub fn raycast(
         &self, from: Vec2, direction: Vec2, size: impl Number, solid: impl Fn(&T) -> bool,
     ) -> Option<RayHit> {
@@ -103,12 +128,27 @@ impl<T> Grid<T> {
                 y += down.step;
                 far = down.cross();
             } else {
-                return None; // it goes nowhere
+                return None; // the direction has the length 0
             }
         }
         None
     }
-    /// Moves a box through the map and stops it at solid squares. `at` is its middle, `half` half its size. Says what it touched.
+    /// Moves a box by its speed and stops it at solid squares. Returns which sides of the box hit one.
+    ///
+    /// `at` is the center of the box in pixels, and `half` is half its width and half its height. `speed` is in pixels per update. When a side hits a solid square, the speed in that direction becomes 0. `solid` returns `true` for a square that stops the box. There are no walls outside the grid.
+    ///
+    /// # Panics
+    /// In a development build, panics if a position, speed or size is infinite or not a number. In a release build, the box then does not move.
+    ///
+    /// # Examples
+    /// ```ignore
+    /// let level = Grid::from_text(LEVEL);
+    /// let (mut position, mut speed) = (vec2(80, 40), vec2(0, 5));
+    /// let contacts = level.move_and_slide(&mut position, &mut speed, vec2(12, 14), 32, |square| *square == '#');
+    /// if contacts.ground {
+    ///     log!("on the ground");
+    /// }
+    /// ```
     #[track_caller]
     pub fn move_and_slide(
         &self, at: &mut Vec2, speed: &mut Vec2, half: Vec2, size: impl Number, solid: impl Fn(&T) -> bool,
@@ -120,7 +160,7 @@ impl<T> Grid<T> {
         }
         let cell = |v: f32| square_at(v, size);
         let hits = |at: Vec2| self.touching(at, half, size).any(|(_, _, square)| solid(square));
-        // In steps of less than a square, so nothing fast flies through a wall.
+        // In steps of at most half a square, so that a fast box does not pass through a wall.
         let steps = (speed.x.abs().max(speed.y.abs()) / (size * 0.5)) as i32 + 1;
         let part = *speed * (1.0 / steps as f32);
         for _ in 0..steps {
@@ -159,7 +199,7 @@ impl<T> Grid<T> {
     }
 }
 
-/// Whether a box can be moved with these. A development build stops at a value that is no number or has no end, and names it.
+/// Returns `false` if a value is infinite or not a number. A development build stops there and names the value.
 #[track_caller]
 fn can_slide(at: Vec2, speed: Vec2, half: Vec2, size: f32) -> bool {
     let values = [("at", at), ("speed", speed), ("half", half), ("size", vec2(size, size))];
@@ -174,16 +214,18 @@ fn can_slide(at: Vec2, speed: Vec2, half: Vec2, size: f32) -> bool {
     wrong.is_none()
 }
 
-/// Where a look or a shot met something.
+/// Where a line from [`Grid::raycast`] met a solid square.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RayHit {
+    /// The position where the line meets the square, in pixels.
     pub at: Vec2,
+    /// The column and the row of the square.
     pub cell: (i32, i32),
-    /// How far it went.
+    /// The distance from the start of the line, in pixels.
     pub distance: f32,
 }
 
-/// One direction of a walk from square to square: how far it is to the next border, and from one border to the next.
+/// The borders between squares that a line crosses along one axis. `next` is the distance to the next border, and `apart` is the distance from one border to the next.
 struct Borders {
     step: i32,
     next: f32,
@@ -203,7 +245,7 @@ impl Borders {
             apart: size / direction.abs(),
         }
     }
-    /// Goes on to the next border, and says how far that was.
+    /// Moves to the next border, and returns its distance from the start of the line.
     fn cross(&mut self) -> f32 {
         let far = self.next;
         self.next += self.apart;
@@ -211,23 +253,27 @@ impl Borders {
     }
 }
 
-/// Which square a place is in. Left of the board and above it that is below 0.
+/// Returns the column or row of a position. It is below 0 left of the grid and above it.
 fn square_at(v: f32, size: f32) -> i32 {
     FloatExt::floor(v / size) as i32
 }
 
-/// The columns and rows that a box touches. One that only borders on a square does not touch it.
+/// Returns the columns and rows that a box covers. A box that only borders on a square does not cover it.
 fn covered(at: Vec2, half: Vec2, size: f32) -> (RangeInclusive<i32>, RangeInclusive<i32>) {
     let (low, high) = (at - half, at + half - vec2(NOT_QUITE, NOT_QUITE));
     (square_at(low.x, size)..=square_at(high.x, size), square_at(low.y, size)..=square_at(high.y, size))
 }
 
-/// Which sides of a box met a wall.
+/// Which sides of a box hit a solid square in [`Grid::move_and_slide`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Contacts {
+    /// The left side hit a wall.
     pub left: bool,
+    /// The right side hit a wall.
     pub right: bool,
+    /// The top hit a ceiling.
     pub ceiling: bool,
+    /// The bottom hit the ground. Allow a jump only then.
     pub ground: bool,
 }
 

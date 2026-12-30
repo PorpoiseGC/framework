@@ -1,11 +1,11 @@
-//! Which element the controller is on. A phone has a finger that can go anywhere; here the stick goes from one element to the nearest one in its direction.
+//! Decides which element has the focus. The stick moves it to the nearest element in its direction.
 use super::{Choice, Node, Ui};
 use crate::{input, sound::play};
 
-/// How much worse it is to be off to the side than to be far away.
+/// How many times worse a pixel to the side is than a pixel ahead.
 const SIDEWAYS: f32 = 3.0;
 
-/// Says which element this is, also after others came or went before it: where in the program it is named, and how many times that place named one before.
+/// Identifies an element, also when others appear or disappear before it. It holds the place in the code that adds the element, and how many times that place has added one before.
 #[derive(Clone, Copy, Default, PartialEq)]
 pub(super) struct Id {
     place: u32,
@@ -14,26 +14,26 @@ pub(super) struct Id {
 
 #[derive(Default)]
 pub(super) struct Focus {
-    /// Counted from 0, among the elements that can be chosen.
+    /// Its number among the elements that can have the focus, from 0.
     at: usize,
     id: Id,
     count: usize,
-    /// Where the template wants it when the screen opens.
+    /// The element that the template wants to start with.
     wanted: Option<Id>,
     settled: bool,
     key: usize,
     live: bool,
     go: bool,
-    /// Left or right, for an element that they change.
+    /// -1 for left or 1 for right, for an element that they change.
     side: i32,
 }
 
 impl Ui {
-    /// Which of the elements that can be chosen has the focus, counted from 0. Those that are switched off count too, so a number stays the same when that changes.
+    /// Returns the number of the element that has the focus, counted from 0. Disabled elements count too, so a number stays the same when one is disabled.
     pub fn focused(&self) -> usize {
         self.focus.at
     }
-    /// When this changes, as from one tab to another, the focus starts again at the first element.
+    /// Moves the focus back to the first element when `key` changes, for example to the number of another tab. Call it before `view!`.
     pub fn key(&mut self, key: usize) {
         if self.focus.key != key {
             self.focus = Focus { key, live: false, ..Focus::default() };
@@ -47,7 +47,7 @@ impl Ui {
     pub(super) fn has_focus(&self, id: Id) -> bool {
         id == self.focus.id
     }
-    /// Whether A is pressed on the element with the focus.
+    /// Returns whether the player pressed A on the element with the focus.
     pub(super) fn is_chosen(&self) -> bool {
         self.focus.live && self.focus.go
     }
@@ -59,7 +59,7 @@ impl Ui {
             play(if choose { chosen } else { step });
         }
     }
-    /// The number of the next element that can be chosen, or none while it is switched off, and which one it is.
+    /// Returns the number of the next element that can have the focus, or none while it is disabled, and its identity.
     pub(super) fn next_focus(&mut self, choice: &Choice) -> (Option<usize>, Id) {
         let number = self.focus.count;
         self.focus.count += 1;
@@ -91,7 +91,7 @@ impl Ui {
         }
     }
 
-    /// The nearest element in a direction. One that is straight ahead comes before all that are off to the side. Up from the first one goes to the last one, and the other way round.
+    /// Returns the nearest element in a direction. One that is straight ahead comes before all that are to the side. Up from the first one goes to the last one, and down from the last one to the first.
     fn nearest(&self, axis: usize, step: f32) -> Option<(usize, Id)> {
         let here = self.nodes.iter().find(|node| node.focus.is_some() && self.has_focus(node.id))?;
         let end = |node: &Node, axis: usize| node.start[axis] + node.size[axis];
@@ -117,12 +117,12 @@ impl Ui {
         ahead.or_else(round).map(|way| way.to)
     }
 
-    /// A row that is scrolled out of sight can only be reached from its own list.
+    /// Returns whether the focus can go to an element. A row that is scrolled out of view can only be reached from its own list.
     fn is_in_reach(&self, node: &Node, from: &Node) -> bool {
         !node.outside || node.list == from.list
     }
 
-    /// After all elements are named: the one with the focus may have gone, or have been switched off. Then the one before it has it, or else the first. True when it moved.
+    /// Runs after all elements are added. If the element with the focus is missing or disabled, moves the focus to the one before it, or else to the first. Returns `true` if it moved.
     pub(super) fn settle_focus(&mut self) -> bool {
         let before = (self.focus.at, self.focus.id);
         let id = self.focus.wanted.take().unwrap_or(before.1);
@@ -130,13 +130,13 @@ impl Ui {
         let same = choices.clone().find(|choice| choice.1 == id);
         let one_before = || choices.clone().take_while(|choice| choice.0 <= before.0).last();
         let now = same.or_else(one_before).or_else(|| choices.clone().next());
-        self.focus.settled |= now.is_some(); // a list may come later, from a card
+        self.focus.settled |= now.is_some(); // a list can come later, for example from a memory card
         (self.focus.at, self.focus.id) = now.unwrap_or_default();
         before != (self.focus.at, self.focus.id)
     }
 }
 
-/// From one element to another.
+/// The way from one element to another.
 struct Way {
     ahead: f32,
     is_straight: bool,

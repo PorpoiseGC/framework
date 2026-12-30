@@ -1,6 +1,6 @@
-/* The save on the memory card. The file has a first part with a name and a picture for the console's own menu, and then two places for the data. A save goes into the older place, so a power cut at any moment leaves the other one whole. A save that outgrows its file goes into a new one with a second name, and only then is the old one dropped. Nothing else is ever erased.
+/* The save on the memory card. The file starts with a label: its title and icon for the console's memory card screen. Then come two places for the data. A save goes into the older place, so a power cut leaves the other one whole. libogc2 cannot rename a file, so a save that outgrows its file goes into a new file with a second name, and only then is the old one deleted. Nothing else is ever erased.
 
-   A player can put another card in at any time. So before each write this looks whether the newest save on the card is one that this program read or wrote itself. */
+   A player can change the card at any time. So before each write, this file checks that the newest save on the card is one that this program read or wrote. */
 #include "internal.h"
 #include <malloc.h>
 #include <stdio.h>
@@ -11,7 +11,7 @@
 #define NAME 32
 #define ICON 2048
 
-/* In front of the data in each place. The save with the highest turn is the newest. */
+/* In front of the data in each place. The save with the highest `turn` is the newest. */
 typedef struct {
 	u32 mark, turn, bytes, check;
 } Head;
@@ -21,7 +21,7 @@ typedef struct {
 	card_file file;
 	char name[NAME];
 	int place_bytes;
-	int newest; /* 0 or 1, or -1 when neither place is good */
+	int newest; /* 0 or 1, or -1 when both places are damaged */
 	u32 turn, check;
 } Save;
 
@@ -67,7 +67,7 @@ static int explain(s32 error)
 	}
 }
 
-/* CRC-32, mixed with the turn so that a head never fits the data of another save. */
+/* CRC-32 of the data, mixed with `turn` so that a head never fits the data of another save. */
 static u32 check_of(const u8 *data, u32 bytes, u32 turn)
 {
 	u32 sum = ~0u;
@@ -148,7 +148,7 @@ static bool is_better(const Save *a, const Save *b)
 	return a->newest >= 0 && (b->newest < 0 || is_newer(a->turn, b->turn));
 }
 
-/* Opens the file under its first or its second name, whichever is the newer: a power cut while it grew can leave both. */
+/* Opens the file with the newer save, under its first or its second name. A power cut during the move to a larger file can leave both. */
 static s32 find_save(Save *save, const char *name)
 {
 	char first[NAME], second[NAME];
@@ -215,7 +215,7 @@ void eng_card_reject(void)
 
 /* ---- writing ---- */
 
-/* The first part: two lines of text and a picture of 32 by 32, for the memory card screen. */
+/* Writes the label: two lines of text and an icon of 32×32 pixels. */
 static s32 write_label(card_file *file)
 {
 	u8 *label = memalign(32, sector);
@@ -271,12 +271,12 @@ static s32 make_file(const char *name, int place_bytes, u32 turn)
 	return error;
 }
 
-/* The save has outgrown its file. The new one gets the other name. */
+/* Moves a save that has outgrown its file. The new file gets the other name. */
 static s32 move_to_larger_file(const Save *old, int place_bytes)
 {
 	char other[NAME];
 	name_of(other, job.file, strcmp(old->name, job.file) == 0);
-	CARD_Delete(CARD_SLOTA, other); /* only ever a half-written one, or an older copy of this save */
+	CARD_Delete(CARD_SLOTA, other); /* only a half-written file, or an older copy of this save */
 	s32 error = make_file(other, place_bytes, old->turn + 1);
 	return error < 0 ? error : CARD_Delete(CARD_SLOTA, old->name);
 }
@@ -326,7 +326,7 @@ void eng_card_finish(void)
 	thread = LWP_THREAD_NULL;
 }
 
-/* Takes a copy and comes back at once. The writing goes on beside the game. */
+/* Copies the data and returns at once. A thread writes the copy to the card. */
 void eng_card_write(const char *file, const char *title, const void *icon, const void *data, uint32_t bytes, int anyway)
 {
 	eng_card_finish();
@@ -341,7 +341,7 @@ void eng_card_write(const char *file, const char *title, const void *icon, const
 	job.data = malloc(bytes ? bytes : 1);
 	memcpy(job.data, data, bytes);
 	state = SAVE_BUSY;
-	if (LWP_CreateThread(&thread, writer, NULL, NULL, 32 * 1024, BESIDE_THE_GAME) != 0) {
+	if (LWP_CreateThread(&thread, writer, NULL, NULL, 32 * 1024, BACKGROUND_PRIORITY) != 0) {
 		thread = LWP_THREAD_NULL;
 		writer(NULL);
 	}

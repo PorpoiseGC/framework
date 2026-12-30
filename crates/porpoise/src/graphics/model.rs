@@ -1,4 +1,4 @@
-//! Models: things with depth. Their commands were made on the Mac, so the console only says where they go and leaves out what nobody can see.
+//! Draw 3D models, and rotate, scale and tint them. The build turns a model into a list of commands, so the console only sets its position and leaves out the parts that are out of view.
 use super::{
     Drawable,
     camera::Ray,
@@ -14,33 +14,40 @@ use crate::{
 
 include!(concat!(env!("OUT_DIR"), "/environment.rs"));
 
-/// The data of a model. `reach` is how far it goes from its middle.
+/// The data of a model.
 #[derive(Debug)]
 pub struct Shape {
+    /// One part for each material.
     pub parts: &'static [sys::Part],
+    /// The positions of the corners.
     pub places: *const u8,
-    /// Only for shapes that bend.
+    /// The directions that the corners face. Only a morph has them here.
     pub normals: *const u8,
+    /// The distance from the middle to the farthest corner.
     pub reach: f32,
+    /// What to multiply the stored positions by.
     pub scale: f32,
 }
 
+// SAFETY: nothing writes through the pointers. A `Mesh` or a `Morph` keeps what they point to in memory.
 unsafe impl Sync for Shape {}
 
-/// Other colors for a model, in the order of its own. They are made in the game's `build.rs`.
+/// Other colors for a model, in the same order as its own. Your `build.rs` makes them with `assets.colors`.
 #[derive(Clone, Copy, Debug)]
 pub struct Colors(pub &'static [u8]);
 
-/// What shines on things: a room seen from its middle, once sharp and once out of focus, for surfaces that are dull. Each is a round picture of all directions, with straight ahead in its middle.
+/// The surroundings that a model reflects: a sharp image, and a blurred one for dull surfaces. Each is a round image of all directions, with straight ahead in its middle.
 #[derive(Debug)]
 pub struct EnvironmentMap {
+    /// For strong reflections.
     pub sharp: &'static Texture,
+    /// For weak reflections.
     pub dull: &'static Texture,
 }
 
 static ENVIRONMENT: EnvironmentMap = EnvironmentMap { sharp: &ENVIRONMENT_TEXTURE, dull: &ENVIRONMENT_TEXTURE };
 
-/// A model from the `assets` folder, and how it looks this time: `SHIP.rotate(90.0).tint(RED)`.
+/// A model from the `assets` folder, and how to draw it: `SHIP.rotate(90.0).tint(RED)`.
 #[derive(Clone, Copy)]
 pub struct Model {
     pub(super) shape: &'static Shape,
@@ -57,6 +64,7 @@ pub struct Model {
 }
 
 impl Model {
+    /// Returns a model that shows this data. `assets!` calls it for your files.
     pub const fn new(shape: &'static Shape) -> Model {
         Model {
             shape,
@@ -72,91 +80,91 @@ impl Model {
             colors: None,
         }
     }
-    /// Larger or smaller: 2.0 is twice as large.
+    /// Multiplies the size: 2.0 is twice as large.
     pub fn scale(mut self, by: f32) -> Model {
         self.scale = self.scale * by;
         self
     }
-    /// Longer in one direction than in another.
+    /// Multiplies the size in each direction of the model separately.
     pub fn stretch(mut self, x: f32, y: f32, z: f32) -> Model {
         self.scale = vec3(self.scale.x * x, self.scale.y * y, self.scale.z * z);
         self
     }
-    /// Turned about its upright axis, in degrees.
+    /// Rotates the model about its vertical axis, in degrees. A positive number turns it to its left.
     pub fn rotate(mut self, degrees: f32) -> Model {
         self.rotation.y += degrees;
         self
     }
-    /// Nose down.
+    /// Rotates the model about its x axis, in degrees. A positive number lifts the front.
     pub fn tilt(mut self, degrees: f32) -> Model {
         self.rotation.x += degrees;
         self
     }
-    /// Tipped over to its side.
+    /// Rotates the model about its z axis, in degrees. A positive number leans it to its left.
     pub fn roll(mut self, degrees: f32) -> Model {
         self.rotation.z += degrees;
         self
     }
-    /// Its colors times this one, so only darker or more of one color.
+    /// Multiplies the colors by this color, so the model only gets darker. Replaces an earlier `tint` or `fade`, so call `fade` after it.
     pub fn tint(mut self, color: Color) -> Model {
         self.tint = color;
         self
     }
-    /// Mixes a color in, also a lighter one: `.highlight(OFF_WHITE.fade(0.5))` for something that was hit.
+    /// Mixes in a color, which can be lighter. The opacity of the color says how much: `.highlight(OFF_WHITE.fade(0.5))` for something that was hit.
     pub fn highlight(mut self, color: Color) -> Model {
         self.highlight = color;
         self
     }
-    /// How much a room shows on it: 0.1 for plastic, 0.5 for metal, 1 for a mirror.
+    /// Reflects a room on the model: 0.1 looks like plastic, 0.5 like metal, and 1 like a mirror. The default is 0.
     pub fn reflection(mut self, amount: f32) -> Model {
         self.reflection = amount;
         self
     }
-    /// Other surroundings to reflect.
+    /// Sets the surroundings that the model reflects. The default is a room.
     pub fn environment(mut self, environment: &'static EnvironmentMap) -> Model {
         self.environment = environment;
         self
     }
-    /// Each color has its own gloss: in `colors`, the fourth number says how much, and not how solid it is. Plastic is about 40 of 255, and metal 215.
+    /// Uses the fourth number of each color as its reflection, and not as its opacity. About 40 looks like plastic, and 215 like metal.
     pub fn reflection_from_alpha(mut self) -> Model {
         self.reflection_from_alpha = true;
         self
     }
-    /// Its own colors, exchanged for others.
+    /// Draws the model with another set of colors, such as `WINTER` from `assets.colors`.
     pub fn colors(mut self, colors: Colors) -> Model {
         self.colors = Some(colors);
         self
     }
-    /// Less than 1 lets you see through it. Draw those last.
+    /// Multiplies the opacity: 0 is invisible, and 1 changes nothing. You also see the other side of the model through it. Draw transparent models last.
     pub fn fade(mut self, amount: f32) -> Model {
         self.tint = self.tint.fade(amount);
         if amount < 1.0 { self.transparent() } else { self }
     }
-    /// For a model whose own colors or picture let you see through it. Draw those last.
+    /// Uses the opacity of the model's own colors and textures. Draw transparent models last.
     pub fn transparent(mut self) -> Model {
         self.blend = Blend::Normal;
         self.depth = Depth::SeeThrough;
         self
     }
-    /// Less than 1 lets you see through it, but not to its own inside: for something that goes away as a whole.
+    /// Multiplies the opacity of the model as a whole, so that its own inside stays hidden. For something that disappears. Draw it last.
     pub fn fade_whole(mut self, amount: f32) -> Model {
         self.tint = self.tint.fade(amount);
         self.blend = Blend::Normal;
         self
     }
-    /// Adds its light to what is behind it. Draw those last.
+    /// Adds the colors to what is behind the model. Draw it last.
     pub fn glow(mut self) -> Model {
         self.blend = Blend::Glow;
         self.depth = Depth::SeeThrough;
         self
     }
-    /// Only drawn where something else hides it, to show where it is. Draw it after what is in front.
+    /// Draws the model only where something else hides it, to show where it is. Draw it after what is in front.
     pub fn only_where_hidden(mut self) -> Model {
         self.depth = Depth::Hidden;
         self
     }
 
-    /// Where it stands when it is part of something else: `WHEEL.draw_on(&car)`, where `car` turns and moves the car.
+    /// Draws the model as a part of something else: `WHEEL.draw_on(&car)`, where `car` holds the rotation and position of the car.
     pub fn draw_on(self, whole: &Matrix) {
         #[cfg(watched)]
         sys::note_model(self.shape as *const Shape as usize, whole.position());
@@ -174,7 +182,7 @@ impl Model {
         state.counts.models += self.shape.parts.len() as u32;
         let rotated = state.view.matrix.after(&self.rotated_in(whole));
         let places = rotated.scaled(self.scale * self.shape.scale);
-        let normals = rotated.scaled(vec3(1.0 / x, 1.0 / y, 1.0 / z)); // so they stay one long: the chip does not do that by itself
+        let normals = rotated.scaled(vec3(1.0 / x, 1.0 / y, 1.0 / z)); // The graphics chip does not normalize normals, so divide by the scale here.
         sys::model(&places.0, &normals.0, &self.look());
         let eye = visible::Eye::new(&rotated, self.scale, &state.view.sides);
         for part in self.shape.parts {
@@ -191,7 +199,7 @@ impl Model {
         }
     }
 
-    /// The list of colors that the corners point into. A part with only one has no list, and says its color by itself.
+    /// Returns the table of colors for a part. A part with only one color has no table.
     fn colors_of(&self, part: &sys::Part) -> (*const u8, u32) {
         match self.colors {
             Some(Colors(others)) if part.palette.is_null() => {
@@ -202,7 +210,7 @@ impl Model {
         }
     }
 
-    /// Its own turn, inside of what it is a part of.
+    /// Combines the rotation of this model with that of the thing it is a part of.
     pub(super) fn rotated_in(&self, whole: &Matrix) -> Matrix {
         let Vec3 { x, y, z } = self.rotation;
         if (x, y, z) == (0.0, 0.0, 0.0) {
@@ -228,7 +236,7 @@ impl Model {
         }
     }
 
-    /// How far along a ray this model is hit, when it is drawn at this place. `None` for a miss.
+    /// Returns the distance along a ray to this model at a position, or `None` if the ray misses. Give it the position, rotation and scale that you draw with.
     pub fn raycast(self, at: impl Into<Vec3>, ray: Ray) -> Option<f32> {
         self.hit_on(&Matrix::rotated(0.0, 0.0, 0.0, at.into()), ray)
     }

@@ -1,28 +1,31 @@
-//! Flat pictures, and how they are placed, turned and tinted.
+//! Draw images, and rotate, scale and tint them.
 use super::{Drawable, color::Color, color::WHITE, queue::push_quad};
 use crate::{
     math::*,
     sys::{self, Blend},
 };
 
-/// A picture from the `assets` folder.
+/// An image from the `assets` folder, or one frame of a sprite sheet.
 #[derive(Clone, Copy, Debug)]
 pub struct Image {
+    /// The texture that the image is on.
     pub texture: &'static sys::Texture,
+    /// The width and height, in pixels.
     pub size: (u16, u16),
+    /// The left, top, right and bottom on the texture, where 32768 is the full width or height.
     pub part: [u16; 4],
 }
 
 impl Image {
-    /// How wide it is, in pixels.
+    /// Returns the width in pixels.
     pub fn width(self) -> f32 {
         self.size.0 as f32
     }
-    /// How high it is, in pixels.
+    /// Returns the height in pixels.
     pub fn height(self) -> f32 {
         self.size.1 as f32
     }
-    /// One square of a sheet of equal pictures, counted from the top left.
+    /// Returns one frame of a sprite sheet with `across` frames in a row and `down` rows. Frames count from 0 at the top left. After the last frame comes the first again.
     pub fn frame(self, number: impl Number, across: u16, down: u16) -> Image {
         let n = number.float() as u16 % (across * down);
         let [left, top, right, bottom] = self.part;
@@ -32,7 +35,7 @@ impl Image {
     }
 }
 
-/// A picture with a size, a turn and a tint: `SHIP.scale(2.0).rotate(45.0)`.
+/// An image with a size, a rotation and a tint, such as `SHIP.scale(2.0).rotate(45.0)`.
 #[derive(Clone, Copy)]
 pub struct Sprite {
     pub(super) image: Image,
@@ -49,7 +52,7 @@ impl From<Image> for Sprite {
     }
 }
 
-/// Gives every way to change a sprite to the image as well, so that both `SHIP.rotate(45)` and `SHIP.scale(2.0).rotate(45.0)` work.
+/// Adds each method to both `Image` and `Sprite`, so that `SHIP.rotate(45.0)` and `SHIP.scale(2.0).rotate(45.0)` work.
 macro_rules! looks {
     ($($(#[$about:meta])* $name:ident($($value:ident: $kind:ty),*) $change:expr;)+) => {
         impl Image {
@@ -70,21 +73,21 @@ macro_rules! looks {
 }
 
 looks! {
-    /// Larger or smaller: 2.0 is twice as large.
+    /// Multiplies the size: 2.0 is twice as large.
     scale(by: f32) |s, by| s.size = s.size * by;
-    /// Turned clockwise, in degrees.
+    /// Rotates clockwise, in degrees. Several rotations add up.
     rotate(degrees: f32) |s, degrees| s.rotation += degrees;
-    /// Colored. White changes nothing.
+    /// Multiplies the colors by this color. `WHITE` changes nothing. Replaces an earlier `tint` or `fade`, so call `fade` after it.
     tint(color: Color) |s, color| s.tint = color;
-    /// More or less see-through: 0 is gone, 1 is solid.
+    /// Multiplies the opacity: 0 is invisible, and 1 changes nothing.
     fade(amount: f32) |s, amount| s.tint = s.tint.fade(amount);
-    /// Adds its light to what is behind it, for sparks and fire.
+    /// Adds the colors to what is behind the image, for sparks and fire.
     glow() |s| s.blend = Blend::Glow;
-    /// Seen in a mirror, left for right.
+    /// Swaps left and right.
     mirror() |s| s.size.x = -s.size.x;
-    /// Placed by its top left corner, and not by its middle.
+    /// Puts the top left corner at the position, and not the middle.
     anchor_top_left() |s| s.anchor = Vec2 { x: 0.0, y: 0.0 };
-    /// Exactly this large, in pixels.
+    /// Sets the width and height in pixels. Replaces an earlier `scale` or `mirror`.
     size(width: f32, height: f32) |s, width, height| s.size = Vec2 { x: width / s.image.size.0 as f32, y: height / s.image.size.1 as f32 };
 }
 
@@ -116,7 +119,7 @@ impl Drawable for Sprite {
     }
 }
 
-/// The corners of a box, clockwise from the top left.
+/// Returns the corners of a rectangle, clockwise from the top left.
 pub(crate) fn upright(low: Vec2, high: Vec2) -> [Vec2; 4] {
     [low, Vec2 { x: high.x, y: low.y }, high, Vec2 { x: low.x, y: high.y }]
 }

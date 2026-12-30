@@ -1,4 +1,4 @@
-//! Words. The letters were made on the Mac, so a line costs four corners a letter and no memory.
+//! Write text on the screen, choose a font, and measure text. The build draws the characters into a texture, so text takes no memory while the game runs.
 
 use super::{
     color::{Color, OFF_WHITE},
@@ -14,23 +14,31 @@ use crate::{
 use alloc::string::String;
 use core::fmt::{self, Arguments, Write};
 
-/// `À` to `ÿ`.
+/// The characters from `À` to `ÿ` without their accents.
 const WITHOUT_MARKS: &[u8; 64] = b"AAAAAAACEEEEIIIIDNOOOOOxOUUUUYPsaaaaaaaceeeeiiiidnooooo/ouuuuypy";
+// `Letter::step` counts in 64ths of a pixel
 const STEPS: f32 = 64.0;
 
+/// One character of a font.
 #[derive(Clone, Copy)]
 pub struct Letter {
+    /// The left, top, right and bottom on the texture, where 32768 is the full width or height.
     pub part: [u16; 4],
+    /// The width and height, in pixels.
     pub size: (u8, u8),
+    /// The distance from the left and the top of the line, in pixels.
     pub offset: (i8, i8),
-    /// To the next letter, in parts of 64 of a pixel.
+    /// The distance to the next character, in 64ths of a pixel.
     pub step: u16,
 }
 
-/// A font at one size. `letters` starts with the space and goes on in the order of Unicode, at least to `~`. Porpoise's own fonts go to `ÿ`.
+/// A font at one size, such as `SMALL`. `letters` has its characters in the order of Unicode, from the space to at least `~`. The fonts `TINY` and `SMALL` go to `ÿ`.
 pub struct Font {
+    /// The texture with the characters.
     pub texture: &'static sys::Texture,
+    /// The height of a line, in pixels.
     pub height: u8,
+    /// The characters, starting with the space.
     pub letters: &'static [Letter],
 }
 
@@ -38,22 +46,23 @@ include!(concat!(env!("OUT_DIR"), "/fonts.rs"));
 
 impl Font {
     #[inline]
+    /// Returns a character of the font. For a missing one, returns the character without its accent, or a question mark.
     pub fn letter(&self, c: char) -> &Letter {
         self.letters.get((c as usize).wrapping_sub(' ' as usize)).unwrap_or_else(|| self.stand_in(c))
     }
-    /// For a letter that the font does not have: the same without its mark, or a question mark.
+    /// Returns the character to use for one that the font does not have.
     #[cold]
     fn stand_in(&self, c: char) -> &Letter {
         let plain = (c as usize).checked_sub('À' as usize).and_then(|at| WITHOUT_MARKS.get(at)).unwrap_or(&b'?');
         &self.letters[(*plain - b' ') as usize]
     }
-    /// How wide these words would be: `BIG.width(format_args!("{score}"))`.
+    /// Returns the width of a text in pixels, such as `BIG.width(format_args!("{score}"))`. If the text has several lines, returns the width of the longest.
     pub fn width(&self, words: Arguments) -> f32 {
         let mut ruler = Ruler { font: self, width: 0, widest: 0 };
         let _ = ruler.write_fmt(words);
         ruler.width.max(ruler.widest) as f32 / STEPS
     }
-    /// Cuts words into lines, none wider than `width`.
+    /// Splits a text into lines that are at most `width` pixels wide.
     pub fn lines<'a>(&'static self, words: &'a str, width: f32) -> impl Iterator<Item = &'a str> {
         let mut rest = words.trim_start();
         core::iter::from_fn(move || {
@@ -65,7 +74,7 @@ impl Font {
             Some(line.trim_end())
         })
     }
-    /// How much of this fits on one line: whole words, or a part of one that is wider than the line.
+    /// Returns how many bytes fit on one line. These are whole words, or a part of one that is wider than the line.
     fn fitting(&self, words: &str, width: f32) -> usize {
         let mut fits = 0;
         let mut wide = 0.0;
@@ -83,12 +92,12 @@ impl Font {
         }
         words.len()
     }
-    /// Words that fit in this width. When they are too long, their end becomes dots.
+    /// Shortens a text to a width in pixels. If it is too long, the result ends in three dots.
     pub fn truncate(&self, words: &str, width: impl Number) -> String {
         let (words, dots) = self.fit(words, width.float());
         String::from(words) + dots
     }
-    /// The same without asking for memory: what fits, and the dots that come after it.
+    /// Returns the part of a text that fits, and the dots that follow it. Unlike `truncate`, needs no memory.
     pub(crate) fn fit<'a>(&self, words: &'a str, width: f32) -> (&'a str, &'static str) {
         if self.width(format_args!("{words}")) <= width {
             return (words, "");
@@ -101,7 +110,7 @@ impl Font {
         let end = words.char_indices().find(too_wide).map_or(words.len(), |(at, _)| at);
         (words[..end].trim_end(), "...")
     }
-    /// Writes with this font, from the top left. Returns where the next letter would go.
+    /// Writes a text with this font. `x` and `y` are the top left, in pixels. Returns the `x` after the last character.
     pub fn write(&'static self, x: impl Number, y: impl Number, color: Color, words: &str) -> f32 {
         sys::note_words(format_args!("{words}"));
         let mut line = Line { font: self, start: x.float(), at: vec2(x, y), color };
@@ -130,29 +139,30 @@ impl Write for Ruler<'_> {
     }
 }
 
+/// The color and the font that the current scene chose.
 #[derive(Default)]
 pub struct Pen {
     pub color: Option<Color>,
     pub font: Option<&'static Font>,
 }
 
-/// The color of the words that follow, until this scene has been drawn.
+/// Sets the color of the text that follows, until the end of `draw`. The default is `OFF_WHITE`.
 pub fn text_color(color: Color) {
     state().pen.color = Some(color);
 }
 
-/// The letters of the words that follow, until this scene has been drawn: `font(&TINY)`.
+/// Sets the font of the text that follows, until the end of `draw`, such as `font(&TINY)`. The default is `SMALL`.
 pub fn font(font: &'static Font) {
     state().pen.font = Some(font);
 }
 
-/// What `font` chose, or else the usual one.
+/// Returns the font that `font` chose, or `SMALL`.
 #[doc(hidden)]
 pub fn chosen_font() -> &'static Font {
     state().pen.font.unwrap_or(&SMALL)
 }
 
-/// Words that fit in this width. When they are too long, their end becomes dots: `text!(40, 30, "{}", truncate(&name, 300))`.
+/// Shortens a text to a width in pixels. If it is too long, the result ends in three dots: `text!(40, 30, "{}", truncate(&name, 300))`. Uses the font that `font` chose.
 pub fn truncate(words: &str, width: impl Number) -> String {
     chosen_font().truncate(words, width)
 }
@@ -174,7 +184,7 @@ impl Write for Line {
             }
             let letter = self.font.letter(c);
             if letter.size.0 > 0 {
-                // On whole pixels letters are sharpest.
+                // Characters are sharpest on whole pixels.
                 let start =
                     vec2((self.at.x + 0.5) as i32 + letter.offset.0 as i32, self.at.y as i32 + letter.offset.1 as i32);
                 let corners = upright(start, start + vec2(letter.size.0, letter.size.1));
@@ -186,7 +196,7 @@ impl Write for Line {
     }
 }
 
-/// Writes words. `side` is where the line starts, counted in its own width: 0 at the left, 0.5 in the middle, 1 at the right.
+/// Writes a line of text. `side` is the part of its width that is left of `x`: 0, 0.5 or 1.
 #[doc(hidden)]
 pub fn write(x: impl Number, y: impl Number, side: f32, font: &'static Font, usual: Color, words: Arguments) {
     sys::note_words(words);
@@ -195,7 +205,7 @@ pub fn write(x: impl Number, y: impl Number, side: f32, font: &'static Font, usu
     let _ = Line { font, start, at: vec2(start, y), color }.write_fmt(words);
 }
 
-/// Words on as many lines as they need, none wider than `width`. Returns where the next thing can go below them.
+/// Writes a text on as many lines as it needs, none wider than `width` pixels. Returns the `y` below the last line.
 pub fn paragraph(x: impl Number, y: impl Number, width: impl Number, words: &str) -> f32 {
     let mut y = y.float();
     let font = chosen_font();
@@ -206,33 +216,33 @@ pub fn paragraph(x: impl Number, y: impl Number, width: impl Number, words: &str
     y
 }
 
-/// A line in the log on the Mac.
+/// Writes a line to the log on your computer. Takes a format and values, as `println!` does.
 #[macro_export]
 macro_rules! log {
     ($($words:tt)+) => { $crate::sys::say(&$crate::prelude::format!($($words)+)) };
 }
 
-/// Words that start at a place: `text!(40, 30, "Stars {}", self.score)`.
+/// Writes text that starts at a position: `text!(40, 30, "Stars {}", self.score)`. `y` is the top of the line, in pixels.
 #[macro_export]
 macro_rules! text {
     ($x:expr, $y:expr, $($words:tt)+) => { $crate::small_words!($x, $y, 0.0, $($words)+) };
 }
-/// Words that end at a place.
+/// Writes text that ends at a position: `right!(600, 30, "{}", self.score)`.
 #[macro_export]
 macro_rules! right {
     ($x:expr, $y:expr, $($words:tt)+) => { $crate::small_words!($x, $y, 1.0, $($words)+) };
 }
-/// Words in the middle of the screen.
+/// Writes text in the middle of the screen. The first value is `y`: `center!(240, "Press Start")`.
 #[macro_export]
 macro_rules! center {
     ($y:expr, $($words:tt)+) => { $crate::small_words!($crate::shapes::page_width() / 2.0, $y, 0.5, $($words)+) };
 }
-/// Words with their middle at a place, such as a button's.
+/// Writes text with its middle at a position, such as the label of a button: `center_at!(320, 200, "Play")`.
 #[macro_export]
 macro_rules! center_at {
     ($x:expr, $y:expr, $($words:tt)+) => { $crate::small_words!($x, $y, 0.5, $($words)+) };
 }
-/// Large words in the middle of the screen.
+/// Writes large text in the middle of the screen, in the accent color. The first value is `y`: `title!(80, "Moon Lander")`.
 #[macro_export]
 macro_rules! title {
     ($y:expr, $($words:tt)+) => {

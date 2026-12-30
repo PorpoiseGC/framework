@@ -2,28 +2,30 @@
 
 # API reference
 
-Every function, type and macro that a game can use, made from the comments in the code. To learn how things go together, read the other pages first; come here to look something up.
+Look up a function, type or macro here. To learn how to use them together, read the [guides](../../README.md#read-on).
 
-Everything here is ready after `use porpoise::prelude::*;`, except where a name starts with its module, such as `porpoise::net::fetch`. Tests start with `use porpoise::testing::*;`.
+Most names are ready after `use porpoise::prelude::*;`. An entry that needs another line shows it, such as `use porpoise::input::player;`. Tests also start with `use porpoise::testing::*;`.
 
-- [Scenes](scenes.md)
-- [Controllers](controllers.md)
-- [Menus](menus.md)
-- [Views](views.md)
-- [Words](words.md)
-- [Shapes and the whole picture](shapes.md)
-- [Colors](colors.md)
-- [Pictures](pictures.md)
-- [Models](models.md)
-- [Meshes](meshes.md)
-- [Camera and light](camera.md)
-- [Sound](sound.md)
-- [Saving](saving.md)
-- [Files on an SD card](files.md)
-- [Memory cards](memory-cards.md)
-- [Network](network.md)
-- [Other programs](programs.md)
-- [Grids](grids.md)
-- [Numbers, places and chance](numbers.md)
-- [Testing](testing.md)
-- [Script functions](scripts.md)
+| Page | What you can do |
+| --- | --- |
+| [Scenes](scenes.md) | write a scene, go to another scene, measure time, write to the terminal |
+| [Controllers](controllers.md) | read the first controller, move through a menu or a grid, make a controller rumble, read any controller, check for a missing controller |
+| [Menus](menus.md) | make a menu |
+| [Views](views.md) | describe a screen, draw inside a view |
+| [Text](words.md) | draw text, choose the font and the color, measure and shorten text |
+| [Shapes and screen](shapes.md) | draw shapes, change the whole screen, support wide TVs |
+| [Colors](colors.md) | make a color, use a named color |
+| [Pictures](pictures.md) | draw a file from assets, draw particles, paint a picture while the game runs |
+| [Models](models.md) | draw a model, reflect the surroundings, animate a model |
+| [Meshes](meshes.md) | build a model while the game runs, draw a mesh |
+| [Camera and light](camera.md) | set the camera and the lights, find what is at a point on the screen, smooth the edges |
+| [Sound](sound.md) | play sounds and music, keep a sound playing and change it, make sound while the game runs |
+| [Saving](saving.md) | save and load a value, show problems with the memory card yourself, save a type of your own |
+| [Files on an SD card](files.md) | read and write files, wait for the result |
+| [Memory cards](memory-cards.md) | manage the files of a memory card |
+| [Network](network.md) | fetch a page, serve a website |
+| [Other programs](programs.md) | start another program |
+| [Grids](grids.md) | make and read a grid, read the result of a collision |
+| [Math and random numbers](numbers.md) | work with points on the screen, work with positions in a 3D world, get random numbers, calculate with decimals, change a list |
+| [Testing](testing.md) | write a test, use the first controller, use any controller, check the screen, check the sound, check values and scenes, set up cards and files, set up the network, test a launcher |
+| [Script functions](scripts.md) | play the game from a script |

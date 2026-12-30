@@ -1,6 +1,6 @@
-"""`porpoise new NAME`: a small game that already works, to change into your own.
+"""`porpoise new NAME`: copies the template to a new game.
 
-Alone it is a project of its own, which names Porpoise by its version on crates.io or by its address, so that others can build it too. In a project that holds several games and shares its packages, it becomes one more of them."""
+A game on its own is a project. Its Cargo.toml names Porpoise by version or by address, so that others can build it too. Inside a project with several games and shared packages, it becomes one more of them."""
 import re
 import shutil
 import tomllib
@@ -11,19 +11,20 @@ from workspace import CRATES, LIBRARY, ROOT, TEMPLATE, capture, games, home, is_
 TAKEN = ('porpoise', 'porpoise-macros', 'porpoise-build', 'core', 'alloc', 'std', 'test')
 OWN_PACKAGE = re.compile(r'(\S+) = \{ path = "PORPOISE\S*" \}')
 ADDRESS = 'https://github.com/PorpoiseGC/framework'
+INSTRUCTIONS = ('AGENTS.md', 'CLAUDE.md')     # for AI tools, and for people
 IGNORED = 'target/\nout/\n.gcdev/\n__pycache__/\n'
 
 
 def new_command(arguments):
     name = arguments.name
     if not re.fullmatch(r'[a-z][a-z0-9]*(-[a-z0-9]+)*', name):
-        raise SystemExit(f'"{name}" cannot be a name. Use small letters, digits and dashes, such as moon-lander')
+        raise SystemExit(f'"{name}" is not a valid name. Use small letters, digits and dashes, such as moon-lander')
     if name in TAKEN:
-        raise SystemExit(f'{name} is taken. Choose another name')
+        raise SystemExit(f'The name {name} is reserved. Choose another name')
     beside = shares_packages() and games()
     folder = (home(beside[0]).parent if beside else Path.cwd()) / name
     if folder.exists():
-        raise SystemExit(f'{short(folder)} is there already')
+        raise SystemExit(f'{short(folder)} already exists. Choose another name')
     make(folder, is_alone=not beside, source=None if beside or arguments.path else public_source())
     go_there = '' if beside else f'\n  cd {name}'
     which = f' {name}' if beside else ''
@@ -31,19 +32,21 @@ def new_command(arguments):
 {go_there}
   porpoise dev{which}     play it, and change src/lib.rs while it runs
   porpoise test{which}    run its tests
+
+To build a game step by step, read {ROOT / 'docs/first-game.md'}
 ''')
 
 
 def shares_packages():
-    """Whether the project around this folder says once for all its games where Porpoise is."""
+    """Returns whether the project around this folder names Porpoise once for all its games."""
     file = project() / 'Cargo.toml'
     return LIBRARY in tomllib.loads(file.read_text()).get('workspace', {}).get('dependencies', {}) and is_in_project()
 
 
 def public_source():
-    """What a game writes in its Cargo.toml to get the same Porpoise as this copy, wherever it is built. Nothing, if only this computer has it.
+    """Returns what a Cargo.toml must say to get the same Porpoise as this copy on any computer, or nothing when only this computer has it.
 
-    The command and the package must fit together. So it is the version on crates.io only while the packages here are still as they were released."""
+    The command and the package must fit together. So it is the version on crates.io only while the packages here are the same as at that release."""
     git = ['git', '-C', ROOT]
     version = tomllib.loads((ROOT / 'Cargo.toml').read_text())['workspace']['package']['version']
     if capture([*git, 'diff', '--quiet', f'v{version}', '--', 'crates']).returncode == 0:
@@ -60,7 +63,7 @@ def make(folder, is_alone=True, source=None):
     name = folder.name
     title = name.replace('-', ' ').title()
     for file in folder.rglob('*'):
-        if file.suffix in ('.toml', '.rs', '.py'):
+        if file.suffix in ('.toml', '.rs', '.py', '.md'):
             file.write_text(file.read_text().replace('NAME', name).replace('TITLE', title))
     cargo = folder / 'Cargo.toml'
     if is_alone:
@@ -72,4 +75,6 @@ def make(folder, is_alone=True, source=None):
     else:
         text = OWN_PACKAGE.sub(r'\1.workspace = true', cargo.read_text())
         shares_lints = 'lints' in tomllib.loads((project() / 'Cargo.toml').read_text())['workspace']
+        for file in INSTRUCTIONS:
+            (folder / file).unlink()        # the project has its own
         cargo.write_text(text + '\n[lints]\nworkspace = true\n' if shares_lints else text)

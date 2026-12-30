@@ -1,8 +1,8 @@
-"""Lets other devices in the house visit a console that Dolphin plays.
+"""Lets other devices in the house open the web page of a program that runs in Dolphin.
 
-Dolphin's own network only lets the console call others. gcdev has a private network of two, the Mac and the console, and this opens its door to the whole Wi-Fi. The console is told that it has the Mac's address, so the address on the TV is the one that a phone can open.
+Dolphin's own network lets the console call others, but not the other way round. gcdev has a private network with only the Mac and the console, and this forwards one port of the Mac to it. The program gets the Mac's address, so the address on the TV is the one that a phone can open.
 
-A program says in its Cargo.toml that it wants visitors, and at which port: `visitors = 8080` under `[package.metadata]`. Such a program can call this Mac and nobody else."""
+The program names its port in its Cargo.toml: `visitors = 8080` under `[package.metadata]`. The console can then call this Mac and no other device."""
 import contextlib
 import ipaddress
 import socket
@@ -23,7 +23,7 @@ def port_for_visitors(game):
 
 @contextlib.contextmanager
 def gateway(home, port):
-    """The settings that Dolphin needs, and the address that the console can call this Mac at. When something else on the Mac has the port, both are missing and Dolphin's own network is used."""
+    """Yields the settings for Dolphin, and the address at which the console reaches this Mac. When another program uses the port, both are empty, and Dolphin's own network is used."""
     mac = my_ip(None)
     try:
         door = socket.create_server((ANYBODY, port), backlog=16)
@@ -35,7 +35,7 @@ def gateway(home, port):
     network = lan.Lan(home / 'cable', console_port=port)
     door_to_this_mac, network.door = network.door, door
     try:
-        # In Dolphin, 11 is a network adapter whose cable ends in a socket.
+        # In Dolphin, 11 is a network adapter that is connected to a socket of the Mac.
         yield {'SerialPort1': 11, 'BBA_TAPSERVER_DESTINATION': home / 'cable'}, lan.US
     finally:
         network.close()
@@ -43,6 +43,6 @@ def gateway(home, port):
 
 
 def neighbour_of(address):
-    """Another address of the same network, for our end of the cable. Only the console ever sees it."""
+    """Returns another address of the same network, for the Mac's end of the connection. Only the console sees it."""
     last = ipaddress.ip_network(f'{address}/24', strict=False)[254]
     return str(last if str(last) != address else last - 1)

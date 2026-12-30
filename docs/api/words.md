@@ -1,79 +1,118 @@
 <!-- Made by tool/api_docs.py from the comments in the code. Change those, and not this file. -->
 
-# Words
+# Text
 
-Words. The letters were made on the Mac, so a line costs four corners a letter and no memory.
+Write text on the screen, choose a font, and measure text. The build draws the characters into a texture, so text takes no memory while the game runs.
 
-From [`crates/porpoise/src/graphics/text.rs`](../../crates/porpoise/src/graphics/text.rs).
+Included in `porpoise::prelude`. New to this? Read [Text](../text.md) first.
 
-## `Font`
+| Draw text |  |
+| --- | --- |
+| [`text!`](#text-1) | Writes text that starts at a position: `text!(40, 30, "Stars {}", self.score)`. |
+| [`right!`](#right) | Writes text that ends at a position: `right!(600, 30, "{}", self.score)`. |
+| [`center!`](#center) | Writes text in the middle of the screen. |
+| [`center_at!`](#center_at) | Writes text with its middle at a position, such as the label of a button: `center_at!(320, 200, "Play")`. |
+| [`title!`](#title) | Writes large text in the middle of the screen, in the accent color. |
+| [`paragraph`](#paragraph) | Writes a text on as many lines as it needs, none wider than `width` pixels. |
 
-A font at one size. `letters` starts with the space and goes on in the order of Unicode, at least to `~`. Porpoise's own fonts go to `ÿ`.
+| Choose the font and the color |  |
+| --- | --- |
+| [`font`](#font) | Sets the font of the text that follows, until the end of `draw`, such as `font(&TINY)`. |
+| [`text_color`](#text_color) | Sets the color of the text that follows, until the end of `draw`. |
 
-### `width`
+| Measure and shorten text |  |
+| --- | --- |
+| [`truncate`](#truncate) | Shortens a text to a width in pixels. |
+| [`Font`](#font-1) | A font at one size, such as `SMALL`. |
+| [`Font::width`](#fontwidth) | Returns the width of a text in pixels, such as `BIG.width(format_args!("{score}"))`. |
+| [`Font::truncate`](#fonttruncate) | Shortens a text to a width in pixels. |
 
-How wide these words would be: `BIG.width(format_args!("{score}"))`.
+## Draw text
 
-```rust,ignore
-fn width(&self, words: Arguments) -> f32
-```
+### `text!`
 
-### `truncate`
+Writes text that starts at a position: `text!(40, 30, "Stars {}", self.score)`. `y` is the top of the line, in pixels.
 
-Words that fit in this width. When they are too long, their end becomes dots.
+### `right!`
 
-```rust,ignore
-fn truncate(&self, words: &str, width: impl Number) -> String
-```
+Writes text that ends at a position: `right!(600, 30, "{}", self.score)`.
 
-## `text_color`
+### `center!`
 
-The color of the words that follow, until this scene has been drawn.
+Writes text in the middle of the screen. The first value is `y`: `center!(240, "Press Start")`.
 
-```rust,ignore
-fn text_color(color: Color)
-```
+### `center_at!`
 
-## `font`
+Writes text with its middle at a position, such as the label of a button: `center_at!(320, 200, "Play")`.
 
-The letters of the words that follow, until this scene has been drawn: `font(&TINY)`.
+### `title!`
 
-```rust,ignore
-fn font(font: &'static Font)
-```
+Writes large text in the middle of the screen, in the accent color. The first value is `y`: `title!(80, "Moon Lander")`.
 
-## `truncate`
-
-Words that fit in this width. When they are too long, their end becomes dots: `text!(40, 30, "{}", truncate(&name, 300))`.
-
-```rust,ignore
-fn truncate(words: &str, width: impl Number) -> String
-```
-
-## `paragraph`
-
-Words on as many lines as they need, none wider than `width`. Returns where the next thing can go below them.
+### `paragraph`
 
 ```rust,ignore
 fn paragraph(x: impl Number, y: impl Number, width: impl Number, words: &str) -> f32
 ```
 
-## `text!`
+Writes a text on as many lines as it needs, none wider than `width` pixels. Returns the `y` below the last line.
 
-Words that start at a place: `text!(40, 30, "Stars {}", self.score)`.
+## Choose the font and the color
 
-## `right!`
+### `font`
 
-Words that end at a place.
+```rust,ignore
+fn font(font: &'static Font)
+```
 
-## `center!`
+Sets the font of the text that follows, until the end of `draw`, such as `font(&TINY)`. The default is `SMALL`.
 
-Words in the middle of the screen.
+### `text_color`
 
-## `center_at!`
+```rust,ignore
+fn text_color(color: Color)
+```
 
-Words with their middle at a place, such as a button's.
+Sets the color of the text that follows, until the end of `draw`. The default is `OFF_WHITE`.
 
-## `title!`
+## Measure and shorten text
 
-Large words in the middle of the screen.
+### `truncate`
+
+```rust,ignore
+fn truncate(words: &str, width: impl Number) -> String
+```
+
+Shortens a text to a width in pixels. If it is too long, the result ends in three dots: `text!(40, 30, "{}", truncate(&name, 300))`. Uses the font that `font` chose.
+
+### `Font`
+
+```rust,ignore
+struct Font
+```
+
+A font at one size, such as `SMALL`. `letters` has its characters in the order of Unicode, from the space to at least `~`. The fonts `TINY` and `SMALL` go to `ÿ`.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `texture` | `&'static sys::Texture` | The texture with the characters. |
+| `height` | `u8` | The height of a line, in pixels. |
+| `letters` | `&'static [Letter]` | The characters, starting with the space. |
+
+#### `Font::width`
+
+```rust,ignore
+fn width(&self, words: Arguments) -> f32
+```
+
+Returns the width of a text in pixels, such as `BIG.width(format_args!("{score}"))`. If the text has several lines, returns the width of the longest.
+
+#### `Font::truncate`
+
+```rust,ignore
+fn truncate(&self, words: &str, width: impl Number) -> String
+```
+
+Shortens a text to a width in pixels. If it is too long, the result ends in three dots.
+
+Made from [`crates/porpoise/src/graphics/text.rs`](../../crates/porpoise/src/graphics/text.rs).

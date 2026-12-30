@@ -2,22 +2,43 @@
 
 # Other programs
 
-Starting other programs from the disc, for a launcher. `porpoise disc` makes one.
+Start other programs from the same disc, for a launcher. `porpoise samples` makes such a disc.
 
-From [`crates/porpoise/src/storage/programs.rs`](../../crates/porpoise/src/storage/programs.rs).
+Not included in `porpoise::prelude`: each entry shows the `use` line that it needs. New to this? Read [Files and network](../files-and-network.md) first.
 
-## `start_program`
+| Start another program |  |
+| --- | --- |
+| [`start_program`](#start_program) | Ends this program and starts another one from the same disc. |
+| [`last_program`](#last_program) | Returns the path of the program that ran before this one, or an empty text if there was none. |
 
-Ends this program and starts another one, such as "programs/pinball/program.dol". That one comes back here when it ends, or when START and Z are held in it. It only returns when there is no such program.
+## Start another program
+
+### `start_program`
 
 ```rust,ignore
+use porpoise::programs::start_program;
+
 fn start_program(path: &str)
 ```
 
-## `last_program`
+Ends this program and starts another one from the same disc.
 
-The program that ran before this one, or nothing.
+`path` is the `.dol` file on the disc, such as `"programs/pinball/program.dol"`. Porpoise finishes the save first. This function returns only if the disc has no such file, or if the console did not start from a disc.
+
+When the other program ends, or when the player holds START and Z, the program that the disc started with runs again.
+
+While the next program loads, the TV shows the last frame, with an animation from `y` 330 to 422. Leave these lines empty.
+
+### `last_program`
 
 ```rust,ignore
+use porpoise::programs::last_program;
+
 fn last_program() -> String
 ```
+
+Returns the path of the program that ran before this one, or an empty text if there was none.
+
+The path is the one that was given to [`start_program`](#start_program).
+
+Made from [`crates/porpoise/src/storage/programs.rs`](../../crates/porpoise/src/storage/programs.rs).

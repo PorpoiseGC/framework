@@ -1,95 +1,111 @@
 # Commands
 
-A command works on the project around the current folder: one program alone, or a folder with several. Inside a program's own folder you can leave the name out.
+Look up what each `porpoise` command does, and how to change a game while it runs.
+
+Run a command in the folder of your game. In a folder with several games, add the name of one: `porpoise dev star-catcher`. When you name a script or a test, always write the game's name before it.
+
+## Make and play a game
 
 | Command | What it does |
 |---|---|
-| `porpoise doctor` | says whether everything is there, and what to do about what is not |
-| `porpoise new NAME` | makes a small game that works, with a test and a script |
-| `porpoise dev NAME` | plays it in a window, and [changes it while it runs](live.md) |
-| `porpoise test NAME` | runs its [tests](testing.md) on the Mac, in about a second. Without a name, all of them |
-| `porpoise test NAME --dolphin` | also runs those that [play the real program](dolphin-tests.md) |
-| `porpoise film NAME "best score"` | [films a test](dolphin-tests.md#films), with sound |
-| `porpoise flow NAME` | plays its [scripts](scripts.md) in Dolphin and takes pictures |
-| `porpoise approve NAME` | keeps the pictures of the last script as the right ones |
-| `porpoise check NAME` | looks for [mistakes that Dolphin forgives](scripts.md#mistakes-that-dolphin-forgives) |
-| `porpoise perf NAME` | counts [what each picture costs](scripts.md#what-a-picture-costs), against a budget |
-| `porpoise build NAME` | makes the program with the tools for development in it, and says how large it is |
-| `porpoise release NAME` | makes it for the console: small and fast |
-| `porpoise play NAME` | plays that release in a window |
-| `porpoise run art.py` | runs a Python script of a program, such as the one that draws its pictures |
-| `porpoise samples` | plays all [sample programs](samples.md) from one disc, with a launcher. It works in the folder of the samples |
+| `porpoise doctor` | Checks what is installed, and says how to install what is missing |
+| `porpoise new moon-lander` | Makes a new game in the folder `moon-lander`, with two tests and a script |
+| `porpoise docs` | Prints the folder with these docs, for the version that you have |
+| `porpoise dev` | Plays the game in a window, and [updates it when you save](#change-the-game-while-it-runs) |
+| `porpoise dev --keyboard` | Makes the keyboard [player 1](controllers.md#play-with-the-keyboard). Works with `play` too |
+| `porpoise samples` | Plays all [sample programs](samples.md), in the folder of the samples. Add `--only-disc` to make the disc image and not play it |
 
-## More to say
+## Test a game
 
-| | |
+`test` runs on your computer. The other commands play the game in [Dolphin](glossary.md#dolphin) without a window, and need [gcdev's own Dolphin](testing.md#test-the-real-program-in-dolphin).
+
+| Command | What it does |
 |---|---|
-| `dev --keyboard`, `play --keyboard` | the keyboard is controller 1 |
-| `test --only "a rock"` | only tests with these words in their name |
-| `flow NAME title pause` | only these scripts |
-| `new NAME --path` | the game uses the copy of Porpoise on your disk |
-| `film --clean`, `--before COMMIT`, `--to FOLDER` | [without words, beside older code](dolphin-tests.md#films), and where it goes |
-| `flow --video` | also makes a film, with sound |
-| `perf --flow play` | measures while a script plays. `--frames 600` says for how many pictures |
-| `perf --budget NAME` | another budget from `gcdev.toml` |
-| `perf --save` | keeps the numbers, and compares the next ones with them |
-| `samples --only-disc` | makes the disc and does not play it |
+| `porpoise test` | Runs the [tests](testing.md). Add `--only "a rock"` for the tests with this text in their sentence. If there is none, the command fails |
+| `porpoise test --dolphin` | Also runs the tests that [play the real program](testing.md#test-the-real-program-in-dolphin) |
+| `porpoise flow` | Plays the [scripts](scripts.md) and saves screenshots. Add `--video` for a film |
+| `porpoise flow moon-lander title pause` | Plays only the scripts `title.py` and `pause.py` |
+| `porpoise approve` | Accepts the last screenshots as [reference images](glossary.md#reference-image). Those of tests go into the folder `looks`, and those of scripts into `flows/approved` |
+| `porpoise check` | Finds [mistakes that Dolphin hides](scripts.md#mistakes-that-dolphin-forgives) |
+| `porpoise perf` | Measures [what a frame costs](scripts.md#measure-the-cost-of-a-frame) against your budget |
+| `porpoise film moon-lander "a star"` | [Films a test](contributing/testing.md#film-a-test) |
 
-## A new program
+<a id="for-the-console"></a>
 
-```bash
-porpoise new moon-lander
-```
+## Build a game
+
+`release` and `build` print the size of the file, also in memory card [blocks](glossary.md#block):
+
+| Command | What it does |
+|---|---|
+| `porpoise release` | Makes the small, fast build for players: `out/moon-lander-release.dol`. See [On the console](console.md) |
+| `porpoise play` | Makes the release build and plays it in a window |
+| `porpoise build` | Makes the debug build that `dev` plays: `out/moon-lander.dol` |
+| `porpoise run art.py` | Does not build. Runs a Python script of your game. The script can import the modules in Porpoise's folder `tool` |
+
+## Change the game while it runs
+
+Start `porpoise dev`, change a file in `src`, `views` or `assets`, and save. About a second later, the running game has the change:
 
 ```text
-moon-lander
-├── Cargo.toml       packages from crates.io go here, and it says where Porpoise is
-├── assets           pictures, sounds, models and text
-├── flows/play.py    a script that plays it in Dolphin
-├── gcdev.toml       the budget
-└── src
-    ├── lib.rs       the game
-    └── tests.rs     its tests
+Saved.
+  running, 0.7 s after you saved
 ```
 
-This is a project of its own, and it can lie anywhere. In a folder with several programs, whose `Cargo.toml` names Porpoise under `[workspace.dependencies]`, `new` adds one more beside the others.
+The open scenes keep their values, such as the position of the ship and the score. They start again from their defaults when you change a `struct`, an `enum`, a `type` or a `const`, because the old values may not fit.
 
-Its `Cargo.toml` names the version of Porpoise that you have, so the game builds on every computer:
+**If the code does not compile,** the game goes on with the old code. The terminal shows the whole message, and the game shows the file and the line.
 
-```toml
-[dependencies]
-porpoise = "0.1.0"
+**If the game crashes,** it stops and shows the reason, the file and the line:
 
-[build-dependencies]
-porpoise-build = "0.1.0"
+```text
+              The game crashed
+
+   index out of bounds: the len is 3 but the index is 3
+                lib.rs line 57
+
+Fix the code and save, or press START to restart
 ```
 
-When your copy of Porpoise is newer than the last version on [crates.io](https://crates.io/crates/porpoise), the game names its exact commit on GitHub instead: `{ git = "https://github.com/PorpoiseGC/framework", rev = "…" }`.
+Fix the code and save. The game goes on with the values that it had.
 
-If you change Porpoise itself, `porpoise new NAME --path` names the copy on your disk, and only you can build that game.
+To print a value in the terminal while you play, use `log!`:
 
-Screens in files of their own go into a folder `views` beside `src`: see [views](views.md).
+```rust
+log!("the ship is at {} {}", ship.x, ship.y);
+```
+
+Reference: [`log!`](api/scenes.md#log)
+
+To play without your old saves, see [Start again while you develop](saving.md#start-again-while-you-develop).
+
+## Files of a new game
+
+`porpoise new moon-lander` makes these files:
+
+```text
+moon-lander/
+├── Cargo.toml     # The packages, and the version of Porpoise
+├── build.rs       # Turns the files in assets into code
+├── gcdev.toml     # The budget for porpoise perf
+├── AGENTS.md      # How to work on the game, for you and for AI tools
+├── CLAUDE.md      # Sends Claude Code to AGENTS.md
+├── assets/        # Images, sounds, models and text
+├── flows/play.py  # A script that plays the game in Dolphin
+└── src/
+    ├── lib.rs     # The game
+    └── tests.rs   # Its tests
+```
+
+You can move the folder anywhere. [Views](views.md) in files of their own go into a folder `views`, beside `src`.
 
 ## A newer Porpoise
 
-The command and the package belong together, so update both. In the folder where you cloned Porpoise, get the newer command:
+Update the command and your game together, because they must fit.
 
-```bash
-git pull
-```
+1. In the folder `framework`, get the newer command: `git pull`.
+2. In a folder that belongs to no game, run `porpoise new trial`.
+3. Copy the lines with `porpoise` and `porpoise-build` from `trial/Cargo.toml` into the `Cargo.toml` of your game. They name a version on [crates.io](https://crates.io/crates/porpoise) or a commit on GitHub.
+4. If your game was made with 0.1.0, [change the old names](upgrading.md).
 
-Then change the two lines in your game's `Cargo.toml`. `porpoise new trial` in another folder shows what they should say now. Until you change them, your game keeps the Porpoise that it has.
-
-## For the console
-
-```bash
-porpoise release
-```
-
-This makes `out/moon-lander-release.dol` in the program's folder, which Swiss or another loader can start. It also says how many blocks the program would take on a memory card.
-
-No program made with Porpoise has run on a real console yet.
-
-## What it needs
-
-The [README](../README.md#start) has the list, and `porpoise doctor` says what is missing. gcdev is looked for beside Porpoise, then through the command `gcdev`. If it lies elsewhere, set `GCDEV` to its folder.
+If you change Porpoise itself, make the trial game with `porpoise new trial --path`. Its `Cargo.toml` names the copy on your disk, so the game builds only on your computer.

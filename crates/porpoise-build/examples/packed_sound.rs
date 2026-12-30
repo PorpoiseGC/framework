@@ -1,11 +1,11 @@
-//! Prints a packed sound for `tool/check_mixer.py`, which plays it through the engine's own mixer.
+//! Prints a compressed sound for `tool/check_mixer.py`, which plays it with the engine's mixer.
 use porpoise_build::{Packed, pack_samples};
 
 const LENGTH: usize = 700;
-const LOOP_START: usize = 280; // where a pack begins
+const LOOP_START: usize = 280; // samples. A block starts here
 
 fn main() {
-    // It bends all the time, so a wrong guess is heard at once. After the end it goes on as at the start of the repeat.
+    // The wave changes all the time, so a wrong prediction makes a large difference. Its end continues as the start of the loop does.
     let turn = std::f32::consts::TAU / (LENGTH - LOOP_START) as f32;
     let wave = |i: usize| (i as f32 * turn * 5.0).sin() * 9000.0 + (i as f32 * turn * 12.0).sin() * 3000.0;
     let samples: Vec<i16> = (0..LENGTH).map(|i| wave(i) as i16).collect();

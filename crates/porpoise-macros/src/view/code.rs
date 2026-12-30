@@ -4,11 +4,11 @@ use super::*;
 pub(super) struct Writer<'a> {
     pub(super) ui: &'a TokenTree,
     pub(super) code: TokenStream,
-    /// Actions wait until the whole view is named, because a loop around them may still be looking at the scene.
+    /// Actions that wait until the whole view is built, because a loop around them may still borrow the scene.
     later: Vec<Later>,
 }
 
-/// `self.choose(number)`: the values are taken at once, and the call is made at the end.
+/// A call such as `self.choose(number)`. Its arguments are taken at once, and the call runs at the end.
 struct Later {
     line: Option<TokenTree>,
     call: TokenStream,
@@ -41,7 +41,7 @@ pub(super) fn round(code: TokenStream) -> TokenTree {
 }
 
 impl Writer<'_> {
-    /// `ui.name(arguments);`
+    /// Writes `ui.name(arguments);`.
     pub(super) fn call(&mut self, name: &str, arguments: TokenStream) -> Result<()> {
         self.code.extend([self.ui.clone()]);
         self.code.extend(parse(&format!(".{name}"), Span::mixed_site())?);
@@ -53,7 +53,7 @@ impl Writer<'_> {
     pub(super) fn nodes(&mut self, nodes: &[Node]) -> Result<()> {
         nodes.iter().try_for_each(|node| self.node(node))
     }
-    /// The same, but the code goes into braces of its own.
+    /// Writes the code for these nodes in braces.
     pub(super) fn block(&mut self, nodes: &[Node]) -> Result<TokenStream> {
         let outside = std::mem::take(&mut self.code);
         self.nodes(nodes)?;
@@ -132,7 +132,7 @@ impl Writer<'_> {
         self.call("words", arguments)
     }
 
-    /// A call on the scene waits until the end; anything else happens at once.
+    /// Writes an action. A single call on the scene waits until the end, and any other code runs at once.
     pub(super) fn action(&mut self, action: TokenStream) -> Result<TokenStream> {
         let (line, mut tokens) = shown::unmark(action.clone());
         let is_on_scene = tokens.first().is_some_and(|first| first.to_string() == "self");
@@ -163,7 +163,7 @@ impl Writer<'_> {
     }
 }
 
-/// At the commas.
+/// Splits a list at its commas.
 pub(super) fn split(list: TokenStream) -> Vec<TokenStream> {
     let mut parts = vec![TokenStream::new()];
     for token in list {

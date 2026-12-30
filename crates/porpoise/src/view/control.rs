@@ -1,4 +1,4 @@
-//! Elements that change a value: `<toggle>`, `<slider>` and `<select>`. The words inside say what it is, and the value stands after them.
+//! Elements that change a value: `<toggle>`, `<slider>` and `<select>`. The text inside is the label, and the value follows it.
 use super::{
     Choice, Kind, Ui,
     class::{Along, Class, Place, Size},
@@ -6,21 +6,21 @@ use super::{
 use crate::save::Setting;
 use core::{fmt::Write, ops::Range};
 
-const NUMBER: f32 = 34.0; // the width of a slider's number, so that the bar stands still
+const NUMBER: f32 = 34.0; // the width of a slider's number in pixels, so that the bar does not move
 
-/// What the element that is open now shows at its end.
+/// What the open element shows at its end.
 pub(super) enum Control {
     Toggle(bool),
     Slider {
         now: i32,
         full: f32,
     },
-    /// Where its words are in `Ui::words`.
+    /// The range of its text in `Ui::words`.
     Select(Range<usize>),
 }
 
 impl Ui {
-    /// True when it was changed just now, as with the two below.
+    /// Opens a toggle. Returns `true` if its value has just changed.
     #[doc(hidden)]
     pub fn open_toggle(&mut self, classes: &[Class], choice: Choice, mut value: impl Setting<bool>) -> bool {
         let (pressed, side) = self.open_control(classes, choice);
@@ -33,6 +33,7 @@ impl Ui {
         changed
     }
 
+    /// Opens a slider. Returns `true` if its value has just changed.
     #[doc(hidden)]
     pub fn open_slider(
         &mut self, classes: &[Class], choice: Choice, mut value: impl Setting<i32>, min: i32, max: i32,
@@ -49,6 +50,7 @@ impl Ui {
         changed
     }
 
+    /// Opens a select. Returns `true` if its value has just changed.
     #[doc(hidden)]
     pub fn open_select(
         &mut self, classes: &[Class], choice: Choice, mut value: impl Setting<usize>, options: &[&str],
@@ -68,7 +70,7 @@ impl Ui {
         now != old
     }
 
-    /// Whether A is pressed on it, and left or right.
+    /// Opens the element. Returns whether the player pressed A on it, and -1 for left or 1 for right.
     fn open_control(&mut self, classes: &[Class], choice: Choice) -> (bool, i32) {
         let pressed = self.open_quietly(classes, choice);
         self.last().sideways = true;
@@ -76,7 +78,7 @@ impl Ui {
         (pressed, if focused { self.sideways() } else { 0 })
     }
 
-    /// Its value comes after its words.
+    /// Adds the value after the label, and closes the element.
     #[doc(hidden)]
     pub fn close_control(&mut self) {
         const ROW: &[Class] = &[Class::Along(Along::Row), Class::Gap(10.0), Class::Items(Place::Middle)];

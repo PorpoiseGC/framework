@@ -1,4 +1,4 @@
-//! Screens that are described and not placed: `view!(ui, <column class="p-4 gap-2">…</column>)`. A scene names its elements after every update, as it does with the rows of a menu. Porpoise finds their places, moves the focus and draws them.
+//! Build screens with tags and classes, as in HTML with Tailwind. A scene lists its elements after every update. Porpoise then calculates their positions, moves the focus and draws them.
 pub mod class;
 mod control;
 mod draw;
@@ -19,12 +19,12 @@ pub use porpoise_macros::{view, view_file};
 
 enum Kind {
     Box,
-    /// Where they are in `Ui::words`.
+    /// The range of a text in `Ui::words`.
     Words(Range<usize>),
     Picture(Image),
-    /// The small lamp of a toggle.
+    /// The switch of a toggle.
     Lamp(bool),
-    /// How full the bar of a slider is, from 0 to 1.
+    /// The bar of a slider, and how full it is, from 0 to 1.
     Bar(f32),
 }
 
@@ -34,50 +34,51 @@ impl PartialEq for Kind {
     }
 }
 
-/// One element. They are in the order of the template, so what is inside one comes right after it.
+/// One element. Elements are in the order of the template, so the children of one follow right after it.
 struct Node {
     kind: Kind,
     style: Style,
     /// The number of the first element that is not inside this one.
     end: usize,
-    /// Which one it is of those that can be chosen, if it can be now.
+    /// Its number among those that can have the focus. `None` if it cannot have it now.
     focus: Option<usize>,
     id: focus::Id,
-    /// Whether left and right change it, so that they do not move the focus.
+    /// Whether left and right change its value, so that they do not move the focus.
     sideways: bool,
     name: &'static str,
     start: [f32; 2],
     size: [f32; 2],
-    /// In a list that is scrolled, whether it is out of sight.
+    /// In a list that scrolls: whether it is out of view.
     outside: bool,
-    /// The list that it is in, counted from 1.
+    /// The list that it is in, counted from 1. 0 for none.
     list: usize,
-    /// How far a list is scrolled, and how long it is.
+    /// For a list: how far it is scrolled, and how long it is, in pixels.
     scrolled: (f32, f32),
 }
 
 impl Node {
-    /// Without the padding.
+    /// Returns the size without the padding.
     fn room(&self, axis: usize) -> f32 {
         (self.size[axis] - self.style.before[axis] - self.style.after[axis]).max(0.0)
     }
 }
 
-/// Something that can be chosen. `view!` makes it.
+/// An element that can have the focus. `view!` makes it.
 #[doc(hidden)]
 pub struct Choice {
-    /// Where in the program it is named: another number for each button.
+    /// The place in the code of the game that adds it: another number for each button.
     pub place: u32,
+    /// Whether it is disabled.
     pub off: bool,
-    /// The controller starts here.
+    /// Whether the focus starts here.
     pub first: bool,
 }
 
-/// The elements of a scene, in the order in which `Scene::view` names them.
+/// The elements of a scene, in the order in which `Scene::view` adds them.
 #[derive(Default)]
 pub struct Ui {
     nodes: Vec<Node>,
-    /// All words together, so that a screen asks for no memory while it is open.
+    /// All texts together, so that an open screen needs no new memory.
     words: String,
     open: Vec<usize>,
     focus: focus::Focus,
@@ -88,7 +89,7 @@ pub struct Ui {
     parts: Option<&'static Parts>,
 }
 
-/// The larger part of this module. It is only in a program that names an element, because nothing else knows where it is.
+/// The larger part of this module, as functions. The compiler leaves them out of a game that has no views, because only `Ui::add_styled` names them.
 struct Parts {
     begin: fn(&mut Ui, bool),
     end: fn(&mut Ui) -> bool,
@@ -96,12 +97,12 @@ struct Parts {
 }
 
 impl Ui {
-    /// What moving and choosing sound like.
+    /// Sets the sounds for moving and for pressing A. Call it before `view!`.
     pub fn sounds(&mut self, step: Sound, choose: Sound) {
         self.sounds = Some((step, choose));
     }
 
-    /// Before the scene names its elements. Those of last time are still there, and say where the controller can go.
+    /// Runs before the scene adds its elements. Those of the last update are still there, and say where the controller can go.
     pub(crate) fn begin(&mut self, live: bool) {
         if let Some(parts) = self.parts {
             (parts.begin)(self, live);
@@ -109,7 +110,7 @@ impl Ui {
             self.words.clear();
         }
     }
-    /// After it. True when the focus is on something else now, so that they must be named again.
+    /// Runs after the scene has added its elements. Returns `true` if the focus has moved, so that the scene must add them again.
     pub(crate) fn end(&mut self) -> bool {
         self.parts.is_some_and(|parts| (parts.end)(self))
     }
@@ -124,14 +125,14 @@ impl Ui {
         again
     }
 
-    // What `view!` calls. A template is the way to use these.
+    // `view!` calls the functions below. Use them through a template.
 
     #[doc(hidden)]
     pub fn open(&mut self, classes: &[Class]) {
         self.add(Kind::Box, classes);
         self.open.push(self.nodes.len() - 1);
     }
-    /// The same for something that can have the focus. True when A is pressed on it.
+    /// Opens an element that can have the focus. Returns `true` if the player pressed A on it.
     #[doc(hidden)]
     pub fn open_button(&mut self, classes: &[Class], choice: Choice) -> bool {
         let pressed = self.open_quietly(classes, choice);
@@ -149,7 +150,7 @@ impl Ui {
         self.open.push(self.nodes.len() - 1);
         focused && self.is_chosen()
     }
-    /// Classes that are only there now and then, for the element that was just opened.
+    /// Adds conditional classes to the element that was opened last.
     #[doc(hidden)]
     pub fn also(&mut self, classes: &[Class]) {
         let at = self.nodes.len() - 1;
@@ -213,16 +214,20 @@ impl Ui {
     }
 }
 
-/// A part of the page.
+/// A rectangle on the screen, in pixels.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Rect {
+    /// The left side.
     pub x: f32,
+    /// The top.
     pub y: f32,
+    /// The width.
     pub width: f32,
+    /// The height.
     pub height: f32,
 }
 
-/// Where the element with this name is, so that `draw` can put something of its own there: `<space name="bars" class="h-32" />`, and then `element_rect("bars")`.
+/// Returns the position and size of the element with this name, so that `draw` can draw there. Write `<space name="bars" class="h-32" />`, and then `element_rect("bars")`. If no element has the name, all numbers are 0.
 pub fn element_rect(name: &str) -> Rect {
     let found = state().stage.uis().rev().find_map(|ui| ui.nodes.iter().find(|node| node.name == name));
     found.map_or(Rect::default(), |node| Rect {

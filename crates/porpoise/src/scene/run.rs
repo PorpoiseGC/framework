@@ -19,9 +19,9 @@ use crate::{
     sys,
 };
 
-const UPDATES: i32 = 60; // in a second, on every TV
-const MOST_STEPS: i32 = 6; // in one picture; a game that is slower than that slows down
-const BROKEN: Color = rgb(70, 16, 24);
+const UPDATES_PER_SECOND: i32 = 60; // on every TV
+const MOST_UPDATES_PER_FRAME: i32 = 6; // below 10 frames a second, the game plays in slow motion
+const CRASH_BACKGROUND: Color = rgb(70, 16, 24);
 
 pub fn run(mut scenes: &'static Scenes) -> ! {
     state::start();
@@ -30,7 +30,7 @@ pub fn run(mut scenes: &'static Scenes) -> ! {
     still::begin();
     save::read(&scenes.label);
     adopt(scenes, true);
-    sys::tv(); // forgets the pictures that went by while everything loaded
+    sys::tv(); // resets its count of frames, or the first update would catch up on the loading time
     let mut clock = Clock::new();
     loop {
         if let Some((new, fresh)) = sys::new_code() {
@@ -54,7 +54,7 @@ pub fn run(mut scenes: &'static Scenes) -> ! {
         if state().stage.trouble.is_none() {
             play(steps);
         } else {
-            (0..steps).for_each(|_| state().inputs.step()); // so that a controller stops shaking
+            (0..steps).for_each(|_| state().inputs.step()); // so that a rumble ends
         }
         if let Some(problem) = &state().stage.trouble {
             explain(problem, scenes);
@@ -66,34 +66,34 @@ pub fn run(mut scenes: &'static Scenes) -> ! {
         tell_player();
         screen_words::tell();
         report();
-        sys::frame_end(if state().stage.trouble.is_some() { BROKEN } else { state().background });
+        sys::frame_end(if state().stage.trouble.is_some() { CRASH_BACKGROUND } else { state().background });
     }
 }
 
-/// Turns the TV's frames, 50 or 60 a second, into updates, which are always 60 a second.
+/// Turns the frames of the TV, 50 or 60 a second, into updates, which are always 60 a second.
 struct Clock {
     owed: i32,
 }
 impl Clock {
-    /// The first frame has an update, also on a TV with 50 a second.
+    /// Returns a clock that gives the first frame an update, also on a TV with 50 frames a second.
     fn new() -> Clock {
-        Clock { owed: UPDATES }
+        Clock { owed: UPDATES_PER_SECOND }
     }
-    /// How many updates come before the next frame, on a TV with `hz` frames a second that has shown so many since the last time.
+    /// Returns the number of updates before the next frame. The TV shows `hz` frames a second, and has shown `shown` frames since the last call.
     fn steps(&mut self, (hz, shown): (i32, i32)) -> i32 {
-        self.owed = (self.owed + shown.max(1) * UPDATES).min(hz * MOST_STEPS + hz - 1);
+        self.owed = (self.owed + shown.max(1) * UPDATES_PER_SECOND).min(hz * MOST_UPDATES_PER_FRAME + hz - 1);
         let steps = self.owed / hz;
         self.owed -= steps * hz;
         steps
     }
 }
 
-/// Every game is different, but a script can ask for the same chance every time.
+/// Sets the random seed from the clock, or from the setting `seed` of a script.
 fn roll_dice() {
     set_random_seed(sys::argument("seed").parse().unwrap_or_else(|_| sys::microseconds() as u32));
 }
 
-/// Runs the game's own code. A mistake in it ends here, as words for the screen.
+/// Runs the game's own code. In a debug build, a crash in it ends here and becomes a message.
 fn play(steps: i32) {
     let result = sys::attempt(&mut || {
         sys::zone(c"update", true);
@@ -114,22 +114,22 @@ fn play(steps: i32) {
 }
 
 fn explain(problem: &str, scenes: &'static Scenes) {
-    crate::title!(90, "The code broke");
+    crate::title!(90, "The game crashed");
     for (row, line) in problem.lines().enumerate() {
         crate::center!(190 + 28 * row, "{line}");
     }
-    crate::center!(360, "Save a repair, or press START to begin again");
+    crate::center!(360, "Fix the code and save, or press START to restart");
     if input::just_pressed(Button::START) {
         adopt(scenes, true);
     }
 }
 
-/// What Porpoise itself has to say, on top of everything.
+/// Draws Porpoise's own messages, on top of everything.
 fn tell_player() {
     save::tell();
     input::tell();
     files::tell();
-    let words = sys::note(); // from the Mac, for example that the new code has a mistake in it
+    let words = sys::note(); // from the Mac, for example that the new code does not compile
     if !words.is_empty() {
         rectangle(0, 444, page_width(), 36, rgb(150, 30, 40));
         crate::text!(24, 450, "{words}");
@@ -137,7 +137,7 @@ fn tell_player() {
     flush();
 }
 
-/// Numbers for `porpoise perf`.
+/// Reports the counts of this frame to `porpoise perf`.
 fn report() {
     let counts = state().counts;
     sys::count(c"batches", counts.batches);
@@ -155,7 +155,7 @@ mod tests {
     use crate::testing::*;
     use std::vec::Vec;
 
-    /// The updates before each of these frames.
+    /// Returns the number of updates before each of these frames.
     fn updates(hz: i32, shown: impl IntoIterator<Item = i32>) -> Vec<i32> {
         let mut clock = Clock::new();
         shown.into_iter().map(|shown| clock.steps((hz, shown))).collect()
@@ -166,7 +166,7 @@ mod tests {
             for shown in 1..=5 {
                 let frames = hz * 10 / shown;
                 let total: i32 = updates(hz, core::iter::repeat_n(shown, frames as usize)).iter().sum();
-                let right = frames * shown * 60 / hz + 1; // and one for the start
+                let right = frames * shown * 60 / hz + 1; // and one for the first frame
                 assert!(
                     (total - right).abs() <= 1,
                     "{total} updates and not {right} at {hz} Hz, {shown} on the TV each"

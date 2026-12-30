@@ -1,9 +1,11 @@
 # Menus
 
-Write one line for each row. Porpoise draws them, moves between them, repeats while the stick is held, and calls you back by returning `true`. There are no rows to create, no events to connect and no positions to work out.
+Make a title menu, an options screen or a long list. Porpoise draws the rows and moves between them with the stick or the D-pad. The [menu reference](api/menus.md) lists every function.
+
+Add a function `menu` to your scene, with one call for each row. The scene below is a whole options screen:
 
 ```rust,scene,show=options
-const MUSIC: Saved<bool> = Saved::new("music", true); // its name on the memory card, and its first value
+const MUSIC: Saved<bool> = Saved::new("music", true);
 const LEVEL: Saved<usize> = Saved::new("level", 1);
 
 #[derive(Default)]
@@ -32,31 +34,46 @@ impl Scene for Options {
 }
 ```
 
-![A menu with the rows Music On, Level Normal, Speed 0, a gray Continue and Back. The first row is chosen](pictures/options.png)
+Reference: [`Saved::new`](api/saving.md#savednew), [`Menu::top`](api/menus.md#menutop), [`Menu::column`](api/menus.md#menucolumn), [`Menu::toggle`](api/menus.md#menutoggle), [`music_volume`](api/sound.md#music_volume), [`Saved::load`](api/saving.md#savedload), [`Menu::select`](api/menus.md#menuselect), [`Menu::slider`](api/menus.md#menuslider), [`Menu::button_if`](api/menus.md#menubutton_if), [`Menu::button`](api/menus.md#menubutton), [`close`](api/scenes.md#close), [`title!`](api/words.md#title)
 
-This is the whole screen. It needs no list of rows somewhere else, because `menu` runs in every update: a row that depends on something is an `if`.
+![The title Options above five rows: Music On, which is chosen, Level Normal, Speed 0, Continue in gray, and Back](pictures/options.png)
 
-For a screen with boxes, pictures or buttons side by side, use a [view](views.md).
+Open this scene from another one with `open(Options::default())`, and `close()` goes back. See [Scenes](scenes.md).
 
-## The rows
+Porpoise calls `menu` in every [update](glossary.md#update). To show a row only sometimes, put it in an `if`.
 
-| Row | What it gives |
+For boxes, images or buttons side by side, use a [view](views.md).
+
+## Rows
+
+| Row | What it does |
 |---|---|
-| `button("Play")` | true when A is pressed on it |
-| `button_with("song.wav", "320 KB")` | the same, with a value at the right |
-| `button_if(can_go_on, "Continue")` | the same, but gray and skipped while it is not possible |
-| `toggle("Music", …)` | on or off; true when it was changed just now |
-| `select("Level", …, &["Easy", "Hard"])` | one from a list, with left, right or A |
-| `slider("Speed", …, 0, 10)` | a number between two others |
-| `text("Player 1")` | words that cannot be chosen |
+| `button("Play")` | returns `true` once when the player presses A on it |
+| `button_with("song.wav", "320 KB")` | a button with a second text at the right |
+| `button_if(has_save, "Continue")` | a button that is gray and skipped while the first value is `false` |
+| `toggle("Music", …)` | switches a `bool` with left, right or A |
+| `select("Level", …, &["Easy", "Hard"])` | chooses one of a list with left, right or A. The value is a `usize`, and the first choice is 0 |
+| `slider("Speed", …, 0, 10)` | changes an `i32` by 1 with left and right, between two limits |
+| `text("Player 1")` | shows text that cannot be chosen |
 
-Label and value can be anything that can be written: `menu.button(format_args!("Slot {number}"))`.
+`toggle`, `select` and `slider` return `true` in the update in which the value changes.
 
-## Options that remember themselves
+To build a label from values, write `menu.button(format_args!("Slot {number}"))`.
 
-`toggle`, `select` and `slider` change either a value of the scene, `&mut self.speed`, or one that is kept, `MUSIC`. A `Saved` value goes to the memory card by itself and is there after the console was off. Nothing else is needed for an options screen.
+<a id="options-that-remember-themselves"></a>
 
-## A long list
+## Save what the player chooses
+
+`toggle`, `select` and `slider` change one of two things:
+
+- A field of your scene, such as `&mut self.speed`. It starts again when the scene opens.
+- A [`Saved`](saving.md) value, such as `MUSIC`. Porpoise writes it to the memory card, so the game still has it after the console was off.
+
+Porpoise saves the value, but does not apply it. So also set the music volume from `MUSIC` in `enter` of your first scene. [Set the volume](sound.md#set-the-volume) has a complete example.
+
+## Show a long list
+
+`visible_rows` limits how many rows are on the screen. The list scrolls when the player reaches the end:
 
 ```rust,scene,show=list
 struct Songs {
@@ -73,8 +90,8 @@ impl Default for Songs {
 impl Scene for Songs {
     fn menu(&mut self, menu: &mut Menu) {
         menu.top(110);
-        menu.column(40, 560); // from the left, and how wide
-        menu.visible_rows(8); // rows at once; the others scroll into view
+        menu.column(40, 560);
+        menu.visible_rows(8);
         for (name, size) in &self.names {
             if menu.button_with(truncate(name, 400), format_args!("{size} KB")) {
                 log!("play {name}");
@@ -88,52 +105,22 @@ impl Scene for Songs {
 }
 ```
 
-![Nine songs with their sizes at the right. Eight are shown, and a small arrow says that there is more below](pictures/list.png)
+Reference: [`Menu::top`](api/menus.md#menutop), [`Menu::column`](api/menus.md#menucolumn), [`Menu::visible_rows`](api/menus.md#menuvisible_rows), [`Menu::button_with`](api/menus.md#menubutton_with), [`truncate`](api/words.md#truncate), [`log!`](api/scenes.md#log), [`text!`](api/words.md#text-1)
 
-Small arrows say that there is more above or below. From the last row the menu goes round to the first.
+![Eight songs with their sizes at the right, and a small arrow below the last one](pictures/list.png)
 
-## Fine adjustments
+A small arrow shows that there are more rows above or below. Down on the last row goes to the first one.
 
-| | |
+## Place the rows and add sounds
+
+Call these in `menu`:
+
+| Call | What it does |
 |---|---|
-| `menu.top(170)` | how far down the first row is |
-| `menu.column(40, 560)` | a column with the labels at its left side; without it, rows stand in the middle |
-| `menu.visible_rows(8)` | how many rows at once |
-| `menu.sounds(STEP, CHOOSE)` | what moving and choosing sound like |
-| `menu.start_at(3)` | which row is chosen when it opens |
-| `menu.chosen()` | which row it is on now, to show more about it |
+| `menu.top(170)` | puts the first row 170 pixels from the top. Without it, 220. Each row is 34 pixels high |
+| `menu.column(40, 560)` | starts the rows 40 pixels from the left and makes them 560 wide, with the labels at the left. Without it, buttons are in the middle of the screen |
+| `menu.visible_rows(8)` | shows at most 8 rows at once |
+| `menu.sounds(STEP, CHOOSE)` | plays the first sound when the player moves, or changes a slider or a select. Plays the second for a button and a toggle |
+| `menu.start_at(3)` | starts on the fourth row. The first row is 0 |
 
-## On top of the game
-
-A menu can belong to any scene, also to one that draws other things. For a pause menu see [scenes](scenes.md#a-pause-menu-over-the-game).
-
-## Try it in a test
-
-A menu needs no special test. The player presses buttons and reads the screen, and so does the test:
-
-```rust,tests
-const MUSIC: Saved<bool> = Saved::new("music", true);
-
-#[derive(Default)]
-struct Options;
-
-impl Scene for Options {
-    fn menu(&mut self, menu: &mut Menu) {
-        menu.toggle("Music", MUSIC);
-    }
-    fn draw(&self) {}
-}
-
-it!("remembers that the music is off", {
-    start(Options);
-    see("On");
-
-    press(A);
-    see("Off");
-
-    restart(Options::default); // the console is switched off and on
-    see("Off");
-});
-```
-
-Look it up: [Menus](api/menus.md).
+`menu.chosen()` returns the number of the chosen row, for example to show a preview of it.

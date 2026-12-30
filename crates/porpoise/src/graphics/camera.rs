@@ -1,4 +1,4 @@
-//! The eye: where it is, what it looks at, and what can be seen from there.
+//! Set where the camera is, what it looks at and what lights the world.
 use super::{
     color::{Color, rgb},
     queue::flush,
@@ -8,11 +8,11 @@ use crate::{math::*, state::state, sys};
 
 #[derive(Clone, Copy)]
 enum From {
-    /// Far away, so its light comes from one direction everywhere.
+    /// The direction that the light comes from everywhere, as from the sun.
     Far(Vec3),
-    /// A place in the world.
+    /// A position in the world.
     Near(Vec3),
-    /// Where the eye is.
+    /// The position of the camera.
     Eye,
 }
 
@@ -35,24 +35,33 @@ impl Lamp {
     }
 }
 
-/// Where the eye is, what it looks at, and the light.
+/// A camera: its position, what it looks at, and the light.
 #[derive(Clone, Copy)]
 pub struct Camera {
+    /// The position of the camera.
     pub eye: Vec3,
+    /// The position that it looks at.
     pub at: Vec3,
+    /// The direction that is up on the screen. The default is (0, 1, 0).
     pub up: Vec3,
+    /// The angle that it sees from top to bottom, in degrees.
     pub fov: f32,
+    /// The nearest distance that is drawn.
     pub near: f32,
+    /// The farthest distance that is drawn.
     pub far: f32,
     lamps: [Lamp; sys::MOST_LAMPS],
     lamp_count: usize,
+    /// The color of what no light reaches.
     pub shade: Color,
+    /// The distance where the fog starts, the distance where it hides everything, and its color.
     pub fog: Option<(f32, f32, Color)>,
+    /// The point on the screen where the position that it looks at appears.
     pub screen_center: Vec2,
 }
 
 impl Camera {
-    /// An eye at one place that looks at another.
+    /// Returns a camera at one position that looks at another, with one white sun.
     pub fn new(eye: Vec3, at: Vec3) -> Camera {
         Camera {
             eye,
@@ -68,46 +77,46 @@ impl Camera {
             screen_center: vec2(page_width() / 2.0, 240),
         }
     }
-    /// How much it sees from top to bottom, in degrees. Less brings things nearer, like a zoom.
+    /// Sets the angle that the camera sees from top to bottom, in degrees. A smaller angle zooms in. The default is 45.
     pub fn fov(mut self, degrees: f32) -> Camera {
         self.fov = degrees;
         self
     }
-    /// How near and how far things are still drawn.
+    /// Sets the nearest and the farthest distance that is drawn. The defaults are 0.5 and 200.
     pub fn range(mut self, near: f32, far: f32) -> Camera {
         self.near = near;
         self.far = far;
         self
     }
-    /// Where on the screen the place it looks at is, for a picture that leaves room for words.
+    /// Sets the point on the screen where the position that the camera looks at appears. The default is the middle. Use it to leave space for text.
     pub fn screen_center(mut self, at: Vec2) -> Camera {
         self.screen_center = at;
         self
     }
-    /// Far things turn into this color.
+    /// Adds fog, which starts at the distance `from` and hides everything from the distance `to`.
     pub fn fog(mut self, from: f32, to: f32, color: Color) -> Camera {
         self.fog = Some((from, to, color));
         self
     }
-    /// Which way the light comes from, its color, and the color of the shade.
+    /// Replaces all lights with one sun. `from` is the direction that its light comes from, and `shade` the color of what it does not reach.
     pub fn light(self, from: Vec3, sun: Color, shade: Color) -> Camera {
         self.ambient(shade).sun(from, sun)
     }
-    /// No light yet, only the color of the shade. Then up to three of the lights below.
+    /// Removes all lights and sets the color of the shade. Add up to three lights after it.
     pub fn ambient(mut self, shade: Color) -> Camera {
         self.shade = shade;
         self.lamp_count = 0;
         self
     }
-    /// A light from far away, which comes from this direction everywhere.
+    /// Adds a light that comes from one direction everywhere. A camera has at most three lights, and more are ignored.
     pub fn sun(self, from: Vec3, color: Color) -> Camera {
         self.add(From::Far(from), color)
     }
-    /// A light at a place in the world. Across a large face it falls off.
+    /// Adds a light at a position in the world. It does not get weaker with distance. Porpoise calculates light at each vertex, so divide large faces near a lamp. A camera has at most three lights, and more are ignored.
     pub fn lamp(self, at: Vec3, color: Color) -> Camera {
         self.add(From::Near(at), color)
     }
-    /// A light that comes from the eye.
+    /// Adds a light at the position of the camera. A camera has at most three lights, and more are ignored.
     pub fn headlight(self, color: Color) -> Camera {
         self.add(From::Eye, color)
     }
@@ -121,25 +130,26 @@ impl Camera {
 }
 
 impl Camera {
-    /// The line from the eye through a point on the screen. `ray_through` does this for the camera that is in use.
+    /// Returns the ray from this camera through a point on the screen. The function `ray_through` does this for the camera in use.
     pub fn ray_through(&self, at: Vec2) -> Ray {
         View::of(self).ray_through(at)
     }
 
-    /// Where this camera shows a place in the world. `world_to_screen` does this for the camera that is in use.
+    /// Returns the point on the screen where this camera shows a position, or `None` if it is behind the camera. The function `world_to_screen` does this for the camera in use.
     pub fn world_to_screen(&self, at: Vec3) -> Option<Vec2> {
         View::of(self).world_to_screen(at)
     }
 }
 
-/// The camera as numbers, worked out once.
+/// A camera as the numbers that drawing needs, calculated once.
 #[derive(Clone, Copy)]
 pub struct View {
+    /// Turns positions in the world into positions as seen from the camera.
     pub matrix: Matrix,
-    /// How many pixels something is wide and high that is as large as it is far away.
+    /// The size in pixels of something that is as large as its distance.
     zoom: Vec2,
     screen_center: Vec2,
-    /// The four sides of what can be seen, as directions that point outwards. The eye is at 0.
+    /// The four sides of the view, as directions that point outwards. The camera is at 0.
     pub(super) sides: [Vec3; 4],
     near: f32,
     far: f32,
@@ -160,7 +170,7 @@ impl Default for View {
     }
 }
 
-/// Looks into the world. Models drawn after this are seen from here.
+/// Sets the camera for the models that you draw after this call.
 pub fn camera(camera: Camera) {
     flush();
     let view = View::of(&camera);
@@ -185,7 +195,7 @@ impl View {
     pub fn of(camera: &Camera) -> View {
         let half = camera.fov / 2.0;
         let zoom = 240.0 * half.cos_degrees() / half.sin_degrees();
-        // A wide TV stretches the page back, so there a pixel of the page is as wide as it is high too.
+        // A wide TV stretches the page, so a pixel of the page is as wide as it is high there too.
         let mut view = View {
             matrix: Matrix::look_at(camera.eye, camera.at, camera.up),
             zoom: vec2(zoom, zoom),
@@ -206,7 +216,7 @@ impl View {
         view
     }
 
-    /// The zoom and the middle as the chip wants them: -1 and 1 are the edges of the screen, and up is positive.
+    /// Returns the zoom and the middle in the units of the graphics chip. There, -1 and 1 are the edges of the screen, and up is positive.
     fn in_halves(&self) -> (Vec2, Vec2) {
         let wide = page_width() / 2.0;
         (
@@ -215,7 +225,7 @@ impl View {
         )
     }
 
-    /// Where on the screen something is that is already seen from the camera, and in front of it.
+    /// Returns the point on the screen for a position as seen from the camera, in front of it.
     pub(super) fn project(&self, seen: Vec3) -> Vec2 {
         self.screen_center + vec2(-seen.x / seen.z * self.zoom.x, seen.y / seen.z * self.zoom.y)
     }
@@ -234,26 +244,28 @@ impl View {
         }
     }
 
-    /// Whether a ball could be in the picture. `at` is already seen from the camera.
+    /// Returns whether a ball can be in view. `at` is its middle, as seen from the camera.
     pub(crate) fn sees(&self, at: Vec3, reach: f32) -> bool {
         let ahead = -at.z;
         ahead + reach > self.near && ahead - reach < self.far && self.sides.iter().all(|side| at.dot(*side) < reach)
     }
 }
 
-/// Where a place in the world is on the screen, or `None` when it is behind the eye.
+/// Returns the point on the screen for a position in the world, or `None` if it is behind the camera. The point can be outside the screen.
 pub fn world_to_screen(at: Vec3) -> Option<Vec2> {
     state().view.world_to_screen(at)
 }
 
-/// A straight line from somewhere into the world: what a shot or a pointer goes along. `direction` is one long.
+/// A straight line from a position into the world, such as the path of a shot.
 #[derive(Clone, Copy, Debug)]
 pub struct Ray {
+    /// The position where it starts.
     pub origin: Vec3,
+    /// The direction, with a length of 1.
     pub direction: Vec3,
 }
 
-/// The line from the eye through a point on the screen, to find out what is under a pointer.
+/// Returns the ray from the camera through a point on the screen, to find what is under a pointer.
 pub fn ray_through(at: Vec2) -> Ray {
     state().view.ray_through(at)
 }

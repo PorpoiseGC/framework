@@ -1,4 +1,4 @@
-"""Puts the pictures of a run next to each other: sheet.py OUT.png PICTURE…"""
+"""Puts screenshots next to each other on one image: sheet.py OUT.png IMAGE…"""
 import subprocess
 import sys
 
@@ -19,7 +19,7 @@ def main():
 
 
 def sheet_filter(count):
-    """What ffmpeg must do: make every picture [0], [1]… the same size, name the results [v0], [v1]…, and stack those."""
+    """Returns the filter for ffmpeg. It makes every image [0], [1]… the same size, names the results [v0], [v1]…, and stacks them."""
     scaled = ''.join(f'[{i}]scale={WIDTH}:{HEIGHT}[v{i}];' for i in range(count))
     names = ''.join(f'[v{i}]' for i in range(count))
     if count == 1:
@@ -29,7 +29,7 @@ def sheet_filter(count):
 
 
 def place(i):
-    """The left and top of a picture, as ffmpeg wants them: x_y."""
+    """Returns the left and top of an image, as ffmpeg wants them: x_y."""
     row, column = divmod(i, COLUMNS)
     return f'{column * (WIDTH + GAP)}_{row * (HEIGHT + GAP)}'
 

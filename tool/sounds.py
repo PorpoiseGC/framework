@@ -8,7 +8,7 @@ from pathlib import Path
 LOUDEST = 32767
 NOTE_NAMES = ('C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B')
 A4_PITCH = 440
-A4_NUMBER = 4 * 12 + NOTE_NAMES.index('A')      # counted in half tones from C0
+A4_NUMBER = 4 * 12 + NOTE_NAMES.index('A')      # in semitones from C0
 
 
 def sine(turns):
@@ -16,7 +16,7 @@ def sine(turns):
 
 
 def square(turns):
-    """Half as high as the others, because it sounds louder."""
+    """Returns a square wave at half the height of the others, because it sounds louder."""
     return (1 if turns % 1 < .5 else -1) * .5
 
 
@@ -28,7 +28,7 @@ SHAPES = {'sine': sine, 'square': square, 'triangle': triangle}
 
 
 def tone(path, seconds, pitch, loud=.6, noise=0, rate=32000, shape='sine', fade=1.0):
-    """pitch(t) in Hz, or a number. The sound dies away by itself."""
+    """Writes a sound that fades out. `pitch` is in Hz, or a function of the time in seconds."""
     pitch_at = pitch if callable(pitch) else lambda _: pitch
     wave_at = SHAPES[shape]
     dice = random.Random(1)     # always the same noise, so that the file only changes when the art does
@@ -54,7 +54,7 @@ def sound(path, values, rate=32000):
 
 
 def notes(line, beat=.25, rate=16000, loud=.35, shape='triangle'):
-    """A tune as samples: 'C4 E4 G4:2 -' where :2 is two beats and - is a rest."""
+    """Returns the samples of a tune: 'C4 E4 G4:2 -', where :2 is two beats and - is a rest."""
     samples = []
     for word in line.split():
         name, _, beats = word.partition(':')
@@ -67,7 +67,7 @@ def notes(line, beat=.25, rate=16000, loud=.35, shape='triangle'):
 
 
 def note_pitch(name):
-    """The pitch of 'A4' or 'C#5' in Hz. Twelve half tones higher is twice the pitch."""
+    """Returns the pitch of 'A4' or 'C#5' in Hz. Twelve semitones higher is twice the pitch."""
     number = NOTE_NAMES.index(name[:-1]) + 12 * int(name[-1])
     return A4_PITCH * 2 ** ((number - A4_NUMBER) / 12)
 

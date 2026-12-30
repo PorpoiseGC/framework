@@ -1,4 +1,4 @@
-/* Mixes sounds into 48 kHz stereo. It knows nothing about the machine, so `tool/check_mixer.py` hears on the Mac what the console plays. */
+/* Mixes sounds into 48 kHz stereo. It uses nothing of the console, so `tool/check_mixer.py` can run it on the Mac. */
 #ifndef MIXER_H
 #define MIXER_H
 #include <stdbool.h>
@@ -15,10 +15,10 @@ bool mixer_busy(int voice);
 /* `count` pairs, left and right in turn. */
 void mixer_mix(int16_t *out, int count);
 
-/* How many samples had to be cut because everything together was too loud. */
+/* How many samples were cut off because the mix was too loud. */
 extern uint32_t mixer_cut;
 
-/* The stream, in stream.c: adds itself to the mix. */
+/* The stream, in stream.c. It adds itself to the mix. */
 void stream_add(int32_t *sum, int count);
 void stream_open(int rate);
 void stream_close(void);

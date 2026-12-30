@@ -1,6 +1,6 @@
-"""Runs inside the build container: patch.py ENGINE OBJECTS LIBRARIES OUTPUT GAME ADDRESS NUMBER, where the first four are folders. Links only the game's own code, at ADDRESS, against the program that is running. Prints how large it is.
+"""Runs in the build container: patch.py ENGINE OBJECTS LIBRARIES OUTPUT GAME ADDRESS NUMBER. The first four are folders. It links only the game's own code, at ADDRESS, against the running program, and prints the size.
 
-The running program keeps its variables, so the new code must use those and not bring its own. This script finds the address of everything that is already in the console's memory, and tells the linker."""
+The running program keeps its variables, so the new code must use those and bring none of its own. This script finds the address of everything that is already in the console's memory, and gives it to the linker."""
 import shutil
 import sys
 from pathlib import Path
@@ -8,9 +8,9 @@ from pathlib import Path
 from elf_symbols import ElfSymbols
 from toolchain import LIBOGC, PROGRAMS, library_name, run
 
-# New code brings its own copy of these: they are the way in to it. See crates/porpoise/engine/entry.c.
+# New code has its own copy of these, because they are the way into it. See crates/porpoise/engine/entry.c.
 ENTRY_NAMES = ('game_scenes', 'game_patch')
-SMALLEST_SHARED_CONTENT = 512       # bytes; looking for smaller pictures and sounds is not worth it
+SMALLEST_SHARED_CONTENT = 512       # bytes. Smaller images and sounds are sent again, because finding them saves little
 LIBRARIES = [f'-L{LIBOGC}/lib', '-lbba', '-logc', '-lm']
 
 
@@ -49,7 +49,7 @@ def extract_game_code(library, crate, folder):
 
 
 class Ledger:
-    """Variables that earlier patches brought, with their addresses, in a file with one on each line."""
+    """The variables that earlier patches brought, with their addresses, in a file with one on each line."""
 
     def __init__(self, path):
         self.path = path
@@ -60,7 +60,7 @@ class Ledger:
                 self.addresses[name] = int(address, 16)
 
     def add_new_variables(self, linked, variables, patch_address):
-        """Variables that are new in this patch stay where they are for the next one."""
+        """Adds the variables that are new in this patch, so that the next patch uses the same ones."""
         with open(self.path, 'a') as file:
             for symbol in linked.symbols:
                 is_new = symbol.name in variables and symbol.name not in self.addresses
@@ -80,10 +80,10 @@ class RunningProgram:
                 self.symbols.setdefault(symbol.name, symbol)
         self.shared = {}            # names in the new code that get an address in the running program
         self.new_names = set()      # everything that the new code defines
-        self.variables = set()      # the part of it that can change
+        self.variables = set()      # the names in it whose values can change
 
     def share_with(self, object_file):
-        """Finds what this new object file has in common with the running program."""
+        """Finds what a new object file has in common with the running program."""
         new_code = ElfSymbols(object_file)
         shared_local_names = []
         for symbol in new_code.symbols:
@@ -99,7 +99,7 @@ class RunningProgram:
         make_global(object_file, shared_local_names)
 
     def address_for(self, new_code, symbol):
-        """Where the running program has the same thing, or None when the new code must bring its own."""
+        """Returns the address of the same item in the running program, or None when the new code must bring its own."""
         if is_variable(new_code, symbol):
             self.variables.add(symbol.name)
             return self.variable_address(symbol.name)
@@ -108,7 +108,7 @@ class RunningProgram:
         return None
 
     def variable_address(self, name):
-        """A variable keeps its value by staying at its address."""
+        """Returns the address of a variable. It keeps its value because it stays there."""
         if name in self.patched_addresses:
             return self.patched_addresses[name]
         running = self.symbols.get(name)
@@ -117,14 +117,14 @@ class RunningProgram:
         return None
 
     def has_same_content(self, new_code, symbol):
-        """Whether the same picture or sound is there already, so that it need not be sent again."""
+        """Returns whether the same image or sound is in memory already, so that it is not sent again."""
         running = self.symbols.get(symbol.name)
         if symbol.size < SMALLEST_SHARED_CONTENT or not running or running.size != symbol.size:
             return False
         return new_code.content_of(symbol) == self.program.content_of(running)
 
     def fixed_addresses(self):
-        """Every name that the linker must not look for: what is shared, and all that the new code only uses."""
+        """Returns every name with a known address: the shared ones, and those that the new code only uses."""
         addresses = dict(self.shared)
         for name, symbol in self.symbols.items():
             if name not in self.new_names:
@@ -136,20 +136,20 @@ class RunningProgram:
 
 
 def is_variable(new_code, symbol):
-    """.data.rel.ro is only writable while a program starts. It holds constants with addresses in them."""
+    """Returns whether a symbol is a variable. .data.rel.ro is only writable while a program starts, and holds constants with addresses in them."""
     if not new_code.is_writable(symbol):
         return False
     return not new_code.section_name(new_code.section_of(symbol)).startswith('.data.rel.ro')
 
 
 def make_global(object_file, names):
-    """The linker only replaces a name by an address of ours when the name is not private to its file."""
+    """Makes names public in an object file. The linker only replaces a name by an address when it is public."""
     if names:
         run(PROGRAMS + 'objcopy', *[f'--globalize-symbol={name}' for name in names], object_file)
 
 
 def assemble_addresses(addresses, work):
-    """Makes an object file that only says where each name is."""
+    """Makes an object file that only gives each name its address."""
     source, target = work / 'fixed.s', work / 'fixed.o'
     lines = [f'.globl "{name}"\n.set "{name}",0x{address:x}\n' for name, address in addresses.items()]
     source.write_text(''.join(lines))
@@ -158,7 +158,7 @@ def assemble_addresses(addresses, work):
 
 
 def link(elf, layout, address, parts):
-    """The addresses must be the first part: a name may be defined twice, and then the first one counts."""
+    """Links the new code. The addresses must come first: a name may be defined twice, and the first one counts."""
     run(
         PROGRAMS + 'gcc', '-nostdlib', '-nostartfiles',
         f'-Wl,--defsym=PATCH_AT=0x{address:x}', f'-Wl,-T,{layout}',
@@ -169,7 +169,7 @@ def link(elf, layout, address, parts):
 
 def refuse_startup_code(linked):
     if any(section.size and linked.section_name(section) == '.startup' for section in linked.sections):
-        sys.exit('The new code needs work at start-up, which only a fresh start can do')
+        sys.exit('This change needs code that runs at start-up. Restart porpoise dev.')
 
 
 if __name__ == '__main__':

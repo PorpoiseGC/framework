@@ -1,20 +1,20 @@
-/* Hands blocks of sound to the console. It asks for the next one when it begins the last. A thread of its own mixes them, so a slow picture never makes the sound stutter. */
+/* Gives blocks of sound to the console. The console asks for the next block when it starts one. A thread of its own mixes them, so the sound goes on when the game draws slowly. */
 #include "internal.h"
 #include "mixer.h"
 #include <string.h>
 
 #define PAIRS 512 /* 10.7 ms */
 #define BLOCKS 3
-#define BEFORE_THE_GAME 100 /* the game has 64 */
+#define MIXER_PRIORITY 100 /* the game's thread has 64 */
 
 static s16 blocks[BLOCKS][PAIRS * 2] ATTRIBUTE_ALIGN(32);
-static volatile u32 playing, mixed; /* the numbers of blocks, since the start */
+static volatile u32 playing, mixed; /* block numbers, counted from the start */
 static volatile u32 late;
 static volatile bool on;
 static sem_t wake;
 static lwp_t mixer;
 
-/* The hardware calls this when a block has begun, to hear which one comes after it. */
+/* The hardware calls this when a block starts, to learn which one comes after it. */
 static void name_next(void)
 {
 	if (mixed > playing)
@@ -55,7 +55,7 @@ void sound_start(void)
 	on = true;
 	mixed = 1; /* block 0 plays first and block 1 is ready, both silent */
 	LWP_SemInit(&wake, 0, BLOCKS);
-	LWP_CreateThread(&mixer, mix, NULL, NULL, 16 * 1024, BEFORE_THE_GAME);
+	LWP_CreateThread(&mixer, mix, NULL, NULL, 16 * 1024, MIXER_PRIORITY);
 	AUDIO_Init(NULL);
 	AUDIO_SetDSPSampleRate(AI_SAMPLERATE_48KHZ);
 	AUDIO_RegisterDMACallback(name_next);
@@ -76,7 +76,7 @@ int eng_sound_late(void)
 	return (int)late;
 }
 
-/* The mixer can begin at any moment, so what belongs together is told without a break. */
+/* The mixer's thread can run at any moment, so turn interrupts off while several values change. */
 
 void eng_play(const Start *starts, int count)
 {

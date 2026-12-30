@@ -1,4 +1,4 @@
-"""Plays sounds through the engine's mixer on the Mac, and checks what comes out."""
+"""Runs the engine's mixer on the Mac, and checks the sound that it makes."""
 import subprocess
 import sys
 import tempfile

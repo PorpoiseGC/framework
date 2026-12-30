@@ -1,4 +1,4 @@
-"""Runs the Mac tests of all sample programs with this copy of Porpoise, and not with the published one that they name."""
+"""Runs the tests of all samples on the Mac, with this copy of Porpoise in place of the published version."""
 import argparse
 import sys
 

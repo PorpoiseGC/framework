@@ -1,4 +1,4 @@
-//! What a pretend console has no need to do.
+//! The functions that do nothing on the simulated console.
 use crate::{
     color::Color,
     scene::Scenes,
@@ -72,7 +72,7 @@ pub fn mark(_: &'static CStr) {}
 pub fn count(_: &'static CStr, _: u32) {}
 pub fn zone(_: &'static CStr, _: bool) {}
 pub fn quit() {
-    std::panic!("the game ends here")
+    std::panic!("`quit()` was called, which ends the game. A test cannot go on after that")
 }
 pub fn wants_to_leave() -> bool {
     false

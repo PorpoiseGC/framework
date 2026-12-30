@@ -1,6 +1,6 @@
-"""The fast checks: everything that runs on the Mac without Dolphin. Run it while you work and before each commit.
+"""Runs the fast checks, which need no Dolphin. Run it while you work and before each commit.
 
-The checks run at the same time, each with a folder of its own for what it compiles, because Cargo lets only one command at a time into a folder. Only what a failed check printed is shown."""
+The checks run at the same time. Each compiles into a folder of its own, because Cargo lets only one command at a time use a folder. The output of a check is shown only when it fails."""
 import argparse
 import re
 import subprocess
@@ -12,11 +12,11 @@ from pathlib import Path
 from sample_copy import add_samples_option
 from workspace import BOLD, DIM, END, GREEN, RED, ROOT, capture
 
-LONGEST_TESTS = 2   # seconds for the tests of one package, without compiling
-LONGEST = 60        # seconds, when everything was compiled before and nothing else runs on the Mac
+LONGEST_TESTS = 2   # seconds, for the tests of one package without compiling
+LONGEST = 60        # seconds, for all checks when everything is compiled and the Mac is not busy
 PYTHON = sys.executable
 LINTS = ['cargo', 'clippy', '-q', '--lib', '--workspace', '--target-dir', 'target/lints', '--', '-D', 'warnings']
-# Checks that need Dolphin, and the parts of the code that they are for.
+# The checks in Dolphin, and the files that each is for.
 IN_DOLPHIN = {
     'check_card.py': ('crates/porpoise/engine/save.c', 'crates/porpoise/engine/card', 'crates/porpoise/src/storage/', 'checks/card-check/', 'tool/check_card.py'),
     'check_console.py': ('crates/porpoise/engine/', 'crates/porpoise/src/scene/run.rs', 'crates/porpoise/src/input.rs', 'crates/porpoise/src/sys/', 'checks/console-check/', 'tool/check_console.py'),
@@ -25,16 +25,20 @@ IN_DOLPHIN = {
 
 
 def checks(samples):
-    """The name of each check and its command."""
+    """Returns the name and the command of each check."""
     return {
         'formatting': ['cargo', 'fmt', '--all', '--check'],
         'lints': LINTS,
         'framework tests': ['cargo', 'test', '-q', '--lib', '--workspace'],
         'docs examples': [PYTHON, 'tool/check_docs.py'],
         'API pages': [PYTHON, 'tool/api_docs.py', '--check'],
+        'docs wording': [PYTHON, 'tool/check_prose.py', '--errors'],
+        'comments': [PYTHON, 'tool/check_comments.py', '--errors'],
+        'links': [PYTHON, 'tool/check_links.py'],
         'test rules': [PYTHON, 'tool/check_tests.py', '--samples', samples],
         'mixer': [PYTHON, 'tool/check_mixer.py'],
         'views': [PYTHON, 'tool/check_views.py'],
+        'test command': [PYTHON, 'tool/check_test_command.py'],
         'sample tests': [PYTHON, 'tool/check_sample_tests.py', '--samples', samples],
     }
 
@@ -46,7 +50,7 @@ def run(command):
 
 
 def run_all(wanted):
-    """Runs all of them at once and prints a table. Returns the names of those that failed."""
+    """Runs all checks at once and prints a table. Returns the names of the checks that failed."""
     started = time.time()
     with ThreadPoolExecutor(len(wanted)) as pool:
         results = dict(zip(wanted, pool.map(run, wanted.values())))
@@ -60,14 +64,14 @@ def run_all(wanted):
     seconds = time.time() - started
     print(f'\n  {DIM}together{END}{seconds:22.1f} s')
     if slow:
-        print(f'  The tests of a package took {max(slow):.1f} s, and {LONGEST_TESTS} s are the most. On a Mac that does nothing else, a test has become too slow.')
+        print(f'  The tests of one package took {max(slow):.1f} s. The limit is {LONGEST_TESTS} s. If the Mac is not busy, a test has become too slow.')
     if seconds > LONGEST:
-        print(f'  That is more than {LONGEST} s. The first time is slower, because everything is compiled, and so is a busy Mac. If neither is the reason, a check has become too slow.')
+        print(f'  The limit is {LONGEST} s. The first run compiles everything, and a busy Mac is slower. If neither is the reason, a check has become too slow.')
     return failed
 
 
 def changed_files():
-    """What differs from main, committed or not."""
+    """Returns the files that differ from main, committed or not."""
     git = ['git', '-C', ROOT]
     base = capture([*git, 'merge-base', 'HEAD', 'main']).stdout.strip() or 'HEAD'
     new = capture([*git, 'ls-files', '--others', '--exclude-standard'])
@@ -75,7 +79,7 @@ def changed_files():
 
 
 def dolphin_checks(files):
-    """The slow checks that these files need."""
+    """Returns the checks in Dolphin that these files need."""
     return [check for check, parts in IN_DOLPHIN.items() if any(file.startswith(parts) for file in files)]
 
 
@@ -85,7 +89,7 @@ def main():
     samples: Path = parser.parse_args().samples.resolve()
     failed = run_all(checks(samples))
     if needed := dolphin_checks(changed_files()):
-        print('\n  What you changed also needs these, which play in Dolphin:')
+        print('\n  Your changes also need these checks in Dolphin:')
         for check in needed:
             print(f'    python3 tool/{check}')
     sys.exit(bool(failed))

@@ -1,4 +1,4 @@
-//! Smooth edges. Every picture is moved by less than a pixel and mixed with those before it. Once nothing moves, sixteen pictures are averaged, and from then on the result is shown again without drawing anything.
+//! Smooth the edges of a 3D scene. Porpoise moves each frame by less than a pixel and blends it with the frames before it. When nothing moves, it averages sixteen frames, and then shows that result again without drawing.
 use super::{
     camera::{Camera, View, camera},
     queue::flush,
@@ -7,19 +7,19 @@ use super::{
 use crate::{math::*, state::state, sys};
 use alloc::vec::Vec;
 
-const ENOUGH: u32 = 16; // pictures in the average
-const STILL: f32 = 0.03; // pixels; less than this is no movement
-const KEPT: f32 = 0.68; // of the past, when things hardly move
+const ENOUGH: u32 = 16; // then the average is finished
+const STILL: f32 = 0.03; // in pixels. Less than this is no movement
+const KEPT: f32 = 0.68; // share of the past in a frame, when things hardly move
 
 #[derive(Default)]
 pub struct Antialias {
-    /// The picture that everything is mixed with, or nothing when there was no memory for it.
+    /// The frame that all others are blended with. `None` if there was no memory for it.
     kept: Option<*mut u8>,
     asked: bool,
     before: Option<Before>,
     still: u32,
     pictures: u32,
-    /// For measuring: what stands still is drawn all the same.
+    /// For measuring: draws also when nothing moves.
     always: bool,
 }
 
@@ -30,11 +30,11 @@ struct Before {
     update: u32,
 }
 
-/// Draws the part of the picture with depth, with smooth edges. What `draw` draws must not depend on anything that is not in the other three, or it will not be seen:
+/// Draws a 3D scene with smooth edges. Everything that changes what `draw` shows must be in the other arguments, or the screen will not show the change:
 ///
-/// - `eye`: the camera. `draw` needs no other.
-/// - `moved`: everything that moves by itself, each as a number of pixels. The faster it goes, the less of the past is kept, or it would leave a trail.
-/// - `state`: everything else, such as what is chosen. When it changes, the past is dropped.
+/// - `eye`: the camera. Do not call `camera` in `draw`.
+/// - `moved`: everything that moves, each as a number of pixels. The faster it moves, the less Porpoise blends, or it would leave a trail.
+/// - `state`: everything else, such as what is chosen. When it changes, blending starts again.
 pub fn antialias(eye: Camera, moved: &[f32], state: &[i32], draw: impl FnOnce()) {
     flush();
     let Some(kept) = memory() else {
@@ -65,9 +65,9 @@ fn memory() -> Option<*mut u8> {
 }
 
 enum Past {
-    /// Nothing moved for so long that the average is as good as it gets.
+    /// Nothing has moved for so many frames that the average is finished.
     Enough,
-    /// How much of the past goes into the next picture, of 255.
+    /// How much of the past goes into this frame, of 255.
     Share(u8),
 }
 
@@ -86,7 +86,7 @@ fn share_of_the_past(eye: &Camera, moved: &[f32], numbers: &[i32]) -> Past {
     };
     let far = distance(before, &now, eye);
     if far < STILL {
-        before.update = update; // the rest stays, so that a very slow movement is noticed in the end
+        before.update = update; // the rest stays, so that a very slow movement adds up and is noticed
         antialias.still += 1;
         if antialias.still > ENOUGH && !antialias.always {
             if antialias.still == ENOUGH + 1 {
@@ -103,7 +103,7 @@ fn share_of_the_past(eye: &Camera, moved: &[f32], numbers: &[i32]) -> Past {
     Past::Share(if share < 0.08 { 0 } else { (255.0 * share) as u8 })
 }
 
-/// How far the picture has moved, in pixels, about: whatever moves by itself, and a few points near the middle of the view.
+/// Returns about how many pixels the scene has moved. Looks at `moved` and at a few points near the middle of the view.
 fn distance(before: &Before, now: &Before, eye: &Camera) -> f32 {
     let by_itself = before.moved.iter().zip(&now.moved).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
     let size = (eye.eye - eye.at).length();
@@ -121,14 +121,14 @@ fn distance(before: &Before, now: &Before, eye: &Camera) -> f32 {
     points.into_iter().map(step).fold(by_itself, f32::max)
 }
 
-/// Less than a pixel, another way each time, and evenly spread wherever it stops.
+/// Returns an offset of less than a pixel, another one for each frame, and evenly spread wherever it stops.
 fn shake() -> Vec2 {
     let antialias = &state().antialias;
     let number = if antialias.still > 0 { antialias.still } else { antialias.pictures } % ENOUGH + 1;
     vec2(-spread(number, 2) * page_width() / 640.0, spread(number, 3))
 }
 
-/// 1/2, 1/4, 3/4, 1/8 and so on, less a half.
+/// Returns 1/2, 1/4, 3/4, 1/8 and so on, minus a half.
 fn spread(mut number: u32, base: u32) -> f32 {
     let (mut part, mut sum) = (1.0, 0.0);
     while number > 0 {
@@ -144,7 +144,7 @@ mod tests {
     use super::*;
     use crate::{scene::Scene, testing::*};
 
-    /// Counts how often it is really drawn.
+    /// Counts how many times it is drawn.
     #[derive(Default)]
     struct Shown {
         moves: bool,
@@ -168,18 +168,18 @@ mod tests {
     fn drawn() -> u32 {
         current_scene::<Shown>().drawn.get()
     }
-    /// What went into the last frame from those before it.
+    /// Returns how much of the earlier frames went into the last one, from 0 to 255.
     fn blended() -> Option<u8> {
         sys::console(|c| c.blended.last().copied())
     }
 
     it!("stops drawing once nothing moved for sixteen frames, and shows the average", {
         start(Shown::default());
-        expect(blended()).to_be(None); // there is no past yet
+        expect(blended()).to_be(None); // there is no earlier frame yet
         frames(1);
-        expect(blended()).to_be(Some(127)); // half of each
+        expect(blended()).to_be(Some(127)); // one half
         frames(1);
-        expect(blended()).to_be(Some(170)); // two parts of three
+        expect(blended()).to_be(Some(170)); // two thirds
         frames(40);
         expect(drawn()).to_be(ENOUGH + 1);
         expect(blended()).to_be(Some(255));
@@ -208,6 +208,6 @@ mod tests {
             expect(ways[..i].contains(way)).to_be(false);
         }
         let sum = ways.iter().fold((0.0, 0.0), |sum, way| (sum.0 + way.0, sum.1 + way.1));
-        expect(sum.0.abs() < 1.0 && sum.1.abs() < 1.0).to_be(true); // less than a sixteenth of a pixel for each
+        expect(sum.0.abs() < 1.0 && sum.1.abs() < 1.0).to_be(true); // less than 1/16 of a pixel for each frame
     });
 }

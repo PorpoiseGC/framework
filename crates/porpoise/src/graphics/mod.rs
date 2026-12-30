@@ -1,4 +1,4 @@
-//! Everything that ends up in the picture.
+//! Draw images, shapes, text and 3D models.
 pub mod antialias;
 pub mod billboard;
 pub mod camera;
@@ -15,17 +15,19 @@ pub mod shapes;
 pub mod text;
 mod visible;
 
-/// Whatever `draw` can put on the screen.
+/// Implemented by everything that `draw` can put on the screen: images, sprites, canvases, models, meshes and billboards.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` cannot be drawn",
-    note = "draw a picture or a model from the `assets` folder, such as `draw(SHIP, vec2(320, 240))`"
+    note = "`draw` takes an image, sprite or model, such as `SHIP` from `assets/ship.png`"
 )]
 pub trait Drawable {
+    /// The type of the position: [`Vec2`](crate::math::Vec2) in 2D, [`Vec3`](crate::math::Vec3) in 3D.
     type At;
+    /// Draws this thing at a position. Call [`draw`] instead.
     fn draw_at(self, at: Self::At);
 }
 
-/// Draws a picture at a point, or a model at a place.
+/// Draws an image or a model at a position. An image has its middle there. The position is on the screen for an image, and in the world for a model.
 #[inline]
 pub fn draw<D: Drawable>(what: D, at: impl Into<D::At>) {
     what.draw_at(at.into())

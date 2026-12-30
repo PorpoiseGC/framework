@@ -1,11 +1,11 @@
-/* Whole memory cards: what is on them, copying and deleting. */
+/* Whole memory cards: list the files, copy and delete them. */
 #include "internal.h"
 #include <malloc.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#define FOR_THE_CARD_ITSELF 5 /* blocks */
+#define SYSTEM_BLOCKS 5 /* hold the card's own data */
 #define LINE 32
 #define SMALLEST_READ 512
 
@@ -30,7 +30,7 @@ static int explain(s32 error)
 	}
 }
 
-/* Tabs and line ends separate the parts of the answer, so they cannot be in a name. */
+/* Tabs and line ends separate the parts of the answer, so a name cannot have any. */
 static void clean(char *text)
 {
 	for (; *text; text++)
@@ -70,7 +70,7 @@ static void list_file(FILE *out, int slot, card_dir *entry, s32 sector)
 	fprintf(out, "%.4s%.2s\t%s\t%u\t%s\t%s\n", entry->gamecode, entry->company, name, blocks, title, comment);
 }
 
-/* A line for the card, with its blocks and the free ones, and then a line for each file. */
+/* The first line has the number of blocks and of free blocks. Then each file has a line. */
 static int list(Work *work, int slot)
 {
 	s32 sector = 8192, megabits = 0;
@@ -78,7 +78,7 @@ static int list(Work *work, int slot)
 	if (error < 0)
 		return explain(error);
 	CARD_ProbeEx(slot, &megabits, NULL);
-	s32 blocks = megabits * (1024 * 1024 / 8) / sector - FOR_THE_CARD_ITSELF;
+	s32 blocks = megabits * (1024 * 1024 / 8) / sector - SYSTEM_BLOCKS;
 	s32 free_blocks = blocks;
 	card_dir entry;
 	for (s32 more = CARD_FindFirst(slot, &entry, true); more >= 0; more = CARD_FindNext(&entry))
@@ -99,7 +99,7 @@ static s32 copy_data(card_file *from, card_file *to, s32 sector)
 {
 	u8 *part = memalign(32, sector);
 	s32 error = CARD_ERROR_READY;
-	s32 bytes = from->len; /* libogc2 counts `len` down while it reads, so ask only once */
+	s32 bytes = from->len; /* libogc2 counts `len` down while it reads, so read it only once */
 	for (s32 at = 0; at < bytes && error >= 0; at += sector) {
 		error = CARD_Read(from, part, sector, at);
 		if (error >= 0)
@@ -109,7 +109,7 @@ static s32 copy_data(card_file *from, card_file *to, s32 sector)
 	return error;
 }
 
-/* Both cards are open. */
+/* Both cards must be open. */
 static s32 copy_file(int from, int to, const char *name, s32 sector)
 {
 	card_file old, new;
@@ -126,7 +126,7 @@ static s32 copy_file(int from, int to, const char *name, s32 sector)
 			error = CARD_SetStatus(to, new.filenum, &about);
 		CARD_Close(&new);
 		if (error < 0)
-			CARD_Delete(to, name); /* half a copy is worse than none */
+			CARD_Delete(to, name); /* half a copy would block the next try, because the name exists */
 	}
 	CARD_Close(&old);
 	return error;
@@ -164,7 +164,7 @@ static int work_on(Work *work)
 	if (work->kind == CARD_WORK_LIST)
 		return list(work, slot);
 
-	/* The library only opens files of the game that it is told to be. */
+	/* CARD_Open only finds files of the current game code, so set the code of the file first. */
 	char game[5] = "", company[3] = "";
 	memcpy(game, work->what + 1, 4);
 	memcpy(company, work->what + 5, 2);

@@ -1,6 +1,6 @@
-"""Makes an SD card for Dolphin: a FAT32 image with the folders and long names that a game asks for.
+"""Makes an SD card for Dolphin: a FAT32 image with folders and long file names.
 
-A game that wants a card has a file `card.py` with a function `files()`. It returns a dictionary of names and bytes, and a dictionary inside it is a folder. `porpoise flow` and `porpoise perf` make the card before they start."""
+A game that needs a card has a file `card.py` with a function `files()`. It returns a dictionary of names and bytes, and a dictionary inside it is a folder. `porpoise flow` and `porpoise perf` make the card before they start."""
 import importlib.util
 import struct
 import sys
@@ -10,7 +10,7 @@ from workspace import home, output
 MEGABYTES = 64
 SECTOR = 512            # a cluster is one sector, because FAT32 needs at least 65525 of them
 RESERVED = 32
-LAST = 0x0FFFFFFF       # the end of a file in the table
+LAST = 0x0FFFFFFF       # marks the last cluster of a file in the table
 FOLDER, FILE, LONG_NAME = 0x10, 0x20, 0x0F
 DATE = (2026 - 1980) << 9 | 1 << 5 | 1
 
@@ -20,11 +20,11 @@ def card_image(game):
 
 
 def files_for_card(game):
-    """What the game's own card.py puts on the card, or nothing when it has none."""
+    """Returns what the game's card.py puts on the card, or nothing when there is none."""
     source = home(game) / 'card.py'
     if not source.exists():
         return {}
-    sys.path.append(str(source.parent))     # it may import a file beside it, but the tools come first
+    sys.path.append(str(source.parent))     # card.py may import a file beside it, but the tools come first
     try:
         spec = importlib.util.spec_from_file_location(f'card_of_{game}', source)
         module = importlib.util.module_from_spec(spec)
@@ -44,7 +44,7 @@ def make_card(game):
 
 
 class Card:
-    """A FAT32 file system: a table that says for each cluster which one is next, and the clusters."""
+    """A FAT32 file system: the clusters, and a table that names the next cluster of each."""
 
     def __init__(self, megabytes):
         self.sectors = megabytes * 2048
@@ -53,7 +53,7 @@ class Card:
         self.data = bytearray()
 
     def store(self, content):
-        """Puts bytes in the next free clusters, and returns the first. Nothing takes no cluster."""
+        """Writes bytes to the next free clusters, and returns the first one. An empty file takes no cluster."""
         count = -(-len(content) // SECTOR)
         if not count:
             return 0
@@ -63,7 +63,7 @@ class Card:
         return first
 
     def folder(self, content, is_root=False):
-        """Stores what is in a folder first, and then the folder itself. Folders only lie directly on the card, so `..` is always the root, which is written as 0."""
+        """Stores the contents of a folder, and then the folder itself. Folders only lie directly on the card, so `..` is always the root, which is written as 0."""
         entries = b''
         for number, (name, inside) in enumerate(content.items()):
             if isinstance(inside, dict):
@@ -103,7 +103,7 @@ def entry(short, kind, first, size):
 
 
 def named_entry(name, number, kind, first, size):
-    """An entry with a long name: the name in parts of 13 letters, the last part first, and then an old short name."""
+    """Returns an entry with a long name: the name in parts of 13 characters, the last part first, and then a short name."""
     ending = name.rpartition('.')[2].upper()[:3] if kind == FILE else ''
     short = f'F{number:07}'.encode() + ending.ljust(3).encode()
     check = 0

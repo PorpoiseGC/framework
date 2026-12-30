@@ -1,4 +1,4 @@
-//! Chance. In tests it always starts the same way, so a test always gives the same result.
+//! Random numbers. Every test starts with the same seed, so its result is always the same.
 use crate::{
     math::Number,
     state::{DICE, state},
@@ -7,7 +7,7 @@ use crate::{
 fn next() -> u32 {
     let dice = &mut state().dice;
     if *dice == 0 {
-        *dice = DICE; // the steps below would stay at 0 for ever
+        *dice = DICE; // from 0, the steps below only give 0
         return 0;
     }
     *dice ^= *dice << 13;
@@ -16,12 +16,14 @@ fn next() -> u32 {
     *dice
 }
 
-/// Starts chance again from a number, so that the same game can be played twice.
+/// Sets the seed of [`random`] and [`one_in`]. The same seed gives the same numbers in the same order.
+///
+/// Without this call, each start of the game has another seed. In tests, the seed is always the same.
 pub fn set_random_seed(seed: u32) {
     state().dice = scrambled(seed);
 }
 
-/// Spreads a seed over all bits, so that 2 and 3 have nothing in common. No two seeds become the same number: every step can be undone. These are the last steps of MurmurHash3, after an addition so that it is not seed 0 that becomes 0.
+/// Spreads a seed over all bits, so that the seeds 2 and 3 give different numbers. No two seeds give the same result, because every step can be undone. These are the last steps of MurmurHash3. The addition before them makes sure that the common seed 0 does not become 0.
 fn scrambled(seed: u32) -> u32 {
     let mut bits = seed.wrapping_add(0x9E37_79B9);
     bits = (bits ^ (bits >> 16)).wrapping_mul(0x85EB_CA6B);
@@ -29,15 +31,26 @@ fn scrambled(seed: u32) -> u32 {
     bits ^ (bits >> 16)
 }
 
-/// A number from `low` up to `high`: whole numbers give a whole one and may reach `high`, decimals give a decimal.
+/// Returns a random number from `low` to `high`.
+///
+/// With integers, both `low` and `high` can come up. With decimals, the result is any number between them. `low` must not be above `high`.
+///
+/// # Examples
+/// ```ignore
+/// let dice = random(1, 6);
+/// let size = random(0.5, 1.5);
+/// ```
 pub fn random<N: Range>(low: N, high: N) -> N {
     N::pick(low, high, next())
 }
-/// True about once in `times` calls.
+/// Returns `true` in about one of `times` calls, such as `one_in(60)` for about once a second in `update`.
+///
+/// With 0 or 1, the result is always `true`.
 pub fn one_in(times: u32) -> bool {
     next().is_multiple_of(times.max(1))
 }
 
+/// A type that [`random`] can return: `i32`, `usize` or `f32`.
 pub trait Range: Number {
     fn pick(low: Self, high: Self, dice: u32) -> Self;
 }

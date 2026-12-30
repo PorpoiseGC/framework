@@ -2,7 +2,7 @@
 use crate::sound::{Sound, Start};
 use core::ptr;
 
-/// As in `engine/engine.h`.
+/// The layout matches `engine/engine.h`.
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct EngineChannel {
@@ -60,7 +60,7 @@ fn for_engine(start: &Start) -> EngineStart {
     }
 }
 
-/// All of them begin at the same moment.
+/// Starts all of these sounds at the same moment.
 pub fn play<const N: usize>(starts: [Start; N]) {
     let starts = starts.each_ref().map(for_engine);
     unsafe { eng_play(starts.as_ptr(), N as i32) }
@@ -78,7 +78,7 @@ pub fn busy(voice: i32) -> bool {
     unsafe { eng_voice_busy(voice) != 0 }
 }
 
-/// How often the mixer came too late, since the start.
+/// Returns how many times the mixer was too late since the start.
 pub fn sound_late() -> u32 {
     unsafe { eng_sound_late() as u32 }
 }
@@ -95,7 +95,7 @@ pub fn stream_free_samples() -> usize {
     unsafe { eng_stream_free_samples() as usize }
 }
 
-/// Left and right in turn. The caller has looked whether they fit.
+/// Adds samples, left and right in turn. The caller must check that they fit.
 pub fn stream_push(pairs: &[[i16; 2]]) {
     unsafe { eng_stream_push(pairs.as_ptr().cast(), pairs.len() as i32) }
 }

@@ -1,8 +1,8 @@
-//! The stream of a pretend console. It is heard as fast as on a real one, so it can be full and it can run dry.
+//! The audio stream of the simulated console. It plays at the speed of a real one, so it can fill up and run empty.
 use super::console;
 
-const ROOM: usize = 8192; // the same as in engine/stream.c
-const UPDATES: f32 = 60.0; // each second
+const STREAM_SAMPLES: usize = 8192; // as in engine/stream.c
+const UPDATES_PER_SECOND: f32 = 60.0;
 
 #[derive(Default)]
 pub struct Listening {
@@ -13,10 +13,10 @@ pub struct Listening {
 }
 
 impl Listening {
-    /// One update long.
+    /// Plays the stream for one update.
     pub fn go_on(&mut self) {
         if !self.paused {
-            self.heard = (self.heard + self.rate / UPDATES).min(self.pushed as f32);
+            self.heard = (self.heard + self.rate / UPDATES_PER_SECOND).min(self.pushed as f32);
         }
     }
     fn waiting(&self) -> usize {
@@ -46,7 +46,7 @@ pub fn stream_pause(paused: bool) {
 pub fn stream_finish() {}
 
 pub fn stream_free_samples() -> usize {
-    console(|c| ROOM - c.listening.waiting())
+    console(|c| STREAM_SAMPLES - c.listening.waiting())
 }
 
 pub fn stream_samples_played() -> u32 {

@@ -2,134 +2,234 @@
 
 # Scenes
 
-Scenes: the title, the game, the pause menu. One is on top, and only that one is updated.
+Write the screens of your game, and move between them.
 
-From [`crates/porpoise/src/scene/mod.rs`](../../crates/porpoise/src/scene/mod.rs).
+Several scenes can be open on top of each other. Porpoise updates only the one on top.
 
-## `Scene`
+Included in `porpoise::prelude`, except for the entries that show a `use` line. New to this? Read [Scenes](../scenes.md) first.
 
-A screen of the game. `update` runs 60 times for each second of play, on every TV; `draw` shows the result.
+| Write a scene |  |
+| --- | --- |
+| [`Scene`](#scene) | One screen of a game, such as a title, a level or a pause menu. |
+| [`Scene::enter`](#sceneenter) | Runs once, when the scene opens, before its first `update` and `draw`. |
+| [`Scene::resume`](#sceneresume) | Runs when the scene that was open on top of this one closes. |
+| [`Scene::update`](#sceneupdate) | Changes the state of the scene. |
+| [`Scene::draw`](#scenedraw) | Draws the scene, once for each frame. |
+| [`Scene::view`](#sceneview) | Describes the screen with tags and classes: `view!(ui, <column>…</column>)`. |
+| [`Scene::menu`](#scenemenu) | Adds the rows of a menu: `if menu.button("Play") { … }`. |
+| [`Scene::is_overlay`](#sceneis_overlay) | Returns `true` to keep the scene below visible, as for a pause menu. |
+| [`scenes!`](#scenes-1) | Lists the scenes of the game, first the one that it starts with: `scenes!(Title, Play);`. |
+
+| Go to another scene |  |
+| --- | --- |
+| [`go`](#go) | Closes every open scene and opens this one. |
+| [`fade_to`](#fade_to) | Closes every open scene and opens this one, with a fade to black and back. |
+| [`open`](#open) | Opens a scene on top of the current one, after this `update`. |
+| [`close`](#close) | Closes the scene on top, after this `update`. |
+| [`quit`](#quit) | Ends the program, after everything that was saved is on the memory card. |
+
+| Measure time |  |
+| --- | --- |
+| [`every`](#every) | Returns `true` in one of every `updates` updates: `every(60)` is once a second. |
+| [`update_count`](#update_count) | Returns the number of updates since the game started, 60 for each second. |
+
+| Write to the terminal |  |
+| --- | --- |
+| [`log!`](#log) | Writes a line to the log on your computer. |
+
+## Write a scene
+
+### `Scene`
 
 ```rust,ignore
 trait Scene: Any
 ```
 
-### `enter`
+One screen of a game, such as a title, a level or a pause menu.
 
-Once, when the scene opens.
+Implement it for a struct that holds the state of the screen. Every function is optional.
+
+**Example**
+
+```rust
+#[derive(Default)]
+struct Play {
+    ship: Vec2,
+}
+
+impl Scene for Play {
+    fn update(&mut self) {
+        self.ship += stick() * 5;
+    }
+
+    fn draw(&self) {
+        draw(SHIP, self.ship);
+    }
+}
+```
+
+#### `Scene::enter`
 
 ```rust,ignore
 fn enter(&mut self)
 ```
 
-### `resume`
+Runs once, when the scene opens, before its first `update` and `draw`.
 
-The scene that was open on top of this one has closed.
+This function is optional.
+
+#### `Scene::resume`
 
 ```rust,ignore
 fn resume(&mut self)
 ```
 
-### `update`
+Runs when the scene that was open on top of this one closes.
 
-Decides what happens, 60 times for each second of play.
+This function is optional.
+
+#### `Scene::update`
 
 ```rust,ignore
 fn update(&mut self)
 ```
 
-### `draw`
+Changes the state of the scene. Porpoise calls it 60 times a second, on every TV.
 
-Shows it. It cannot change the scene.
+It does not run while another scene is on top. When the game draws fewer than 60 frames a second, it runs several times before a frame. Below 10 frames a second, the game slows down.
+
+This function is optional.
+
+#### `Scene::draw`
 
 ```rust,ignore
 fn draw(&self)
 ```
 
-### `view`
+Draws the scene, once for each frame. It cannot change the scene.
 
-What is on the screen, when it is described and not drawn: `view!(ui, <column>…</column>)`. `draw` comes on top of it.
+This function is optional.
+
+#### `Scene::view`
 
 ```rust,ignore
 fn view(&mut self, ui: &mut Ui)
 ```
 
-### `menu`
+Describes the screen with tags and classes: `view!(ui, <column>…</column>)`.
 
-The rows of a menu, if this scene has one: `if menu.button("Play") { … }`.
+Porpoise calls it after each `update`, and draws the result below what `draw` draws.
+
+This function is optional.
+
+#### `Scene::menu`
 
 ```rust,ignore
 fn menu(&mut self, menu: &mut Menu)
 ```
 
-### `is_overlay`
+Adds the rows of a menu: `if menu.button("Play") { … }`.
 
-See-through scenes, such as a pause menu, are drawn over the one below.
+Porpoise calls it after each `update`, and draws the menu on top of what `draw` draws.
+
+This function is optional.
+
+#### `Scene::is_overlay`
 
 ```rust,ignore
 fn is_overlay(&self) -> bool
 ```
 
-## `go`
+Returns `true` to keep the scene below visible, as for a pause menu. The default is `false`.
 
-Goes to another scene, after this update. What was open before is gone.
+This function is optional.
+
+### `scenes!`
+
+Lists the scenes of the game, first the one that it starts with: `scenes!(Title, Play);`.
+
+Write it once, in `lib.rs`. Each scene in the list needs `Default`. Leave out a scene that needs a value to start: open it with [`go`](#go) or [`open`](#open). During `porpoise dev`, only scenes in the list keep their state when the code changes.
+
+## Go to another scene
+
+### `go`
 
 ```rust,ignore
 fn go(scene: impl Scene)
 ```
 
-## `fade_to`
+Closes every open scene and opens this one.
 
-The same, but the picture goes dark in between.
+The change happens after the current `update`, so the code after the call still runs. To come back later, use [`open`](#open).
+
+### `fade_to`
 
 ```rust,ignore
 fn fade_to(scene: impl Scene)
 ```
 
-## `open`
+Closes every open scene and opens this one, with a fade to black and back.
 
-Opens a scene on top. The one below waits.
+Each half takes 15 updates (0.25 seconds). The old scene stops while the screen goes dark. A second call during that time does nothing.
+
+### `open`
 
 ```rust,ignore
 fn open(scene: impl Scene)
 ```
 
-## `close`
+Opens a scene on top of the current one, after this `update`.
 
-Closes the scene on top, and the one below goes on.
+The scene below keeps its state and is not updated until [`close`](#close). It stays visible if the new scene returns `true` from [`Scene::is_overlay`](#sceneis_overlay).
+
+### `close`
 
 ```rust,ignore
 fn close()
 ```
 
-## `quit`
+Closes the scene on top, after this `update`. The scene below goes on.
 
-Ends the program, and goes back to where it was started from. What was saved is on the memory card by then. The Reset button does the same.
+Porpoise then calls [`Scene::resume`](#sceneresume) of the scene below. If only one scene is open, `close` does nothing.
+
+### `quit`
 
 ```rust,ignore
+use porpoise::scene::quit;
+
 fn quit()
 ```
 
-## `every`
+Ends the program, after everything that was saved is on the memory card.
 
-True once in so many updates: `every(60)` is once a second.
+A program that a launcher made with Porpoise started goes back to that launcher. The Reset button does the same. In a test, `quit` fails the test.
+
+## Measure time
+
+### `every`
 
 ```rust,ignore
 fn every(updates: u32) -> bool
 ```
 
-## `update_count`
+Returns `true` in one of every `updates` updates: `every(60)` is once a second.
 
-How many updates there have been.
+0 counts as 1, which is every update. All calls with the same number are `true` in the same update.
+
+### `update_count`
 
 ```rust,ignore
 fn update_count() -> u32
 ```
 
-## `scenes!`
+Returns the number of updates since the game started, 60 for each second.
 
-The list of scenes; the first one is where the game starts. Each needs `Default` or `#[derive(Default)]`.
+The count goes on when the scene changes.
 
-## `log!`
+## Write to the terminal
 
-A line in the log on the Mac.
+### `log!`
+
+Writes a line to the log on your computer. Takes a format and values, as `println!` does.
+
+Made from [`crates/porpoise/src/scene/mod.rs`](../../crates/porpoise/src/scene/mod.rs).

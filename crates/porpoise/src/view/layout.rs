@@ -1,4 +1,4 @@
-//! Where everything goes. The rules are those of flexbox in a browser: first every element says how large it would like to be, from the inside out, and then every box shares its room, from the outside in. Widths come first, because the height of words depends on them.
+//! Calculates the position and size of each element, with the rules of flexbox. First every element says how large it wants to be, from the inside out. Then every box divides its space, from the outside in. Widths come first, because the height of a text depends on its width.
 use super::{
     Kind, Node, Ui,
     class::{Along, Place, Size, Spread},
@@ -7,8 +7,9 @@ use crate::shapes::page_width;
 use core::ops::Range;
 
 const PAGE_HEIGHT: f32 = 480.0;
-/// The small pictures of a toggle and a slider.
+/// The size of a toggle's switch, in pixels.
 const LAMP: [f32; 2] = [30.0, 14.0];
+/// The size of a slider's bar, in pixels.
 const BAR: [f32; 2] = [120.0, 6.0];
 const ACROSS: usize = 0;
 const DOWN: usize = 1;
@@ -34,7 +35,7 @@ impl Ui {
         }
     }
 
-    /// The elements right inside this one, not those further in.
+    /// Returns the direct children of an element.
     pub(super) fn inside(&self, at: usize) -> impl Iterator<Item = usize> + Clone + '_ {
         let end = self.nodes[at].end;
         let mut next = at + 1;
@@ -75,7 +76,7 @@ impl Ui {
         lines as f32 * font.height as f32
     }
 
-    /// Gives the parts of a box their size and place.
+    /// Gives the children of a box their size and position.
     fn share(&mut self, at: usize, axis: usize) {
         if self.nodes[at].kind != Kind::Box {
             return;
@@ -87,7 +88,7 @@ impl Ui {
         }
     }
 
-    /// Along the line that the parts are in.
+    /// Divides the space along the line that the children are in.
     fn share_in_line(&mut self, at: usize, axis: usize) {
         let room = self.nodes[at].room(axis);
         let (mut used, mut growing, mut count) = (0.0, 0, 0);
@@ -136,11 +137,11 @@ impl Ui {
         }
     }
 
-    /// The other way: each part has all the room for itself.
+    /// Divides the space across the line: each child has all of it for itself.
     fn share_side_by_side(&mut self, at: usize, axis: usize) {
         let around = &self.nodes[at];
         let (room, start) = (around.room(axis), around.start[axis] + around.style.before[axis]);
-        // In a stack, `justify` is for across and `items` for down, so that both ways can be said.
+        // In a stack, `justify` is horizontal and `items` vertical, so that both can be set.
         let items = match (around.style.along, around.style.justify) {
             (Along::Stack, Spread::Middle) if axis == ACROSS => Place::Middle,
             (Along::Stack, Spread::End) if axis == ACROSS => Place::End,
@@ -165,7 +166,7 @@ impl Ui {
         }
     }
 
-    /// Moves a list that is too long, so that the chosen row is in the middle where that is possible. Only whole rows are shown, so nothing has to be cut off. `number` counts the lists.
+    /// Scrolls a list that is too long, so that the chosen row is in the middle if possible. Shows only whole rows, so that nothing has to be cut off. `number` counts the lists.
     fn scroll(&mut self, at: usize, number: usize) {
         self.lists.resize(self.lists.len().max(number + 1), 0.0);
         let top = self.nodes[at].start[DOWN] + self.nodes[at].style.before[DOWN];

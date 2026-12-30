@@ -1,4 +1,4 @@
-//! Reads a template from a file of its own, in the way of Blade: `{{ value }}`, `@if (…)`, `@foreach (files as file)`, `:src="LAMP"`, `@press="self.play()"`. What is between the quotes is Rust.
+//! Reads a view file, with the syntax of Blade: `{{ value }}`, `@if (…)`, `@foreach (files as file)`, `:src="LAMP"`, `@press="self.play()"`. The code in the quotes is Rust.
 use super::*;
 
 struct Reader<'a> {
@@ -14,13 +14,13 @@ pub fn read(text: &str, span: Span) -> Result<Vec<Node>> {
         "" => Ok(nodes),
         rest => {
             let what = rest.split(['>', ' ', '\n', '(']).next().unwrap_or_default();
-            reader.wrong(format!("`{what}` closes nothing"))
+            reader.wrong(format!("`{what}` has nothing to close"))
         }
     }
 }
 
 const OPEN: [&str; 4] = ["if", "foreach", "forelse", "match"];
-/// These belong to one of the words above. A longer one stands before a shorter one that it starts with.
+/// Words that belong to one of the words above. A longer one is before a shorter one that it starts with.
 const LATER: [&str; 8] = ["elseif", "else", "endif", "endforeach", "empty", "endforelse", "case", "endmatch"];
 
 impl<'a> Reader<'a> {
@@ -50,7 +50,7 @@ impl<'a> Reader<'a> {
         self.at += if is_next { words.len() } else { 0 };
         is_next
     }
-    /// A word such as `@if`, but not `@iffy`.
+    /// Takes a word such as `@if`, but not `@iffy`.
     fn take_word(&mut self, word: &str) -> bool {
         let is_next = word_at(self.rest()) == Some(word);
         self.at += if is_next { word.len() + 1 } else { 0 };
@@ -63,7 +63,7 @@ impl<'a> Reader<'a> {
         rest[..end].into()
     }
 
-    /// The code between ( and the ) that belongs to it.
+    /// Takes the code between ( and the ) that closes it.
     fn round(&mut self) -> Result<&'a str> {
         self.skip_space();
         if !self.take("(") {
@@ -77,14 +77,14 @@ impl<'a> Reader<'a> {
                 return Ok(&rest[..at]);
             }
         }
-        self.wrong("the `)` for this is missing")
+        self.wrong("the `)` that closes this is missing")
     }
     fn round_code(&mut self) -> Result<TokenStream> {
         let place = self.place();
         parse(self.round()?, place)
     }
 
-    /// Up to a closing tag, a word that belongs to an earlier one, or the end.
+    /// Reads up to a closing tag, a word that belongs to an earlier one, or the end.
     fn nodes(&mut self) -> Result<Vec<Node>> {
         let mut nodes = Vec::new();
         loop {
@@ -102,7 +102,7 @@ impl<'a> Reader<'a> {
                 Some(word) => {
                     let known = OPEN.map(|word| format!("@{word}")).join(", ");
                     return self
-                        .wrong(format!("there is no @{word}. There are {known}. For the sign itself, write @@"));
+                        .wrong(format!("there is no @{word}. There are {known}. To show the character @, write @@"));
                 }
                 None if is_tag(rest) => {
                     self.at += 1;
@@ -140,7 +140,7 @@ impl<'a> Reader<'a> {
                 break;
             }
             if self.rest().is_empty() || self.rest().starts_with('<') {
-                return problem(place, format!("the tag <{tag}> has no end"));
+                return problem(place, format!("the tag <{tag}> is missing its `>`"));
             }
             attributes.push(self.attribute()?);
         }
@@ -167,7 +167,7 @@ impl<'a> Reader<'a> {
             return Ok(Attribute { name, place, value: Value::Nothing });
         }
         let Some(quote) = self.rest().chars().next().filter(|sign| ['"', '\''].contains(sign)) else {
-            return self.wrong(format!("after `{name}=` comes something in quotes"));
+            return self.wrong(format!("write the value of `{name}` in quotes: {name}=\"…\""));
         };
         self.at += 1;
         let Some(end) = self.rest().find(quote) else { return problem(place, "this quote is never closed") };
@@ -178,17 +178,17 @@ impl<'a> Reader<'a> {
         Ok(Attribute { name, place, value })
     }
 
-    /// `opened` is where the word is that this one ends.
+    /// Takes the word that ends something. `opened` is where that started.
     fn end(&mut self, word: &str, opened: Place) -> Result<()> {
         if self.take_word(word) {
             return Ok(());
         }
         problem(opened, format!("this has no @{word}. {}", self.instead(&format!("@{word}"))))
     }
-    /// What stands where the end of something should be.
+    /// Says what the file has in the place where the end of something should be.
     fn instead(&self, end: &str) -> String {
         match self.rest().split_inclusive(['>', ' ', '\n']).next() {
-            Some(found) => format!("In line {} stands {} and not {end}", self.place().line, found.trim()),
+            Some(found) => format!("Line {} has {}. Expected {end}", self.place().line, found.trim()),
             None => format!("The file ends without {end}"),
         }
     }
@@ -211,7 +211,7 @@ impl<'a> Reader<'a> {
         let opened = self.place();
         self.take_word(word);
         let Some((from, one)) = self.round()?.rsplit_once(" as ") else {
-            return problem(opened, format!("write it like this: @{word} (files as file)"));
+            return problem(opened, format!("write the loop as @{word} (files as file)"));
         };
         let (one, from) = (parse(one, opened)?, parse(from, opened)?);
         let body = self.nodes()?;
@@ -235,7 +235,7 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// The `if` of `@if (…)`.
+/// Returns the `if` of `@if (…)`.
 fn word_at(rest: &str) -> Option<&str> {
     let rest = rest.strip_prefix('@')?;
     let end = rest.find(|c: char| !c.is_alphanumeric()).unwrap_or(rest.len());
@@ -245,7 +245,7 @@ fn is_tag(rest: &str) -> bool {
     rest.strip_prefix('<').is_some_and(|rest| rest.starts_with(|c: char| c.is_alphabetic() || c == '/'))
 }
 
-/// Words go up to a tag, a comment or a word such as `@if`. An `@` inside a word, as in an address, is only a letter, and so is a `<` that no name follows.
+/// Returns where a text ends: at a tag, a comment or a word such as `@if`. An `@` inside a word, as in an address, is part of the text, and so is a `<` that no name follows.
 fn end_of_words(rest: &str) -> usize {
     let mut at = 0;
     let mut before = ' ';
@@ -266,7 +266,7 @@ fn end_of_words(rest: &str) -> usize {
     at
 }
 
-/// A line break in the file, with the space around it, is one space on the screen. There is none at the start and the end. Other spaces stay as they are, because a TV has room for them.
+/// Turns each line break in the file, with the space around it, into one space. There is none at the start and the end. Other spaces stay.
 fn one_line(words: &str, is_first: bool, is_last: bool) -> String {
     let last = words.matches('\n').count();
     let lines = words.split('\n').enumerate().map(|(number, line)| {
@@ -279,7 +279,7 @@ fn one_line(words: &str, is_first: bool, is_last: bool) -> String {
     if is_last { line.trim_end().into() } else { line.into() }
 }
 
-/// Between double quotes, as in `@press="self.say('hello')"`, words are in single quotes, and Rust needs the others. One letter stays as it is, because Rust writes a letter like that.
+/// Turns 'text' in single quotes into "text", as Rust needs it. In `@press="self.say('hello')"`, only single quotes are possible. A single character stays as it is, because Rust writes a `char` like that.
 fn double_quotes(list: &str) -> String {
     let mut parts = list.split('\'');
     let mut out = String::from(parts.next().unwrap_or_default());

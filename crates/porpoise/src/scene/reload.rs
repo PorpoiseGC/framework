@@ -1,4 +1,4 @@
-//! New code for a game that is running.
+//! Puts new code into a running game.
 use super::{
     Scenes,
     stage::{Layer, Stage},
@@ -6,7 +6,7 @@ use super::{
 use crate::state::state;
 use alloc::{boxed::Box, vec::Vec};
 
-/// Every open scene keeps its values and gets its new functions. When the shape of a scene changed, its values cannot stay: then the same scenes open again, each from its start.
+/// Gives every open scene its new functions and keeps its values. If the size of a scene changed or `fresh` is true, the same scenes open again with their defaults.
 pub(super) fn adopt(new: &'static Scenes, fresh: bool) {
     let stage = &mut state().stage;
     stage.trouble = None;
@@ -25,7 +25,7 @@ pub(super) fn adopt(new: &'static Scenes, fresh: bool) {
 fn keep_values(stage: &mut Stage, new: &'static Scenes, open: Vec<Layer>) {
     for old in open {
         let Some(entry) = new.find(old.name) else { continue };
-        // The size and the types were compared, so the old bytes are a scene of the new code too.
+        // SAFETY: the pointer comes from the box of a scene with the same name and size. tool/live.py asks for a fresh start when a type of the game changed.
         let scene = unsafe { (entry.adopt)(Box::into_raw(old.scene) as *mut ()) };
         let same = Layer {
             scene,
@@ -39,7 +39,7 @@ fn keep_values(stage: &mut Stage, new: &'static Scenes, open: Vec<Layer>) {
     }
 }
 
-/// From the first scene, as after switching the console on.
+/// Opens the first scene, as after switching the console on.
 pub(super) fn begin_again(scenes: &'static Scenes) {
     state().stage.layers.clear();
     adopt(scenes, true);
@@ -51,7 +51,7 @@ fn start_again(stage: &mut Stage, new: &'static Scenes, open: Vec<Layer>) {
         if let Some(entry) = new.find(old.name) {
             stage.layers.push(Layer::start(entry));
         }
-        core::mem::forget(old.scene); // its clean-up belongs to code that may be gone
+        core::mem::forget(old.scene); // dropping it would run old code that may be gone
     }
     if stage.layers.is_empty() {
         stage.layers.push(Layer::start(&new.entries[0]));

@@ -1,22 +1,24 @@
-//! Packs sound to about a quarter of its size: each sample is guessed from the two before it, and 4 bits say how wrong the guess was.
+//! Packs sound to about a quarter of its size. Each sample is predicted from the two before it, and 4 bits store the error of the prediction.
 //!
-//! 14 samples take 8 bytes. The first one says which of eight ways of guessing to use, and how large the corrections are.
+//! 14 samples take 8 bytes. The first byte says which of eight predictors to use, and how large the errors are.
 
-const SAMPLES: usize = 14; // in a pack
+const SAMPLES: usize = 14; // in a block
 const BYTES: usize = 8;
 const WAYS: usize = 8;
-const ONE: i32 = 2048; // the factors of a guess are whole numbers, and this is 1.0
+const ONE: i32 = 2048; // the factors of a predictor are whole numbers, and this is 1.0
 const SORTINGS: usize = 12;
 
-/// One channel, packed.
+/// One channel of a sound, compressed.
 pub struct Packed {
+    /// The compressed samples.
     pub bytes: Vec<u8>,
+    /// The two factors of each of the eight predictors.
     pub guesses: [i16; WAYS * 2],
-    /// The two samples before the place where it repeats, the newest first.
+    /// The two samples before the start of the loop, the newest first.
     pub before: [i16; 2],
 }
 
-/// `loop_start` is the sample where it goes on after its end.
+/// Compresses one channel of 16-bit samples. `loop_start` is the sample where the sound continues after its end. Give 0 if it does not repeat.
 pub fn pack_samples(samples: &[i16], loop_start: usize) -> Packed {
     let mut samples = samples.to_vec();
     samples.resize(samples.len().next_multiple_of(SAMPLES), 0);
@@ -56,10 +58,10 @@ fn best_pack(samples: &[i16], ways: &[(i32, i32); WAYS], before: [i32; 2]) -> Tr
             best = Some(better);
         }
     }
-    best.expect("the first one is always better than nothing")
+    best.expect("the first try always succeeds")
 }
 
-/// The smallest power of two whose steps reach the worst guess.
+/// Returns the smallest power of two whose steps reach the largest error.
 fn size_of_corrections(samples: &[i16], way: (i32, i32), mut before: [i32; 2]) -> u32 {
     let mut worst = 0;
     for sample in samples.iter().map(|sample| *sample as i32) {
@@ -73,7 +75,7 @@ fn guess(way: (i32, i32), before: [i32; 2]) -> i32 {
     way.0 * before[0] + way.1 * before[1]
 }
 
-/// Gives up as soon as it is worse than `most`.
+/// Packs a block with one predictor. Stops as soon as the error is larger than `most`.
 fn try_pack(samples: &[i16], head: u8, way: (i32, i32), size: u32, mut before: [i32; 2], most: i64) -> Option<Try> {
     let mut bytes = [head, 0, 0, 0, 0, 0, 0, 0];
     let mut wrong = 0;
@@ -91,10 +93,10 @@ fn try_pack(samples: &[i16], head: u8, way: (i32, i32), size: u32, mut before: [
     Some(Try { bytes, before, wrong })
 }
 
-/// How a pack's samples go together with those before them: all that is needed to judge a way of guessing.
+/// How the samples of a block relate to those before them: all that is needed to compare predictors.
 type Sums = [f64; 6];
 
-/// Eight ways of guessing that suit this sound. It sorts the packs by the way that suits each best, finds the best way for each heap, and does that again.
+/// Finds eight predictors for this sound. Sorts the blocks by the predictor that suits each best, finds the best predictor for each group, and repeats that.
 fn find_ways(samples: &[i16]) -> [(i32, i32); WAYS] {
     let packs: Vec<Sums> =
         (0..samples.len() / SAMPLES).map(|pack| sums(samples, pack)).filter(|s| s[0] > 14.0).collect();
@@ -105,7 +107,7 @@ fn find_ways(samples: &[i16]) -> [(i32, i32); WAYS] {
         for pack in &packs {
             let wrong = |way: &usize| wrongness(pack, ways[*way]);
             let best = (0..WAYS).min_by(|a, b| wrong(a).total_cmp(&wrong(b))).unwrap_or(0);
-            // As a share of how loud the pack is, or the loud ones would decide everything.
+            // Normalize by loudness, so that loud blocks do not dominate the fit.
             heaps[best].iter_mut().zip(pack).for_each(|(heap, sum)| *heap += sum * 1e6 / (pack[0] + 100.0));
         }
         for (way, heap) in ways.iter_mut().zip(&heaps).filter(|(_, heap)| heap[0] > 0.0) {
@@ -130,7 +132,7 @@ fn wrongness(s: &Sums, (p, q): (f64, f64)) -> f64 {
     (s[0] - 2.0 * p * s[1] - 2.0 * q * s[2] + p * p * s[3] + 2.0 * p * q * s[4] + q * q * s[5]) / (s[0] + 100.0)
 }
 
-/// The factors with the smallest errors, kept where a mistake dies out instead of growing.
+/// Returns the factors with the smallest errors. Limits them so that an error fades and does not grow.
 fn best_way(s: &Sums) -> (f64, f64) {
     let little = s[3] * 1e-4 + 1.0;
     let (a, d) = (s[3] + little, s[5] + little);
@@ -144,7 +146,7 @@ fn best_way(s: &Sums) -> (f64, f64) {
 mod tests {
     use super::*;
 
-    /// The same as `unpack` in `crates/porpoise/engine/mixer.c`.
+    /// Unpacks as `unpack` in `crates/porpoise/engine/mixer.c` does.
     fn unpack(packed: &Packed) -> Vec<i32> {
         let (mut before, mut out) = ([0, 0], Vec::new());
         for pack in packed.bytes.chunks_exact(BYTES) {

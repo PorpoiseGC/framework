@@ -1,4 +1,6 @@
-//! Controllers. Buttons have the names printed on them.
+//! Read buttons, sticks and triggers, and make a controller rumble.
+//!
+//! Functions without a port number read the controller in port 1. For the other ports, start with [`player`].
 use crate::{
     color::rgb,
     math::{Vec2, vec2},
@@ -7,48 +9,71 @@ use crate::{
     sys,
 };
 
-/// The buttons, by the names that are printed on them. The D-pad is `UP`, `DOWN`, `LEFT` and `RIGHT`.
+/// A button of the controller.
+///
+/// Each button has the name that is printed on it. After `use porpoise::prelude::*;` you can write `A` for `Button::A`.
 #[allow(clippy::upper_case_acronyms)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u16)]
 pub enum Button {
+    /// The large green button.
     A = 0x100,
+    /// The small red button.
     B = 0x200,
+    /// The gray button to the right of A.
     X = 0x400,
+    /// The gray button above A.
     Y = 0x800,
+    /// The button in the middle, also called Start/Pause.
     START = 0x1000,
+    /// The purple button above the right trigger.
     Z = 0x10,
+    /// The click at the end of the right trigger. For how far it is pressed, see [`trigger_right`].
     R = 0x20,
+    /// The click at the end of the left trigger. For how far it is pressed, see [`trigger_left`].
     L = 0x40,
+    /// Up on the D-pad.
     UP = 8,
+    /// Down on the D-pad.
     DOWN = 4,
+    /// Left on the D-pad.
     LEFT = 1,
+    /// Right on the D-pad.
     RIGHT = 2,
 }
 
-const DEAD: f32 = 15.0; // what a resting stick may show
-const FULL: f32 = 72.0; // what a worn stick still reaches
-const PUSHED: f32 = 180.0; // what a shoulder button reaches
-const MENU: f32 = 0.6; // how far a stick goes to count as a direction
-const FIRST: u8 = 23; // 0.38 s until a held direction repeats
-const AGAIN: u8 = 7; // then every 0.11 s
-const MISSING: u8 = 30; // half a second without an answer
+const DEAD_ZONE: f32 = 15.0; // of 127: a stick that nobody touches can report this much
+const FULL_STICK: f32 = 72.0; // of 127: a worn stick still reaches this
+const FULL_TRIGGER: f32 = 180.0; // of 255: a trigger that is fully pressed reaches this
+const MENU_STICK: f32 = 0.6; // from here on, a stick counts as a direction in a menu
+const REPEAT_DELAY: u8 = 23; // updates until a held direction repeats: 0.38 s
+const REPEAT_EVERY: u8 = 7; // updates between the repeats after that: 0.12 s
+const MISSING_AFTER: u8 = 30; // updates without an answer until a controller counts as unplugged: 0.5 s
 
-/// One controller, as `player(2)` gives it. It also has `stick`, `c_stick`, `left` and `right`, and in `raw` exactly what the controller says.
+/// The controller in one of the four ports.
+///
+/// Get it from [`player`] in every update. Do not create one yourself.
 #[derive(Default, Clone, Copy)]
 pub struct Port {
+    /// The buttons that are down, one bit for each. Use the method `held` to ask for one.
     pub held: u16,
+    /// The buttons that were down in the last update.
     pub was: u16,
-    /// Went down since the last picture, even if it is up again.
+    /// The buttons that went down since the last frame, even if they are up again.
     tapped: u16,
+    /// The position of the control stick, as [`stick`] returns it for port 1.
     pub stick: Vec2,
+    /// The position of the yellow C-stick, as [`c_stick`] returns it for port 1.
     pub c_stick: Vec2,
+    /// How far the left trigger is pressed, from 0.0 (not at all) to 1.0 (fully).
     pub left: f32,
+    /// How far the right trigger is pressed, from 0.0 (not at all) to 1.0 (fully).
     pub right: f32,
-    /// Exactly what the controller says, for a game with a feel of its own. Here up is positive, and triggers go to 255.
+    /// The values of the controller without a dead zone. The sticks are `x`, `y`, `cx` and `cy`, from -128 to 127, and up is positive. The triggers are `l` and `r`, from 0 to 255.
     pub raw: sys::Pad,
-    /// Whether it ever answered, and for how many updates it did not.
+    /// Whether a controller ever answered in this port.
     seen: bool,
+    /// For how many updates it has not answered.
     silent: u8,
     repeat: [Repeat; 2],
     rumble: Rumble,
@@ -72,11 +97,13 @@ pub struct Inputs {
     pub ports: [Port; 4],
     quiet: bool,
 }
-/// Leaves it to the game to say that no controller is there.
+/// Turns off the built-in message "Plug a controller into port 1".
+///
+/// Call it once, for example in `enter` of your first scene. Use it when your game shows a message of its own, or needs no controller in port 1. You cannot turn the message on again.
 pub fn hide_controller_message() {
     state().inputs.quiet = true;
 }
-/// Porpoise says it by itself, on top of everything.
+/// Draws the message about a missing controller, on top of everything else.
 pub(crate) fn tell() {
     if player(1).is_missing() && !state().inputs.quiet {
         rectangle(0, 0, page_width(), 40, rgb(150, 90, 20));
@@ -89,40 +116,40 @@ impl Repeat {
         self.now = 0;
         if towards != self.towards {
             self.towards = towards;
-            self.wait = FIRST;
+            self.wait = REPEAT_DELAY;
             self.now = towards;
         } else if towards != 0 {
             self.wait -= 1;
             if self.wait == 0 {
-                self.wait = AGAIN;
+                self.wait = REPEAT_EVERY;
                 self.now = towards;
             }
         }
     }
 }
-/// A round dead zone, and full speed on a worn stick. Up is negative, as on the screen.
+/// Applies a round dead zone, and lets a worn stick reach 1.0. Up is negative, as on the screen.
 fn even(x: i8, y: i8) -> Vec2 {
     let raw = vec2(x as f32, -(y as f32));
     let length = raw.length();
-    if length < DEAD {
+    if length < DEAD_ZONE {
         return vec2(0, 0);
     }
-    raw * (((length - DEAD) / (FULL - DEAD)).min(1.0) / length)
+    raw * (((length - DEAD_ZONE) / (FULL_STICK - DEAD_ZONE)).min(1.0) / length)
 }
 
 impl Inputs {
-    /// Once in each picture: what the controllers say.
+    /// Takes what the controllers report. Call it once for each frame.
     pub(crate) fn update(&mut self, pads: &[sys::Pad; 4]) {
         for (number, (port, pad)) in self.ports.iter_mut().zip(pads).enumerate() {
             port.update(pad);
             port.rumble.drive(number);
         }
     }
-    /// Once in each update, because a slow picture has more than one of them and everything that is counted here is counted in updates.
+    /// Counts the time of repeats and rumble. Call it once for each update: a slow frame has several updates.
     pub(crate) fn step(&mut self) {
         self.ports.iter_mut().for_each(Port::step);
     }
-    /// A press counts once, also when a slow picture is followed by two updates.
+    /// Forgets the presses of this update, so that a press counts once when a slow frame has several updates.
     pub(crate) fn settle(&mut self) {
         for port in &mut self.ports {
             port.was = port.held;
@@ -132,7 +159,7 @@ impl Inputs {
     }
 }
 impl Rumble {
-    /// The motor is only on or off, so half strength is on in half of the pictures.
+    /// Switches the motor for this frame. A motor is only on or off, so half strength means on in half of the frames.
     fn drive(&mut self, port: usize) {
         let mut on = false;
         self.begun = self.left > 0;
@@ -148,7 +175,7 @@ impl Rumble {
             sys::motor(port, on);
         }
     }
-    /// It counts from the first picture that shakes, so that the shortest one is felt in a slow game too.
+    /// Counts an update. The time starts with the first frame in which the motor runs, so that a rumble of one update is felt in a slow game too.
     fn step(&mut self) {
         if self.begun {
             self.left = self.left.saturating_sub(1);
@@ -164,8 +191,8 @@ impl Port {
         self.raw = *pad;
         self.stick = even(pad.x, pad.y);
         self.c_stick = even(pad.cx, pad.cy);
-        self.left = (pad.l as f32 / PUSHED).min(1.0);
-        self.right = (pad.r as f32 / PUSHED).min(1.0);
+        self.left = (pad.l as f32 / FULL_TRIGGER).min(1.0);
+        self.right = (pad.r as f32 / FULL_TRIGGER).min(1.0);
     }
     fn step(&mut self) {
         self.silent = if self.raw.connected != 0 { 0 } else { self.silent.saturating_add(1) };
@@ -175,73 +202,124 @@ impl Port {
         self.repeat[1].step(down);
         self.rumble.step();
     }
-    /// -1, 0 or 1 from a pair of buttons and the stick together.
+    /// Returns -1, 0 or 1 from a pair of buttons and the stick together.
     fn direction(&self, low: Button, high: Button, stick: f32) -> i8 {
-        (self.held(high) || stick > MENU) as i8 - (self.held(low) || stick < -MENU) as i8
+        (self.held(high) || stick > MENU_STICK) as i8 - (self.held(low) || stick < -MENU_STICK) as i8
     }
-    /// Went down just now.
+    /// Returns `true` if the player pressed `button` since the last update. See the function [`just_pressed`].
     pub fn just_pressed(&self, button: Button) -> bool {
         (self.held & !self.was | self.tapped) & button as u16 != 0
     }
-    /// Is down.
+    /// Returns `true` while the player holds `button` down.
     pub fn held(&self, button: Button) -> bool {
         self.held & button as u16 != 0
     }
-    /// Whether a controller is plugged in here.
+    /// Returns `true` while a controller is plugged into this port.
+    ///
+    /// It becomes `false` when the controller has not answered for half a second.
     pub fn connected(&self) -> bool {
-        self.seen && self.silent < MISSING
+        self.seen && self.silent < MISSING_AFTER
     }
-    /// The first answer takes a moment after the console was switched on, so nobody should complain before.
+    /// Returns `true` after half a second without an answer. A controller needs a moment to answer after the console was switched on.
     fn is_missing(&self) -> bool {
-        self.silent >= MISSING
+        self.silent >= MISSING_AFTER
     }
 }
 
-/// One of the four controllers, 1 to 4. The short words below all mean controller 1.
+/// Returns the controller in port 1, 2, 3 or 4.
+///
+/// Ports count from 1, as on the console. Use only 1 to 4, because other numbers are not checked: 5 returns the controller in port 1.
+///
+/// # Examples
+/// ```ignore
+/// use porpoise::input::player;
+///
+/// if player(2).just_pressed(A) {
+///     log!("player 2 is ready");
+/// }
+/// ```
 pub fn player(number: usize) -> &'static Port {
     &state().inputs.ports[(number - 1) & 3]
 }
-/// Went down just now.
+/// Returns `true` if the player pressed `button` since the last update.
+///
+/// Each press counts once, however long the player holds the button. Use it for a jump or a shot. A press is not lost when the button is up again before the next frame: `just_pressed` is `true` then, and `held` is `false`.
 pub fn just_pressed(button: Button) -> bool {
     player(1).just_pressed(button)
 }
-/// Is down.
+/// Returns `true` while the player holds `button` down.
+///
+/// Use it for something that goes on, such as running. For one action for each press, use [`just_pressed`].
 pub fn held(button: Button) -> bool {
     player(1).held(button)
 }
-/// Where the stick is: x and y from -1 to 1, up is negative.
+/// Returns the position of the control stick, from -1.0 to 1.0 on each axis.
+///
+/// `x` is negative to the left, and `y` is negative when the player pushes up, because `y` grows downwards on the screen. The point is never longer than 1.0, so diagonal movement is not faster. Small movements around the middle count as 0 (the dead zone).
+///
+/// # Examples
+/// ```ignore
+/// ship += stick() * 5; // up to 5 pixels in each update
+/// ```
 pub fn stick() -> Vec2 {
     player(1).stick
 }
-/// The same for the yellow C-stick.
+/// Returns the position of the yellow C-stick, from -1.0 to 1.0 on each axis.
+///
+/// The signs and the dead zone are those of [`stick`].
 pub fn c_stick() -> Vec2 {
     player(1).c_stick
 }
-/// How far the shoulder button is pushed, 0 to 1.
+/// Returns how far the left trigger is pressed, from 0.0 (not at all) to 1.0 (fully).
+///
+/// To ask for the click at the end, use `just_pressed(L)`.
 pub fn trigger_left() -> f32 {
     player(1).left
 }
-/// The same for the right one.
+/// Returns how far the right trigger is pressed, from 0.0 (not at all) to 1.0 (fully).
+///
+/// To ask for the click at the end, use `just_pressed(R)`.
 pub fn trigger_right() -> f32 {
     player(1).right
 }
-/// Whether controller 1 is plugged in.
+/// Returns `true` while a controller is plugged into port 1.
+///
+/// It becomes `false` when the controller has not answered for half a second.
 pub fn connected() -> bool {
     player(1).connected()
 }
-/// -1, 0 or 1 when the stick or the D-pad says left or right. Repeats while it is held.
+/// Returns -1 for a step to the left, 1 for a step to the right, and 0 for no step.
+///
+/// It reads the control stick and the D-pad. The first step comes at once. While the player holds the direction, the next one comes after 23 updates (0.38 seconds), and then one every 7 updates (0.12 seconds). Between the steps it returns 0.
+///
+/// # Examples
+/// ```ignore
+/// let mut column = 3;
+/// column = (column + menu_x()).clamp(0, 9);
+/// ```
 pub fn menu_x() -> i32 {
     player(1).repeat[0].now as i32
 }
-/// -1, 0 or 1 for up and down.
+/// Returns -1 for a step up, 1 for a step down, and 0 for no step.
+///
+/// It repeats while the player holds the direction, with the times of [`menu_x`].
 pub fn menu_y() -> i32 {
     player(1).repeat[1].now as i32
 }
-/// Shakes the controller: how hard, 0 to 1, and for how many updates. It always stops by itself.
+/// Makes the controller in port 1 rumble for a number of updates.
+///
+/// `strength` goes from 0.0 to 1.0, and values outside are moved to the nearest end. `updates` is how long: 60 is one second. A new call replaces the one before, and `rumble(0.0, 0)` stops it.
+///
+/// # Examples
+/// ```ignore
+/// rumble(0.8, 15); // a hit: strong, for a quarter of a second
+/// ```
 pub fn rumble(strength: f32, updates: u16) {
     rumble_player(1, strength, updates)
 }
-/// The same for another controller, 1 to 4.
+/// Makes the controller in port `number` rumble for a number of updates.
+///
+/// `number` goes from 1 to 4, as in [`player`]. `strength` and `updates` are those of [`rumble`].
 pub fn rumble_player(number: usize, strength: f32, updates: u16) {
     let rumble = &mut state().inputs.ports[(number - 1) & 3].rumble;
     rumble.left = updates;
@@ -254,7 +332,7 @@ mod tests {
     use crate::testing::*;
     use std::vec::Vec;
 
-    /// Plays frames that are worth so many updates each. `each` looks after every update, and the answer is the updates in which it said yes.
+    /// Runs `frames` frames of `worth` updates each. Returns the updates after which `each` was true.
     fn play(inputs: &mut Inputs, pad: sys::Pad, frames: u32, worth: u32, each: impl Fn(&Port) -> bool) -> Vec<u32> {
         let mut yes = Vec::new();
         for frame in 0..frames {
@@ -274,7 +352,7 @@ mod tests {
         sys::Pad { connected: 1, x: 100, ..Default::default() }
     }
 
-    /// What the motor does for one start of it.
+    /// Starts the motor for `updates` updates, and returns in how many of them it was on.
     fn shaking(updates: u16, strength: f32, frames: u32, worth: u32) -> usize {
         let mut inputs = Inputs::default();
         inputs.ports[0].rumble = Rumble { left: updates, strength, ..Default::default() };

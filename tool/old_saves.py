@@ -1,6 +1,8 @@
-"""Starts a game with the saves that each earlier release wrote, and looks whether it shows the same words as that release did.
+"""Starts a game with the saves of each earlier release, and checks that it shows the same text as that release did.
 
-A save is in `tool/old-saves/VERSION/GAME.gci`, a card file as Dolphin keeps it, and `GAME.json` beside it has the scene and the words that the old version showed with it at the start. A game whose first scene shows nothing of its save has none here, because that would test nothing. `python3 tool/old_saves.py star-catcher --write 0.2.0` makes both from the version that is here. Do that for each game that saves, when a version is released."""
+`tool/old-saves/VERSION/GAME.gci` is a save, as a card file of Dolphin. `GAME.json` beside it has the scene and the text that the old version showed at its start. A game has no files here if its first scene shows nothing from the save, because they would test nothing.
+
+`python3 tool/old_saves.py star-catcher --write 0.2.0` makes both files with this copy of Porpoise. Run it for each game that saves, before a release."""
 import argparse
 import json
 import shutil
@@ -19,8 +21,8 @@ from gcdev.project import Project
 SAVES = ROOT / 'tool/old-saves'
 SEED = 5
 MOVES_TO_WRITE = 260
-SECONDS_TO_START = 30       # of the Mac, for a program that loads much
-FRAMES_TO_START = 60        # after its first words. The card was read by then
+SECONDS_TO_START = 30       # of the Mac, for a game that loads a lot
+FRAMES_TO_START = 60        # after its first text. The game has read the card by then
 
 
 def saves_for(game):
@@ -28,7 +30,7 @@ def saves_for(game):
 
 
 def with_card(game, elf, save, label, flow):
-    """Plays with a card that has this save, or with an empty one. Returns gcdev's report and the card file afterwards."""
+    """Plays with a card that has this save, or with an empty card. Returns gcdev's report and the card file after the run."""
     card = Path(tempfile.mkdtemp(prefix='card', dir='/tmp'))
     try:
         if save:
@@ -55,7 +57,7 @@ def first_screen(game, elf, save, label):
 
 
 def check(game):
-    """What is wrong with the saves of earlier versions, or nothing."""
+    """Returns what is wrong with the saves of earlier versions, or an empty text."""
     elf, _ = build(game)
     for save in saves_for(game):
         version = save.parent.name
@@ -64,12 +66,12 @@ def check(game):
             return f'with the save of {version}: {error}'
         expected = json.loads(save.with_suffix('.json').read_text())
         if seen != expected:
-            return f'with the save of {version} it shows {seen}, and {version} itself showed {expected}'
+            return f'with the save of {version}, the game shows {seen}. Version {version} showed {expected}'
     return ''
 
 
 def write(game, version):
-    """Plays until there is a save."""
+    """Plays the game with random buttons, and keeps its save and the text of its first scene."""
     def play(dolphin):
         for what, where in moves(SEED, MOVES_TO_WRITE):
             if what in BUTTONS:
@@ -81,7 +83,7 @@ def write(game, version):
     elf, _ = build(game)
     report, content = with_card(game, elf, None, 'write-save', play)
     if report['error'] or not content:
-        raise SystemExit(report['error'] or f'{game} saved nothing while it was played')
+        raise SystemExit(report['error'] or f'{game} saved nothing in this run')
     without, _ = first_screen(game, elf, None, 'write-words')
     save = SAVES / version / f'{game}.gci'
     save.parent.mkdir(parents=True, exist_ok=True)
@@ -89,7 +91,7 @@ def write(game, version):
     seen, _ = first_screen(game, elf, save, 'write-words')
     if seen == without:
         save.unlink()
-        raise SystemExit(f'{game} shows the same words with and without this save, so it would test nothing')
+        raise SystemExit(f'{game} shows the same text with and without this save, so the save would test nothing')
     save.with_suffix('.json').write_text(json.dumps(seen, indent=1) + '\n')
     print(f'{save.relative_to(ROOT)}: {seen}')
 
@@ -97,7 +99,7 @@ def write(game, version):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('game', nargs='?')
-    parser.add_argument('--write', metavar='VERSION', help='keep a save of the version that is here, under this name')
+    parser.add_argument('--write', metavar='VERSION', help='make a save with this copy of Porpoise, and keep it under this version')
     arguments = parser.parse_args()
     game = choose_game(arguments.game)
     if arguments.write:

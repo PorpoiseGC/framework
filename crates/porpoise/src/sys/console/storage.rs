@@ -1,4 +1,4 @@
-//! Memory cards and SD cards: `engine/card.c`, `engine/cards.c` and `engine/files.c`.
+//! Memory cards and SD cards: `engine/save.c`, `engine/cards.c` and `engine/files.c`.
 use super::{CText, eng_free};
 use crate::{
     files::FileError,
@@ -59,7 +59,7 @@ pub fn card_write(label: &Label, data: &[u8], anyway: bool) {
     }) {
         return;
     }
-    let anyway = anyway || cfg!(watched); // the card of a test has what other tests left on it
+    let anyway = anyway || cfg!(watched); // the card can have a save from another test
     unsafe {
         eng_card_write(
             CText::of(label.file).c(),
@@ -80,12 +80,12 @@ pub fn card_state() -> CardStatus {
     card_says(unsafe { eng_card_state() })
 }
 
-/// What was read last is no save that Porpoise understands.
+/// Tells the engine that Porpoise cannot read the save that `card_read` returned last.
 pub fn card_reject() {
     unsafe { eng_card_reject() }
 }
 
-/// Waits until what was started is written.
+/// Waits until the save is written.
 pub fn card_finish() {
     unsafe { eng_card_finish() }
 }
@@ -94,7 +94,7 @@ pub fn disc_trouble() -> Disc {
     unsafe { eng_disc_trouble() }
 }
 
-/// The order is that of the answers in `engine/card.c`.
+/// Translates the answers of `engine/save.c`.
 fn card_says(answer: i32) -> CardStatus {
     match answer {
         0 => CardStatus::Ready,
@@ -109,7 +109,7 @@ fn card_says(answer: i32) -> CardStatus {
     }
 }
 
-/// Work that goes on beside the game. Dropping it is fine while it is still busy.
+/// A job in the background. You can drop it while it is still busy.
 pub struct Job(pub(super) *mut c_void);
 
 impl Drop for Job {
@@ -124,11 +124,11 @@ pub fn card_start(work: CardWork, what: &str) -> Job {
 pub fn file_start(work: FileWork, path: &str, data: &[u8]) -> Job {
     Job(unsafe { eng_file_start(work, CText::of(path).c(), data.as_ptr(), data.len() as u32) })
 }
-/// Whether a card or a network is at work.
+/// Whether a job for a card or the network is running.
 pub fn work_beside_the_game() -> bool {
     unsafe { eng_busy_jobs() > 0 }
 }
-/// The answer, or nothing while it is still busy.
+/// Returns the result of a job, or `None` while it is busy.
 pub fn file_state(job: &Job) -> Option<Result<Vec<u8>, FileError>> {
     let (mut data, mut bytes) = (null(), 0);
     match unsafe { eng_file_state(job.0, &mut data, &mut bytes) } {

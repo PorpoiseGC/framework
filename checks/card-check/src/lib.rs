@@ -1,4 +1,4 @@
-//! Checks the memory card on the console itself. Run by tool/check_card.py, which also damages the file in between.
+//! Saves and loads on a memory card, and logs the results. tool/check_card.py runs this program, and damages the save between the runs.
 use porpoise::{
     cards::{CardList, Slot, copy_to_other_slot, delete, read_card},
     files::Pending,
@@ -10,7 +10,7 @@ use porpoise::{
 assets!();
 scenes!(Check);
 
-/// Saves, puts another card in if the script asked for one, saves again and says how that went.
+/// Saves, changes the card if the script asked for that, saves again and logs the result.
 #[derive(Default)]
 struct Check {
     step: Step,
@@ -38,11 +38,11 @@ impl Scene for Check {
             Step::Saved if card_is_busy() => {}
             Step::Saved if argument("swap") == "after" && card_status() == CardStatus::Ready => self.change_card(),
             Step::Saved if argument("big") == "1" => {
-                save("after growing", 1); // into the new file, which must still count as our own
+                save("after growing", 1); // into the new, larger file, which Porpoise must still know as its own
                 self.step = Step::SavedAgain;
             }
             Step::Saved => self.end(),
-            // Nobody can put another card into Dolphin. So the save from slot B takes the place of the one in slot A without `save` hearing of it, which is the same to it.
+            // A script cannot change the card in Dolphin. So this copies the save from slot B over the one in slot A. `save` does not know about the copy, as with another card.
             Step::EmptySlotA => {
                 if let Some(Ok(card)) = self.list.take() {
                     if let Some(file) = card.files.first() {
@@ -81,7 +81,7 @@ impl Scene for Check {
 impl Check {
     fn begin(&mut self) {
         log!("card start {:?} runs {} big {}", card_status(), load("runs", 0), load("big", Vec::<u8>::new()).len());
-        // After a save was loaded in the middle of a run, the game begins again, and the card was changed already.
+        // After the player loads another save, the game starts again. The card was already changed then.
         if argument("swap") == "before" && load("runs", 0) == 0 {
             return self.change_card();
         }

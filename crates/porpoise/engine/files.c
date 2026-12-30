@@ -1,4 +1,4 @@
-/* Files on an SD card, or else on the disc that the program was started from. The first card found is used: serial port 2, then slot B. */
+/* Files on an SD card, or else on the disc that started the program. The first SD card found is used: serial port 2, then slot B. */
 #include "internal.h"
 #include <dirent.h>
 #include <errno.h>
@@ -33,7 +33,7 @@ static bool fill(u8 *data, long size, FILE *file)
 	return true;
 }
 
-/* `most` below zero means: up to the end. */
+/* Reads to the end when `most` is negative. */
 static int read_file(Work *work, const char *path, long from, long most)
 {
 	FILE *file = fopen(path, "rb");
@@ -46,7 +46,7 @@ static int read_file(Work *work, const char *path, long from, long most)
 	if (most >= 0 && size > most)
 		size = most;
 	fseek(file, from, SEEK_SET);
-	work->data = memalign(32, (size + 63) & ~31); /* so it can go to the graphics or sound chip as it is */
+	work->data = memalign(32, (size + 63) & ~31); /* aligned, so the graphics and sound chips can read it as it is */
 	bool good = work->data && fill(work->data, size, file);
 	fclose(file);
 	if (!good)
@@ -73,7 +73,7 @@ static int list_folder(Work *work, const char *path)
 	return JOB_FINE;
 }
 
-/* Writes beside the old file first, so that a power cut never leaves half a file under the right name. */
+/* Writes a new file beside the old one and then renames it, so a power cut never leaves half a file under the right name. */
 static int write_file(const Work *work, const char *path)
 {
 	char beside[sizeof(Path) + 8];

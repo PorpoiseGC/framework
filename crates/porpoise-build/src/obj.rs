@@ -1,4 +1,4 @@
-//! Reads OBJ files, which most 3D programs can write, and the MTL files with their colors.
+//! Reads OBJ files, which most 3D programs can export, and the MTL files with their colors.
 use crate::Result;
 use std::{collections::HashMap, fs, path::Path};
 
@@ -63,7 +63,7 @@ impl Group {
 }
 
 impl Lists {
-    /// A face with any number of corners, as triangles that all start at the first corner.
+    /// Splits a face with any number of corners into triangles that all start at the first corner.
     fn face(&self, words: &str) -> std::result::Result<Vec<Triangle>, String> {
         let corners = words.split_whitespace().map(|word| self.corner(word)).collect::<Option<Vec<Corner>>>();
         let corners = corners.ok_or("a corner that does not exist")?;
@@ -71,7 +71,7 @@ impl Lists {
         Ok(fan.map(with_normals).collect())
     }
 
-    /// Three numbers with slashes: which place, which spot on the picture, which normal. The last two may be missing.
+    /// Reads three numbers with slashes: the position, the position on the texture, and the normal. The last two can be missing.
     fn corner(&self, word: &str) -> Option<Corner> {
         let mut parts = word.split('/');
         let at = *pick(&self.places, parts.next())?;
@@ -81,14 +81,14 @@ impl Lists {
     }
 }
 
-/// OBJ counts from 1, or backwards from the end with numbers below zero.
+/// Returns an entry by its number. OBJ counts from 1, or backwards from the end with negative numbers.
 fn pick<'a, T>(list: &'a [T], number: Option<&str>) -> Option<&'a T> {
     let number: isize = number?.parse().ok()?;
     let index = if number < 0 { list.len().checked_add_signed(number)? } else { (number as usize).checked_sub(1)? };
     list.get(index)
 }
 
-/// Without normals in the file, the triangle is flat.
+/// Adds normals if the file has none. The triangle is then flat.
 fn with_normals(mut triangle: Triangle) -> Triangle {
     if triangle[0].normal == [0.0; 3] {
         let [a, b, c] = triangle.map(|corner| corner.at);
@@ -106,7 +106,7 @@ fn split(line: &str) -> (&str, &str) {
     (what, rest.trim())
 }
 
-/// The first `N` numbers of a line.
+/// Reads the first `N` numbers of a line.
 fn numbers<const N: usize>(words: &str) -> std::result::Result<[f32; N], String> {
     let all: Vec<f32> = words.split_whitespace().take(N).map_while(|word| word.parse().ok()).collect();
     all.try_into().map_err(|_| format!("{N} numbers are needed here, not \"{words}\""))
@@ -147,7 +147,7 @@ mod tests {
     fn places(face: &str) -> Vec<[[f32; 3]; 3]> {
         square().face(face).unwrap().iter().map(|triangle| triangle.map(|corner| corner.at)).collect()
     }
-    /// Reads files with this in them. The folder is for this test alone.
+    /// Reads a model from files with this content. Each test needs a folder of its own.
     fn read_words(test: &str, model: &str, materials: &str) -> Result<Vec<Group>> {
         let folder = std::env::temp_dir().join(format!("porpoise-obj-{}-{test}", std::process::id()));
         fs::create_dir_all(&folder)?;

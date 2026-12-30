@@ -1,4 +1,4 @@
-"""Makes the compiler's messages about a view file readable. The compiler sees the Rust code that a view became, and a person wants to see the line of the view that they wrote.
+"""Makes the compiler's messages about views readable. The compiler sees the Rust code that a macro made from a view. This shows the line of the view instead.
 
 `crates/porpoise-macros/src/view/shown.rs` ends each line of that code with the place it came from: `ui.close(); // views/browse.blade:12`."""
 import json
@@ -17,7 +17,7 @@ ANSI = re.compile(r'\x1b\[[0-9;]*m')
 
 
 def readable(result):
-    """The result of a Cargo command that ran with MESSAGE_FORMAT, with everything a person should read in `stderr`."""
+    """Returns the result of a Cargo command that ran with MESSAGE_FORMAT, with the readable messages in `stderr`."""
     texts, about_views = [], []
     for line in result.stdout.splitlines():
         if not line.startswith('{'):
@@ -27,9 +27,9 @@ def readable(result):
             continue
         about_views.append(NOT_RUST in found['message']['message'])
         text = explain(found['message'], Path(found['manifest_path']).parent)
-        if text not in texts:       # the program and its tests are compiled apart, and both have the same mistakes
+        if text not in texts:       # the program and its tests are compiled separately, and both report the same mistake
             texts.append(text)
-    if any(about_views):        # the compiler also complains about the words that are not Rust, and calls it the fault of the macro
+    if any(about_views):        # the compiler also reports the text that is not Rust, and blames the macro
         texts = [text for text in texts if 'in the macro `view_file`' not in text]
     return subprocess.CompletedProcess(result.args, result.returncode, '', '\n'.join([*texts, result.stderr]).strip('\n'))
 
@@ -59,7 +59,7 @@ def note(level, words, span, package):
 
 
 def show(place, span, words):
-    """The line of the view, with a mark under what is wrong."""
+    """Returns the line of the view, with a mark under the mistake."""
     file, number = place
     lines = file.read_text().splitlines()
     number, start, end = find(lines, number, words)
@@ -75,7 +75,7 @@ def show(place, span, words):
 
 
 def wrong_words(message, span):
-    """What the compiler marks. For a mistake that Porpoise found itself, it is what the message names first."""
+    """Returns the text that the compiler marks. For a mistake that Porpoise found, that is what the message names first."""
     if span['text'] and 'compile_error!' in span['text'][0]['text']:
         named = re.search(r'`([^`]+)`', message['message'])
         return named[1] if named else ''
@@ -85,7 +85,7 @@ def wrong_words(message, span):
 
 
 def find(lines, number, words):
-    """Where these words are, in this line or in one of the next, because an element can go over several. The compiler puts spaces in other places."""
+    """Finds this text in the line or in one of the next lines, because an element can span several. The compiler may put spaces in other places."""
     letters = re.sub(r'\s', '', words)
     pattern = re.compile(r'\s*'.join(map(re.escape, letters)))
     for at in range(number, min(number + 8, len(lines) + 1)) if letters else ():
@@ -97,10 +97,10 @@ def find(lines, number, words):
 
 
 def place_in_view(file, line, package):
-    """The view file and the line in it that this line of code came from, or nothing when the code is not from a view."""
+    """Returns the view file and line that a line of code came from, or nothing when it did not come from a view."""
     if not MADE_FROM_VIEW.fullmatch(str(file)) or not Path(file).exists():
         return None
-    # Only the last line of a long piece of code has the place.
+    # In code of several lines, only the last line has the place.
     for text in Path(file).read_text().splitlines()[line - 1:]:
         found = PLACE_IN_VIEW.search(text)
         if found:
@@ -109,7 +109,7 @@ def place_in_view(file, line, package):
 
 
 def views_in(text, game):
-    """The same text, with places in views instead of places in the code they became."""
+    """Replaces places in the generated code with places in the views."""
     def place(match):
         found = place_in_view(match[1], int(match[2]), home(game))
         return f'{short(found[0])}:{found[1]}' if found else match[0]

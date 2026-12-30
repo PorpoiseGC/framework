@@ -1,4 +1,4 @@
-//! Menus: a list of rows, and a row is one line of code. Porpoise moves, repeats, dims and draws.
+//! Make a menu with one line of code for each row. Porpoise moves between the rows, repeats and draws.
 use crate::{
     color::*,
     input,
@@ -11,10 +11,11 @@ use crate::{
 use alloc::{string::String, vec::Vec};
 use core::fmt::{Display, Write};
 
-const HIGH: f32 = 34.0; // a row
+const HIGH: f32 = 34.0; // pixels, for one row
+// pixels
 const ARROW: f32 = 6.0;
-const FIRST: f32 = 220.0; // where the first row is, unless the scene says otherwise
-const EDGE: f32 = 20.0; // between the side of the chosen row and its words
+const FIRST: f32 = 220.0; // y of the first row in pixels, unless the scene sets it
+const EDGE: f32 = 20.0; // pixels between the side of the chosen row and its text
 
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
@@ -23,7 +24,7 @@ enum Kind {
     Text,
 }
 
-/// Where the words of a row start and end in `Menu::words`. All rows share one text, so a menu asks for no memory while it is open.
+/// Where the label and the value of a row are in `Menu::words`. All rows share one string, so an open menu needs no new memory.
 struct Row {
     label: usize,
     value: usize,
@@ -31,24 +32,26 @@ struct Row {
     kind: Kind,
 }
 
-/// The rows of a scene, in the order in which `Scene::menu` names them.
+/// The rows of a scene, in the order in which `Scene::menu` adds them.
 pub struct Menu {
     rows: Vec<Row>,
     words: String,
     chosen: usize,
     top: f32,
-    /// The left side and the width, when the scene chose them. The labels then start at the left.
+    /// The left side and the width in pixels, if the scene set them. The labels then start at the left.
     column: Option<(f32, f32)>,
-    /// How many rows are on the screen at once, and which one is the first of them.
+    /// How many rows are on the screen at once.
     shown: usize,
+    /// The number of the first row on the screen.
     first: usize,
     sounds: Option<(Sound, Sound)>,
-    /// Whether the rows listen to the controller this time.
+    /// Whether the rows react to the controller in this update.
     live: bool,
-    /// Whether the menu never had rows before.
+    /// Whether the menu has never had rows.
     new: bool,
-    /// Left or right, and A, for the chosen row.
+    /// For the chosen row: -1 for left, 1 for right.
     side: i32,
+    /// Whether the player pressed A.
     go: bool,
 }
 
@@ -72,11 +75,11 @@ impl Default for Menu {
 }
 
 impl Menu {
-    /// True when A is pressed on it: `if menu.button("Play") { go(Play::default()); }`.
+    /// Adds a button. Returns `true` when the player presses A on it: `if menu.button("Play") { go(Play::default()); }`.
     pub fn button(&mut self, label: impl Display) -> bool {
         self.button_with(label, "")
     }
-    /// The same with a value at the right, such as a size: `menu.button_with(&file.name, format_args!("{} KB", file.size))`.
+    /// Adds a button with a second text at the right: `menu.button_with(&file.name, format_args!("{} KB", file.size))`. Returns `true` when the player presses A on it.
     pub fn button_with(&mut self, label: impl Display, value: impl Display) -> bool {
         let hit = self.row(label, value, Kind::Choice) && self.go;
         if hit {
@@ -84,7 +87,7 @@ impl Menu {
         }
         hit
     }
-    /// The same as `button`, but it can be switched off.
+    /// Adds a button that is gray and cannot be chosen while `possible` is `false`. Returns `true` when the player presses A on it.
     pub fn button_if(&mut self, possible: bool, label: impl Display) -> bool {
         if possible {
             self.button(label)
@@ -93,7 +96,7 @@ impl Menu {
             false
         }
     }
-    /// On or off. True when it was changed just now. `value` is one of the scene, `&mut self.music`, or one that is kept, `MUSIC_ON`.
+    /// Adds a row that switches between on and off. `value` is a field such as `&mut self.music`, or a saved value such as `MUSIC_ON`. Returns `true` in the update in which it changes.
     pub fn toggle(&mut self, label: impl Display, mut value: impl Setting<bool>) -> bool {
         let words = |on| if on { "On" } else { "Off" };
         let on = value.now();
@@ -105,7 +108,7 @@ impl Menu {
         }
         changed
     }
-    /// A number between two others. True when it was changed just now.
+    /// Adds a number that left and right change by 1, from `low` to `high`. Returns `true` in the update in which it changes.
     pub fn slider(&mut self, label: impl Display, mut value: impl Setting<i32>, low: i32, high: i32) -> bool {
         let old = value.now();
         let new = (old + self.side).clamp(low, high);
@@ -117,7 +120,11 @@ impl Menu {
         }
         changed
     }
-    /// One from a list. `value` is its number. True when it was changed just now.
+    /// Adds a choice from a list, which must not be empty. `value` is the number of the choice, from 0. Returns `true` in the update in which it changes.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the list is empty.
     pub fn select(&mut self, label: impl Display, mut value: impl Setting<usize>, from: &[&str]) -> bool {
         let old = value.now() % from.len();
         let step = if self.side != 0 { self.side } else { self.go as i32 };
@@ -130,37 +137,37 @@ impl Menu {
         }
         changed
     }
-    /// Words that cannot be chosen.
+    /// Adds text that cannot be chosen.
     pub fn text(&mut self, words: impl Display) {
         self.row(words, "", Kind::Text);
     }
-    /// Which row is chosen when the menu opens.
+    /// Sets the row that is chosen when the menu opens, counted from 0.
     pub fn start_at(&mut self, row: usize) {
         if self.new {
             self.chosen = row;
         }
     }
-    /// How far down the first row is.
+    /// Sets the `y` of the first row, in pixels. The default is 220.
     pub fn top(&mut self, y: impl Number) {
         self.top = y.float();
     }
-    /// Puts the rows in a column, with their words at its left side.
+    /// Sets the left side and the width of the rows, in pixels, and puts the labels at the left. The defaults are 120 and 400, with buttons in the middle.
     pub fn column(&mut self, left: impl Number, width: impl Number) {
         self.column = Some((left.float(), width.float()));
     }
-    /// Shows only so many rows at once. The others scroll into view.
+    /// Shows at most this many rows at once. The menu scrolls to the others.
     pub fn visible_rows(&mut self, rows: usize) {
         self.shown = rows.max(1);
     }
-    /// What moving and choosing sound like.
+    /// Sets the sounds for moving and for pressing A.
     pub fn sounds(&mut self, step: Sound, choose: Sound) {
         self.sounds = Some((step, choose));
     }
-    /// Which row is chosen, counted from 0.
+    /// Returns the number of the chosen row, from 0.
     pub fn chosen(&self) -> usize {
         self.chosen
     }
-    /// Adds a row, and says whether it is the chosen one and may act.
+    /// Adds a row. Returns whether it is the chosen one and may react.
     fn row(&mut self, label: impl Display, value: impl Display, kind: Kind) -> bool {
         let start = self.words.len();
         let _ = write!(self.words, "{label}");
@@ -169,7 +176,7 @@ impl Menu {
         self.rows.push(Row { label: start, value: middle, end: self.words.len(), kind });
         self.live && kind == Kind::Choice && self.rows.len() - 1 == self.chosen
     }
-    /// The row that was just added has a new value.
+    /// Replaces the value of the last row.
     fn rename(&mut self, value: impl Display) {
         let Some(row) = self.rows.last_mut() else { return };
         self.words.truncate(row.value);
@@ -182,7 +189,7 @@ impl Menu {
         }
     }
 
-    /// Before the scene names its rows. The rows of last time are still there, and say where the controller can go.
+    /// Runs before the scene adds its rows. The rows of the last update are still there, and say where the controller can go.
     pub(crate) fn begin(&mut self, live: bool) {
         self.live = live;
         self.side = 0;
@@ -196,7 +203,7 @@ impl Menu {
         self.words.clear();
     }
 
-    /// Goes to the next row that can be chosen, and from the last one to the first.
+    /// Moves to the next row that can be chosen, and from the last one to the first.
     fn move_by(&mut self, step: i32) {
         if step == 0 {
             return;
@@ -213,21 +220,21 @@ impl Menu {
         }
     }
 
-    /// After the scene named its rows. The chosen one may have gone, or have been switched off.
+    /// Runs after the scene has added its rows. The chosen row can be missing or disabled by then.
     pub(crate) fn end(&mut self) {
-        self.new &= self.rows.is_empty(); // rows may come later, from a file
+        self.new &= self.rows.is_empty(); // rows can come later, for example from a file
         if !self.is_choice(self.chosen) {
             self.chosen = self.nearest_choice();
         }
         self.scroll();
     }
-    /// The next one above, and when there is none, the first one below.
+    /// Returns the nearest row above that can be chosen, or else the first one below.
     fn nearest_choice(&self) -> usize {
         let above = self.chosen.min(self.rows.len());
         let choice = |row: &Row| row.kind == Kind::Choice;
         self.rows[..above].iter().rposition(choice).or_else(|| self.rows.iter().position(choice)).unwrap_or(0)
     }
-    /// Keeps the chosen row on the screen, with the next one beside it where there is one.
+    /// Keeps the chosen row on the screen, and also the next one, if there is one.
     fn scroll(&mut self) {
         let last_first = self.rows.len().saturating_sub(self.shown);
         let beside = (self.shown > 2) as usize;
@@ -239,7 +246,7 @@ impl Menu {
         self.rows.get(number).is_some_and(|row| row.kind == Kind::Choice)
     }
 
-    /// Small arrows say that there are more rows above or below.
+    /// Draws small arrows if there are more rows above or below.
     fn draw_arrows(&self, middle: f32) {
         let arrow = |y: f32, towards: f32| {
             let tip = vec2(middle, y + towards * ARROW);
@@ -284,7 +291,7 @@ impl Menu {
 mod tests {
     use crate::{prelude::*, testing::*};
 
-    /// Rows of every kind, and one that comes and goes.
+    /// A menu with every kind of row, and one row that is not always there.
     #[derive(Default)]
     struct Options {
         start_at: usize,
@@ -415,7 +422,7 @@ mod tests {
         }
         fn draw(&self) {}
     }
-    /// The numbers of the songs on the screen.
+    /// Returns the numbers of the songs that are on the screen.
     fn songs() -> String {
         screen().chars().filter(|c| c.is_ascii_digit()).collect()
     }

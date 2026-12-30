@@ -1,12 +1,13 @@
 #include "mixer.h"
 #include <string.h>
 
-#define PACK 14 /* samples in 8 bytes: one says how to guess, and then 4 bits for each say how wrong the guess was */
+/* ADPCM: 8 bytes hold 14 samples. The first byte chooses the coefficients and the scale, and then each sample has 4 bits. */
+#define PACK 14
 #define PACK_BYTES 8
 #define PLAIN_PITCH 65536
 #define SIDES 2
 
-/* One channel of a sound while it is unpacked. Each sample is guessed from the two before it. */
+/* One channel of a sound while it is unpacked. Each sample is predicted from the two before it. */
 typedef struct {
 	int before[2]; /* the newest first */
 	int16_t now[PACK];
@@ -15,11 +16,11 @@ typedef struct {
 typedef struct {
 	Start sound;
 	bool on;
-	int at; /* the next sample to take out of `now` */
-	bool unpacked; /* `now` belongs to `at` */
+	int at; /* the next sample to play */
+	bool unpacked; /* `now` holds the samples around `at` */
 	Channel channels[SIDES];
-	int16_t last[SIDES], next[SIDES]; /* the pitch puts a sample somewhere between these */
-	uint32_t part; /* and this is where, of 65536 */
+	int16_t last[SIDES], next[SIDES]; /* the two samples that a changed pitch plays between */
+	uint32_t part; /* how far between them, of 65536 */
 	int level[SIDES], wanted[SIDES]; /* 32768 is as loud as in the file */
 } Voice;
 
@@ -49,7 +50,7 @@ static void unpack(Channel *channel, const SoundChannel *from, int pack)
 	channel->before[1] = two;
 }
 
-/* Takes the next samples as they are in the file. Says how many there were: fewer than `count` when the sound ends. */
+/* Unpacks the next samples at the pitch of the file. Returns how many there were: fewer than `count` when the sound ends. */
 static int take(Voice *voice, int16_t *const out[SIDES], int count)
 {
 	const Start *sound = &voice->sound;
@@ -85,7 +86,7 @@ static int take(Voice *voice, int16_t *const out[SIDES], int count)
 	return taken;
 }
 
-/* The same, but higher or lower: in between two samples it draws a straight line. */
+/* Unpacks samples at a higher or lower pitch, in a straight line between two samples. Returns how many there were. */
 static int take_with_pitch(Voice *voice, int16_t *const out[SIDES], int count)
 {
 	for (int i = 0; i < count; i++) {
@@ -108,7 +109,7 @@ static int take_with_pitch(Voice *voice, int16_t *const out[SIDES], int count)
 	return count;
 }
 
-/* The loudness moves in a straight line, because a step would click. */
+/* The volume changes in a straight line, because a jump would click. */
 static void add_side(int32_t *sum, const int16_t *samples, int taken, int count, int from, int to)
 {
 	int step = (int)((int64_t)(to - from) * 32768 / count);

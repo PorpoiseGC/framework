@@ -1,5 +1,5 @@
-//! For development: words for the log, settings from the Mac, numbers for the profiler, new code, and coming back from a mistake.
-#![allow(improper_ctypes)] // the engine only passes the list of scenes on
+//! For development: the log, settings from the Mac, numbers for the profiler, live changes, and going on after a crash.
+#![allow(improper_ctypes)] // the engine only passes the pointer to `Scenes` on
 use super::CText;
 use crate::scene::Scenes;
 use alloc::string::{String, ToString};
@@ -23,13 +23,13 @@ pub fn say(line: &str) {
     unsafe { eng_say(CText::of(line).c()) }
 }
 
-/// Words that are drawn, for scripts that wait for some.
+/// Notes text that is drawn, for scripts that wait for it.
 #[cfg(not(watched))]
 pub fn note_words(words: core::fmt::Arguments) {
     crate::scene::note_words(words);
 }
 
-/// A setting from the Mac, for scripted runs: `porpoise flow` can pass some.
+/// Returns a setting that a script on the Mac passed, at most 63 characters. Empty if there is none.
 pub fn argument(key: &str) -> String {
     let mut out = [0 as c_char; 64];
     unsafe {
@@ -51,12 +51,12 @@ pub fn note() -> &'static str {
     unsafe { CStr::from_ptr(eng_note()) }.to_str().unwrap_or("")
 }
 
-/// A moment that a script on the Mac can wait for.
+/// Marks a moment that a script on the Mac can wait for.
 pub fn mark(name: &'static CStr) {
     unsafe { eng_mark(name.as_ptr()) }
 }
 
-/// A number for the profiler, once in each picture.
+/// Reports a number to the profiler. Call it once for each frame.
 pub fn count(name: &'static CStr, value: u32) {
     unsafe { eng_count(name.as_ptr(), value as i32) }
 }
@@ -65,7 +65,7 @@ pub fn zone(name: &'static CStr, begin: bool) {
     unsafe { eng_zone(name.as_ptr(), begin as i32) }
 }
 
-/// Runs the game's code. In a development build, a mistake in it comes back here as words.
+/// Runs the game's code. In a debug build, a crash in it returns an error with the message.
 pub fn attempt(work: &mut dyn FnMut()) -> Result<(), String> {
     extern "C" fn call(with: *mut c_void) {
         unsafe { (*(with as *mut &mut dyn FnMut()))() }
@@ -75,10 +75,13 @@ pub fn attempt(work: &mut dyn FnMut()) -> Result<(), String> {
     if unsafe { eng_try(call, &mut work as *mut &mut dyn FnMut() as *mut c_void, problem.as_mut_ptr(), 200) } != 0 {
         return Ok(());
     }
-    Err(unsafe { CStr::from_ptr(problem.as_ptr()) }.to_str().unwrap_or("Something broke").to_string())
+    Err(unsafe { CStr::from_ptr(problem.as_ptr()) }
+        .to_str()
+        .unwrap_or("The game crashed, and its message cannot be shown")
+        .to_string())
 }
 
-/// A program for tests stays in the game's code for longer than one picture. This says that it is not stuck.
+/// Tells gcdev that the program is not stuck. A test stays in the game's code for longer than one frame.
 #[cfg(watched)]
 pub fn still_alive() {
     unsafe { eng_still_alive() }

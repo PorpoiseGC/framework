@@ -4,37 +4,39 @@ use porpoise::prelude::*;
 #[cfg(test)]
 mod tests;
 
-assets!(); // everything in assets/, by name: star.png is STAR
-scenes!(Play); // your screens; the game starts with the first one
+assets!(); // names each file in assets/: ship.png is SHIP, coin.wav is COIN
+scenes!(Play); // the screens of your game, first the one that it starts with
 
 struct Play {
+    ship: Vec2,
     star: Vec2,
-    jumps: i32,
+    score: i32,
 }
 
 impl Default for Play {
     fn default() -> Self {
-        Play { star: vec2(320, 240), jumps: 0 }
+        Play { ship: vec2(320, 400), star: vec2(320, 200), score: 0 }
     }
 }
 
 impl Scene for Play {
-    /// Runs 60 times a second: what happens.
+    /// Decides what happens. Porpoise calls it 60 times a second.
     fn update(&mut self) {
-        self.star += stick() * 5;
-        self.star.keep_on_screen();
+        self.ship += stick() * 5;
+        self.ship.keep_on_screen();
 
-        if just_pressed(A) {
-            self.star = vec2(random(40, 600), random(120, 380));
-            self.jumps += 1;
+        if self.star.near(self.ship, 28) {
+            self.score += 1;
             play(COIN);
+            self.star = vec2(random(40, 600), random(120, 380));
         }
     }
 
-    /// What it looks like.
+    /// Draws the result.
     fn draw(&self) {
         title!(40, "TITLE");
         draw(STAR, self.star);
-        center!(420, "Move with the stick, jump with A. Jumps: {}", self.jumps);
+        draw(SHIP, self.ship);
+        center!(430, "Fly to the star. Score: {}", self.score);
     }
 }

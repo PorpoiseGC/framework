@@ -1,18 +1,20 @@
 use super::*;
 use porpoise::testing::*;
 
-it!("moves with the stick", {
+it!("moves the ship with the stick", {
     start(Play::default());
 
     push_stick(1, 0);
     wait(10);
-    expect(current_scene::<Play>().star.x).to_be_greater_than(320);
+    expect(current_scene::<Play>().ship.x).to_be_greater_than(320);
 });
 
-it!("jumps when A is pressed", {
-    start(Play::default());
+it!("gives a point for a star", {
+    let mut play = Play::default();
+    play.star = play.ship;
+    start(play);
 
-    press(A);
-    see("Jumps: 1");
+    wait(1);
+    see("Score: 1");
     hear(COIN);
 });

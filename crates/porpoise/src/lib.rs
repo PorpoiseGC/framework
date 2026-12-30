@@ -1,4 +1,6 @@
-//! Porpoise: everything a game can use. A game starts with `use porpoise::prelude::*;`.
+//! Make games and tools for the GameCube.
+//!
+//! Start each game with `use porpoise::prelude::*;`. The guide is at <https://gamecube.guide/porpoise/docs/>.
 #![cfg_attr(target_os = "none", no_std)]
 extern crate alloc;
 #[cfg(any(test, feature = "in_dolphin"))]
@@ -27,7 +29,9 @@ pub use graphics::{antialias, billboard, camera, canvas, color, image, mesh, mod
 pub use sound::stream;
 pub use storage::{cards, files, programs, save};
 
-/// Brings in the names of everything in the `assets` folder.
+/// Makes a constant for each file in the folder `assets`: `ship.png` becomes `SHIP`.
+///
+/// Write it once, at the top of `lib.rs`. The `build.rs` of the game must call `porpoise_build::assets()`.
 #[macro_export]
 macro_rules! assets {
     () => {

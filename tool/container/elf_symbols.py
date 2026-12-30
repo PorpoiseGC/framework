@@ -1,4 +1,4 @@
-"""Reads the names in an ELF file directly, because starting another program for each file is slow. An ELF file is a compiled program or a part of one, in sections such as code and variables."""
+"""Reads the symbols of an ELF file directly, because starting another program for each file is slow. An ELF file is a compiled program or a part of one, in sections such as code and variables."""
 import struct
 from pathlib import Path
 from typing import NamedTuple
@@ -12,7 +12,7 @@ SYMBOL_SIZE = 16
 
 
 class Section(NamedTuple):
-    """In the order that an ELF file has them."""
+    """A section, with its fields in the order of the file."""
     name_offset: int
     kind: int
     flags: int
@@ -26,20 +26,20 @@ class Section(NamedTuple):
 
     @property
     def is_in_memory(self):
-        """Whether the running program has it, and not only the file."""
+        """Returns whether the running program has this section in memory."""
         return bool(self.flags & IN_MEMORY)
 
 
 class Symbol(NamedTuple):
     name: str
-    value: int              # an address in a program, or a place in its section in an object file
+    value: int              # an address in a program, or an offset in its section in an object file
     size: int
     is_local: bool          # only known inside its own object file
     section_number: int
 
     @property
     def is_defined(self):
-        """Whether it is in this file, and not only used by it."""
+        """Returns whether the symbol is in this file, and not only used by it."""
         return 0 < self.section_number < FIRST_SPECIAL_SECTION
 
 
@@ -81,7 +81,7 @@ class ElfSymbols:
         return bool(self.section_of(symbol).flags & WRITABLE)
 
     def content_of(self, symbol):
-        """The bytes of a variable or function, or None when the file has no content for it. In an object file every section has address 0."""
+        """Returns the bytes of a variable or function, or None when the file has none for it. In an object file every section has address 0."""
         section = self.section_of(symbol)
         if section.kind == NO_CONTENT:
             return None

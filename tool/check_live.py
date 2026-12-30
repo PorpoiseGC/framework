@@ -1,6 +1,6 @@
-"""Checks changing a game while it runs, without a window: new code keeps the values, a new shape starts the scene again, new pictures and views arrive, and mistakes are survived.
+"""Checks live changes to a running game in Dolphin, without a window. New code keeps the values, a changed type starts the scene again, new images and views appear, and the game survives mistakes.
 
-It works on a new game, made as `porpoise new` makes it, so it also checks what somebody gets on the first day."""
+It uses a new game from `porpoise new`, so it also checks the template."""
 import shutil
 import sys
 import time
@@ -20,13 +20,13 @@ HOME = ROOT / 'target' / GAME
 LONGEST_RUN = 100       # seconds
 PLAY = 'impl Scene for Play {'
 PLAY_WITH_VIEW = PLAY + ' fn view(&mut self, ui: &mut Ui) { view_file!(ui, "live"); } '
-VIEW = '<column class="pt-20 text-center">{{ self.jumps }} so far</column>\n'
-STEER = 'self.star += stick() * 5'
-WORDS = 'center!(420, "Move with the stick, jump with A. Jumps: {}", self.jumps)'
+VIEW = '<column class="pt-20 text-center">{{ self.score }} so far</column>\n'
+STEER = 'self.ship += stick() * 5'
+WORDS = 'center!(430, "Fly to the star. Score: {}", self.score)'
 
 
 def make_game():
-    """What Cargo compiled last time stays, so the files get the time of now."""
+    """Makes a new game. What Cargo compiled last time stays, so each file gets the time of now."""
     for folder in ('src', 'views', 'assets', 'flows', '.gcdev'):
         shutil.rmtree(HOME / folder, ignore_errors=True)
     fresh = HOME.with_name(f'{GAME}-fresh') / GAME
@@ -47,11 +47,11 @@ class LiveCheck:
         self.picture = HOME / 'assets/star.png'
         self.original_code = self.source.read_text()
         for expected in (PLAY, STEER, WORDS):
-            assert expected in self.original_code, f'the template no longer has {expected}'
+            assert expected in self.original_code, f'template/src/lib.rs must have {expected}, because this check replaces it'
         self.console = None
 
     def run(self):
-        """Uses the path to a real console, with a Dolphin that stands in for it. Returns gcdev's report."""
+        """Runs the check over the connection for a real console, with Dolphin in its place. Returns gcdev's report."""
         console = GameConsole(
             Project(self.live.folder), self.live.elf, label='live', rehearse=True, watch=['porpoise_reloads', 'porpoise_broke'],
         )
@@ -62,7 +62,7 @@ class LiveCheck:
 
     def flow(self, console):
         console.wait_seconds(.5)
-        console.press('A')
+        console.push_stick(0, -1, 40)  # up to the star, for one point
         console.wait_seconds(1.5)
         console.shot('before')
         self.check_new_code()
@@ -73,7 +73,7 @@ class LiveCheck:
         self.check_mistake_in_code()
 
     def check_new_code(self):
-        self.change('Green words, same game', (WORDS, 'text_color(GREEN); ' + WORDS.replace('Jumps', 'Jumped')))
+        self.change('Green words, same game', (WORDS, 'text_color(GREEN); ' + WORDS.replace('Score', 'Points')))
         self.console.shot('green words')
         self.change('A larger star', ('draw(STAR, self.star)', 'draw(STAR.scale(3.0), self.star)'))
         self.console.shot('larger')
@@ -82,10 +82,10 @@ class LiveCheck:
         self.view.write_text(VIEW.replace('text-center', 'text-center text-pink'))
         self.change('A pink view, same game')
         self.console.shot('pink view')
-        self.view.write_text(VIEW.replace('self.jumps', 'self.jumbs'))
+        self.view.write_text(VIEW.replace('self.score', 'self.scoer'))
         error = self.error_of_patch()
         self.console.expect('views/live.blade:1' in error, 'a mistake in a view is explained')
-        print('  Mistake: ' + short_error(error))
+        print('  mistake: ' + short_error(error))
         self.view.write_text(VIEW)
 
     def check_new_picture(self):
@@ -97,19 +97,19 @@ class LiveCheck:
     def check_new_shape(self):
         self.change(
             'One more value',
-            ('    jumps: i32,\n', '    jumps: i32,\n    level: i32,\n'),
-            ('jumps: 0 }', 'jumps: 0, level: 7 }'),
+            ('    score: i32,\n', '    score: i32,\n    level: i32,\n'),
+            ('score: 0 }', 'score: 0, level: 7 }'),
             (WORDS, 'center!(420, "Level {}", self.level)'),
         )
         self.console.shot('new shape')
 
     def check_mistake_while_running(self):
-        """The game reads past the end of a list. It must stop with a message, and go on after a repair."""
+        """The game reads past the end of a list. It must show a message, and go on after a repair."""
         console = self.console
         console.may_stop = True
         broke_before = console.value('porpoise_broke')
-        keep_on_screen = 'self.star.keep_on_screen();'
-        read_past_end = 'if every(20) { let none: Vec<i32> = vec![]; self.jumps = none[self.jumps as usize]; }'
+        keep_on_screen = 'self.ship.keep_on_screen();'
+        read_past_end = 'if every(20) { let none: Vec<i32> = vec![]; self.score = none[self.score as usize]; }'
         self.write_code((keep_on_screen, f'{keep_on_screen} {read_past_end}'))
         self.send_patch('A mistake')
 
@@ -126,7 +126,7 @@ class LiveCheck:
         self.write_code((STEER, STEER.replace('5', '"5"')))
         error = self.error_of_patch()
         self.console.expect('src/lib.rs' in error, 'a mistake in the code is explained')
-        print('  Mistake: ' + short_error(error))
+        print('  mistake: ' + short_error(error))
 
     def error_of_patch(self):
         try:
@@ -136,7 +136,7 @@ class LiveCheck:
         return ''
 
     def change(self, what, *replacements):
-        """Saves the original code with these (old, new) texts replaced, and waits until the game runs it."""
+        """Saves the original code with each (old, new) text replaced, and waits until the game runs it."""
         reloads_before = self.console.value('porpoise_reloads')
         self.write_code(*replacements)
         started = time.time()

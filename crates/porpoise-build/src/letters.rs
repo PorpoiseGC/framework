@@ -1,4 +1,4 @@
-//! Letters, drawn once on the Mac. All sizes share a sheet, together with a white dot for rectangles, so words and boxes go out in one piece.
+//! Draws the characters of a font once, during the build. All sizes share a sheet with a white square for rectangles, so text and shapes go to the graphics chip in one batch.
 use crate::{
     Result, out,
     picture::Picture,
@@ -7,14 +7,14 @@ use crate::{
 };
 use std::{fmt::Write, fs};
 
-const DOT: usize = 4; // the white dot; only its middle is used, so nothing beside it shines through
+const DOT: usize = 4; // pixels, the side of the white square. Only its middle is used, so nothing beside it shows
 
-/// English, and the letters with marks of most other languages of western Europe: the first 256 of Unicode. A large font only has the English ones, because its letters take much room.
+/// The last character of a font: the first 256 of Unicode are English and most languages of western Europe. A large font only has the English ones, because its characters take much space.
 const LAST_LETTER: char = 'ÿ';
 const LAST_LARGE_LETTER: char = '~';
 const LARGE: f32 = 40.0;
 
-/// A letter, and how it stands on its line.
+/// A character, and its position on the line.
 struct Letter {
     picture: Picture,
     size: (usize, usize),
@@ -22,13 +22,18 @@ struct Letter {
     step: i32,
 }
 
-/// Writes a constant for each size of a font: `fonts("Roboto.ttf", &[("SMALL", 24.0)])`.
+/// Writes a constant for each size of a font: `fonts("Roboto.ttf", &[("SMALL", 24.0)])`. Porpoise uses it for its own fonts.
+///
+/// # Panics
+///
+/// Panics if the file cannot be read or is not a font.
 pub fn fonts(file: &str, sizes: &[(&str, f32)]) {
     println!("cargo::rerun-if-changed={file}");
-    let bytes = fs::read(file).expect(file);
-    let font = fontdue::Font::from_bytes(bytes, fontdue::FontSettings::default()).expect("this is not a font");
-    let code = write_fonts(&font, sizes).expect("the letters can be written");
-    fs::write(out().join("fonts.rs"), code.replace("::porpoise::", "crate::")).expect("OUT_DIR can be written");
+    let bytes = fs::read(file).unwrap_or_else(|why| panic!("cannot read the font {file}: {why}"));
+    let font = fontdue::Font::from_bytes(bytes, fontdue::FontSettings::default())
+        .unwrap_or_else(|_| panic!("{file} is not a TTF or OTF font"));
+    let code = write_fonts(&font, sizes).expect("cannot write the font");
+    fs::write(out().join("fonts.rs"), code.replace("::porpoise::", "crate::")).expect("cannot write to OUT_DIR");
 }
 
 fn write_fonts(font: &fontdue::Font, sizes: &[(&str, f32)]) -> Result<String> {

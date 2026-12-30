@@ -1,6 +1,6 @@
-"""Checks the disc with all programs: starts each one from the launcher, and comes back with START and Z.
+"""Checks the disc with all samples in Dolphin: starts each program from the launcher, and comes back with START and Z.
 
-A release says nothing to the Mac, so this looks at pictures. A program must show something other than the launcher and more than one color, and afterwards the launcher must be there again with the same program chosen. Look at the pictures too: python3 tool/sheet.py makes one sheet of them."""
+A release logs nothing, so this compares screenshots. A program must look different from the launcher and have more than one color. Afterwards the launcher must be back, with the same program chosen. Look at the screenshots too: python3 tool/sheet.py puts them on one image."""
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
@@ -12,18 +12,18 @@ from gcdev import media
 from gcdev.project import Project
 from gcdev.session import Dolphin
 
-SAME = .002     # the share of dots that may differ
+SAME = .002     # the share of pixels that may differ
 SECONDS_TO_START = 6
 SECONDS_TO_COME_BACK = 15
 
 
 class DiscDolphin(Dolphin):
     def memory(self):
-        """gcdev watches some addresses of the launcher, but other programs use them for something else."""
+        """Reads no memory. gcdev watches addresses of the launcher, and other programs use them for something else."""
 
 
 class Round:
-    """One Dolphin that visits some of the programs, all in one run."""
+    """One run of Dolphin that visits some of the programs."""
 
     def __init__(self, disc, number):
         self.names = samples()
@@ -64,7 +64,7 @@ class Round:
         dolphin.release('Z')
 
     def wait_for_launcher(self):
-        """The pictures of the programs come in one after the other, so wait until nothing changes any more."""
+        """Waits until the images of the programs have loaded, because they come in one after the other."""
         self.dolphin.wait(4)
 
     def is_back(self, before):

@@ -1,7 +1,7 @@
-//! The words of `class="…"`. They are those of Tailwind where the console can do the same, and a word that it cannot do is a mistake at once, with the nearest one that exists.
-const STEP: f32 = 4.0; // p-1 is 4 dots, as in Tailwind
+//! Reads the classes of `class="…"`. They are those of Tailwind that the console can do. Any other class is an error, with a suggestion.
+const STEP: f32 = 4.0; // pixels. p-1 is 4 pixels, as in Tailwind
 
-/// Words without a number.
+/// Classes without a number.
 const PLAIN: &[(&str, &str)] = &[
     ("flex-row", "Along(Along::Row)"),
     ("flex-col", "Along(Along::Column)"),
@@ -26,7 +26,7 @@ const PLAIN: &[(&str, &str)] = &[
     ("overflow-y-auto", "Scroll"),
 ];
 
-/// Words that end in a number of dots.
+/// Classes that end in a number of pixels.
 const DOTS: &[(&str, &[&str])] = &[
     ("p-", &["Left", "Top", "Right", "Bottom"]),
     ("px-", &["Left", "Right"]),
@@ -37,7 +37,7 @@ const DOTS: &[(&str, &[&str])] = &[
     ("pb-", &["Bottom"]),
 ];
 
-/// Lines at the sides. `border` is one dot wide and `border-2` is two.
+/// Borders. `border` is one pixel wide, and `border-2` two.
 const LINES: &[(&str, &[&str])] = &[
     ("border-l", &["Left"]),
     ("border-t", &["Top"]),
@@ -46,26 +46,26 @@ const LINES: &[(&str, &[&str])] = &[
     ("border", &["Left", "Top", "Right", "Bottom"]),
 ];
 
-/// Words of Tailwind that this cannot do, by what they start with, and what to write instead.
+/// Classes of Tailwind that do not exist here, by what they start with, and what to write instead.
 const OTHER_WAYS: &[(&[&str], &str)] = &[
     (
         &["m-", "mx-", "my-", "mt-", "mr-", "mb-", "ml-", "-m", "space-"],
         "There are no margins. Use gap-… on the box around it, or p-… on a box of its own",
     ),
-    (&["hover:", "active:"], "There is no mouse. `focus:` is for what the controller is on"),
-    (&["sm:", "md:", "lg:", "xl:", "2xl:"], "The picture always has the same size"),
+    (&["hover:", "active:"], "There is no mouse. Use `focus:` for the chosen button"),
+    (&["sm:", "md:", "lg:", "xl:", "2xl:"], "There are no breakpoints. The screen is 640×480"),
     (&["dark:"], "A TV has no dark mode"),
-    (&["rounded"], "Corners cannot be round. An <image> in a <stack> can be"),
-    (&["font-"], "Another weight is another font: font-(NAME)"),
+    (&["rounded"], "Corners cannot be round. Use an <image> with round corners in a <stack>"),
+    (&["font-"], "There are no font weights. For another font: font-(NAME)"),
     (
         &["text-xs", "text-lg", "text-xl", "text-2xl", "text-3xl", "text-5xl"],
         "The sizes are text-sm, text-base and text-4xl, and font-(NAME) for a font of your own",
     ),
-    (&["opacity-"], "Each color can be see-through by itself: bg-white/50"),
-    (&["absolute", "relative", "fixed", "z-"], "A <stack> lays things on top of each other"),
+    (&["opacity-"], "Set opacity on a color: bg-white/50"),
+    (&["absolute", "relative", "fixed", "z-"], "Use a <stack> to put elements on top of each other"),
     (&["hidden", "invisible"], "Leave it out with `if`"),
-    (&["grid"], "Use rows in a column"),
-    (&["flex"], "<row> and <column> say it already"),
+    (&["grid"], "There is no grid. Use <row> inside <column>"),
+    (&["flex"], "Use <row> or <column>"),
 ];
 
 const COLORS: &[&str] = &[
@@ -73,7 +73,7 @@ const COLORS: &[&str] = &[
     "accent",
 ];
 
-/// The code of a list of `Class`.
+/// Returns the code of a list of `Class`.
 pub fn code(words: &str) -> Result<String, String> {
     let classes: Result<Vec<String>, String> = words.split_whitespace().map(one).collect();
     Ok(format!("const {{ &[{}] as &[Class] }}", classes?.join(", ")))
@@ -136,14 +136,14 @@ fn several(word: &str) -> Result<Vec<String>, String> {
     })
 }
 
-/// `4` is 16 dots and `[14]` is 14.
+/// Returns a number of pixels: `4` is 16 pixels, and `[14]` is 14.
 fn dots(words: &str) -> Option<f32> {
     match words.strip_prefix('[') {
         Some(exact) => exact.strip_suffix(']')?.trim_end_matches("px").parse().ok(),
         None => words.parse::<f32>().ok().map(|steps| steps * STEP),
     }
 }
-/// What follows `border`: nothing, or `-2`. A border is counted in dots, also in Tailwind.
+/// Returns the width of a border from what follows `border`: nothing, or `-2`. Borders count in pixels, also in Tailwind.
 fn line(words: &str) -> Option<f32> {
     match words.strip_prefix('-') {
         Some(dots) => dots.trim_matches(['[', ']']).parse().ok(),
@@ -161,7 +161,7 @@ fn size(words: &str) -> Option<String> {
     dots(words).map(|dots| format!("Size::Dots({dots:?})"))
 }
 
-/// `gold`, `white/10`, `[#181c30]`, or a constant of the program: `(SHADE)`.
+/// Returns the code of a color: `gold`, `white/10`, `[#181c30]`, or a constant of the game such as `(SHADE)`.
 fn color(words: &str) -> Option<String> {
     let (name, solid) = words.split_once('/').unwrap_or((words, "100"));
     let solid: u32 = solid.parse().ok().filter(|solid| *solid <= 100)?;
@@ -178,7 +178,7 @@ fn color(words: &str) -> Option<String> {
     Some(if solid == 100 { plain } else { format!("{plain}.percent({solid})") })
 }
 
-/// The class that is most like it, and how many letters differ.
+/// Returns the most similar class, and how many characters differ.
 fn nearest(word: &str) -> (String, usize) {
     let colors = COLORS.iter().flat_map(|name| [format!("text-{name}"), format!("bg-{name}")]);
     let numbers = ["p-4", "px-4", "py-4", "gap-4", "w-full", "h-8", "border", "border-b-2"].map(String::from);
@@ -186,7 +186,7 @@ fn nearest(word: &str) -> (String, usize) {
     all.map(|name| (changes(word, &name), name)).min().map(|(letters, name)| (name, letters)).unwrap_or_default()
 }
 
-/// How many letters differ between two words.
+/// Returns how many characters differ between two words.
 fn changes(a: &str, b: &str) -> usize {
     let mut row: Vec<usize> = (0..=b.len()).collect();
     for (i, x) in a.bytes().enumerate() {

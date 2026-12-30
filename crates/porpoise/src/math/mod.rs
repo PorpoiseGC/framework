@@ -1,4 +1,4 @@
-//! Places, sizes and turns. Angles are in degrees, because people think in them.
+//! Vectors, matrices and functions for decimal numbers. All angles are in degrees.
 mod matrix;
 mod number;
 mod vec2;
@@ -11,7 +11,7 @@ pub use vec3::{Vec3, vec3};
 
 pub(crate) const RADIANS: f32 = core::f32::consts::PI / 180.0;
 
-/// Adding, scaling and turning around, for anything made of decimals.
+/// Implements `+`, `-`, `*` and `/` for a vector, for each of its fields.
 macro_rules! arithmetic {
     ($kind:ident $make:ident $($part:ident)+) => {
         impl Add for $kind {

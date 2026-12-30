@@ -104,7 +104,7 @@ it!("switches with A", {
 it!("keeps a slider between its limits, and says so only when it changed", {
     start(Options::default());
     press(DOWN);
-    press(A); // a slider only listens to left and right
+    press(A); // a slider only reacts to left and right
     see("0 changes, volume 0");
     press(LEFT);
     see("0 changes, volume 0");
@@ -177,7 +177,7 @@ it!("puts what stands inside a component where its slot is", {
     see("said twothree");
 });
 
-/// A wide button above two narrow ones, and one that can be switched on.
+/// Shows a wide button above two narrow ones, and one that can be disabled.
 #[derive(Default)]
 struct Mixed {
     open: bool,
@@ -243,7 +243,7 @@ it!("keeps a list where it is when the focus leaves it", {
     see("at 10");
     press(UP);
     wait(1);
-    see("at 4"); // the last row that is in sight
+    see("at 4"); // the last row that is in view
     see("row 4.");
     for _ in 0..5 {
         press(DOWN);

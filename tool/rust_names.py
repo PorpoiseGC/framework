@@ -1,8 +1,8 @@
-"""Makes the names that Rust gives its functions readable: `_RNvNtNtCsgYRg_3kit8graphics5queue7quad_of` is `porpoise::graphics::queue::quad_of`. Types between angle brackets are left out."""
+"""Makes the mangled names of Rust functions readable: `_RNvNtNtCsgYRg_3kit8graphics5queue7quad_of` is `porpoise::graphics::queue::quad_of`. Types between angle brackets are left out."""
 import re
 
 LONGEST_PATH = 5
-SKIPPED = re.compile(r'(?:C?s|B)[0-9a-zA-Z]*_')     # a number that tells versions of a crate apart, or a pointer to an earlier part
+SKIPPED = re.compile(r'(?:C?s|B)[0-9a-zA-Z]*_')     # a number for the version of a crate, or a reference to an earlier part
 LENGTH = re.compile(r'(\d+)_?')
 
 
@@ -16,7 +16,7 @@ def readable(name):
 
 
 def words_in(code):
-    """Every word stands behind its length."""
+    """Returns the parts of a name. Each one stands after its length."""
     words = []
     place = 0
     while place < len(code):

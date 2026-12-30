@@ -1,4 +1,6 @@
-//! Files on an SD card. Reading goes on beside the game: ask for a file, and look for the answer in later updates.
+//! Read and write files on an SD card.
+//!
+//! The work happens in the background. Each function returns a [`Pending`] at once, and you take the result from it in a later update.
 use crate::sys::{self, FileWork};
 use crate::{
     color::rgb,
@@ -9,27 +11,32 @@ use alloc::{
     vec::Vec,
 };
 
-/// Why there is no file, or why it could not be written.
+/// The reason why work with a file, a memory card or the network failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileError {
+    /// There is no card. For `fetch`: there is no network.
     NoCard,
+    /// The file, the folder or the page does not exist. For `fetch`: also if the other computer does not answer.
     NotFound,
+    /// The card cannot be read or written, or the other computer sent an error.
     Failed,
-    /// Nothing more fits on the card.
+    /// The card has no room for the file.
     StorageFull,
-    /// Only for copies between memory cards.
+    /// The other memory card already has a file with this name.
     AlreadyExists,
 }
 
 impl FileError {
-    /// A sentence for the player. Write your own where you can say more.
+    /// Returns a sentence for the player, such as "The card is full".
+    ///
+    /// The sentences are about cards. For [`fetch`](crate::net::fetch), write your own.
     pub fn message(self) -> &'static str {
         match self {
             FileError::NoCard => "There is no card",
-            FileError::NotFound => "It is not there",
-            FileError::Failed => "The card does not answer as it should",
+            FileError::NotFound => "File not found",
+            FileError::Failed => "The card cannot be read or written",
             FileError::StorageFull => "The card is full",
-            FileError::AlreadyExists => "It is there already",
+            FileError::AlreadyExists => "The other card already has this file",
         }
     }
 }
@@ -40,31 +47,63 @@ impl core::fmt::Display for FileError {
     }
 }
 
-/// An answer on its way: bytes for a file, names for a folder. Dropping it is fine at any time.
+/// The result of work in the background, such as the bytes of a file that is still loading.
+///
+/// Keep it in a field of your scene, and call [`take`](Pending::take) in every update. `Pending::default()` waits for nothing, so the scene can use `#[derive(Default)]`. If you drop it, the work goes on and its result is lost.
+///
+/// # Examples
+/// ```ignore
+/// let mut file = read_file("levels/one.txt");
+/// match file.take() {
+///     Some(Ok(bytes)) => log!("{} bytes", bytes.len()),
+///     Some(Err(error)) => log!("{error}"),
+///     None => {} // not ready yet
+/// }
+/// ```
 pub struct Pending<T = Vec<u8>> {
     job: Option<sys::Job>,
     understand: fn(Vec<u8>) -> T,
 }
 
-/// Starts reading: `self.level = read_file("levels/one.txt");`
+/// Starts to read a whole file from the SD card.
+///
+/// `path` starts at the root of the card, such as `"levels/one.txt"`. If the card does not have the file and the game started from a disc, it is read from the disc. For a file that is too large for the memory, use `porpoise::files::read_part`.
+///
+/// # Errors
+/// The result is `NoCard`, `NotFound`, or `Failed` if the card cannot be read or the memory is full.
 pub fn read_file(path: &str) -> Pending {
     Pending::new(sys::file_start(FileWork::Read, path, &[]), |bytes| bytes)
 }
-/// Starts reading only a part of a file, for one that is too large for memory.
+/// Starts to read a part of a file, for a file that is too large for the memory.
+///
+/// `from` is the first byte, counted from 0. `bytes` is how many to read. The result is shorter where the file ends, and empty after its end.
+///
+/// # Errors
+/// The errors are those of [`read_file`].
 pub fn read_part(path: &str, from: u32, bytes: u32) -> Pending {
     let range = [from.to_ne_bytes(), bytes.to_ne_bytes()];
     Pending::new(sys::file_start(FileWork::ReadPart, path, range.as_flattened()), |bytes| bytes)
 }
-/// Starts reading the names in a folder. Folders end in `/`.
+/// Starts to read the names in a folder of the SD card, or of the disc.
+///
+/// The name of a folder inside ends with `/`. Names that start with a dot are left out on the SD card.
+///
+/// # Errors
+/// The result is `NoCard`, or `NotFound` if there is no such folder.
 pub fn read_folder(path: &str) -> Pending<Vec<String>> {
     Pending::new(sys::file_start(FileWork::List, path, &[]), |bytes| lines(&bytes))
 }
-/// Starts writing. The old file stays whole until the new one is.
+/// Starts to write a file on the SD card, and replaces a file with the same name.
+///
+/// Porpoise writes the new file completely before it removes the old one. The folder must exist. A disc cannot be written.
+///
+/// # Errors
+/// The result is `NoCard`, `StorageFull`, or `Failed` if the folder does not exist or the card cannot be written.
 pub fn write_file(path: &str, data: &[u8]) -> Pending<()> {
     Pending::new(sys::file_start(FileWork::Write, path, data), |_| ())
 }
 
-/// A read from the disc waits as long as nobody helps it, so Porpoise says how. It goes on by itself after that.
+/// Draws what the player must do so that the disc can be read. The read waits until then, and continues by itself.
 pub(crate) fn tell() {
     let help = match sys::disc_trouble() {
         sys::Disc::Fine => return,
@@ -73,28 +112,31 @@ pub(crate) fn tell() {
         sys::Disc::Wrong => "This is another disc. Put the game disc in",
         sys::Disc::Unreadable => "The disc cannot be read. Is it clean?",
     };
-    let below_the_word_about_controllers = 40;
-    rectangle(0, below_the_word_about_controllers, page_width(), 40, rgb(150, 90, 20));
-    crate::center!(below_the_word_about_controllers + 7, "{help}");
+    let below_the_controller_message = 40;
+    rectangle(0, below_the_controller_message, page_width(), 40, rgb(150, 90, 20));
+    crate::center!(below_the_controller_message + 7, "{help}");
 }
 
 impl<T> Pending<T> {
     pub(crate) fn new(job: sys::Job, understand: fn(Vec<u8>) -> T) -> Pending<T> {
         Pending { job: Some(job), understand }
     }
-    /// The answer, once: `None` while it is still busy, and after it was taken.
+    /// Returns the result once: `None` while the work goes on, and again after you took the result.
+    ///
+    /// # Errors
+    /// Returns the [`FileError`] with the reason if the work failed.
     pub fn take(&mut self) -> Option<Result<T, FileError>> {
         let answer = sys::file_state(self.job.as_ref()?)?;
         self.job = None;
         Some(answer.map(self.understand))
     }
-    /// Whether the answer is still on its way.
+    /// Returns `true` until you take the result, also when the result is ready.
     pub fn is_busy(&self) -> bool {
         self.job.is_some()
     }
 }
 
-/// Nothing was asked yet. With this, a scene that reads files can still use `#[derive(Default)]`.
+/// Waits for nothing, so that a scene that reads files can use `#[derive(Default)]`.
 impl<T> Default for Pending<T> {
     fn default() -> Pending<T> {
         Pending { job: None, understand: |_| unreachable!("nothing was asked") }

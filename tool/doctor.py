@@ -1,4 +1,4 @@
-"""`porpoise doctor`: is everything there that Porpoise needs? It says what to do about each thing that is missing."""
+"""`porpoise doctor`: checks what Porpoise needs, and says how to install what is missing."""
 import shutil
 from pathlib import Path
 
@@ -9,12 +9,12 @@ from workspace import DOLPHIN, END, GCDEV, GREEN, RED, YELLOW, capture
 def doctor_command(arguments):
     good = [say(*answer) for answer in (rust(), rust_source(), docker(), image(), gcdev(), dolphin(), pictures())]
     if not all(good):
-        raise SystemExit('\nSome of it is missing.')
-    print('\nAll is there. Make a game: porpoise new moon-lander')
+        raise SystemExit('\nFix the lines marked ✗, then run porpoise doctor again.')
+    print('\nEverything is installed. Make a game: porpoise new moon-lander')
 
 
 def say(state, what, advice=''):
-    """`state` is yes, no, or None for something that can wait. Returns whether you can go on."""
+    """Prints one line. `state` is True, False, or None for something that can wait. Returns whether you can go on."""
     color, sign = {True: (GREEN, '✓'), False: (RED, '✗'), None: (YELLOW, '–')}[state]
     print(f'  {color}{sign}{END} {what}' + (f': {advice}' if advice and not state else ''))
     return state is not False
@@ -28,7 +28,7 @@ def rust():
 
 
 def rust_source():
-    """The console has no ready-made core library, so it is compiled from its source."""
+    """Rust has no ready-made core library for the console, so the build compiles it from its source."""
     found = shutil.which('rustc') and Path(capture(['rustc', '--print', 'sysroot']).stdout.strip()) / 'lib/rustlib/src/rust/library/core'
     return bool(found and found.exists()), "Rust's own source", 'get it with: rustup component add rust-src'
 
@@ -36,7 +36,7 @@ def rust_source():
 def docker():
     if not shutil.which('docker'):
         return False, 'Docker', 'install it from https://www.docker.com/products/docker-desktop/'
-    return capture(['docker', 'info']).returncode == 0, 'Docker', 'it is installed, but does not run. Start it'
+    return capture(['docker', 'info']).returncode == 0, 'Docker', 'it is installed, but does not run. Start Docker Desktop'
 
 
 def image():
@@ -54,4 +54,4 @@ def dolphin():
 
 def pictures():
     there = shutil.which('magick') and shutil.which('ffmpeg')
-    return bool(there), 'ImageMagick and ffmpeg, for pictures and films', 'brew install imagemagick ffmpeg'
+    return bool(there), 'ImageMagick and ffmpeg, for screenshots and films', 'brew install imagemagick ffmpeg'

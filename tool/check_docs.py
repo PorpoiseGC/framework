@@ -1,10 +1,19 @@
-"""Compiles every example in the docs, so that none of them can go stale.
+"""Compiles every example in the README, in docs and in the folders inside it. Below each example in docs there must be links to the functions that it calls. `--write` writes them.
 
-A block that starts with ```rust is a few lines from the middle of a game. After a comma it can say where it belongs instead: `in=update` and `in=draw` go into the game of first-game.md, `scene` stands by itself, `test` is a test of that game, `tests` has a scene and its tests, `check` is a few lines from the middle of a test, and `draw` is a few lines for `draw`. `build` is the game's `build.rs`. A block with `ignore` is left out: it is only a piece, or not for the console.
+A block that starts with ```rust is a few lines for `update`. A word after a comma says where else it belongs:
 
-A block that starts with ```blade is a view. With a name after a comma, the Rust examples can show it with `view_file!`. Without one, it is shown by a scene with the values in VIEW_SCENE.
+- `scene`: it stands alone.
+- `tests`: a scene and its tests.
+- `check`: a few lines of a test.
+- `draw`: a few lines for `draw`.
+- `build`: the game's `build.rs`. Only making-assets.md has one.
+- `ignore`: it is not compiled, because it is only a piece or not for the console.
 
-`show=menu` after that says that tool/doc_pictures.py takes a picture of it, and `asset=level.txt` that the text above it is that file.
+first-game.md is different: tool/tutorial.py follows it step by step in a new game.
+
+A block that starts with ```blade is a view. With a name after a comma, the Rust examples can show it with `view_file!`. Without one, a scene with the values in VIEW_SCENE shows it.
+
+`show=menu` at the end makes tool/doc_pictures.py take a screenshot of the example. `asset=level.txt` says that the text block before it is that file.
 """
 import re
 import shutil
@@ -13,13 +22,15 @@ import sys
 from pathlib import Path
 
 from new import make
+from sample_calls import calls_in, known_entries, with_references
+from tutorial import HOME as TUTORIAL
+from tutorial import PAGE, Stuck, follow
 
 ROOT = Path(__file__).resolve().parent.parent
 HOME = ROOT / 'target' / 'docs-check'
 ASSETS = ROOT / 'docs/assets'
 MORE_NAMES = {'walk.png': 'star.png', 'tune.wav': 'coin.wav', 'boulder.obj': 'rock.obj'}      # that the examples use
-TUTORIAL = ROOT / 'docs/first-game.md'
-RECIPES = [ROOT / 'README.md', *sorted(set((ROOT / 'docs').glob('*.md')) - {TUTORIAL})]
+RECIPES = [ROOT / 'README.md', *sorted(set((ROOT / 'docs').rglob('*.md')) - {PAGE})]
 VIEW_SCENE = '''#[derive(Default)]
 struct Shown {{ lives: u32, music: bool, volume: i32, level: usize }}
 impl Scene for Shown {{ fn view(&mut self, ui: &mut Ui) {{ view_file!(ui, "{name}"); }} }}
@@ -33,7 +44,7 @@ IN_TESTS = 'use porpoise::{cards::Slot, testing::*};\n'
 
 
 def write_views(home):
-    """Returns the scenes for the views that no example shows."""
+    """Writes the views, and returns the scenes for those that no example shows."""
     (home / 'views').mkdir()
     scenes = []
     for file in RECIPES:
@@ -55,30 +66,15 @@ def module(name, code, first=''):
     return f'mod {name} {{\n    #![allow(unused)]\n    use porpoise::prelude::*;\n    use crate::*;\n{first}{code}\n}}\n'
 
 
-def tutorial():
-    """The pieces of first-game.md, put together as the reader would."""
-    parts = {'update': '', 'draw': '', 'scene': '', 'test': ''}
-    game = ''
-    for where, code in blocks(TUTORIAL):
-        if where == 'lines':
-            game = code
-        else:
-            parts[where.removeprefix('in=')] += code
-    game = game.replace('self.ship.keep_on_screen();\n', 'self.ship.keep_on_screen();\n' + parts['update'])
-    game = game.replace('draw(SHIP, self.ship);\n', 'draw(SHIP, self.ship);\n' + parts['draw'])
-    tests = f'#[cfg(test)]\nmod tests {{\nuse super::*;\nuse porpoise::testing::*;\n{parts["test"]}}}\n'
-    return module('first_game', game + parts['scene'] + tests)
-
-
 def copy_assets(home):
-    """The pictures, sounds and models that the examples use."""
+    """Copies the images, sounds and models that the examples use."""
     shutil.copytree(ASSETS, home / 'assets', dirs_exist_ok=True)
     for name, source in MORE_NAMES.items():
         shutil.copy(ASSETS / source, home / 'assets' / name)
 
 
 def write_build(home):
-    """The `build.rs` of making-assets.md, whose names the examples use, and the sheet for its letters."""
+    """Copies the `build.rs` of making-assets.md, whose names the examples use, and the sheet for its font."""
     code, = re.findall(r'^```rust,build\n(.*?)^```', (ROOT / 'docs/making-assets.md').read_text(), re.M | re.S)
     (home / 'build.rs').write_text(code)
     shutil.copy(ROOT / 'tool/letters.gray', home)
@@ -91,7 +87,7 @@ def write():
     write_build(HOME)
     (HOME / 'assets/level.txt').write_text('#..#\n####\n')
 
-    out = ['#![allow(dead_code)]\nuse porpoise::prelude::*;\nassets!();\n', tutorial(), *write_views(HOME)]
+    out = ['#![allow(dead_code)]\nuse porpoise::prelude::*;\nassets!();\n', *write_views(HOME)]
     recipes = [(kind, code) for file in RECIPES for kind, code in blocks(file)]
     for number, (kind, code) in enumerate(recipes):
         code = code.replace('use porpoise::prelude::*;\n', '').replace('assets!();\n', '')
@@ -100,7 +96,52 @@ def write():
         in_test = kind in ('tests', 'check')
         out.append(('#[cfg(test)]\n' if in_test else '') + module(f'recipe_{number}', code, IN_TESTS if in_test else ''))
     (HOME / 'src/lib.rs').write_text('\n'.join(out))
-    return len(recipes) + 1
+    return len(recipes)
+
+
+def references():
+    """Yields each page of docs, and its text with the right links below the examples. The examples must compile already, and the game of the tutorial must be finished."""
+    entries = known_entries()
+    calls, = (lines for name, lines in calls_in(HOME).items() if name == 'lib.rs')
+    starts = {int(number): line for line, text in enumerate((HOME / 'src/lib.rs').read_text().split('\n'), 1) for number in re.findall(r'^mod recipe_(\d+) \{$', text)}
+    end = max(calls) + 1
+    recipe = 0
+    for file in RECIPES:
+        numbers = []
+        for kind in re.findall(r'^```rust(?:,([^\s,]+)\S*)?\n', file.read_text(), re.M):
+            is_compiled = kind not in ('ignore', 'build')
+            numbers.append(recipe if is_compiled else None)
+            recipe += is_compiled
+
+        def calls_of(number, numbers=numbers):
+            if numbers[number] is None:
+                return []
+            first, last = starts[numbers[number]], starts.get(numbers[number] + 1, end)
+            return [name for line in range(first, last) for name in calls.get(line, [])]
+
+        if file.is_relative_to(ROOT / 'docs') and not file.is_relative_to(ROOT / 'docs/api'):
+            yield file, with_references(file.read_text(), calls_of, entries, to_docs='../' * (len(file.relative_to(ROOT / 'docs').parts) - 1))
+    yield PAGE, with_references(PAGE.read_text(), calls_of_tutorial(), entries)
+
+
+def calls_of_tutorial():
+    """The steps of the tutorial are pieces of one game. So a name in a step means what it means in the finished game."""
+    game, = TUTORIAL.iterdir()
+    names = {name for lines in calls_in(game).values() for line in lines.values() for name in line}
+
+    return lambda number: names
+
+
+def check_references(is_writing):
+    old = [(file, text) for file, text in references() if file.read_text() != text]
+    if is_writing:
+        for file, text in old:
+            file.write_text(text)
+        print(f'Wrote the links below the examples of {len(old)} pages')
+    elif old:
+        sys.exit(f'The links below the examples are out of date: {", ".join(str(file.relative_to(ROOT)) for file, _ in old)}. Run python3 tool/check_docs.py --write')
+    else:
+        print('PASS each example has links to the functions that it calls')
 
 
 def main():
@@ -109,8 +150,13 @@ def main():
     result = subprocess.run(command, cwd=HOME, capture_output=True, text=True)
     if result.returncode:
         print(result.stdout[-3000:], result.stderr[:8000])
-        sys.exit('An example in the docs does not work. The code is in target/docs-check/src/lib.rs')
-    print(f'PASS {many} examples compile, and the test of the first game passes')
+        sys.exit('An example in the docs does not compile, or its test fails. The code is in target/docs-check/src/lib.rs')
+    print(f'PASS {many} examples compile')
+    try:
+        print(f'PASS a new game passes its tests after each of {follow(PAGE)} parts of {PAGE.name}')
+    except Stuck as problem:
+        sys.exit(f'A reader gets stuck. {problem}')
+    check_references(is_writing='--write' in sys.argv)
 
 
 if __name__ == '__main__':

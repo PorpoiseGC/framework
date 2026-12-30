@@ -45,6 +45,6 @@ The new game already names this package, and its picture changes while you edit 
 - [All docs](https://gamecube.guide/porpoise/docs/)
 - [Sample programs](https://github.com/PorpoiseGC/porpoise-samples)
 
-**An early preview.** Everything was tried in Dolphin, the emulator, and nothing on a real console yet. Names may still change. The code, the docs and the art were made with AI, and a person directed the work and played the results.
+**An early preview.** Names may still change. The code, the docs and the art were made with AI, and a person directed the work and played the results.
 
 MIT. The letters are Roboto, under the SIL Open Font License. A finished program contains work by others too: [the notices](https://github.com/PorpoiseGC/framework/blob/main/NOTICES.md) say what to put beside it. Porpoise is a project by fans and has nothing to do with Nintendo.

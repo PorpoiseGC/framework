@@ -1,4 +1,4 @@
-//! What a game makes itself in its `build.rs`: shapes, textures and fonts from formats that Porpoise does not know.
+//! Adds what a `build.rs` calculates: models, textures, fonts, sounds, and formats that Porpoise does not know.
 use crate::{
     Sound, data,
     model::{self, Geometry},
@@ -8,29 +8,35 @@ use std::fmt::Write;
 
 type Result<T> = crate::Result<T>;
 
-/// Where a game's own `build.rs` puts what it makes.
+/// Adds assets that your `build.rs` calculates. You get it from [`assets_with`](crate::assets_with).
 pub struct Assets {
     pub(crate) code: String,
 }
 
-/// A texture that is already in the order in which the chip reads it.
+/// A texture whose pixels are already in the order in which the graphics chip reads them.
 pub struct Texture {
+    /// The width in pixels.
     pub width: usize,
+    /// The height in pixels.
     pub height: usize,
+    /// How a pixel is stored.
     pub format: Format,
-    /// The picture, and then its smaller copies, each half as large as the one before.
+    /// The full image, and then its smaller copies, each half as large as the one before.
     pub pixels: Vec<u8>,
+    /// How many sizes are in `pixels`. The default is 1.
     pub mip_levels: usize,
+    /// Repeats the texture outside 0 to 1. Both sides must be powers of two, such as 64. The default is `false`.
     pub repeat: bool,
-    /// Tenths of a level: how much later the smaller copies are used.
+    /// How much later the smaller copies are used, in tenths of a level. The default is 0.
     pub lod_bias: i8,
-    /// 0 to 2: how much work goes into surfaces that are seen from the side.
+    /// How sharp surfaces are that you see from the side, from 0 to 2. Higher values take more time. The default is 0.
     pub anisotropy: u8,
-    /// Takes the nearest smaller copy, and mixes no two.
+    /// Uses the nearest of the smaller copies, and does not blend two. The default is `false`.
     pub nearest_mipmap: bool,
 }
 
 impl Texture {
+    /// Returns a texture with one size, which does not repeat. Set the other fields after it.
     pub fn new(width: usize, height: usize, format: Format, pixels: Vec<u8>) -> Texture {
         Texture {
             width,
@@ -46,39 +52,41 @@ impl Texture {
     }
 }
 
-/// How the chip reads a dot. The numbers are its own.
+/// How a pixel is stored. The numbers are those of the graphics chip.
 #[derive(Clone, Copy)]
 pub enum Format {
-    /// 4 bits that only say how solid the dot is, in tiles of 8 by 8.
+    /// 4 bits of opacity without a color, in tiles of 8 by 8 pixels. The left pixel is in the upper half of a byte.
     I4 = 0,
-    /// The same with 8 bits, in tiles of 8 by 4.
+    /// 8 bits of opacity without a color, in tiles 8 pixels wide and 4 high.
     I8 = 1,
-    /// 16 bits of color, in tiles of 4 by 4.
+    /// 16 bits of color, always opaque, in tiles of 4 by 4 pixels.
     Rgb565 = 4,
 }
 
-/// A letter on a texture.
+/// A character on a texture, for [`Assets::font`].
 pub struct Letter {
+    /// The left and the top on the texture, in pixels.
     pub at: (usize, usize),
+    /// The width and the height, in pixels.
     pub size: (usize, usize),
-    /// From the top left of the line to the top left of the letter.
+    /// The distance from the left and the top of the line, in pixels.
     pub offset: (i32, i32),
-    /// To the next letter, in pixels.
+    /// The distance to the next character, in pixels.
     pub step: f32,
 }
 
 impl Assets {
-    /// A model with this name, such as `HILLS`.
+    /// Adds a model, such as `HILLS`.
     pub fn model(&mut self, name: &str, shape: Geometry) -> Result<()> {
         model::write(&mut self.code, name, &[(shape, None)])
     }
 
-    /// A shape that bends: poses with the same triangles in the same order. The game makes a `Morph` from it.
+    /// Adds a model in several poses, which need the same triangles in the same order. Your game makes a `Morph` from it.
     pub fn poses(&mut self, name: &str, poses: &[Geometry]) -> Result<()> {
         model::write_poses(&mut self.code, name, poses)
     }
 
-    /// Colors to give to a model instead of its own: `CASE.colors(BLACK_CASE)`.
+    /// Adds a second set of colors for a model, in the same order: `HILLS.colors(WINTER)`.
     pub fn colors(&mut self, name: &str, colors: &[[u8; 4]]) -> Result<()> {
         let mut bytes = colors.as_flattened().to_vec();
         pad(&mut bytes);
@@ -90,6 +98,7 @@ impl Assets {
         Ok(())
     }
 
+    /// Adds a texture, for images and fonts.
     pub fn texture(&mut self, name: &str, texture: Texture) -> Result<()> {
         let mut pixels = texture.pixels;
         pad(&mut pixels);
@@ -105,7 +114,7 @@ impl Assets {
         Ok(())
     }
 
-    /// A picture that is a part of a texture: its left, top, width and height. `sheet` is the size of the texture.
+    /// Adds an image that is a part of a texture. `sheet` is the width and height of the texture, and `part` the left, top, width and height of the image on it.
     pub fn image(&mut self, name: &str, texture: &str, sheet: (usize, usize), part: [usize; 4]) -> Result<()> {
         let [left, top, width, height] = part;
         let part = in_texture(sheet, (left, top), (width, height));
@@ -117,7 +126,7 @@ impl Assets {
         Ok(())
     }
 
-    /// Letters in the order of Unicode, starting with the space.
+    /// Adds a font. `texture` has the characters and `sheet` is its width and height. `height` is the height of a line in pixels. `letters` are in the order of Unicode, from the space to at least `~`.
     pub fn font(
         &mut self, name: &str, texture: &str, sheet: (usize, usize), height: usize, letters: &[Letter],
     ) -> Result<()> {
@@ -138,17 +147,18 @@ impl Assets {
         Ok(())
     }
 
+    /// Adds a sound, such as `BEEP`.
     pub fn sound(&mut self, name: &str, sound: Sound) -> Result<()> {
         crate::audio::write(&mut self.code, name, &sound)
     }
 
-    /// Anything else, as Rust code.
+    /// Adds any Rust code, such as a constant with a table.
     pub fn code(&mut self, code: &str) {
         self.code.push_str(code);
     }
 }
 
-/// Where a part lies in a texture, for the console: the whole width is 32768.
+/// Returns the left, top, right and bottom of a part of a texture. 32768 is the full width or height.
 fn in_texture(sheet: (usize, usize), at: (usize, usize), size: (usize, usize)) -> String {
     let across = |v: usize| (v * 32768 / sheet.0) as u16;
     let down = |v: usize| (v * 32768 / sheet.1) as u16;

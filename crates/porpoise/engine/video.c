@@ -1,4 +1,4 @@
-/* Start-up, the TV picture, and the few settings that last. */
+/* Start-up, and the frames on the TV. */
 #include "internal.h"
 #include <malloc.h>
 #include <string.h>
@@ -10,7 +10,7 @@ static GXRModeObj *mode;
 static void *screens[2];
 static int back;
 static uint32_t shown;
-volatile uint32_t porpoise_frame; /* scripted runs watch this, so that a press lasts a number of frames */
+volatile uint32_t porpoise_frame; /* scripts watch this, so that a press lasts a number of frames */
 
 static void start_tv(void)
 {
@@ -31,12 +31,12 @@ static void start_tv(void)
 	shown = VIDEO_GetRetraceCount();
 }
 
-void VIDEO_SetFramebuffer(void *picture); /* the library has it, and its headers do not say so */
+void VIDEO_SetFramebuffer(void *picture); /* libogc2 has this function, but its headers do not declare it */
 
-#define NOT_KEPT                                                                                                       \
-	0x01FE01FE /* Dolphin writes this purple where the picture should be, when its settings keep pictures only on the graphics card */
+/* With some settings, Dolphin keeps the frame only on the graphics card, and writes this purple to memory in its place. */
+#define NOT_KEPT 0x01FE01FE
 
-/* Shows a picture in other memory, black or a copy of the one that is on the TV. It waits for nothing, so it also works when interrupts are off. */
+/* Shows a frame in other memory: black, or a copy of the one that is on the TV. It does not wait, so it also works while interrupts are off. */
 void video_keep(void *to, u32 bytes, bool copy)
 {
 	const u32 *from = screens[back ^ 1];

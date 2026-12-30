@@ -1,7 +1,7 @@
-//! Cuts a model into pieces that face about the same way and lie together, so that the console can leave out what nobody can see. Inside a piece, neighbours are joined into strips, which need one new corner for each triangle and not three.
+//! Cuts a model into pieces that face about one way and lie together, so that the console can leave out what is out of view. Inside a piece, neighbors are joined into strips, which need one new corner for each triangle and not three.
 use std::collections::{BTreeSet, HashMap};
 
-/// A corner as the chip reads it: which place, the direction it faces, which color, and the spot on the picture.
+/// A corner as the graphics chip reads it. It has the numbers of its position, normal and color, and the position on the texture.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Corner {
     pub place: u16,
@@ -9,7 +9,7 @@ pub struct Corner {
     pub color: u8,
     pub uv: [i16; 2],
 }
-/// The way a corner faces: itself, 64 long, or its number in the table of a shape that bends.
+/// The direction that a corner faces. This is a vector with a length of 64, or a number in the table of a morph.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Normal {
     Way([i8; 3]),
@@ -18,23 +18,23 @@ pub enum Normal {
 
 pub type Face = [Corner; 3];
 
-/// Faces that are drawn or left out together, and what the console needs to know to decide that.
+/// Faces that are drawn or left out together, with what the console needs to decide that.
 pub struct Piece {
     pub strips: Vec<Vec<Corner>>,
     pub axis: [f32; 3],
-    /// The corner that lies least far along the axis.
+    /// The distance along the axis of the corner that is least far along it.
     pub near: f32,
-    /// How far faces lean away from the axis, as a sine. More than 1: some face the other way, so it counts for nothing.
+    /// How far faces lean away from the axis, as a sine. More than 1 means that some face the other way, so the piece is always drawn.
     pub lean: f32,
     pub middle: [f32; 3],
     pub radius: f32,
 }
 
-const WORTH_CUTTING: usize = 160; // faces; checking costs time too
-const IN_A_PIECE: f32 = 60.0; // about how many faces there should be
+const WORTH_CUTTING: usize = 160; // faces. For fewer, the check costs more than it saves
+const IN_A_PIECE: f32 = 60.0; // faces, about
 const TOO_FEW: usize = 12;
 
-/// `places` are the places by number, in the model's own units.
+/// Cuts faces into pieces. `places` are the positions by number, in the model's own units.
 pub fn cut(faces: &[Face], places: &[[f32; 3]]) -> Vec<Piece> {
     let faces: Vec<Face> = faces.iter().filter(|face| has_area(face, places)).copied().collect();
     if faces.is_empty() {
@@ -53,12 +53,12 @@ pub fn cut(faces: &[Face], places: &[[f32; 3]]) -> Vec<Piece> {
     flat.iter().chain(&bent).map(|faces| piece(faces, places)).collect()
 }
 
-/// A shape that bends stays in one piece, because nobody knows which way its faces will turn.
+/// Keeps a model with poses in one piece, because its faces can turn any way.
 pub fn whole(faces: &[Face], places: &[[f32; 3]]) -> Piece {
     piece(faces, places)
 }
 
-/// Many faces of a machine or a building face exactly one way. Together they are the easiest to leave out: the eye only has to be behind them. The second list has all other faces.
+/// Groups faces that face exactly one way, as in a machine or a building. They are the easiest to leave out: the camera only has to be behind them. The second list has all other faces.
 fn by_flatness(faces: &[Face], places: &[[f32; 3]]) -> (Vec<Vec<Face>>, Vec<Face>) {
     let mut groups = by_key(faces.to_vec(), |face| direction(face, places).map(|v| (v * 200.0).round() as i32));
     groups.sort_by_key(|(way, _)| *way);
@@ -84,7 +84,7 @@ fn by_key<K: Eq + std::hash::Hash>(faces: Vec<Face>, key: impl Fn(&Face) -> K) -
     groups.into_iter().collect()
 }
 
-/// Small groups go together with others that face the same way. Each comes with the number of its way.
+/// Joins small groups with others that face the closest way. Each comes with the number of its direction.
 fn join_small(groups: impl Iterator<Item = (usize, Vec<Face>)>) -> Vec<Vec<Face>> {
     let mut out: Vec<Vec<Face>> = Vec::new();
     let mut leftover: HashMap<usize, Vec<Face>> = HashMap::new();
@@ -101,7 +101,7 @@ fn join_small(groups: impl Iterator<Item = (usize, Vec<Face>)>) -> Vec<Vec<Face>
     out
 }
 
-/// A cube of this size holds about the right number of faces that face one way, for a surface that bends around a box.
+/// Returns the size of a cube that holds about the right number of faces. Assumes a surface that bends around a box.
 fn cell_size(faces: &[Face], places: &[[f32; 3]]) -> f32 {
     let (low, high) = bounds(faces, places);
     let largest = (0..3).map(|i| high[i] - low[i]).fold(1e-6, f32::max);
@@ -129,7 +129,7 @@ fn piece(faces: &[Face], places: &[[f32; 3]]) -> Piece {
     }
 }
 
-/// Starts where the fewest neighbours are left, so that no face stays behind alone. From there it follows neighbours for as long as it can, from each of the three sides, and keeps the longest.
+/// Joins faces into strips. Starts where the fewest neighbors are left, so that no face stays alone. From there it follows neighbors for as long as it can, from each of the three sides, and keeps the longest strip.
 fn strips(faces: &[Face]) -> Vec<Vec<Corner>> {
     let mut by_edge: HashMap<(Corner, Corner), Vec<usize>> = HashMap::new();
     for (number, face) in faces.iter().enumerate() {
@@ -172,7 +172,7 @@ fn follow(
     let mut strip = vec![face[side], face[(side + 1) % 3], face[(side + 2) % 3]];
     let mut taken = vec![start];
     loop {
-        // Every second face of a strip turns the other way round, and the chip knows that.
+        // Every second face of a strip has the opposite order, and the graphics chip expects that.
         let (last, before) = (strip[strip.len() - 1], strip[strip.len() - 2]);
         let edge = if taken.len() % 2 == 1 { (last, before) } else { (before, last) };
         let free = |face: &&usize| !used[**face] && !taken.contains(*face);
@@ -195,7 +195,7 @@ fn bounds(faces: &[Face], places: &[[f32; 3]]) -> ([f32; 3], [f32; 3]) {
     (low, high)
 }
 
-/// The nearest of 26: towards the sides, the edges and the corners of a cube.
+/// Returns the nearest of 26 directions: towards the sides, the edges and the corners of a cube.
 fn main_direction(way: [f32; 3]) -> usize {
     let all = (0..27).filter(|i| *i != 13).map(|i| (i, one_long([i % 3, i / 3 % 3, i / 9].map(|v| v as f32 - 1.0))));
     let best = all.max_by(|a, b| dot(a.1, way).total_cmp(&dot(b.1, way)));
@@ -205,7 +205,7 @@ fn main_direction(way: [f32; 3]) -> usize {
 fn direction(face: &Face, places: &[[f32; 3]]) -> [f32; 3] {
     one_long(across(face, places))
 }
-/// Faces are clockwise here, so this points out of the front.
+/// Returns the direction out of the front of a face. Faces are clockwise here.
 fn across(face: &Face, places: &[[f32; 3]]) -> [f32; 3] {
     let [a, b, c] = face.map(|corner| places[corner.place as usize]);
     let (p, q) = (sub(c, a), sub(b, a));
@@ -240,7 +240,7 @@ mod tests {
     use super::*;
     use std::f32::consts::{PI, TAU};
 
-    /// A ball of many faces, clockwise from outside.
+    /// Makes a ball of many faces, clockwise from outside.
     fn ball(rings: usize) -> (Vec<Face>, Vec<[f32; 3]>) {
         let mut places = Vec::new();
         let around = rings * 2;
@@ -274,7 +274,7 @@ mod tests {
         (faces, places)
     }
 
-    /// The faces of a strip, each the right way round.
+    /// Returns the faces of a strip, each in clockwise order.
     fn unpack(strip: &[Corner]) -> Vec<Face> {
         let turn = |(i, three): (usize, &[Corner])| {
             if i % 2 == 0 { [three[0], three[1], three[2]] } else { [three[1], three[0], three[2]] }

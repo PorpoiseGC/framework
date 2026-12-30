@@ -1,4 +1,4 @@
-/* A small program that stays in memory while others come and go. It reads a program from the disc to its place, and starts it. Meanwhile a block hops along a row of tiles, which light up as the program comes in. Nothing else runs, so it speaks to the drive and the TV picture itself. */
+/* A program of about 2 KB that stays in memory while others come and go. It reads a program from the disc to its address, and starts it. Meanwhile a block hops along a row of tiles, which light up as the program loads. No library is in memory then, so the loader uses the registers of the drive itself. */
 #include "loader.h"
 
 #define CACHE_LINE 32
@@ -17,7 +17,7 @@ enum { STATUS, COVER, COMMAND, OFFSET, LENGTH, ADDRESS, BYTES, CONTROL };
 #define FAILED 4
 #define CLEAR_STATUS 0x54
 
-/* How every DOL file begins. */
+/* The header of a DOL file. */
 typedef struct {
 	unsigned from[SECTIONS], to[SECTIONS], size[SECTIONS];
 	unsigned empty_from, empty_size, entry, unused[7];
@@ -25,13 +25,13 @@ typedef struct {
 
 static Header header __attribute__((aligned(CACHE_LINE)));
 
-/* No interrupts, because they would call the old program while the new one is written over it. And a stack of its own, just below its end, because the old one may be overwritten too. */
+/* Turns interrupts off, because their handlers belong to the old program, which is being overwritten. The old stack may be overwritten too, so the loader has its own, which ends at 0x80002FF0. */
 __asm__(".section .first,\"ax\"\n"
         "	b 1f\n"
         "	.asciz \"PORPS\\0\\0\"\n"
         "	.space 12 + 64\n"
         "1:	mfmsr 3\n"
-        "	rlwinm 3, 3, 0, 17, 15\n" /* all bits but the one for interrupts */
+        "	rlwinm 3, 3, 0, 17, 15\n" /* clears the bit for interrupts */
         "	mtmsr 3\n"
         "	isync\n"
         "	lis 1, 0x8000\n"
@@ -39,7 +39,7 @@ __asm__(".section .first,\"ax\"\n"
         "	b load\n"
         ".text\n");
 
-/* What the processor remembers of this memory would hide what the drive puts there. */
+/* Drops this memory from the caches. The drive writes to main memory, and the processor would still see the old bytes. */
 static void forget(unsigned address, unsigned bytes)
 {
 	for (unsigned at = address; at < address + bytes; at += CACHE_LINE)
@@ -50,17 +50,17 @@ static void forget(unsigned address, unsigned bytes)
 /* ---- the block and its tiles ---- */
 
 #define TILES 16
-#define TILE 28 /* from one tile to the next, in dots */
-#define TILE_TOP 80 /* everything is counted from the top of the strip that we draw */
+#define TILE 28 /* from one tile to the next, in pixels */
+#define TILE_TOP 80 /* counted from the top of the strip that is drawn */
 #define STRIP_TOP 330
 #define STRIP_LINES 92
 #define LEFT ((640 - TILES * TILE) / 2)
-#define BLOCK 22 /* as wide and as high as it is */
-#define HOP 32 /* steps of time */
-#define HIGH 44 /* in the middle of a hop */
-#define LANDING 5 /* steps in which it is squashed */
+#define BLOCK 22 /* width and height, in pixels */
+#define HOP 32 /* animation steps */
+#define HIGH 44 /* pixels, in the middle of a hop */
+#define LANDING 5 /* steps in which the block is squashed */
 
-/* Two dots side by side, as brightness, blue, brightness, red. */
+/* Two pixels side by side: brightness, blue, brightness, red. */
 #define DARK 0x10801080
 #define UNLIT 0x38903878
 #define LIT 0xD21AD292
@@ -68,9 +68,9 @@ static void forget(unsigned address, unsigned bytes)
 #define EDGE 0x98A89888
 
 static unsigned done, total; /* bytes */
-static unsigned drawn, from, to; /* the last step, and the tiles of this hop */
+static unsigned drawn, from, to; /* the last step, and the tiles that this hop goes between */
 
-/* Counts 40.5 million in a second. */
+/* The processor's time base counts 40.5 million in a second. */
 static unsigned clock(void)
 {
 	unsigned now;
@@ -84,7 +84,7 @@ static unsigned tiles_lit(void)
 	return done / for_each;
 }
 
-/* The color of two dots of the block, `x` and `y` from its top left corner. */
+/* The color of two pixels of the block. `x` and `y` count from its top left corner. */
 static unsigned color_in_block(int x, int y, int width, int height)
 {
 	int in_eyes = y >= height / 4 && y < height / 4 + 6;
@@ -93,7 +93,7 @@ static unsigned color_in_block(int x, int y, int width, int height)
 	return y < 3 || x < 2 ? EDGE : BODY;
 }
 
-/* Draws the strip once for each step of time. Every dot is written once, so nothing flickers. */
+/* Draws the strip once for each animation step. Each pixel is written once, so nothing flickers. */
 static void draw(unsigned screen)
 {
 	unsigned step = clock() >> 19; /* about 77 in a second */
@@ -151,7 +151,7 @@ static void read_piece(unsigned address, unsigned place, unsigned bytes, unsigne
 	forget(address, bytes);
 }
 
-/* In pieces, so that there is something to show in between. */
+/* Reads in pieces, so that the tiles light up in between. */
 static void read(unsigned address, unsigned place, unsigned bytes, unsigned screen)
 {
 	while (bytes) {
@@ -170,7 +170,7 @@ __attribute__((noreturn, used)) void load(void)
 	unsigned program = told->next ? told->next : told->home;
 	unsigned screen = told->screen;
 	told->next = 0;
-	done = total = from = to = 0; /* this memory was used the last time */
+	done = total = from = to = 0; /* these still have the values of the last load */
 	wait_for_drive(screen); /* the old program may have stopped in the middle of a file */
 	read((unsigned)&header, program, sizeof header, screen);
 	done = 0;

@@ -1,4 +1,4 @@
-//! Flat pictures that stand in the world: trees, enemies, signs.
+//! Draw images that stand in a 3D world and face the camera, such as trees and signs.
 use super::{
     Drawable,
     image::{Image, Sprite},
@@ -6,7 +6,7 @@ use super::{
 };
 use crate::{math::*, state::state, sys};
 
-/// A picture that stands in the world and always looks at you: `draw(TREE.billboard(3), vec3(…))` is 3 high, with its foot on the place.
+/// An image in the world that always faces the camera. [`Image::billboard`] makes it.
 #[derive(Clone, Copy)]
 pub struct Billboard {
     sprite: Sprite,
@@ -14,14 +14,14 @@ pub struct Billboard {
 }
 
 impl Image {
-    /// Stands in the world, this high, and always faces the camera: `draw(TREE.billboard(2.0), vec3(0, 0, -5))`.
+    /// Returns the image as something that stands in the world and faces the camera. `high` is its height in units of the world, and the position is its foot: `draw(TREE.billboard(2.0), vec3(0, 0, -5))`.
     pub fn billboard(self, high: impl Number) -> Billboard {
         Sprite::from(self).billboard(high)
     }
 }
 
 impl Sprite {
-    /// Stands in the world, this high, and always faces the camera: `draw(TREE.billboard(2.0), vec3(0, 0, -5))`.
+    /// Returns the sprite as something that stands in the world and faces the camera. `high` is its height in units of the world, and the position is its foot: `draw(TREE.billboard(2.0), vec3(0, 0, -5))`.
     pub fn billboard(self, high: impl Number) -> Billboard {
         Billboard { sprite: self, high: high.float() }
     }
@@ -36,7 +36,7 @@ impl Drawable for Billboard {
         let high = self.high * sprite.size.y;
         let half_wide = self.high * sprite.size.x * sprite.image.width() / sprite.image.height() * 0.5;
 
-        // It stands upright in the world, and its width always lies across the screen.
+        // Upright in the world, with its width always across the screen.
         let state = state();
         let foot = state.view.matrix.transform_point(foot);
         let up = state.view.matrix.rotate(vec3(0, high, 0));

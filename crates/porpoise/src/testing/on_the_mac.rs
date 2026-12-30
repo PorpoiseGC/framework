@@ -1,4 +1,4 @@
-//! Tests on the Mac: a pretend console, and what can be put into it.
+//! Runs tests on the Mac, with a simulated console.
 use crate::{
     input,
     save::{self, Label},
@@ -10,7 +10,30 @@ use std::fmt::Display;
 
 const LABEL: Label = Label { file: "test", title: "Test", icon: None };
 
-/// Switches a fresh console on and shows a scene. Files and cards can be put in before this.
+/// Starts the test: opens a scene on a console without saves, and draws it.
+///
+/// Set up cards, files and the network before this call. Give the scene the state that the test needs.
+///
+/// # Examples
+/// ```ignore
+/// #[derive(Default)]
+/// struct Play {
+///     lives: i32,
+/// }
+///
+/// impl Scene for Play {
+///     fn draw(&self) {
+///         text!(40, 30, "Lives: {}", self.lives);
+///     }
+/// }
+///
+/// fn shows_the_lives() {
+///     use porpoise::testing::*;
+///
+///     start(Play { lives: 3 });
+///     see("Lives: 3");
+/// }
+/// ```
 #[track_caller]
 pub fn start(first: impl Scene) {
     console(|c| {
@@ -23,7 +46,7 @@ pub fn start(first: impl Scene) {
     begin(|| first);
 }
 
-/// The save is read before the scene is made, as on the console.
+/// Reads the save before it creates the scene, as on the console.
 #[track_caller]
 fn begin<S: Scene>(first: impl FnOnce() -> S) {
     save::read(&LABEL);
@@ -31,7 +54,7 @@ fn begin<S: Scene>(first: impl FnOnce() -> S) {
     picture();
 }
 
-/// Draws, so that a test sees what a player would.
+/// Draws a frame, so that `see` finds what a player would see.
 fn picture() {
     console(|c| {
         c.words.clear();
@@ -44,7 +67,7 @@ fn picture() {
     input::tell();
 }
 
-/// Everything that the loop on the console does for one frame, except drawing it.
+/// Does what the main loop on the console does for one frame, except for the drawing.
 fn frame(updates: u32) {
     state().inputs.update(&sys::pads());
     for _ in 0..updates {
@@ -55,10 +78,12 @@ fn frame(updates: u32) {
         scene::update_once();
     }
     save::look(&LABEL);
-    save::wants_new_start(); // a test has no list of scenes to begin with, so the open one goes on
+    save::wants_new_start(); // a test has no list of scenes, so the open scene stays
 }
 
-/// Lets the game run for so many updates; 60 are a second. A slow game, with more than one `updates_per_frame`, finishes its last frame.
+/// Runs the game for a number of updates, and then draws a frame. One second of the game is 60 updates.
+///
+/// After [`updates_per_frame`], the game finishes its last frame, so up to 5 more updates can run.
 #[track_caller]
 pub fn wait(updates: u32) {
     let in_a_frame = console(|c| c.updates_per_frame).max(1);
@@ -68,7 +93,9 @@ pub fn wait(updates: u32) {
     picture();
 }
 
-/// Switches the console off and on again: `restart(Title::default)`. What was saved is still there. The scene is made after that, so it knows nothing else.
+/// Switches the console off and on again, and opens a scene: `restart(Title::default)`.
+///
+/// Only saved values are left. `first` creates the scene after the save was read.
 #[track_caller]
 pub fn restart<S: Scene>(first: impl FnOnce() -> S) {
     let card = console(|c| core::mem::take(&mut c.card));
@@ -82,11 +109,13 @@ pub fn restart<S: Scene>(first: impl FnOnce() -> S) {
     begin(first);
 }
 
-/// The screen must look like the approved picture with this name. Only a test in Dolphin has a screen, so here it does nothing.
+/// Fails the test if the screen differs from the approved screenshot with this name.
+///
+/// Use it in a test with `in_dolphin`. In other tests, it does nothing. Accept new screenshots with `porpoise approve`.
 pub fn matches_screenshot(_: &str) {}
 
-/// What happens next, as a line under a film. Only a test in Dolphin is filmed.
+/// Sets the text below the film that `porpoise film` makes, from this moment on. Does nothing in other runs.
 pub fn caption(_: impl Display) {}
 
-/// What the pretend console can do and a real one cannot.
+/// Does nothing here. In Dolphin, it fails tests that need the simulated console.
 pub(super) fn only_on_the_mac(_: &str) {}

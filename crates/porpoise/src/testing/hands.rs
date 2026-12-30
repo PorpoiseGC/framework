@@ -1,4 +1,4 @@
-//! Hands on the controllers. The short words mean controller 1, and `controller(2)` is somebody else's.
+//! The controllers of a test. The functions without a number use controller 1.
 use super::wait;
 use crate::{
     input::Button,
@@ -6,12 +6,17 @@ use crate::{
     sys::{Pad, console},
 };
 
-/// One of the four controllers. Touching it plugs it in.
+/// One of the four controllers in a test. Get it from [`controller`].
+///
+/// Controller 1 is plugged in from the start. Every use of another one plugs it in.
 pub struct Controller(usize);
 
-/// 1 to 4: `controller(2).press(A)`.
+/// Returns controller 1, 2, 3 or 4: `controller(2).press(A)`.
+///
+/// # Panics
+/// Panics if `number` is not from 1 to 4.
 pub fn controller(number: usize) -> Controller {
-    assert!((1..=4).contains(&number), "there are controllers 1 to 4");
+    assert!((1..=4).contains(&number), "controller {number} does not exist. Use 1 to 4");
     Controller(number - 1)
 }
 
@@ -23,7 +28,7 @@ impl Controller {
             change(pad);
         });
     }
-    /// Presses a button and lets go again.
+    /// Presses a button and releases it. Takes 4 updates.
     #[track_caller]
     pub fn press(&self, button: Button) {
         #[cfg(target_os = "none")]
@@ -33,41 +38,49 @@ impl Controller {
         self.release(button);
         wait(2);
     }
-    /// Presses a button and keeps it down.
+    /// Holds a button down until [`Controller::release`].
     pub fn hold(&self, button: Button) {
         self.change(|pad| pad.held |= button as i32);
     }
-    /// Lets go of a button.
+    /// Releases a button that `hold` holds down.
     pub fn release(&self, button: Button) {
         self.change(|pad| pad.held &= !(button as i32));
     }
-    /// Holds the stick: `push_stick(1, 0)` is all the way to the right, and up is negative.
+    /// Holds the control stick at a position, from -1 to 1 on each axis.
+    ///
+    /// `x` is negative to the left, and `y` is negative upwards. The stick stays there until the next call: `(0, 0)` lets it go.
     pub fn push_stick(&self, x: impl Number, y: impl Number) {
         self.change(|pad| (pad.x, pad.y) = tilt(x, y));
     }
-    /// Holds the C-stick, in the same way.
+    /// Holds the yellow C-stick at a position, from -1 to 1 on each axis.
+    ///
+    /// `x` is negative to the left, and `y` is negative upwards. The stick stays there until the next call: `(0, 0)` lets it go.
     pub fn push_c_stick(&self, x: impl Number, y: impl Number) {
         self.change(|pad| (pad.cx, pad.cy) = tilt(x, y));
     }
-    /// Squeezes the shoulder buttons, each from 0 to 1.
+    /// Holds the left and the right trigger, each from 0 (not pressed) to 1 (fully pressed).
+    ///
+    /// For the click at the end of a trigger, press `L` or `R`.
     pub fn pull_triggers(&self, left: impl Number, right: impl Number) {
         self.change(|pad| (pad.l, pad.r) = (squeeze(left), squeeze(right)));
     }
-    /// Whether its motor runs now.
+    /// Returns `true` if the motor of this controller is on in this frame.
+    ///
+    /// At less than full strength, the motor is on in only some of the frames.
     pub fn is_rumbling(&self) -> bool {
         console(|c| c.motor[self.0])
     }
-    /// Puts it in, with nothing pressed.
+    /// Plugs the controller in. Nothing is pressed.
     pub fn plug_in(&self) {
         self.change(|_| ());
     }
-    /// Pulls it out.
+    /// Unplugs the controller, and releases everything on it.
     pub fn unplug(&self) {
         console(|c| c.pads[self.0] = Pad::default());
     }
 }
 
-/// As the controller sends it, where up is positive.
+/// Turns a position into the numbers that a controller sends, where up is positive.
 fn tilt(x: impl Number, y: impl Number) -> (i8, i8) {
     ((x.float() * 100.0) as i8, (y.float() * -100.0) as i8)
 }
@@ -76,38 +89,44 @@ fn squeeze(share: impl Number) -> u8 {
     (share.float() * 255.0) as u8
 }
 
-/// Presses a button and lets go again.
+/// Presses a button of controller 1 and releases it. Takes 4 updates.
 #[track_caller]
 pub fn press(button: Button) {
     controller(1).press(button);
 }
 
-/// Presses a button and keeps it down.
+/// Holds a button of controller 1 down until [`release`].
 pub fn hold(button: Button) {
     controller(1).hold(button);
 }
 
-/// Lets go of a button.
+/// Releases a button of controller 1 that [`hold`] holds down.
 pub fn release(button: Button) {
     controller(1).release(button);
 }
 
-/// Holds the stick: `push_stick(1, 0)` is all the way to the right, and up is negative.
+/// Holds the control stick of controller 1 at a position: `push_stick(1, 0)` is fully to the right.
+///
+/// Both numbers go from -1 to 1. `x` is negative to the left, and `y` is negative upwards. The stick stays there until the next call: `(0, 0)` lets it go.
 pub fn push_stick(x: impl Number, y: impl Number) {
     controller(1).push_stick(x, y);
 }
 
-/// Holds the C-stick, in the same way.
+/// Holds the yellow C-stick of controller 1 at a position: `push_c_stick(0, -1)` is fully up.
+///
+/// Both numbers go from -1 to 1. `x` is negative to the left, and `y` is negative upwards. The stick stays there until the next call: `(0, 0)` lets it go.
 pub fn push_c_stick(x: impl Number, y: impl Number) {
     controller(1).push_c_stick(x, y);
 }
 
-/// Squeezes the shoulder buttons, each from 0 to 1.
+/// Holds the triggers of controller 1, each from 0 (not pressed) to 1 (fully pressed).
+///
+/// For the click at the end of a trigger, press `L` or `R`.
 pub fn pull_triggers(left: impl Number, right: impl Number) {
     controller(1).pull_triggers(left, right);
 }
 
-/// Pulls controller 1 out.
+/// Unplugs controller 1.
 pub fn without_controller() {
     controller(1).unplug();
 }

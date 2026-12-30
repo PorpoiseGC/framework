@@ -1,26 +1,26 @@
-"""Draws small pictures, and writes them as PNG files. Colors are text such as '#7fe3ff', or (red, green, blue, alpha) from 0 to 255."""
+"""Draws images and writes them as PNG files. A color is text such as '#7fe3ff', or (red, green, blue, alpha) from 0 to 255."""
 import math
 import struct
 import zlib
 from pathlib import Path
 
-LOOKS_PER_SIDE = 4      # each dot is looked at 4 x 4 times
+LOOKS_PER_SIDE = 4      # each pixel is sampled 4 x 4 times
 CLEAR = (0, 0, 0, 0)
 PNG_MARK = b'\x89PNG\r\n\x1a\n'      # how every PNG file starts
 
 
 def rgb(text, a=255):
-    """'#7fe3ff' as (red, green, blue, alpha)."""
+    """Returns '#7fe3ff' as (red, green, blue, alpha)."""
     digits = text.lstrip('#')
     return tuple(int(digits[i:i + 2], 16) for i in (0, 2, 4)) + (a,)
 
 
 def png(path, width, height, dots):
-    """dots: a list of (r, g, b, a), row by row."""
+    """Writes a PNG file. `dots` is a list of pixels as (r, g, b, a), row by row."""
     rows = [dots[y * width:(y + 1) * width] for y in range(height)]
-    # Each row starts with a 0, which says that its dots are stored as they are.
+    # Each row starts with a 0, which says that its pixels are not filtered.
     raw = b''.join(b'\0' + bytes(value for dot in row for value in dot) for row in rows)
-    header = struct.pack('>IIBBBBB', width, height, 8, 6, 0, 0, 0)      # 8 bits for each of 4 values
+    header = struct.pack('>IIBBBBB', width, height, 8, 6, 0, 0, 0)      # 8 bits for each of 4 channels
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     parts = [png_part(b'IHDR', header), png_part(b'IDAT', zlib.compress(raw, 9)), png_part(b'IEND', b'')]
@@ -33,7 +33,7 @@ def png_part(kind, content):
 
 
 def paint_over(below, color, coverage):
-    """The color of a dot when `color` covers a share of it, from 0 to 1."""
+    """Returns the color of a pixel when `color` covers a share of it, from 0 to 1."""
     alpha = color[3] / 255 * coverage
     if alpha == 0:
         return below
@@ -44,7 +44,7 @@ def paint_over(below, color, coverage):
 
 
 class Canvas:
-    """Shapes with smooth edges. Each dot is looked at 16 times. Every shape returns the canvas, so that calls can follow each other."""
+    """An image to draw shapes on. Edges are smooth, because each pixel is sampled 16 times. Every shape returns the canvas, so calls can follow each other."""
 
     def __init__(self, w, h=None):
         self.w = w
@@ -67,7 +67,7 @@ class Canvas:
 
     @staticmethod
     def coverage(inside, x, y):
-        """Which share of a dot is inside the shape, from 0 to 1."""
+        """Returns the share of a pixel that is inside the shape, from 0 to 1."""
         middles = [(i + .5) / LOOKS_PER_SIDE for i in range(LOOKS_PER_SIDE)]
         hits = sum(bool(inside(x + right, y + down)) for right in middles for down in middles)
         return hits / LOOKS_PER_SIDE ** 2
@@ -89,7 +89,7 @@ class Canvas:
         return self.fill(lambda px, py: (px - x) ** 2 + (py - y) ** 2 <= r * r, color)
 
     def box(self, x, y, w, h, color, round=0):
-        """`round` is the radius of the corners."""
+        """Draws a rectangle. `round` is the radius of its corners, in pixels."""
         def inside(px, py):
             if not (x <= px <= x + w and y <= py <= y + h):
                 return False
@@ -105,7 +105,7 @@ class Canvas:
         length_squared = across ** 2 + down ** 2 or 1
 
         def inside(px, py):
-            """Finds the nearest point on the line, as a share of its length, and looks how far away that is."""
+            """Finds the nearest point on the line, as a share of its length, and checks the distance to it."""
             share = ((px - x1) * across + (py - y1) * down) / length_squared
             share = max(0, min(1, share))
             distance_squared = (px - x1 - share * across) ** 2 + (py - y1 - share * down) ** 2
@@ -114,7 +114,7 @@ class Canvas:
         return self.fill(inside, color)
 
     def star(self, x, y, r, inner, points, color, turn=-90):
-        """A star whose points are at radius `r` and whose dents are at radius `inner`. It starts at the top."""
+        """Draws a star with its tips at radius `r` and its inner corners at radius `inner`. The first tip is at the top."""
         corners = []
         for i in range(points * 2):
             radius = r if i % 2 == 0 else inner

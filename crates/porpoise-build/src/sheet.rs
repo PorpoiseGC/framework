@@ -1,4 +1,4 @@
-//! Sheets: small pictures share one texture, so that they can be drawn together.
+//! Puts small images on one texture, so that they can be drawn together.
 use crate::{
     Result,
     picture::Picture,
@@ -6,18 +6,18 @@ use crate::{
 };
 use std::fmt::Write;
 
-const SMALL: usize = 256; // a larger picture gets a texture of its own
+const SMALL: usize = 256; // pixels. A larger image gets a texture of its own
 
 type Size = (usize, usize);
 type Spot = (usize, usize);
 
-/// A size for the sheet that is large enough, and a spot for each picture on it.
+/// The size of a sheet, and a position for each image on it.
 pub struct Layout {
     pub size: Size,
     pub spots: Vec<Spot>,
 }
 
-/// Writes a constant for each picture.
+/// Writes a constant for each image.
 pub fn write_pictures(code: &mut String, pictures: Vec<(String, Picture)>) -> Result<()> {
     let is_small = |(_, picture): &(String, Picture)| picture.width.max(picture.height) <= SMALL;
     let (small, large): (Vec<_>, Vec<_>) = pictures.into_iter().partition(is_small);
@@ -38,7 +38,7 @@ pub fn write_pictures(code: &mut String, pictures: Vec<(String, Picture)>) -> Re
     Ok(())
 }
 
-/// Puts as many of the pictures on one sheet as fit, and says how many.
+/// Puts as many of the images on one sheet as fit, and returns how many.
 fn fill_sheet(pictures: &[(String, Picture)]) -> (Layout, usize) {
     let sizes: Vec<Size> = pictures.iter().map(|(_, picture)| (picture.width, picture.height)).collect();
     (1..=sizes.len())
@@ -60,7 +60,7 @@ fn write_sheet(code: &mut String, sheet: &str, pictures: &[(String, Picture)], l
     Ok(())
 }
 
-/// The chip wants sides that are a multiple of 4, so the texture can be a little larger than the picture.
+/// Writes an image that has a texture of its own. The graphics chip needs sides that are a multiple of 4, so the texture can be a little larger than the image.
 fn write_alone(code: &mut String, name: &str, picture: &Picture) -> Result<()> {
     let size = (picture.width.next_multiple_of(4), picture.height.next_multiple_of(4));
     let mut whole = Picture::blank(size.0, size.1);
@@ -79,7 +79,7 @@ fn write_image(code: &mut String, name: &str, texture: &str, picture: &Picture, 
     Ok(())
 }
 
-/// Left, top, right and bottom as Porpoise wants them, where 32768 is the whole texture.
+/// Returns the left, top, right and bottom of an image on its sheet. 32768 is the full width or height.
 pub fn part(spot: Spot, size: Size, sheet: Size) -> String {
     let along = |place: usize, whole: usize| (place * 32768 + whole / 2) / whole;
     let (left, top) = (along(spot.0, sheet.0), along(spot.1, sheet.1));
@@ -91,13 +91,13 @@ const SHEETS: [(usize, usize); 9] =
     [(64, 64), (128, 64), (128, 128), (256, 128), (256, 256), (512, 256), (512, 512), (1024, 512), (1024, 1024)];
 
 impl Layout {
-    /// The smallest sheet that holds everything, or `None` if not even the largest does.
+    /// Returns the smallest sheet that holds everything, or `None` if the largest does not.
     pub fn of(sizes: &[Size]) -> Option<Layout> {
         SHEETS.iter().find_map(|&size| Some(Layout { size, spots: shelves(sizes, size)? }))
     }
 }
 
-/// Finds a spot for each size, in rows, the highest first. One dot stays free on every side for the repeated edge.
+/// Finds a position for each size, in rows, the highest first. One pixel stays free on every side for the repeated edge.
 fn shelves(sizes: &[Size], (width, height): Size) -> Option<Vec<Spot>> {
     let mut order: Vec<usize> = (0..sizes.len()).collect();
     order.sort_by_key(|&i| std::cmp::Reverse(sizes[i].1));
@@ -124,7 +124,7 @@ fn shelves(sizes: &[Size], (width, height): Size) -> Option<Vec<Spot>> {
 mod tests {
     use super::*;
 
-    /// Sizes from 1 to 100 that look random and are always the same.
+    /// Returns sizes from 1 to 100 that look random. The same seed gives the same sizes.
     fn sizes(seed: usize, many: usize) -> Vec<Size> {
         let number = |i: usize| (i.wrapping_mul(7919) ^ (i >> 3)).wrapping_mul(2_654_435_761) >> 7;
         (0..many).map(|i| (1 + number(seed * 1000 + i) % 100, 1 + number(seed * 1000 + i + 500) % 100)).collect()

@@ -1,9 +1,9 @@
-//! Which scenes are open, and how one gives way to another.
+//! The open scenes, and the changes between them.
 use super::{Entry, Scene};
 use crate::{math::Vec2, menu::Menu, queue::flush, save, shapes::dim, state::state, text::Pen, view::Ui};
 use alloc::{boxed::Box, string::String, vec::Vec};
 
-const DARK: u8 = 15; // updates that a fade takes each way: a quarter of a second
+const FADE_UPDATES: u8 = 15; // each way: 0.25 s
 
 /// An open scene with what Porpoise remembers about it.
 pub(super) struct Layer {
@@ -27,11 +27,11 @@ pub struct Stage {
     pub(super) layers: Vec<Layer>,
     pub(super) changes: Vec<Change>,
     pub(crate) updates: u32,
-    /// The scene that comes after the dark, and how many updates are left until then.
+    /// The scene that opens when the screen is black, and the updates left until then.
     pub(super) fade: Option<(Layer, u8)>,
-    /// How many updates are left until a new scene is fully bright.
+    /// The updates left until a new scene is fully bright.
     pub(super) bright: u8,
-    /// Why the game's code stopped, in a development build.
+    /// Why the game crashed, in a debug build.
     pub(super) trouble: Option<String>,
 }
 
@@ -47,7 +47,7 @@ impl Layer {
         Layer::new((entry.start)(), entry.name, entry.size)
     }
 
-    /// Asks the scene for the rows of its menu. Only a live menu listens to the controller.
+    /// Asks the scene for its menu and its view. They read the controller only if `live` is true.
     fn rows(&mut self, live: bool) {
         self.menu.begin(live);
         self.scene.menu(&mut self.menu);
@@ -63,7 +63,7 @@ impl Layer {
             self.ui.end();
         }
     }
-    /// Before anything else is asked of a new scene. Its menu is there from the first picture on.
+    /// Calls `enter` once, before anything else of a new scene. Its menu is then there in the first frame.
     pub fn enter(&mut self) {
         if !self.entered {
             self.entered = true;
@@ -113,7 +113,7 @@ impl Stage {
         self.layers.push(layer);
     }
 
-    /// Takes one more step into the dark. The new scene comes when it is complete.
+    /// Fades out by one update. Opens the new scene when the screen is black.
     fn darken(&mut self) {
         let Some((next, left)) = self.fade.take() else { return };
         if left > 1 {
@@ -121,24 +121,24 @@ impl Stage {
         } else {
             self.changes.clear();
             self.changes.push(Change::Go(next));
-            self.bright = DARK;
+            self.bright = FADE_UPDATES;
         }
     }
 
-    /// How dark the picture is: 0 not at all, 1 black.
+    /// How dark the screen is, from 0.0 (not at all) to 1.0 (black).
     fn darkness(&self) -> f32 {
-        let dark = self.fade.as_ref().map_or(self.bright, |(_, left)| DARK - left);
-        dark as f32 / DARK as f32
+        let dark = self.fade.as_ref().map_or(self.bright, |(_, left)| FADE_UPDATES - left);
+        dark as f32 / FADE_UPDATES as f32
     }
 }
 
-/// The first scene of a test.
+/// Opens the first scene of a test.
 #[cfg(watched)]
 pub(crate) fn begin(first: impl Scene) {
     state().stage.push(Layer::of(first));
 }
 
-/// One sixtieth of a second of play.
+/// Runs one update: 1/60 of a second of the game.
 pub(crate) fn update_once() {
     state().inputs.step();
     if save::ask() {
@@ -147,10 +147,10 @@ pub(crate) fn update_once() {
     let stage = &mut state().stage;
     stage.updates = stage.updates.wrapping_add(1);
     if stage.fade.is_some() {
-        stage.darken(); // nothing moves meanwhile
+        stage.darken();
     } else {
         stage.bright = stage.bright.saturating_sub(1);
-        stage.layers.iter_mut().for_each(Layer::enter); // after a start or new code, nobody has yet
+        stage.layers.iter_mut().for_each(Layer::enter); // scenes from `scenes!` were not entered yet
         if let Some(top) = stage.layers.last_mut() {
             top.update();
         }
@@ -159,7 +159,7 @@ pub(crate) fn update_once() {
     state().inputs.settle();
 }
 
-/// Changes wait until the update is over, so a scene is never taken away while its own code runs.
+/// Opens and closes scenes. It runs after the update, so that a scene is not dropped while its own code runs.
 fn make_changes() {
     for change in core::mem::take(&mut state().stage.changes) {
         let stage = &mut state().stage;
@@ -178,7 +178,7 @@ fn make_changes() {
             }
             Change::Close => {}
             Change::Fade(next) => {
-                stage.fade.get_or_insert((next, DARK));
+                stage.fade.get_or_insert((next, FADE_UPDATES));
             }
         }
     }
