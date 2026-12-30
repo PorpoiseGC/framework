@@ -1,4 +1,4 @@
-"""Checks in Dolphin what a real console does to a game: slow frames, the Reset button, an open disc lid, a program that ends, and a model with many faces.
+"""Checks in Dolphin what a real console does to a game: slow frames, the Reset button, an open disc lid, a program that ends, a model with many faces, and drawing with the chip itself.
 
 The program checks/console-check does one of these at a time and logs what it sees. Name a check to run only that one: `python3 tool/check_console.py rumble`."""
 import argparse
@@ -55,6 +55,11 @@ class ConsoleCheck:
             ('plain_launcher', self.plain_launcher, 0, True),
             ('quit', self.quit, 0, False),
             ('model', self.model, 0, False),
+            ('chip', self.chip, 0, False),
+            ('chip_overlap', self.chip, 0, False),
+            ('speed_overlap', self.speed, 0, False),
+            ('log', self.no_slow_frames, 0, False),
+            ('log, slow', self.slow_frames, SLOW, False),
             ('lid', self.lid, 0, True),
             ('lid closes', self.lid_closes, 0, True),
         ]
@@ -204,6 +209,19 @@ class ConsoleCheck:
         gc.match('model from the front')
         gc.press('A')
         gc.match('model from behind')
+
+    def chip(self, gc):
+        """Compares a screenshot of what `porpoise::gx` draws. The two checks have the same one, because a frame must look the same when it overlaps with the next update."""
+        gc.wait_value('check_updates', lambda updates: updates > 60, timeout=20)
+        gc.match('drawn with the chip')
+
+    def no_slow_frames(self, gc):
+        gc.wait_log(r'60 frames in a second, missed 0', timeout=20)
+        gc.expect('SLOW' not in gc.text, 'no line about slow frames')
+
+    def slow_frames(self, gc):
+        """Each frame takes 25 ms, so the TV shows it twice."""
+        gc.wait_log(r'SLOW \d+ s: 30 frames, missed 30, longest 33\.3 ms .*; update \d+', timeout=20)
 
     def lid(self, gc):
         """The lid stays open. The player must see a message, and the memory card must still work."""

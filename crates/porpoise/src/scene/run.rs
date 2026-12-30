@@ -10,6 +10,7 @@ use crate::{
     color::{Color, rgb},
     files,
     input::{self, Button},
+    performance,
     queue::flush,
     random::set_random_seed,
     save,
@@ -40,7 +41,9 @@ pub fn run(mut scenes: &'static Scenes) -> ! {
         }
         state().counts = Counts::default();
         sys::frame_begin();
-        let (mut steps, mut pads) = (clock.steps(sys::tv()), Some(sys::pads()));
+        sys::frame_update(true);
+        let tv = sys::tv();
+        let (mut steps, mut pads) = (clock.steps(tv), Some(sys::pads()));
         if sys::reset_was_pressed() {
             press_reset();
         }
@@ -52,10 +55,11 @@ pub fn run(mut scenes: &'static Scenes) -> ! {
             state().inputs.update(pads);
         }
         if state().stage.trouble.is_none() {
-            play(steps);
+            play(steps, tv.0);
         } else {
             (0..steps).for_each(|_| state().inputs.step()); // so that a rumble ends
         }
+        sys::frame_show(); // after a crash in the update
         if let Some(problem) = &state().stage.trouble {
             explain(problem, scenes);
         }
@@ -63,10 +67,14 @@ pub fn run(mut scenes: &'static Scenes) -> ! {
         if save::wants_new_start() {
             begin_again(scenes);
         }
+        performance::tell();
         tell_player();
         screen_words::tell();
         report();
         sys::frame_end(if state().stage.trouble.is_some() { CRASH_BACKGROUND } else { state().background });
+        if !state().performance.overlaps {
+            sys::frame_show();
+        }
     }
 }
 
@@ -94,13 +102,17 @@ fn roll_dice() {
 }
 
 /// Runs the game's own code. In a debug build, a crash in it ends here and becomes a message.
-fn play(steps: i32) {
+fn play(steps: i32, hz: i32) {
     let result = sys::attempt(&mut || {
         sys::zone(c"update", true);
         for _ in 0..steps {
             update_once();
         }
         sys::zone(c"update", false);
+        sys::frame_update(false);
+        sys::frame_show(); // the last frame, when frames overlap
+        performance::frame(hz);
+        sys::frame_draw();
         sys::zone(c"draw", true);
         draw_all();
         sys::zone(c"draw", false);

@@ -41,7 +41,7 @@ The checks in Dolphin need [gcdev](https://github.com/PorpoiseGC/gcdev) and Dock
 | After a change in | Run | What it finds |
 |---|---|---|
 | `save.c`, `card_slot.c`, `cards.c` or `src/storage` | `python3 tool/check_card.py` | lost or damaged saves, a save of an older version that does not load, and a save that is replaced without asking |
-| `engine`, `sys`, `input.rs` or the main loop | `python3 tool/check_console.py` | wrong timing in a slow game, a lost button press, a hole in a large model, and problems with Reset, the disc lid or `quit()` |
+| `engine`, `sys`, `input.rs` or the main loop | `python3 tool/check_console.py` | wrong timing in a slow game, a lost button press, a hole in a large model, a wrong drawing with `gx`, and problems with Reset, the disc lid or `quit()` |
 | `reload.rs`, `development.c`, `tool/live.py` or `template` | `python3 tool/check_live.py` | live changes that lose values or crash the game |
 
 `check_console.py` runs one check when you name it, such as `python3 tool/check_console.py rumble`. It starts 6 Dolphins at once. On a busy Mac, use fewer with `--jobs 2`. Other commands start 3, or the number in the environment variable `PORPOISE_DOLPHINS`.

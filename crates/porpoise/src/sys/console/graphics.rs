@@ -1,12 +1,16 @@
 //! The TV and the graphics chip: `engine/video.c` and `engine/gfx.c`.
 use crate::{
     color::Color,
-    sys::{Blend, Corner, Lamp, Look, Run, Surface, Texture},
+    sys::{Blend, Corner, FrameTimes, Lamp, Look, Run, Surface, Texture},
 };
 
 unsafe extern "C" {
     fn eng_frame_begin();
     fn eng_frame_end(background: u32);
+    fn eng_frame_update(begin: i32);
+    fn eng_frame_draw();
+    fn eng_frame_show();
+    fn eng_frame_times(times: *mut FrameTimes);
     fn eng_tv(shown: *mut i32) -> i32;
     fn eng_flat(texture: *const Texture, corners: *const Corner, count: i32, blend: Blend);
     fn eng_space(projection: *const [[f32; 4]; 4], lamps: *const Lamp, count: i32, ambient: u32);
@@ -20,6 +24,7 @@ unsafe extern "C" {
     fn eng_show_picture(pixels: *const u8, share: i32);
     fn eng_flush(memory: *const u8, bytes: u32);
     fn eng_wait_graphics();
+    fn eng_pixels() -> u32;
     fn eng_board(
         corners: *const [[f32; 3]; 4], part: *const [u16; 4], texture: *const Texture, tint: u32, blend: Blend,
     );
@@ -34,6 +39,28 @@ pub fn tv() -> (i32, i32) {
 
 pub fn frame_begin() {
     unsafe { eng_frame_begin() }
+}
+
+/// The update starts here, or ends.
+pub fn frame_update(begin: bool) {
+    unsafe { eng_frame_update(begin as i32) }
+}
+
+/// The updates are done, and drawing starts here.
+pub fn frame_draw() {
+    unsafe { eng_frame_draw() }
+}
+
+/// Waits until the chip has drawn the last frame, and shows it.
+pub fn frame_show() {
+    unsafe { eng_frame_show() }
+}
+
+/// Returns the times of the last frame that was shown.
+pub fn frame_times() -> FrameTimes {
+    let mut times = FrameTimes::default();
+    unsafe { eng_frame_times(&mut times) }
+    times
 }
 
 pub fn frame_end(background: Color) {
@@ -92,4 +119,9 @@ pub fn flush_memory(at: *const u8, bytes: usize) {
 
 pub fn wait_graphics() {
     unsafe { eng_wait_graphics() }
+}
+
+/// Returns the pixels that passed the depth test since the count was cleared. It waits for the graphics chip.
+pub fn pixels() -> u32 {
+    unsafe { eng_pixels() }
 }

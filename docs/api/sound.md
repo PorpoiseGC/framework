@@ -24,6 +24,16 @@ Included in `porpoise::prelude`, except for the entries that show a `use` line. 
 | [`LoopingSound::volume`](#loopingsoundvolume) | Sets the volume, from 0.0 (silent) to 1.0 (as loud as the file). |
 | [`LoopingSound::stereo_volume`](#loopingsoundstereo_volume) | Sets the volume of the left and the right speaker, each from 0.0 to 1.0. |
 
+| Read long music from a file |  |
+| --- | --- |
+| [`Song`](#song) | Music that is read from the SD card or the disc while it plays, with its left and right side. |
+| [`Song::open`](#songopen) | Opens a song and starts to read it. |
+| [`Song::read`](#songread) | Fills `pairs` with the next samples, and reads on in the background. |
+| [`Song::restart`](#songrestart) | Starts again from the beginning. |
+| [`Song::is_ready`](#songis_ready) | Returns `true` when enough is read to start without a gap. |
+| [`Song::is_finished`](#songis_finished) | Returns `true` after the last sample of a song that does not repeat. |
+| [`Song::error`](#songerror) | Returns why the song cannot be read, such as `NotFound`, or `None` when all is well. |
+
 | Make sound while the game runs |  |
 | --- | --- |
 | [`Stream`](#stream) | Plays the samples that you push into it, one after the other. |
@@ -187,6 +197,84 @@ fn stereo_volume(&self, left: f32, right: f32)
 
 Sets the volume of the left and the right speaker, each from 0.0 to 1.0.
 
+## Read long music from a file
+
+### `Song`
+
+```rust,ignore
+use porpoise::sound::Song;
+
+struct Song
+```
+
+Music that is read from the SD card or the disc while it plays, with its left and right side. Many songs can be open, so a game can cross from one to another. Each needs 130 KB.
+
+A song gives samples, and you decide what happens to them. Push them into a [`Stream`](#stream), alone or added to those of other songs. Make the file with `porpoise_build::write_song`.
+
+**Example**
+
+```rust
+use porpoise::{sound::Song, stream::Stream};
+
+let mut stream = Stream::open(32_000); // in enter
+let mut song = Song::open("music/road.song");
+let mut pairs = vec![[0; 2]; stream.free_samples()]; // in every update
+let count = song.read(&mut pairs);
+stream.push_stereo(&pairs[..count]);
+```
+
+#### `Song::open`
+
+```rust,ignore
+fn open(path: &str) -> Song
+```
+
+Opens a song and starts to read it. `path` is as in [`read_file`](files.md#read_file).
+
+#### `Song::read`
+
+```rust,ignore
+fn read(&mut self, pairs: &mut [[i16; 2]]) -> usize
+```
+
+Fills `pairs` with the next samples, and reads on in the background. Returns how many there were: fewer than asked when the song ends, or when the card is slower than the music.
+
+Call it in every update, also with an empty list, so that the song reads ahead.
+
+#### `Song::restart`
+
+```rust,ignore
+fn restart(&mut self)
+```
+
+Starts again from the beginning.
+
+#### `Song::is_ready`
+
+```rust,ignore
+fn is_ready(&self) -> bool
+```
+
+Returns `true` when enough is read to start without a gap.
+
+#### `Song::is_finished`
+
+```rust,ignore
+fn is_finished(&self) -> bool
+```
+
+Returns `true` after the last sample of a song that does not repeat.
+
+#### `Song::error`
+
+```rust,ignore
+fn error(&self) -> Option<FileError>
+```
+
+Returns why the song cannot be read, such as `NotFound`, or `None` when all is well.
+
+After an error the song gives no more samples.
+
 ## Make sound while the game runs
 
 ### `Stream`
@@ -311,4 +399,4 @@ Drops the samples that were not played yet, for example after a jump in a song.
 
 The stream then runs, also if it was paused or finished, and [`Stream::samples_played`](#streamsamples_played) starts at 0. The volume stays.
 
-Made from [`crates/porpoise/src/sound/mod.rs`](../../crates/porpoise/src/sound/mod.rs), [`crates/porpoise/src/sound/looping_sound.rs`](../../crates/porpoise/src/sound/looping_sound.rs), [`crates/porpoise/src/sound/stream.rs`](../../crates/porpoise/src/sound/stream.rs).
+Made from [`crates/porpoise/src/sound/mod.rs`](../../crates/porpoise/src/sound/mod.rs), [`crates/porpoise/src/sound/looping_sound.rs`](../../crates/porpoise/src/sound/looping_sound.rs), [`crates/porpoise/src/sound/song.rs`](../../crates/porpoise/src/sound/song.rs), [`crates/porpoise/src/sound/stream.rs`](../../crates/porpoise/src/sound/stream.rs).

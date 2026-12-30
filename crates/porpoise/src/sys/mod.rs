@@ -7,6 +7,7 @@ pub use console::*;
 mod pretend;
 #[cfg(not(target_os = "none"))]
 pub use pretend::*;
+pub mod gx;
 #[cfg(watched)]
 mod watched;
 #[cfg(watched)]
@@ -226,6 +227,8 @@ pub struct Pad {
     pub l: u8,
     pub r: u8,
 }
+
+pub use crate::performance::FrameTimes;
 
 /// Data at an address that is a multiple of 32, as the graphics chip needs it.
 #[repr(C, align(32))]

@@ -42,6 +42,7 @@ pub struct Pretend {
     #[cfg(not(target_os = "none"))]
     pub voices: super::Voices,
     pub log: Vec<String>,
+    pub times: super::FrameTimes,
     /// The message of the panic, in Dolphin.
     pub trouble: String,
     /// The program that this one started, and the one that ran before it.

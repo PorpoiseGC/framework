@@ -4,6 +4,7 @@ pub mod billboard;
 pub mod camera;
 pub mod canvas;
 pub mod color;
+pub mod gx;
 mod hit;
 pub mod image;
 pub mod mesh;

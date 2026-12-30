@@ -138,6 +138,8 @@ ffmpeg -i assets/coin.mp3 assets/coin.wav
 - `update` or `draw` does work that you could do once in `enter`.
 - Images and text take turns. [Draw all images first](drawing.md#draw-faster).
 
+If the game is slow only on a console, [show the times there](performance.md).
+
 ### A sound does not play
 
 **Cause:** all 15 sounds are in use, or the volume is 0. A `LoopingSound` keeps one of them until you drop it.

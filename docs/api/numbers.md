@@ -2,7 +2,7 @@
 
 # Math and random numbers
 
-Vectors, matrices and functions for decimal numbers. All angles are in degrees.
+Vectors, matrices and functions for decimal numbers. Angles are in degrees, except for [`sin`](#sin), [`cos`](#cos), [`atan2`](#atan2) and [`exp`](#exp), which are those of C.
 
 Included in `porpoise::prelude`. New to this? Read [Movement and math](../movement.md) first.
 
@@ -66,6 +66,14 @@ Included in `porpoise::prelude`. New to this? Read [Movement and math](../moveme
 | [`FloatExt::follow`](#floatextfollow) | Returns a number that is closer to `goal`, with smaller steps the nearer it is. |
 | [`smoothstep`](#smoothstep) | Returns a curve from 0.0 to 1.0 that starts and stops gently. |
 | [`ease_out_back`](#ease_out_back) | Returns a curve from 0.0 to 1.0 that first goes a little past 1.0. |
+
+| Calculate with radians |  |
+| --- | --- |
+| [`sin`](#sin) | Returns the sine of an angle in radians. |
+| [`cos`](#cos) | Returns the cosine of an angle in radians. |
+| [`atan2`](#atan2) | Returns the angle of a direction in radians, from -π to π. |
+| [`exp`](#exp) | Returns e to the power of `x`. |
+| [`pow`](#pow) | Returns `base` to the power of `x`. |
 
 | Change a list |  |
 | --- | --- |
@@ -556,6 +564,48 @@ Use it for things that pop up. The highest value is about 1.1. `part` is how muc
 draw(STAR.scale(ease_out_back(0.5)), vec2(320, 240));
 ```
 
+## Calculate with radians
+
+### `sin`
+
+```rust,ignore
+fn sin(x: f32) -> f32
+```
+
+Returns the sine of an angle in radians. The error is below 0.000001, for angles of up to a million.
+
+### `cos`
+
+```rust,ignore
+fn cos(x: f32) -> f32
+```
+
+Returns the cosine of an angle in radians. The error is below 0.000001, for angles of up to a million.
+
+### `atan2`
+
+```rust,ignore
+fn atan2(y: f32, x: f32) -> f32
+```
+
+Returns the angle of a direction in radians, from -π to π.
+
+### `exp`
+
+```rust,ignore
+fn exp(x: f32) -> f32
+```
+
+Returns e to the power of `x`.
+
+### `pow`
+
+```rust,ignore
+fn pow(base: f32, x: f32) -> f32
+```
+
+Returns `base` to the power of `x`.
+
 ## Change a list
 
 ### `List`
@@ -581,4 +631,4 @@ let mut stars = vec![vec2(100, 530), vec2(200, 100)];
 let missed = stars.remove_if(|star| star.is_below_screen()); // 1
 ```
 
-Made from [`crates/porpoise/src/math/mod.rs`](../../crates/porpoise/src/math/mod.rs), [`crates/porpoise/src/math/number.rs`](../../crates/porpoise/src/math/number.rs), [`crates/porpoise/src/math/vec2.rs`](../../crates/porpoise/src/math/vec2.rs), [`crates/porpoise/src/math/vec3.rs`](../../crates/porpoise/src/math/vec3.rs), [`crates/porpoise/src/math/matrix.rs`](../../crates/porpoise/src/math/matrix.rs), [`crates/porpoise/src/random.rs`](../../crates/porpoise/src/random.rs), [`crates/porpoise/src/list.rs`](../../crates/porpoise/src/list.rs).
+Made from [`crates/porpoise/src/math/mod.rs`](../../crates/porpoise/src/math/mod.rs), [`crates/porpoise/src/math/exact.rs`](../../crates/porpoise/src/math/exact.rs), [`crates/porpoise/src/math/number.rs`](../../crates/porpoise/src/math/number.rs), [`crates/porpoise/src/math/vec2.rs`](../../crates/porpoise/src/math/vec2.rs), [`crates/porpoise/src/math/vec3.rs`](../../crates/porpoise/src/math/vec3.rs), [`crates/porpoise/src/math/matrix.rs`](../../crates/porpoise/src/math/matrix.rs), [`crates/porpoise/src/random.rs`](../../crates/porpoise/src/random.rs), [`crates/porpoise/src/list.rs`](../../crates/porpoise/src/list.rs).

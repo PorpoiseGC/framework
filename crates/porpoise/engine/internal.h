@@ -13,6 +13,10 @@ void gfx_forget(void);
 void gfx_before_copy(void);
 /* The filter that softens the frame on its way to the TV. */
 void video_filter(bool on);
+/* Draws to the whole screen again. */
+void video_view(void);
+/* A frame was sent to the chip, and is not on the TV yet. */
+bool video_is_drawing(void);
 void video_keep(void *to, u32 bytes, bool copy);
 void sound_start(void);
 void sound_stop(void);

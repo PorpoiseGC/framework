@@ -6,8 +6,23 @@
 /* ---- the TV: video.c ---- */
 
 void eng_frame_begin(void);
-/* Copies the finished frame to memory, clears the next one to `background`, and waits for the TV. */
+/* Marks where the update of a frame starts and ends, and where its drawing starts. */
+void eng_frame_update(int begin);
+void eng_frame_draw(void);
+/* Copies the finished frame to memory, and clears the next one to `background`. The chip may still be drawing afterwards. */
 void eng_frame_end(uint32_t background);
+/* Waits until the chip is done with the last frame, and shows it at the TV's next frame. */
+void eng_frame_show(void);
+
+/* How long the last frame took, in microseconds. `draw` is the processor's part of the drawing. `gpu` counts from the first command until everything is drawn, so it includes time in which the chip waits for the processor. */
+typedef struct {
+	uint32_t update, draw, gpu;
+	uint32_t wait; /* the processor waited this long for the chip */
+	uint32_t shown; /* frames of the TV until this one was seen: 1 when nothing was missed */
+	uint32_t count; /* frames since the start */
+} FrameTimes;
+
+void eng_frame_times(FrameTimes *times);
 /* Returns how many frames the TV shows in a second, 50 or 60. `shown` gets the number of frames that it showed since the last call. */
 int eng_tv(int *shown);
 uint64_t eng_microseconds(void);
@@ -96,6 +111,11 @@ void eng_flush(void *memory, uint32_t bytes);
 /* Waits until the graphics chip has drawn everything. Call it before freeing something that it may still read. */
 void eng_wait_graphics(void);
 
+/* Sets everything back that `porpoise::gx` may have changed. */
+void eng_gx_end(void);
+/* Waits for the chip, and returns how many pixels passed the depth test since GX_ClearPixMetric. */
+uint32_t eng_pixels(void);
+
 /* ---- controllers and memory: machine.c ---- */
 
 typedef struct {
@@ -113,6 +133,9 @@ int eng_start_program(const char *path, int back_buttons);
 const char *eng_last_program(void);
 void *eng_memory(uint32_t bytes, uint32_t align);
 void eng_free(void *memory);
+
+/* Runs `work` in a thread that gets the processor while the game waits. */
+void eng_background(void (*work)(void *), void *with);
 uint32_t eng_memory_left(void);
 
 /* ---- the Reset button, and the end of the program: reset.c ---- */
@@ -240,4 +263,6 @@ int eng_argument(const char *key, char *out, int size);
 void eng_mark(const char *name);
 void eng_count(const char *name, int value);
 void eng_zone(const char *name, int begin);
+/* Everything that was drawn since the last call has this name in the profile. */
+void eng_gpu_pass(const char *name);
 #endif

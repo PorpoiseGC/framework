@@ -14,6 +14,7 @@ extern void (*gcdev_recover)(void);
 static jmp_buf safe_place;
 static char reason[300];
 static bool trying;
+static lwp_t game_thread; /* only this one can go back to the safe place */
 vu32 porpoise_broke; /* scripts count these */
 
 /* gcdev calls this after the processor stopped at an instruction. */
@@ -46,6 +47,7 @@ int eng_try(void (*work)(void *), void *with, char *problem, int size)
 		snprintf(problem, (size_t)size, "%s", reason);
 		return 0;
 	}
+	game_thread = LWP_GetSelf();
 	trying = true;
 	eng_still_alive();
 	work(with);
@@ -82,7 +84,7 @@ void eng_stop(const char *message, const char *file, int line)
 	SYS_Report("stopped: %s (%s line %d)\n", message, file, line);
 #ifdef GCDEV
 	printf("@gc stopped %s line %d: %s\n", file, line, message);
-	if (trying) {
+	if (trying && LWP_GetSelf() == game_thread) {
 		snprintf(reason, sizeof reason, "%s\n%s line %d", message, file, line);
 		longjmp(safe_place, 1);
 	}

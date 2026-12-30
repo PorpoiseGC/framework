@@ -54,13 +54,18 @@ void video_filter(bool on)
 		GX_SetCopyFilter(GX_FALSE, NULL, GX_FALSE, NULL);
 }
 
+void video_view(void)
+{
+	GX_SetViewport(0, 0, mode->fbWidth, mode->efbHeight, 0, 1);
+	GX_SetScissor(0, 0, mode->fbWidth, mode->efbHeight);
+}
+
 static void start_graphics(void)
 {
 	void *fifo = memalign(32, FIFO_BYTES);
 	memset(fifo, 0, FIFO_BYTES);
 	GX_Init(fifo, FIFO_BYTES);
-	GX_SetViewport(0, 0, mode->fbWidth, mode->efbHeight, 0, 1);
-	GX_SetScissor(0, 0, mode->fbWidth, mode->efbHeight);
+	video_view();
 	GX_SetDispCopySrc(0, 0, mode->fbWidth, mode->efbHeight);
 	GX_SetDispCopyDst(mode->fbWidth, GX_SetDispCopyYScale(GX_GetYScaleFactor(mode->efbHeight, mode->xfbHeight)));
 	video_filter(true);
@@ -81,13 +86,62 @@ void eng_frame_begin(void)
 	gfx_forget();
 }
 
+/* When the parts of a frame began and ended, by the clock. The chip's end comes from an interrupt. */
+static struct {
+	u64 begin, draw, sent;
+	u32 update, sent_update; /* microseconds */
+	volatile u64 drawn;
+	u32 retrace; /* the frame of the TV that showed the last one */
+	bool waits; /* sent to the chip, and not on the TV yet */
+	FrameTimes last;
+} times;
+
+static void note_drawn(void)
+{
+	times.drawn = gettime();
+}
+
+void eng_frame_update(int begin)
+{
+	if (begin)
+		times.begin = gettime();
+	else
+		times.update = ticks_to_microsecs(gettime() - times.begin);
+}
+
+void eng_frame_draw(void)
+{
+	times.draw = gettime();
+}
+
 void eng_frame_end(uint32_t background)
 {
+	eng_frame_show();
 	gfx_before_copy();
 	GX_SetCopyClear(color_of(background), GX_MAX_Z24);
 	GX_CopyDisp(screens[back], GX_TRUE);
 	gc_gpu("picture");
-	GX_DrawDone();
+	times.drawn = 0;
+	GX_SetDrawDoneCallback(note_drawn);
+	GX_SetDrawDone();
+	times.sent = gettime();
+	times.sent_update = times.update;
+	times.waits = true;
+}
+
+/* Waits until the chip has drawn the frame that was sent last, and until the TV shows it. */
+void eng_frame_show(void)
+{
+	if (!times.waits)
+		return;
+	times.waits = false;
+	u64 wait = gettime();
+	GX_WaitDrawDone();
+	u64 done = gettime();
+	times.last.gpu = ticks_to_microsecs((times.drawn ? times.drawn : done) - times.draw);
+	times.last.update = times.sent_update;
+	times.last.draw = ticks_to_microsecs(times.sent - times.draw);
+	times.last.wait = ticks_to_microsecs(done - wait);
 	gc_frame();
 	say_waiting();
 	porpoise_frame++;
@@ -95,6 +149,20 @@ void eng_frame_end(uint32_t background)
 	VIDEO_Flush();
 	VIDEO_WaitVSync();
 	back ^= 1;
+	u32 now = VIDEO_GetRetraceCount();
+	times.last.shown = now - times.retrace;
+	times.retrace = now;
+	times.last.count++;
+}
+
+bool video_is_drawing(void)
+{
+	return times.waits;
+}
+
+void eng_frame_times(FrameTimes *out)
+{
+	*out = times.last;
 }
 
 int eng_tv(int *pictures)

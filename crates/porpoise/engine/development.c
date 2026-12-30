@@ -95,6 +95,11 @@ void eng_zone(const char *name, int begin)
 {
 	gc_event(begin ? 'B' : 'E', gc_zone_id(name));
 }
+
+void eng_gpu_pass(const char *name)
+{
+	gc_gpu(name);
+}
 #else
 const void *eng_new_code(int *fresh)
 {
@@ -122,5 +127,10 @@ void eng_zone(const char *name, int begin)
 {
 	(void)name;
 	(void)begin;
+}
+
+void eng_gpu_pass(const char *name)
+{
+	(void)name;
 }
 #endif

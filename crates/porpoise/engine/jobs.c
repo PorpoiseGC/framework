@@ -135,3 +135,29 @@ void eng_file_end(Job *job)
 		LWP_JoinThread(job->thread, NULL);
 	clean_up(job);
 }
+
+/* ---- work of the game itself ---- */
+
+typedef struct {
+	void (*work)(void *);
+	void *with;
+} OwnWork;
+
+static void *run_own(void *with)
+{
+	OwnWork own = *(OwnWork *)with;
+	free(with);
+	own.work(own.with);
+	return NULL;
+}
+
+void eng_background(void (*work)(void *), void *with)
+{
+	OwnWork *own = malloc(sizeof *own);
+	*own = (OwnWork){work, with};
+	lwp_t thread;
+	if (LWP_CreateThread(&thread, run_own, own, NULL, STACK, BACKGROUND_PRIORITY) != 0)
+		run_own(own); /* no room for a thread */
+	else
+		LWP_DetachThread(thread);
+}

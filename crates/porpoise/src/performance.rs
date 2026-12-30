@@ -1,0 +1,386 @@
+//! See how long a frame takes, and find out what makes it slow, also on a console.
+//!
+//! Dolphin shows the time of your computer and not of a console, and has none for the graphics chip. Compare its counts, and read times on a GameCube.
+use crate::{
+    color::{Color, RED, WHITE},
+    prelude::TINY,
+    queue::flush,
+    shapes::rectangle,
+    state::state,
+    sys,
+    text::write,
+};
+use alloc::{string::String, vec::Vec};
+use core::fmt::Write;
+
+const MOST_LINES: u32 = 3000; // about 500 KB in the log, in an hour of slow frames
+const MOST_ZONES_IN_A_LINE: usize = 3;
+const PANEL: Color = Color(0x0000_00B0);
+
+/// A named part of a frame, from [`zone`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Zone {
+    /// As given to [`zone`].
+    pub name: &'static str,
+    /// The time of the processor, in microseconds.
+    pub cpu: u32,
+    /// The vertices that were sent to the chip. Those in a display list count only with [`Gx::count`](crate::gx::Gx::count).
+    pub vertices: u32,
+    /// The triangles that they make.
+    pub triangles: u32,
+    /// The pixels that passed the depth test. 0 unless [`count_pixels`] is on.
+    pub pixels: u32,
+}
+
+/// How long one frame took, in microseconds, from [`last_frame`].
+#[repr(C)] // the same fields as `FrameTimes` in engine/engine.h
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub struct FrameTimes {
+    /// All updates before this frame.
+    pub update: u32,
+    /// The processor's part of the drawing.
+    pub draw: u32,
+    /// From the first command to the graphics chip until it has drawn everything.
+    pub gpu: u32,
+    /// How long the processor waited for the graphics chip.
+    pub wait: u32,
+    /// The frames of the TV until this frame was seen: 1 when nothing was missed.
+    pub shown: u32,
+    /// The number of the frame, from the start of the program.
+    pub count: u32,
+}
+
+/// The last full second. Each time is the longest of the second, in milliseconds.
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+pub struct FrameStats {
+    /// The frames that the player saw.
+    pub fps: u32,
+    /// The frames of the TV that showed an old frame again, since the start.
+    pub missed: u32,
+    /// The longest time that one frame stayed on the TV. 16.7 is the best at 60 frames a second.
+    pub longest: f32,
+    /// All updates before a frame.
+    pub update: f32,
+    /// The processor's part of the drawing.
+    pub draw: f32,
+    /// From the first command to the graphics chip until it has drawn everything. It includes time in which the chip waits for the processor.
+    pub gpu: f32,
+}
+
+/// What a frame waits for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Limit {
+    /// The processor needs longer.
+    Cpu,
+    /// The graphics chip needs longer.
+    Gpu,
+}
+
+impl FrameStats {
+    /// Returns which side needs longer. If it is the graphics chip, draw fewer triangles or pixels. If it is the processor, calculate less.
+    pub fn limit(&self) -> Limit {
+        // The chip ends a little after the processor even when it waits for every command.
+        if self.gpu > (self.update + self.draw) * 1.1 { Limit::Gpu } else { Limit::Cpu }
+    }
+}
+
+#[derive(Default)]
+pub struct Performance {
+    pub(crate) overlaps: bool,
+    is_shown: bool,
+    logs: bool,
+    counts_pixels: bool,
+    stats: FrameStats,
+    seen: u32,
+    zones: Vec<Zone>,
+    done: Vec<Zone>,
+    slowest: Vec<Zone>,
+    second: Second,
+    seconds: u32,
+    lines: u32,
+}
+
+/// What is collected until a second is full.
+#[derive(Default)]
+struct Second {
+    tv_frames: u32,
+    frames: u32,
+    missed: u32,
+    longest: u32,
+    worst: FrameTimes,
+}
+
+/// Runs a part of your drawing or your update, and measures it under a name.
+///
+/// The names appear in `porpoise perf`, in the log of slow frames, and in [`zones`]. Use a few large parts, such as "land" and "water". Two parts with the same name are added.
+///
+/// # Examples
+/// ```ignore
+/// use porpoise::performance::zone;
+///
+/// zone("ship", || draw(STAR, vec2(100, 100)));
+/// ```
+pub fn zone<R>(name: &'static str, work: impl FnOnce() -> R) -> R {
+    flush();
+    let counts_pixels = state().performance.counts_pixels;
+    if counts_pixels {
+        sys::pixels();
+        unsafe { sys::gx::GX_ClearPixMetric() };
+    }
+    let before = state().counts;
+    sys::game_zone(name, true);
+    let start = sys::microseconds();
+    let result = work();
+    flush();
+    let cpu = (sys::microseconds() - start) as u32;
+    sys::game_zone(name, false);
+    let pixels = if counts_pixels { sys::pixels() } else { 0 };
+    let after = state().counts;
+    let part = Zone {
+        name,
+        cpu,
+        vertices: after.corners - before.corners,
+        triangles: after.triangles - before.triangles,
+        pixels,
+    };
+    let zones = &mut state().performance.zones;
+    match zones.iter_mut().find(|zone| zone.name == name) {
+        Some(zone) => zone.add(&part),
+        None => zones.push(part),
+    }
+    result
+}
+
+impl Zone {
+    fn add(&mut self, other: &Zone) {
+        self.cpu += other.cpu;
+        self.vertices += other.vertices;
+        self.triangles += other.triangles;
+        self.pixels += other.pixels;
+    }
+}
+
+/// Returns the zones of the last frame, in the order in which they first ran.
+pub fn zones() -> &'static [Zone] {
+    &state().performance.done
+}
+
+/// Counts the pixels of each [`zone`]. It waits for the graphics chip after each one, so the game becomes slower. The counts are exact in Dolphin.
+pub fn count_pixels(on: bool) {
+    state().performance.counts_pixels = on;
+}
+
+/// Returns the numbers of the last full second.
+pub fn frame_stats() -> FrameStats {
+    state().performance.stats
+}
+
+/// Returns the times of the last frame that the player saw, in microseconds.
+///
+/// A game with a large world can use them to draw less when a frame takes too long. Use them only in `draw`: the rules of a game must not depend on its speed.
+pub fn last_frame() -> FrameTimes {
+    sys::frame_times()
+}
+
+/// Shows the numbers of [`frame_stats`] at the top left, over everything. A menu can offer it, so that players can tell you their numbers.
+pub fn show_frame_stats(on: bool) {
+    state().performance.is_shown = on;
+}
+
+/// Writes a line to the log for each second in which the TV had to show a frame twice.
+///
+/// The line has the number of missed frames, the longest time of each part, the slowest zones, and what [`Scene::describe`](crate::scene::Scene::describe) returns. It stops after 3000 lines. It is off until you call it.
+pub fn log_slow_frames(on: bool) {
+    state().performance.logs = on;
+}
+
+/// Runs the next update while the graphics chip still draws the last frame.
+///
+/// Without it, one waits for the other. Turn it on when the update and the drawing together take longer than a frame, and each alone does not. The player then sees each frame up to one frame later.
+///
+/// Memory that the chip reads must not change in `update`. Porpoise's own images, meshes and models are safe. If you change a [`gx::Buffer`](crate::gx::Buffer), do it in `draw`, or call [`gx::wait`](crate::gx::wait) first.
+pub fn overlap_frames(on: bool) {
+    state().performance.overlaps = on;
+}
+
+fn ms(microseconds: u32) -> f32 {
+    microseconds as f32 / 1000.0
+}
+
+/// Counts the frame that the TV has just started to show. The main loop calls it before each drawing. `hz` is how many frames the TV shows in a second.
+pub(crate) fn frame(hz: i32) {
+    let times = sys::frame_times();
+    let performance = &mut state().performance;
+    performance.end_zones();
+    if times.count == performance.seen {
+        return;
+    }
+    let is_first = core::mem::replace(&mut performance.seen, times.count) == 0; // it includes the loading
+    if !is_first && performance.second.add(&times, hz as u32) {
+        end_second(hz as u32);
+    }
+}
+
+impl Performance {
+    fn end_zones(&mut self) {
+        core::mem::swap(&mut self.done, &mut self.zones);
+        self.zones.clear();
+        for zone in &self.done {
+            match self.slowest.iter_mut().find(|slow| slow.name == zone.name) {
+                Some(slow) if slow.cpu < zone.cpu => *slow = *zone,
+                Some(_) => {}
+                None => self.slowest.push(*zone),
+            }
+        }
+    }
+}
+
+impl Second {
+    /// Returns `true` when the second is full.
+    fn add(&mut self, times: &FrameTimes, hz: u32) -> bool {
+        let shown = times.shown.max(1);
+        self.frames += 1;
+        self.tv_frames += shown;
+        self.missed += shown - 1;
+        self.longest = self.longest.max(shown);
+        self.worst.update = self.worst.update.max(times.update);
+        self.worst.draw = self.worst.draw.max(times.draw);
+        self.worst.gpu = self.worst.gpu.max(times.gpu);
+        self.tv_frames >= hz
+    }
+}
+
+fn end_second(hz: u32) {
+    let performance = &mut state().performance;
+    let second = core::mem::take(&mut performance.second);
+    performance.seconds += 1;
+    performance.stats = FrameStats {
+        fps: second.frames,
+        missed: performance.stats.missed + second.missed,
+        longest: second.longest as f32 * 1000.0 / hz as f32,
+        update: ms(second.worst.update),
+        draw: ms(second.worst.draw),
+        gpu: ms(second.worst.gpu),
+    };
+    let mut slowest = core::mem::take(&mut performance.slowest);
+    if second.missed == 0 || !performance.logs || performance.lines > MOST_LINES {
+        return;
+    }
+    performance.lines += 1;
+    if performance.lines > MOST_LINES {
+        return sys::say("SLOW the log is full");
+    }
+    slowest.sort_unstable_by_key(|zone| core::cmp::Reverse(zone.cpu));
+    slowest.truncate(MOST_ZONES_IN_A_LINE);
+    let (stats, seconds) = (performance.stats, performance.seconds);
+    let mut line = String::new();
+    let _ = write!(
+        line,
+        "SLOW {seconds} s: {} frames, missed {}, longest {:.1} ms = update {:.1} draw {:.1} gpu {:.1}, {}",
+        stats.fps,
+        second.missed,
+        stats.longest,
+        stats.update,
+        stats.draw,
+        stats.gpu,
+        state().stage.name(),
+    );
+    for zone in &slowest {
+        let _ = write!(line, ", {} {:.1}", zone.name, ms(zone.cpu));
+    }
+    let words = state().stage.describe();
+    if !words.is_empty() {
+        let _ = write!(line, "; {words}");
+    }
+    sys::say(&line);
+}
+
+/// Draws the numbers for the player, if the game wants them.
+pub(crate) fn tell() {
+    let performance = &state().performance;
+    if !performance.is_shown {
+        return;
+    }
+    let s = performance.stats;
+    let (x, y, line) = (30, 24, TINY.height as i32);
+    rectangle(x - 6, y - 4, 210, line * 3 + 8, PANEL);
+    let color = if s.longest > 17.0 { RED } else { WHITE };
+    write(x, y, 0.0, &TINY, color, format_args!("{} fps, longest {:.1} ms", s.fps, s.longest));
+    write(x, y + line, 0.0, &TINY, WHITE, format_args!("CPU {:.1} + {:.1}, GPU {:.1}", s.update, s.draw, s.gpu));
+    let limit = if s.limit() == Limit::Gpu { "GPU" } else { "CPU" };
+    write(x, y + line * 2, 0.0, &TINY, WHITE, format_args!("missed {}, limit {limit}", s.missed));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{scene::Scene, testing::*};
+    use std::string::ToString;
+
+    struct Fight;
+    impl Scene for Fight {
+        fn describe(&self) -> String {
+            "9 enemies".to_string()
+        }
+    }
+
+    /// Shows frames that took these many frames of the TV each.
+    fn show(frames: &[u32]) {
+        for shown in frames {
+            sys::console(|c| {
+                c.times = FrameTimes {
+                    update: 2000,
+                    draw: 5000,
+                    gpu: 9000 * shown,
+                    wait: 0,
+                    shown: *shown,
+                    count: c.times.count + 1,
+                }
+            });
+            frame(60);
+        }
+    }
+    fn log() -> Vec<String> {
+        sys::console(|c| c.log.clone())
+    }
+
+    it!("counts the frames of a second, and those that the TV had to repeat", {
+        start(Fight);
+        show(&[1; 61]);
+        expect((frame_stats().fps, frame_stats().missed)).to_be((60, 0));
+        show(&[2; 30]);
+        let stats = frame_stats();
+        expect((stats.fps, stats.missed)).to_be((30, 30));
+        expect((stats.update, stats.draw, stats.gpu)).to_be((2.0, 5.0, 18.0));
+        expect(stats.limit()).to_be(Limit::Gpu);
+    });
+    it!("writes a line for a slow second only, with the words of the scene", {
+        start(Fight);
+        log_slow_frames(true);
+        show(&[1; 61]);
+        expect(log().len()).to_be(0);
+        zone("water", || ());
+        show(&[1; 57]);
+        show(&[3]);
+        let line = log().pop().expect("a line");
+        assert!(
+            line.starts_with(
+                "SLOW 2 s: 58 frames, missed 2, longest 50.0 ms = update 2.0 draw 5.0 gpu 27.0, Fight, water"
+            ),
+            "{line}"
+        );
+        assert!(line.ends_with("; 9 enemies"), "{line}");
+    });
+    it!("adds zones with the same name, and forgets them in the next frame", {
+        start(Fight);
+        for _ in 0..2 {
+            zone("land", || state().counts.triangles += 10);
+        }
+        zone("water", || state().counts.triangles += 5);
+        show(&[1]);
+        let seen: Vec<_> = zones().iter().map(|zone| (zone.name, zone.triangles)).collect();
+        expect(seen).to_be(vec![("land", 20), ("water", 5)]);
+        show(&[1]);
+        expect(zones().len()).to_be(0);
+    });
+}

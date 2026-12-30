@@ -48,7 +48,7 @@ void gfx_forget(void)
 	GX_SetTevKColor(GX_KCOLOR0, color_of(0));
 }
 
-void gfx_start(void)
+static void set_formats(void)
 {
 	/* One vertex format for flat drawing and one for models. They never change, because the build tools write display lists in them. */
 	GX_SetVtxAttrFmt(FLAT, GX_VA_POS, GX_POS_XY, GX_S16, 4);
@@ -58,6 +58,11 @@ void gfx_start(void)
 	GX_SetVtxAttrFmt(SOLID, GX_VA_NRM, GX_NRM_XYZ, GX_S8, 0);
 	GX_SetVtxAttrFmt(SOLID, GX_VA_CLR0, GX_CLR_RGBA, GX_RGBA8, 0);
 	GX_SetVtxAttrFmt(SOLID, GX_VA_TEX0, GX_TEX_ST, GX_S16, 10);
+}
+
+void gfx_start(void)
+{
+	set_formats();
 	GX_SetCurrentMtx(GX_PNMTX0);
 	GX_SetNumChans(1);
 	GX_SetDither(GX_TRUE);
@@ -511,6 +516,8 @@ void gfx_before_copy(void)
 
 void eng_flush(void *memory, uint32_t bytes)
 {
+	if (video_is_drawing())
+		GX_WaitDrawDone(); /* the chip may still read the old data */
 	DCFlushRange(memory, bytes);
 	GX_InvVtxCache();
 	GX_InvalidateTexAll();
@@ -519,4 +526,35 @@ void eng_flush(void *memory, uint32_t bytes)
 void eng_wait_graphics(void)
 {
 	GX_DrawDone();
+}
+
+/* ---- drawing with porpoise::gx ---- */
+
+void eng_gx_end(void)
+{
+	set_formats();
+	video_view();
+	GX_SetCurrentMtx(GX_PNMTX0);
+	GX_SetNumChans(1);
+	GX_SetNumIndStages(0);
+	for (u8 stage = 0; stage < GX_MAX_TEVSTAGE; stage++) {
+		GX_SetTevDirect(stage);
+		GX_SetTevSwapMode(stage, GX_TEV_SWAP0, GX_TEV_SWAP0);
+	}
+	GX_SetTevSwapModeTable(GX_TEV_SWAP0, GX_CH_RED, GX_CH_GREEN, GX_CH_BLUE, GX_CH_ALPHA);
+	GX_SetTevSwapModeTable(GX_TEV_SWAP1, GX_CH_RED, GX_CH_RED, GX_CH_RED, GX_CH_ALPHA);
+	GX_SetTevSwapModeTable(GX_TEV_SWAP2, GX_CH_GREEN, GX_CH_GREEN, GX_CH_GREEN, GX_CH_ALPHA);
+	GX_SetTevSwapModeTable(GX_TEV_SWAP3, GX_CH_BLUE, GX_CH_BLUE, GX_CH_BLUE, GX_CH_ALPHA);
+	GX_SetZCompLoc(GX_TRUE);
+	GX_SetColorUpdate(GX_TRUE);
+	GX_SetFog(GX_FOG_NONE, 0, 1, .1f, 1, (GXColor){0, 0, 0, 0});
+	gfx_forget();
+}
+
+uint32_t eng_pixels(void)
+{
+	u32 top_in, top_out, bottom_in, bottom_out, clear_in, copies;
+	GX_DrawDone();
+	GX_ReadPixMetric(&top_in, &top_out, &bottom_in, &bottom_out, &clear_in, &copies);
+	return (top_out + bottom_out) * 4;
 }

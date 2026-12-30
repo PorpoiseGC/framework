@@ -17,7 +17,7 @@ pub(crate) use stage::{begin, draw_all, press_reset, update_once};
 pub use still::Still;
 
 use crate::{menu::Menu, save::Label, state::state, sys, view::Ui};
-use alloc::boxed::Box;
+use alloc::{boxed::Box, string::String};
 use core::any::Any;
 use stage::{Change, Layer};
 
@@ -64,6 +64,12 @@ pub trait Scene: Any {
     /// Porpoise calls it after each `update`, and draws the menu on top of what `draw` draws.
     fn menu(&mut self, menu: &mut Menu) {
         let _ = menu;
+    }
+    /// Returns text about the scene for the log of slow frames.
+    ///
+    /// Give what helps to repeat the situation, such as the position of the hero and the number of enemies. Porpoise calls it only when it writes a line. See [`log_slow_frames`](crate::performance::log_slow_frames).
+    fn describe(&self) -> String {
+        String::new()
     }
     /// Decides what the Reset button does. Without this function, Reset ends the program with [`quit`].
     ///

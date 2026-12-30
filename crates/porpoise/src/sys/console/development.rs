@@ -17,6 +17,8 @@ unsafe extern "C" {
     fn eng_mark(name: *const c_char);
     fn eng_count(name: *const c_char, value: i32);
     fn eng_zone(name: *const c_char, begin: i32);
+    #[cfg(debug_assertions)]
+    fn eng_gpu_pass(name: *const c_char);
 }
 
 pub fn say(line: &str) {
@@ -90,3 +92,17 @@ pub fn still_alive() {
 pub fn stop(message: &str, file: &str, line: u32) -> ! {
     unsafe { eng_stop(CText::of(message).c(), CText::of(file).c(), line as i32) }
 }
+
+/// A zone of the game, for the profile. At its end, what it drew gets the same name.
+#[cfg(debug_assertions)]
+pub fn game_zone(name: &str, begin: bool) {
+    let name = CText::of(name);
+    unsafe {
+        eng_zone(name.c(), begin as i32);
+        if !begin {
+            eng_gpu_pass(name.c());
+        }
+    }
+}
+#[cfg(not(debug_assertions))]
+pub fn game_zone(_: &str, _: bool) {}

@@ -132,4 +132,4 @@ porpoise perf --flow level
 
 These counts are exact in Dolphin. The times are not those of a console, so Porpoise does not judge them.
 
-If a frame costs too much, see [The game is slow](troubleshooting.md#the-game-is-slow).
+If a frame costs too much, see [The game is slow](troubleshooting.md#the-game-is-slow). To measure time on a console, see [Performance](performance.md).

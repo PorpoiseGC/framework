@@ -5,6 +5,7 @@ use crate::{
     color::{Color, GOLD, NIGHT},
     input::Inputs,
     math::Vec2,
+    performance::Performance,
     queue::Queue,
     save::Store,
     scene::{ScreenWords, Stage, Still},
@@ -35,6 +36,7 @@ pub struct State {
     pub voices: Voices,
     pub dice: u32,
     pub counts: Counts,
+    pub performance: Performance,
     pub missing_elements: Vec<Missing>,
 }
 
@@ -76,6 +78,7 @@ impl State {
             voices: Voices::default(),
             dice: DICE,
             counts: Counts::default(),
+            performance: Performance::default(),
             missing_elements: Vec::new(),
         }
     }
