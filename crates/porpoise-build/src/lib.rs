@@ -10,6 +10,7 @@ mod picture;
 #[doc(hidden)] // for a test in porpoise, which checks that no visible piece is left out
 pub mod pieces;
 mod sheet;
+mod song;
 mod texture;
 
 pub use audio::Sound;
@@ -18,6 +19,7 @@ pub use letters::fonts;
 pub use model::{Geometry, Triangle};
 pub use own::{Assets, Format, Letter, Texture};
 pub use pack::{Packed, pack_samples};
+pub use song::write_song;
 
 use picture::Picture;
 use std::{
