@@ -138,6 +138,8 @@ impl MeshBuilder {
     }
 
     /// Turns the faces into a list that the graphics chip can read. This takes time, so do not call it in every update.
+    ///
+    /// Rounds each position, by up to 0.001 in a mesh whose coordinates are at most 60, and by more in a larger one. When two meshes of different size share an edge, a thin gap can show there. Multiples of 1/16 are kept exactly up to 2000, so use them for a shared edge.
     pub fn build(self) -> Mesh {
         let largest = |most: f32, c: &Corner| most.max(c.at.x.abs()).max(c.at.y.abs()).max(c.at.z.abs());
         let scale = scale_for(self.corners.iter().fold(0.0, largest));
@@ -207,7 +209,7 @@ impl MeshBuilder {
     }
 }
 
-/// Returns the number to divide positions by, because they are sent as numbers between -2 and 2. It is always a power of two. Meshes of about the same size that touch then round their corners to the same position, and no gap shows between them. When one mesh is more than twice as large as the other, that is certain only for positions that need no rounding, such as 3 or 0.25.
+/// Returns the number to divide positions by, because they are sent as numbers between -2 and 2. It is always a power of two. Meshes of about the same size that touch then round their corners to the same position, and no gap shows between them. When one mesh is more than twice as large as the other, that is certain only for positions that need no rounding. A larger step for all meshes would close that gap, and would bend small meshes.
 fn scale_for(largest: f32) -> f32 {
     let mut scale = 1.0 / 1024.0;
     while scale * MOST_SENT < largest {
@@ -309,6 +311,18 @@ mod tests {
 
         let counts = state().counts;
         expect((counts.corners, counts.triangles)).to_be((36, 12)); // six sides of two triangles
+    });
+    it!("keeps a multiple of a sixteenth exactly, in a small mesh and in one of 2000 units", {
+        let edge = 3.0 + 1.0 / 16.0;
+        for far in [4.0, 100.0, 2000.0] {
+            expect(sent(&block(edge, far)).contains(&vec3(edge, edge, edge))).to_be(true);
+        }
+    });
+    it!("moves any other corner by less than 0.001 in a mesh of up to 60 units", {
+        for edge in [0.1, 3.3, 7.77, 41.239] {
+            let nearest = sent(&block(edge, 60.0)).into_iter().map(|c| (c - vec3(edge, edge, edge)).length());
+            expect(nearest.fold(f32::MAX, f32::min)).to_be_less_than(0.0017); // 0.001 on each of the three axes
+        }
     });
     it!("sends the shared corner of two meshes to the same spot", {
         let shared = |mesh: Mesh, v: f32| sent(&mesh).into_iter().find(|corner| corner.near(vec3(v, v, v), 0.01));
