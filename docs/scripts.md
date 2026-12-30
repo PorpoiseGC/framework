@@ -47,7 +47,7 @@ DOLPHIN = {'SIDevice1': '6'}    # plugs in controller 2. SIDevice2 is controller
 To give the game an SD card, add two things:
 
 1. In `gcdev.toml`, add the line `sd = "out/sd.img"` below the line that starts with `build`.
-2. Beside `Cargo.toml`, make a file `card.py`. Its function `files` returns the content of the card. A dictionary inside it is a folder, and a folder cannot contain another one:
+2. Beside `Cargo.toml`, make a file `card.py`. Its function `files` returns the content of the card. A dictionary inside it is a folder, which can have folders of its own:
 
 ```python
 from pathlib import Path

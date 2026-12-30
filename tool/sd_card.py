@@ -63,19 +63,27 @@ class Card:
         return first
 
     def folder(self, content, is_root=False):
-        """Stores the contents of a folder, and then the folder itself. Folders only lie directly on the card, so `..` is always the root, which is written as 0."""
+        """Stores the contents of a folder, and then the folder itself. In a folder that lies directly on the card, `..` is the root, which is written as 0."""
         entries = b''
+        folders = []
         for number, (name, inside) in enumerate(content.items()):
             if isinstance(inside, dict):
-                assert is_root, 'folders in folders need the place of the folder around them'
                 first, size, kind = self.folder(inside), 0, FOLDER
+                folders.append(first)
             else:
                 first, size, kind = self.store(inside), len(inside), FILE
             entries += named_entry(name, number, kind, first, size)
         if not is_root:
             here = len(self.table)
+            for folder in folders:
+                self.name_parent(folder, here)
             entries = entry(b'.          ', FOLDER, here, 0) + entry(b'..         ', FOLDER, 0, 0) + entries
         return self.store(entries)
+
+    def name_parent(self, folder, parent):
+        """Writes the place of the parent into `..`, the second entry of a folder. It is only known after the folders inside are stored."""
+        start = (folder - 2) * SECTOR + 32
+        self.data[start:start + 32] = entry(b'..         ', FOLDER, parent, 0)
 
     def save(self, path, root):
         start = RESERVED + 2 * self.table_sectors
