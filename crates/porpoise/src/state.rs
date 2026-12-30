@@ -1,4 +1,4 @@
-//! The one record Porpoise keeps. A console has one of everything, so this is one thing too.
+//! Everything that Porpoise remembers between calls, in one struct.
 use crate::{
     antialias::Antialias,
     camera::View,
@@ -14,7 +14,7 @@ use crate::{
 };
 use alloc::boxed::Box;
 
-/// Where chance starts when nobody gives a seed.
+/// The random seed of a test. A game on the console sets another one when it starts.
 pub const DICE: u32 = 0x2F6E_2B17;
 
 pub struct State {
@@ -36,11 +36,11 @@ pub struct State {
     pub counts: Counts,
 }
 
-/// What a picture cost. Dolphin counts these exactly, although it cannot time them.
+/// What a frame costs, for `porpoise perf`. The counts are exact in Dolphin, and its times are not.
 #[derive(Default, Clone, Copy)]
 pub struct Counts {
     pub batches: u32,
-    /// Of pictures, words and models together.
+    /// Vertices of images, text and models together.
     pub corners: u32,
     pub triangles: u32,
     pub models: u32,
@@ -81,7 +81,7 @@ impl State {
 pub use place::end;
 pub use place::{start, state};
 
-/// Only one thread ever runs game code, and nothing holds on to the record between calls.
+/// Only one thread runs game code, and nothing keeps a reference to the state between calls.
 #[cfg(target_os = "none")]
 mod place {
     use super::*;
@@ -94,7 +94,7 @@ mod place {
     pub fn start() {
         unsafe { STATE = Box::leak(Box::new(State::new())) }
     }
-    /// Tests start many games in one program, so each gives its memory back.
+    /// Frees the state, because one program runs many tests.
     #[cfg(watched)]
     pub fn end() {
         if unsafe { !STATE.is_null() } {
@@ -104,7 +104,7 @@ mod place {
     }
 }
 
-/// On the Mac every test has a thread, and so a record, of its own.
+/// Each test on the Mac has a thread of its own, and so a state of its own.
 #[cfg(not(target_os = "none"))]
 mod place {
     use super::*;

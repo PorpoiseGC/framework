@@ -1,4 +1,4 @@
-//! What stays when the console is off, and what comes from outside.
+//! Saves, memory cards, files and other programs.
 pub mod cards;
 pub mod files;
 mod other_save;

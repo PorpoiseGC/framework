@@ -2,105 +2,146 @@
 
 # Grids
 
-Maps made of squares: levels, boards, puzzles.
+Levels and boards made of equal squares.
 
-From [`crates/porpoise/src/grid.rs`](../../crates/porpoise/src/grid.rs).
+Included in `porpoise::prelude`, except for the entries that show a `use` line. New to this? Read [Tile maps](../tile-maps.md) first.
 
-## `Grid`
+| Make and read a grid |  |
+| --- | --- |
+| [`Grid`](#grid) | A level or a board made of equal squares (a tile map), with one value in each square. |
+| [`Grid::from_text`](#gridfrom_text) | Makes a grid from a text, with one character for each square. |
+| [`Grid::new`](#gridnew) | Makes a grid with the value `all` in every square. |
+| [`Grid::width`](#gridwidth) | Returns the number of columns. |
+| [`Grid::height`](#gridheight) | Returns the number of rows. |
+| [`Grid::get`](#gridget) | Returns the value of a square, or `None` outside the grid. |
+| [`Grid::get_mut`](#gridget_mut) | Returns the value of a square so that you can change it, or `None` outside the grid. |
+| [`Grid::set`](#gridset) | Puts a value into a square. |
+| [`Grid::iter`](#griditer) | Returns every square with its column and row: `for (x, y, cell) in board.iter()`. |
+| [`Grid::row`](#gridrow) | Returns the values of one row, from left to right. |
+| [`Grid::touching`](#gridtouching) | Returns the squares that a box covers, each with its column and row. |
+| [`Grid::cells_on_screen`](#gridcells_on_screen) | Returns the squares in an area of 640 by 480 pixels, each with its column and row. |
+| [`Grid::raycast`](#gridraycast) | Follows a line to the first solid square. |
+| [`Grid::move_and_slide`](#gridmove_and_slide) | Moves a box by its speed and stops it at solid squares. |
 
-A board of equal squares, with one value in each.
+| Read the result of a collision |  |
+| --- | --- |
+| [`Contacts`](#contacts) | Which sides of a box hit a solid square in [`Grid::move_and_slide`](#gridmove_and_slide). |
+| [`RayHit`](#rayhit) | Where a line from [`Grid::raycast`](#gridraycast) met a solid square. |
 
-### `from_text`
+## Make and read a grid
 
-From a text file with one letter for each square. Short lines are filled up with spaces.
+### `Grid`
+
+```rust,ignore
+struct Grid<T>
+```
+
+A level or a board made of equal squares (a tile map), with one value in each square.
+
+Squares count from 0, from the top left. Functions with a parameter `size` take the size of a square in pixels.
+
+**Example**
+
+```rust
+let mut board = Grid::new(10, 20, NIGHT);
+board.set(4, 19, RED);
+```
+
+#### `Grid::from_text`
 
 ```rust,ignore
 fn from_text(text: &str) -> Grid<char>
 ```
 
-### `new`
+Makes a grid from a text, with one character for each square.
 
-A board with the same value in every square.
+The longest line gives the width. Shorter lines are filled with spaces.
+
+#### `Grid::new`
 
 ```rust,ignore
 fn new(width: i32, height: i32, all: T) -> Grid<T>
 ```
 
-### `width`
+Makes a grid with the value `all` in every square. `width` and `height` are in squares.
 
-How many squares across.
+#### `Grid::width`
 
 ```rust,ignore
 fn width(&self) -> i32
 ```
 
-### `height`
+Returns the number of columns.
 
-How many squares down.
+#### `Grid::height`
 
 ```rust,ignore
 fn height(&self) -> i32
 ```
 
-### `get`
+Returns the number of rows.
 
-The value of a square, or `None` outside the board.
+#### `Grid::get`
 
 ```rust,ignore
 fn get(&self, x: i32, y: i32) -> Option<&T>
 ```
 
-### `get_mut`
+Returns the value of a square, or `None` outside the grid.
 
-The same, to change it.
+#### `Grid::get_mut`
 
 ```rust,ignore
 fn get_mut(&mut self, x: i32, y: i32) -> Option<&mut T>
 ```
 
-### `set`
+Returns the value of a square so that you can change it, or `None` outside the grid.
 
-Changes a square. Outside the board nothing happens.
+#### `Grid::set`
 
 ```rust,ignore
 fn set(&mut self, x: i32, y: i32, value: T)
 ```
 
-### `iter`
+Puts a value into a square. Outside the grid, nothing happens.
 
-Every square with its place: `for (x, y, cell) in board.iter() { … }`.
+#### `Grid::iter`
 
 ```rust,ignore
 fn iter(&self) -> impl Iterator<Item = (i32, i32, &T)>
 ```
 
-### `row`
+Returns every square with its column and row: `for (x, y, cell) in board.iter()`.
 
-One row, from the left. Outside the board it is empty.
+#### `Grid::row`
 
 ```rust,ignore
 fn row(&self, y: i32) -> &[T]
 ```
 
-### `touching`
+Returns the values of one row, from left to right. Row 0 is at the top. Outside the grid, the result is empty.
 
-The squares that a box touches, with their places. `at` is its middle, `half` half its size.
+#### `Grid::touching`
 
 ```rust,ignore
 fn touching(&self, at: Vec2, half: Vec2, size: impl Number) -> impl Iterator<Item = (i32, i32, &T)>
 ```
 
-### `cells_on_screen`
+Returns the squares that a box covers, each with its column and row.
 
-Only the squares that can be on the screen, when the top left corner of the screen is at `view`.
+`at` is the center of the box in pixels, and `half` is half its width and half its height. A square that only borders on the box is not in the result.
+
+#### `Grid::cells_on_screen`
 
 ```rust,ignore
 fn cells_on_screen(&self, view: Vec2, size: impl Number) -> impl Iterator<Item = (i32, i32, &T)>
 ```
 
-### `raycast`
+Returns the squares in an area of 640 by 480 pixels, each with its column and row.
 
-Looks along a line, square by square, until one is solid. `None` when the line leaves the board first.
+`view` is the position in the level of the top left corner of the screen, in pixels. The area does not grow with `wide_screen`, so squares at the right edge are missing there.
+
+#### `Grid::raycast`
 
 ```rust,ignore
 fn raycast(
@@ -108,9 +149,21 @@ fn raycast(
 ) -> Option<RayHit>
 ```
 
-### `move_and_slide`
+Follows a line to the first solid square. Returns `None` if the line leaves the grid first or starts outside it.
 
-Moves a box through the map and stops it at solid squares. `at` is its middle, `half` half its size. Says what it touched.
+`from` is the start in pixels. `direction` can have any length, but with the length 0 the result is `None`, unless the start is in a solid square. `solid` returns `true` for a square that stops the line.
+
+**Example**
+
+```rust
+let level = Grid::from_text(LEVEL);
+let to_the_right = vec2(1, 0);
+if let Some(hit) = level.raycast(vec2(80, 80), to_the_right, 32, |square| *square == '#') {
+    log!("a wall after {} pixels", hit.distance);
+}
+```
+
+#### `Grid::move_and_slide`
 
 ```rust,ignore
 fn move_and_slide(
@@ -118,28 +171,56 @@ fn move_and_slide(
 ) -> Contacts
 ```
 
-## `RayHit`
+Moves a box by its speed and stops it at solid squares. Returns which sides of the box hit one.
 
-Where a look or a shot met something.
+`at` is the center of the box in pixels, and `half` is half its width and half its height. `speed` is in pixels per update. When a side hits a solid square, the speed in that direction becomes 0. `solid` returns `true` for a square that stops the box. There are no walls outside the grid.
 
-```rust,ignore
-struct RayHit {
-    at: Vec2,
-    cell: (i32, i32),
-    /// How far it went.
-    distance: f32,
+**Panics**
+
+In a development build, panics if a position, speed or size is infinite or not a number. In a release build, the box then does not move.
+
+**Example**
+
+```rust
+let level = Grid::from_text(LEVEL);
+let (mut position, mut speed) = (vec2(80, 40), vec2(0, 5));
+let contacts = level.move_and_slide(&mut position, &mut speed, vec2(12, 14), 32, |square| *square == '#');
+if contacts.ground {
+    log!("on the ground");
 }
 ```
 
-## `Contacts`
+## Read the result of a collision
 
-Which sides of a box met a wall.
+### `Contacts`
 
 ```rust,ignore
-struct Contacts {
-    left: bool,
-    right: bool,
-    ceiling: bool,
-    ground: bool,
-}
+struct Contacts
 ```
+
+Which sides of a box hit a solid square in [`Grid::move_and_slide`](#gridmove_and_slide).
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `left` | `bool` | The left side hit a wall. |
+| `right` | `bool` | The right side hit a wall. |
+| `ceiling` | `bool` | The top hit a ceiling. |
+| `ground` | `bool` | The bottom hit the ground. Allow a jump only then. |
+
+### `RayHit`
+
+```rust,ignore
+use porpoise::grid::RayHit;
+
+struct RayHit
+```
+
+Where a line from [`Grid::raycast`](#gridraycast) met a solid square.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `at` | `Vec2` | The position where the line meets the square, in pixels. |
+| `cell` | `(i32, i32)` | The column and the row of the square. |
+| `distance` | `f32` | The distance from the start of the line, in pixels. |
+
+Made from [`crates/porpoise/src/grid.rs`](../../crates/porpoise/src/grid.rs).

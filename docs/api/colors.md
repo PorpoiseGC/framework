@@ -2,62 +2,82 @@
 
 # Colors
 
+Make colors, change their opacity and mix them.
 
+Included in `porpoise::prelude`. New to this? Read [Drawing](../drawing.md) first.
 
-From [`crates/porpoise/src/graphics/color.rs`](../../crates/porpoise/src/graphics/color.rs).
+| Make a color |  |
+| --- | --- |
+| [`rgb`](#rgb) | Returns an opaque color from red, green and blue, each from 0 to 255. |
+| [`Color`](#color) | A color with an opacity: red, green, blue and alpha, one byte each. |
+| [`Color::percent`](#colorpercent) | Multiplies the opacity by a percentage, from 0 to 100. |
+| [`Color::fade`](#colorfade) | Multiplies the opacity: 0 is invisible, and 1 changes nothing. |
+| [`Color::mix`](#colormix) | Blends this color with another one: 0 returns this color, and 1 the other. |
 
-## `Color`
+| Use a named color |  |
+| --- | --- |
+| [Constants](#use-a-named-color) | Each with its value. |
 
-A color with how solid it is: red, green, blue and alpha, each 0 to 255.
+## Make a color
 
-### `percent`
-
-How solid it is, in parts of a hundred, for `bg-white/10`.
-
-```rust,ignore
-const fn percent(self, solid: u32) -> Color
-```
-
-### `fade`
-
-The same color, more or less see-through: 0 is gone, 1 is unchanged.
-
-```rust,ignore
-fn fade(self, amount: f32) -> Color
-```
-
-### `mix`
-
-Part of the way to another color: 0 is this one, 1 is the other.
-
-```rust,ignore
-fn mix(self, other: Color, amount: f32) -> Color
-```
-
-## `rgb`
-
-A solid color from red, green and blue, each 0 to 255.
+### `rgb`
 
 ```rust,ignore
 const fn rgb(red: u8, green: u8, blue: u8) -> Color
 ```
 
-## Constants
+Returns an opaque color from red, green and blue, each from 0 to 255.
 
-| Name | |
-|---|---|
-| `OFF_WHITE` | rgb(242, 244, 255) |
-| `WHITE` | White all over, a little brighter than `OFF_WHITE`: a picture or a texture in this color stays as it is. |
-| `BLACK` | rgb(0, 0, 0) |
-| `GRAY` | rgb(140, 148, 170) |
-| `NIGHT` | rgb(10, 12, 24) |
-| `RED` | rgb(255, 92, 92) |
-| `ORANGE` | rgb(255, 154, 60) |
-| `GOLD` | rgb(255, 224, 102) |
-| `GREEN` | rgb(110, 220, 130) |
-| `BLUE` | rgb(96, 150, 255) |
-| `SKY` | rgb(127, 227, 255) |
-| `PURPLE` | rgb(180, 120, 255) |
-| `PINK` | rgb(255, 130, 190) |
-| `BROWN` | rgb(154, 106, 72) |
-| `ACCENT` | The program's own color, which `accent` chooses: titles and the chosen row of a menu have it. Works for everything flat, and with `fade`, but not in a mesh, a model or a `Canvas`. |
+### `Color`
+
+```rust,ignore
+struct Color
+```
+
+A color with an opacity: red, green, blue and alpha, one byte each.
+
+#### `Color::percent`
+
+```rust,ignore
+const fn percent(self, solid: u32) -> Color
+```
+
+Multiplies the opacity by a percentage, from 0 to 100. The class `bg-white/10` uses it.
+
+#### `Color::fade`
+
+```rust,ignore
+fn fade(self, amount: f32) -> Color
+```
+
+Multiplies the opacity: 0 is invisible, and 1 changes nothing. Other values are limited to this range.
+
+#### `Color::mix`
+
+```rust,ignore
+fn mix(self, other: Color, amount: f32) -> Color
+```
+
+Blends this color with another one: 0 returns this color, and 1 the other. Other values are limited to this range.
+
+## Use a named color
+
+| Name | Red, green and blue, or meaning |
+| --- | --- |
+| `OFF_WHITE` | The white of text, a little darker than [`WHITE`]. |
+| `WHITE` | Full white. An image or a texture that you tint with it keeps its colors. |
+| `BLACK` | Black. |
+| `GRAY` | A bluish gray. |
+| `NIGHT` | A very dark blue, the default background. |
+| `RED` | A light red. |
+| `ORANGE` | Orange. |
+| `GOLD` | A light gold, the default accent color. |
+| `GREEN` | Green. |
+| `BLUE` | Blue. |
+| `SKY` | A light blue. |
+| `PURPLE` | Purple. |
+| `PINK` | Pink. |
+| `BROWN` | Brown. |
+| `ACCENT` | Stands for the color that `accent` chose. Use it for images, shapes and text, also with `fade`. It does not work in a mesh, a model or a `Canvas`. |
+
+Made from [`crates/porpoise/src/graphics/color.rs`](../../crates/porpoise/src/graphics/color.rs).

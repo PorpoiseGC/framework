@@ -1,4 +1,4 @@
-/* Files on the disc that the program was started from, and starting another program from there. */
+/* Files on the disc that started the program, and starting another program from there. */
 #include "internal.h"
 #include "loader/loader.h"
 #include <malloc.h>
@@ -8,21 +8,21 @@
 #include <string.h>
 
 #define DISC_MARK 0xC2339F3D /* the console leaves this in memory when it started from a disc */
-#define PLACES 0x420 /* of the program and the list of files, on the disc */
-#define SMALLEST 32 /* the drive reads so many bytes at a time, to an address that is a multiple of it */
+#define DISC_OFFSETS 0x420 /* on the disc: where the program and the list of files are */
+#define DISC_UNIT 32 /* the drive reads multiples of 32 bytes, to an address that is a multiple of 32 */
 #define FIRST_TRY_PRIORITY 2
-#define PORT_SEEN 0x80A /* the three things a port can interrupt for. Writing them says that they were seen */
+#define PORT_SEEN 0x80A /* the three interrupt flags of an EXI port. Writing 1 clears a flag */
 
-/* A file or a folder in the disc's list, as the disc has it. The first one is the folder around everything. */
+/* A file or folder in the disc's own list. The first entry is the root folder. */
 typedef struct {
-	u32 name; /* in its last three bytes; the first one is 1 for a folder */
-	u32 start; /* where a file begins on the disc */
-	u32 size; /* of a file, or the number of the entry after a folder */
+	u32 name; /* where the name starts, in the last three bytes. The first byte is 1 for a folder */
+	u32 start; /* where a file starts on the disc */
+	u32 size; /* bytes of a file, or the number of the entry after a folder */
 } Entry;
 
 static Entry *entries;
 static const char *names;
-static u32 home; /* where the disc's own program is */
+static u32 launcher_offset; /* of the program that the disc starts with */
 
 static bool is_folder(const Entry *entry)
 {
@@ -37,7 +37,7 @@ static const char *name_of(const Entry *entry)
 static bool read_disc(void *to, u32 bytes, u32 from)
 {
 	static dvdcmdblk command;
-	bytes = (bytes + SMALLEST - 1) & ~(u32)(SMALLEST - 1);
+	bytes = (bytes + DISC_UNIT - 1) & ~(u32)(DISC_UNIT - 1);
 	DCInvalidateRange(to, bytes);
 	return DVD_ReadAbsPrio(&command, to, bytes, from, FIRST_TRY_PRIORITY) > 0;
 }
@@ -65,16 +65,16 @@ static bool started_from_disc(void)
 
 bool disc_open(void)
 {
-	static u32 places[8] ATTRIBUTE_ALIGN(SMALLEST);
+	static u32 places[8] ATTRIBUTE_ALIGN(DISC_UNIT);
 	if (entries)
 		return true;
 	if (!started_from_disc())
 		return false;
 	DVD_Init();
-	if (!read_disc(places, sizeof places, PLACES))
+	if (!read_disc(places, sizeof places, DISC_OFFSETS))
 		return false;
-	home = places[0];
-	entries = memalign(SMALLEST, places[2] + SMALLEST);
+	launcher_offset = places[0];
+	entries = memalign(DISC_UNIT, places[2] + DISC_UNIT);
 	if (!read_disc(entries, places[2], places[1])) {
 		free(entries);
 		entries = NULL;
@@ -116,8 +116,8 @@ int disc_read(Work *work, u32 from, s32 most)
 	u32 bytes = from < file->size ? file->size - from : 0;
 	if (most >= 0 && bytes > (u32)most)
 		bytes = (u32)most;
-	u32 extra = from & 3; /* the drive counts in fours */
-	work->data = memalign(SMALLEST, bytes + extra + 2 * SMALLEST);
+	u32 extra = from & 3; /* the drive takes offsets in units of 4 bytes */
+	work->data = memalign(DISC_UNIT, bytes + extra + 2 * DISC_UNIT);
 	if (!work->data || (bytes && !read_disc(work->data, bytes + extra, file->start + from - extra)))
 		return JOB_FAILED;
 	if (extra)
@@ -149,7 +149,7 @@ static void put_loader_in_place(void)
 {
 	u32 bytes = (u32)(loader_end - loader_begin);
 	memcpy(loader, loader_begin, bytes);
-	loader->home = home;
+	loader->home = launcher_offset;
 	DCFlushRange(loader, bytes);
 	ICInvalidateRange(loader, bytes);
 }
@@ -178,26 +178,26 @@ bool is_loader_there(void)
 
 void (*end_network)(void);
 
-/* A chip that still wants something, such as the network adapter when a visitor comes, would interrupt the next program before it can answer, and it would stand still for ever. The next program asks for its interrupts itself. */
+/* Turns all interrupts off. One that arrives before the next program has its handlers hangs that program. The network adapter sends one for each packet. The next program turns on what it needs. */
 static void silence_chips(void)
 {
-	vu32 *const wanted = (vu32 *)0xCC003004; /* one bit for each chip that may interrupt */
-	vu32(*const ports)[5] =
-	    (vu32(*)[5])0xCC006800; /* memory cards, adapters and the network; the first of five numbers is their state */
+	vu32 *const wanted = (vu32 *)0xCC003004; /* the interrupt mask: one bit for each chip */
+	/* the three EXI ports, for memory cards and adapters. The first of five registers is the state */
+	vu32(*const ports)[5] = (vu32(*)[5])0xCC006800;
 	*wanted = 0;
 	if (end_network)
 		end_network();
 	for (int port = 0; port < 3; port++)
-		ports[port][0] = PORT_SEEN; /* lets go of what is there, and wants no more */
+		ports[port][0] = PORT_SEEN; /* clears the flags, and turns the interrupts off */
 }
 
-/* The TV shows a copy of our last picture while the next program is written over this one, and the loader draws in it. A program that goes home leaves nothing to look at, so then it starts out black. */
+/* While the next program is written over this one, the TV shows a copy of the last frame, and the loader draws in that copy. On the way back to the launcher, the copy is black. */
 void jump_to_loader(void)
 {
 	u32 level;
 	u8 *screen = MEM_K0_TO_K1(LOADER_SCREEN);
-	SYS_ResetSystem(SYS_SHUTDOWN, 0, FALSE); /* ends what the chips are doing, and switches nothing off */
-	_CPU_ISR_Disable(level); /* from here on nothing else may run, because its memory may be under the picture */
+	SYS_ResetSystem(SYS_SHUTDOWN, 0, FALSE); /* stops what the chips are doing, and does not turn them off */
+	_CPU_ISR_Disable(level); /* nothing else may run from here on, because its memory may be under the copied frame */
 	(void)level;
 	silence_chips();
 	video_keep(screen, LOADER_LINE * LOADER_LINES, loader->next != 0);

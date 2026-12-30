@@ -1,10 +1,10 @@
-//! The test tools must fail when they should, and say what was wrong.
+//! Tests of the test functions: they must fail when they should, and say what is wrong.
 use super::*;
 use crate::{prelude::*, sound::Sound};
 use core::fmt::Display;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-/// What a check says when it fails.
+/// Returns the message of a check that must fail.
 #[track_caller]
 fn why(check: impl FnOnce()) -> String {
     let problem = catch_unwind(AssertUnwindSafe(check)).expect_err("this check should have failed");
@@ -69,7 +69,7 @@ it!("does not find words that begin on one line and end on another", {
 
 it!("says so when there are no words at all", {
     start(Other);
-    expect_words(why(|| see("Stars")), "(no words)");
+    expect_words(why(|| see("Stars")), "(no text)");
 });
 
 it!("hears only a sound that was played loud enough to be heard", {
@@ -87,7 +87,7 @@ it!("hears only a sound that was played loud enough to be heard", {
 it!("hears only the music that plays now", {
     start(Talk);
     hear_music(TUNE);
-    expect_words(why(|| hear_music(BEEP)), "The music is Some(\"TUNE\") and not \"BEEP\"");
+    expect_words(why(|| hear_music(BEEP)), "Expected the music \"BEEP\". Playing: TUNE");
 });
 
 it!("says which scene is on top when a test asks for another", {
@@ -106,17 +106,17 @@ it!("compares two values", {
 
 it!("compares with a limit, which itself is not above or below", {
     expect(3.5).to_be_greater_than(3).to_be_less_than(4);
-    expect_words(why(|| _ = expect(3).to_be_greater_than(3)), "Expected 3 to be above 3");
-    expect_words(why(|| _ = expect(3).to_be_less_than(3)), "Expected 3 to be below 3");
-    expect_words(why(|| _ = expect(3).not().to_be_less_than(4)), "Expected 3 not to be below 4");
+    expect_words(why(|| _ = expect(3).to_be_greater_than(3)), "Expected 3 to be greater than 3");
+    expect_words(why(|| _ = expect(3).to_be_less_than(3)), "Expected 3 to be less than 3");
+    expect_words(why(|| _ = expect(3).not().to_be_less_than(4)), "Expected 3 not to be less than 4");
 });
 
 it!("allows decimals a hundredth, and a thousandth of large ones", {
     expect(1.0).to_be_close_to(1.009);
     expect(1000.0).to_be_close_to(1000.9);
-    expect_words(why(|| _ = expect(1.0).to_be_close_to(1.02)), "Expected 1.0 to be near 1.02");
-    expect_words(why(|| _ = expect(1000.0).to_be_close_to(1002)), "Expected 1000.0 to be near 1002");
-    expect_words(why(|| _ = expect(1.0).not().to_be_close_to(1)), "Expected 1.0 not to be near 1");
+    expect_words(why(|| _ = expect(1.0).to_be_close_to(1.02)), "Expected 1.0 to be close to 1.02");
+    expect_words(why(|| _ = expect(1000.0).to_be_close_to(1002)), "Expected 1000.0 to be close to 1002");
+    expect_words(why(|| _ = expect(1.0).not().to_be_close_to(1)), "Expected 1.0 not to be close to 1");
 });
 
 it!("never passes for a number that is none", {

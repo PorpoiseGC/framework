@@ -1,94 +1,133 @@
-# Scripts in Dolphin
+# Scripts and performance
 
-For most things a [test in Dolphin](dolphin-tests.md) is easier: it is written like every other test, and can begin in the middle of the game. A script is for the program from its very start, with nothing changed: the loading, the first scene, and real controllers that are plugged in. Budgets and `perf` use scripts too.
+Play your whole game from a script, measure what a frame costs, and find mistakes that only a console shows. The [list of script functions](api/scripts.md) has every call.
 
-A script plays the real program in Dolphin, without a window, and takes pictures. It is a Python file in the program's `flows` folder.
+To check the rules of a game or one screen, write a [test](testing.md) instead. A script starts the program from the beginning, with loading, the first scene and real controllers.
+
+Everything on this page needs [gcdev's own Dolphin](testing.md#test-the-real-program-in-dolphin).
+
+## Write a script
+
+A script, also called a [flow](glossary.md#flow), is a Python file in the folder `flows`. This one plays from the title to the first coin. Save it as `flows/coin.py`:
 
 ```python
-"""From the title to the first coin."""
-
 def flow(gc):
-    gc.see('Press A')               # waits until these words are on the screen
+    gc.see('Press A')           # waits for this text, at most 5 seconds
     gc.press('A')
-    gc.wait_scene('Play')           # waits for the scene with this name
-    gc.push_stick(1, 0, 40)         # the stick, for so many pictures; down is positive
-    gc.wait_seconds(1)              # a second
-    gc.step('A coin')               # a line in the report
-    gc.shot('coin')                 # a picture
+    gc.wait_scene('Play')       # waits for this scene, at most 10 seconds
+    gc.push_stick(1, 0, 40)     # holds the stick to the right for 40 frames
+    gc.wait_seconds(1)
+    gc.shot('coin')             # saves a screenshot
 ```
+
+Run all scripts of your game:
 
 ```bash
-porpoise flow star-catcher
+porpoise flow
 ```
 
-It runs all scripts of the program and saves the pictures. Look at them: a script does not see a wrong color.
+The screenshots are in `.gcdev/runs/coin`. Look at them: a script does not notice a wrong color.
 
-The script waits for words and scenes, and not for a time, so it also passes on a slow Mac. Everything it can do is in the [list of script functions](api/scripts.md).
+If the text or the scene does not come in time, the script fails. To wait longer, write `gc.see('Press A', timeout=20)`.
+
+Wait for a text or a scene, not for a time. Then the script also works on a slow computer.
 
 ## Settings for a script
 
-Put them at the top of the file.
+Put the settings that you need at the top of the script:
 
 ```python
-LIMIT = 60                          # seconds for the whole script, when the usual 150 are not right
-ARGS = {'seed': '1'}                # the same chance every time
-DOLPHIN = {'SIDevice1': '6'}        # a second controller
+LIMIT = 300                     # seconds until the script fails. The default is 150
+ARGS = {'seed': '1'}            # random returns the same numbers in every run
+DOLPHIN = {'SIDevice1': '6'}    # plugs in controller 2. SIDevice2 is controller 3
 ```
 
-A program whose files come from an SD card has a `card.py` with a function `files()`, and its card is made by itself. [music-player](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/music-player) is an example.
+`gc.player(2).press('A')` presses a button of the second controller.
 
-## Pictures that must stay the same
+To give the game an SD card, add two things:
 
-A game that runs on never shows the same picture twice. With `pause_after`, it holds after every press, and the same presses always lead to the same picture. This is a whole script, `flows/looks.py`:
+1. In `gcdev.toml`, add the line `sd = "out/sd.img"` below the line that starts with `build`.
+2. Beside `Cargo.toml`, make a file `card.py`. Its function `files` returns the content of the card. A dictionary inside it is a folder, and a folder cannot contain another one:
 
 ```python
-ARGS = {'pause_after': '90', 'seed': '1'}  # how many updates run before it holds, and the dice
+from pathlib import Path
+
+def files():
+    song = Path(__file__).with_name('song.wav').read_bytes()
+    return {'readme.txt': b'Hello', 'music': {'song.wav': song}}
+```
+
+`flow`, `check`, `perf`, `film` and `test --dolphin` use this card.
+
+<a id="pictures-that-must-stay-the-same"></a>
+
+## Compare screenshots in every run
+
+A script takes its screenshots at a slightly different moment in each run, so moving things are in other positions. With `pause_after`, the game pauses after each press, and every run gives the same screenshots. Save this script as `flows/looks.py`:
+
+```python
+ARGS = {'pause_after': '90', 'seed': '1'}   # runs 90 updates after each press, then pauses
 
 def flow(gc):
-    gc.match_screenshot('title')        # compared with the approved picture
-    gc.tap('A'); gc.match_screenshot('play')
-    gc.tilt_stick(1, 0); gc.match_screenshot('later')  # the stick to the right, for 90 updates
-    gc.pull_trigger('R')                # a trigger
+    gc.match_screenshot('title')
+    gc.tap('A')
+    gc.match_screenshot('play')
+    gc.tilt_stick(1, 0)                     # to the right for 90 updates, then back
+    gc.match_screenshot('later')
 ```
 
-`gc.wait_paused()` waits until the game holds, after something that takes a while. The first run has nothing to compare with, and fails. Look at its pictures, and then keep them as the right ones:
+`match_screenshot` compares the screen with a [reference image](glossary.md#reference-image). The first run fails, because there is none. Look at the new screenshots, and accept them if they are right:
 
 ```bash
-porpoise approve star-catcher
+porpoise approve
 ```
 
-Do the same after a change that you meant.
+Commit [the folder](commands.md#test-a-game) where they go. Do the same after a change that you want.
 
-## Mistakes that Dolphin forgives
+In such a script, use `tap`, `tilt_stick` and `pull_trigger`. After something that takes longer, `gc.wait_paused()` waits until the game pauses again.
+
+<a id="mistakes-that-dolphin-forgives"></a>
+
+## Find mistakes that Dolphin hides
+
+Run this before each release:
 
 ```bash
-porpoise check star-catcher
+porpoise check
 ```
 
-This plays the scripts with approved pictures once more, in a Dolphin that behaves more like a console. It takes a little longer than usual, and it shows two kinds of mistakes:
+The command plays your tests in Dolphin and the scripts with approved screenshots again, in a Dolphin that is stricter than usual. A mistake of these two kinds changes a screenshot or stops the game:
 
-- The processor writes to its own fast memory first, and the graphics chip does not look there. A picture or mesh that was made while the game runs must be written out before the chip reads it. Porpoise does that for you. Your own code with `unsafe`, or a C library, may forget it.
-- Memory that nobody has used yet is full of zeros in Dolphin, and full of anything on a console.
+- **Data that stays in the [cache](glossary.md#cache).** The graphics chip reads main memory, not the cache of the processor. Porpoise writes images and meshes to main memory for you. Your own `unsafe` code or a C library can forget to.
+- **Memory that was never set.** It is full of zeros in Dolphin, and has random values on a console. Safe Rust cannot read it.
 
-Both make the picture differ from the approved one, or stop the game. It does not find everything: how fast a real console is, and how real cards and discs behave, only a real console shows.
+`check` does not show how fast a console is, or how real memory cards and discs behave.
 
-## What a picture costs
+<a id="what-a-picture-costs"></a>
 
-```bash
-porpoise perf star-catcher
-```
+## Measure the cost of a frame
 
-It measures a scene against the budget in the game's `gcdev.toml`, and fails when a picture costs more:
+`porpoise perf` measures the first 240 frames of your game. It fails when one costs more than the [budget](glossary.md#budget) in `gcdev.toml`:
 
 ```toml
 [budget.default]
-draws = 30          # how often the graphics chip is asked
-all_vertices = 10000  # of everything that is drawn
-overdraw = 3.0      # screens' worth of dots
+draws = 30            # draw calls
+all_vertices = 10000  # vertices of everything that is drawn
+overdraw = 3.0        # how many times the average pixel is drawn
 ```
 
-A scene can have a budget of its own, such as `[budget.Play]`, and `porpoise perf star-catcher --budget Play` uses it.
+To measure a later part of the game, play a script. The command below plays `flows/level.py`, which must end within 2700 frames (45 seconds):
 
-`--flow play` measures while a script plays, for 2700 pictures or as many as `--frames` says. The script must be shorter than that.
+```bash
+porpoise perf --flow level
+```
 
-The usual reasons for a slow game are too many large see-through pictures over each other, which is *overdraw*, and work in `draw` or `update` that could be done once. Counts are exact in Dolphin, but its times are not those of a console.
+| Option | What it does |
+|---|---|
+| `--frames 600` | Measures 600 frames |
+| `--budget Boss` | Uses the limits under `[budget.Boss]` |
+| `--save` | Keeps the numbers. Later runs show what changed by 2% or more |
+
+These counts are exact in Dolphin. The times are not those of a console, so Porpoise does not judge them.
+
+If a frame costs too much, see [The game is slow](troubleshooting.md#the-game-is-slow).

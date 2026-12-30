@@ -1,10 +1,10 @@
-//! The code of a view file, written down where the compiler can show it. Code from a macro has no lines of its own, so a mistake in a view file would be shown at `view_file!` in the program. As a file, every line of the code ends with the line of the view file that it came from, and `tool/messages.py` turns the compiler's messages back.
+//! Writes the code of a view file into a file that the compiler can show. Code from a macro has no lines of its own, so the compiler would show a mistake in a view file at `view_file!`. In the written file, each line of code ends with the line of the view file that it came from. `tool/messages.py` uses it to point the compiler's messages at the view file.
 use super::*;
 use std::{fs, io, path::PathBuf};
 
 const MARK: &str = "__line_";
 
-/// A word in front of code that says which line of the view file it is from. It is never in the code that the compiler sees.
+/// Returns a word that marks the code after it with its line in the view file. The compiler never sees this word.
 pub fn mark(place: Place) -> Option<TokenTree> {
     (place.line > 0).then(|| TokenTree::Ident(proc_macro::Ident::new(&format!("{MARK}{}", place.line), place.span)))
 }
@@ -14,14 +14,14 @@ fn marked(token: &TokenTree) -> Option<usize> {
     word.to_string().strip_prefix(MARK)?.parse().ok()
 }
 
-/// Takes the mark off, so that the code itself can be looked at.
+/// Removes the mark, so that the code itself can be read.
 pub fn unmark(code: TokenStream) -> (Option<TokenTree>, Vec<TokenTree>) {
     let mut tokens: Vec<TokenTree> = code.into_iter().collect();
     let is_marked = tokens.first().and_then(marked).is_some();
     (is_marked.then(|| tokens.remove(0)), tokens)
 }
 
-/// Returns the path of the file.
+/// Writes the file and returns its path.
 pub fn write(view: &Path, shown: &str, code: TokenStream) -> std::result::Result<String, String> {
     let folder = std::env::var("OUT_DIR")
         .map_err(|_| "a program with view files needs a `build.rs`, like the one in `template`")?;
@@ -34,13 +34,13 @@ pub fn write(view: &Path, shown: &str, code: TokenStream) -> std::result::Result
     Ok(path.display().to_string())
 }
 
-/// The file gets the time of the view file. Cargo would otherwise think that it changed during the build, and build again.
+/// Gives the file the time of the view file. Otherwise Cargo sees a change during the build, and builds again.
 fn keep(path: &Path, text: &str, view: &Path) -> io::Result<()> {
     if fs::read_to_string(path).is_ok_and(|old| old == text) {
         return Ok(());
     }
     fs::create_dir_all(path.parent().unwrap_or(path))?;
-    // The program and its tests can be compiled at the same moment, so nobody may see half a file.
+    // The game and its tests can be compiled at the same time, so write to another file first and then rename it.
     let unfinished = path.with_extension(std::process::id().to_string());
     fs::write(&unfinished, text)?;
     fs::File::options().write(true).open(&unfinished)?.set_modified(fs::metadata(view)?.modified()?)?;
@@ -62,7 +62,7 @@ impl Lines<'_> {
         self.line = line;
     }
 
-    /// Code between two marks stays as it was written.
+    /// Adds code. Code between two marks stays as it was written.
     fn add(&mut self, code: TokenStream) {
         let mut together = TokenStream::new();
         for token in code {

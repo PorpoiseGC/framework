@@ -1,8 +1,8 @@
-//! The question what to do with a save that the game has not read, because the player put the card in later. Nothing on the card changes before there is an answer.
+//! Asks the player what to do with a save that the game has not read, because the player changed the card. Porpoise writes nothing to the card before the answer.
 use super::save::Answer;
 use crate::{menu::Menu, shapes::dim};
 
-const LOOK_FIRST: u8 = 30; // updates until buttons count, because the player was pressing them for the game
+const LOOK_FIRST: u8 = 30; // updates before a button counts, because the player pressed buttons for the game until now
 
 #[derive(Default)]
 pub(super) struct Question {
@@ -11,7 +11,7 @@ pub(super) struct Question {
 }
 
 impl Question {
-    /// The first row keeps the card as it is, so nobody loses a save by pressing A too early.
+    /// Returns the answer once the player chose one. The first row changes nothing on the card, so a press of A by mistake loses no save.
     pub fn update(&mut self) -> Option<Answer> {
         self.shown = self.shown.saturating_add(1);
         self.menu.begin(self.shown > LOOK_FIRST);

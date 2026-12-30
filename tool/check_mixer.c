@@ -1,4 +1,4 @@
-/* What `mixer.c` and `stream.c` promise, heard on the Mac. `check_mixer.py` runs it. */
+/* Tests `mixer.c` and `stream.c` on the Mac. `check_mixer.py` runs it. */
 #include "mixer.h"
 #include "packed_sound.h"
 #include <stdio.h>
@@ -17,7 +17,7 @@ static void check(bool right, const char *what)
 	failed += !right;
 }
 
-/* A sound without guesses: every sample is one of the 4-bit numbers times 256. */
+/* A sound without prediction: every sample is its 4-bit number times 256. */
 static const int16_t no_guesses[16];
 static uint8_t steps[8 * 4]; /* 56 samples: 0, 256, 512 ... 1792, 0, 256 ... */
 
@@ -70,7 +70,7 @@ static void check_voices(void)
 	mixer_stop(4);
 }
 
-/* A sound that porpoise-build packed, with everything that a real one uses: guesses, corrections of many sizes, and a repeat. */
+/* A sound that porpoise-build compressed. It has what a real sound uses: predictions, corrections of many sizes, and a loop. */
 static void check_packed(void)
 {
 	Start real = {3, FULL, FULL, 65536, LENGTH, LOOP_START, 1, {{packed, guesses, {before[0], before[1]}}}};
@@ -90,11 +90,11 @@ static void check_packed(void)
 	mixer_stop(3);
 }
 
-/* A guess can go past what 16 bits hold. It must stay at the end, or the loudest places of a sound crack. */
+/* A prediction can be outside the range of 16 bits. It must stay at the limit, or loud parts of a sound crackle. */
 static void check_loudest(void)
 {
 	static const int16_t same_as_before[16] = {2048};
-	static uint8_t up[8]; /* 14 times 28672 more than the sample before */
+	static uint8_t up[8]; /* 14 samples, each 28672 more than the one before */
 	memset(up, 0x77, sizeof up);
 	up[0] = 12;
 	Start loud = {3, FULL, FULL, 65536, 14, -1, 1, {{up, same_as_before, {0, 0}}}};

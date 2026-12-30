@@ -1,4 +1,4 @@
-/* What only development needs: the log, settings and new code from the Mac, and numbers for the profiler. In a release most of it does nothing. */
+/* The log, settings and new code from the Mac, and numbers for the profiler. In a release, most of it does nothing. */
 #include "internal.h"
 #include <stdio.h>
 #include <string.h>
@@ -36,7 +36,7 @@ void say_waiting(void)
 
 int eng_argument(const char *key, char *out, int size)
 {
-	(void)key; /* in a release nothing ever has a value */
+	(void)key; /* in a release, no setting has a value */
 	const char *value = gc_arg(key);
 	snprintf(out, (size_t)size, "%s", value ? value : "");
 	return value != NULL;
@@ -44,7 +44,7 @@ int eng_argument(const char *key, char *out, int size)
 
 /* ---- memory as a console has it ---- */
 
-/* Dolphin starts with memory full of zeros. A console does not, so porpoise check asks for this. */
+/* Memory starts full of zeros in Dolphin, and with anything in it on a console. `porpoise check` asks for junk, so that a game that relies on zeros fails. */
 void fill_memory_with_junk(void)
 {
 	if (!gc_arg("junk"))

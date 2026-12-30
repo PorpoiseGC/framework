@@ -25,7 +25,7 @@ unsafe extern "C" {
     );
 }
 
-/// How many pictures the TV shows in a second, and how many it showed since the last call.
+/// Returns the frames that the TV shows in a second, and those that it showed since the last call.
 pub fn tv() -> (i32, i32) {
     let mut shown = 0;
     let hz = unsafe { eng_tv(&mut shown) };
@@ -60,7 +60,7 @@ pub fn picture_bytes() -> usize {
     unsafe { eng_picture_bytes() as usize }
 }
 
-/// Keeps the picture so far. The memory must be large enough and start at a multiple of 32.
+/// Copies what was drawn so far. The memory must hold `picture_bytes` and start at a multiple of 32.
 pub fn keep_picture(pixels: *mut u8) {
     unsafe { eng_keep_picture(pixels) }
 }
@@ -73,7 +73,7 @@ pub fn fog(start: f32, end: f32, near: f32, far: f32, color: u32) {
     unsafe { eng_fog(start, end, near, far, color) }
 }
 
-/// Where the next parts are, and how they look.
+/// Sets the position and the look of the next parts.
 pub fn model(place: &[[f32; 4]; 3], normals: &[[f32; 4]; 3], look: &Look) {
     unsafe { eng_model(place, normals, look) }
 }

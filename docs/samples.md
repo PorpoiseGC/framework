@@ -1,159 +1,57 @@
 # Sample programs
 
-Small programs, all playable, all with their code. Take one apart, or change it while it runs. Their art and sounds are our own.
+Play these games and tools, read their code, and change them while they run. If you made [your first game](first-game.md), read Star Catcher first.
 
-They have [a repository of their own](https://github.com/PorpoiseGC/porpoise-samples). Get it, and go into its folder:
+## Get the samples
+
+You need [Porpoise](../README.md#start). Then get the samples and play one:
 
 ```bash
 git clone https://github.com/PorpoiseGC/porpoise-samples
-```
-
-```bash
 cd porpoise-samples
+porpoise dev platformer
 ```
 
-Play them all from one disc, with a list to choose from. Hold START and Z to come back to the list:
+The name of a sample is the name of its folder in `games`.
+
+To play all of them, start the disc with a list to choose from. Building it takes some minutes the first time. Hold START and Z to come back to the list:
 
 ```bash
 porpoise samples
 ```
 
-Or play one, and change it as you play:
+Lines are lines of Rust code without tests.
 
-```bash
-porpoise dev platformer
-```
+## Small programs
 
-They have run in the Dolphin emulator, and not yet on a real GameCube. The number of lines is without tests.
-
-## Start small
-
-### Star Catcher
-
-![Star Catcher](pictures/samples/star-catcher.png)
-
-Catch stars, avoid rocks. This is the game that you make in [your first game](first-game.md), with tests.
-
-**Read it for:** scenes, sounds, a saved score, and what a test looks like. About 120 lines. **[More about Star Catcher](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/star-catcher)** · [Source code](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/star-catcher/src)
-
-### Spinning Cube
-
-![Spinning Cube](pictures/samples/spinning-cube.png)
-
-Turn a cube with the stick. Nothing else.
-
-**Read it for:** the least that a 3D program needs. About 40 lines. **[More about Spinning Cube](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/spinning-cube)** · [Source code](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/spinning-cube/src)
-
-### Web Panel
-
-![Web Panel](pictures/samples/web-panel.png)
-
-The console has a page. Open it on your phone, switch a lamp on the TV and send a message.
-
-**Read it for:** a page with a form, and how to test one. About 160 lines. **[More about Web Panel](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/web-panel)** · [Source code](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/web-panel/src)
-
-### Controller Tester
-
-![Controller Tester](pictures/samples/controller-tester.png)
-
-Every button, stick and trigger of four controllers. A count turns green when all parts of a controller have worked.
-
-**Read it for:** four players, shapes, and a program that works with no controller. About 290 lines. **[More about Controller Tester](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/controller-tester)** · [Source code](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/controller-tester/src)
+| | What it is | Read it to learn | Lines |
+|---|---|---|---|
+| [![A blue ship among falling stars and rocks](pictures/samples/star-catcher.png)](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/star-catcher) | **[Star Catcher](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/star-catcher)**<br>Catch stars and avoid rocks | Scenes, sounds, a saved score, [tests](testing.md) | 120 |
+| [![A cube](pictures/samples/spinning-cube.png)](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/spinning-cube) | **[Spinning Cube](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/spinning-cube)**<br>Turn a cube with the stick | The least that a [3D](3d.md) program needs | 40 |
+| [![A screen with buttons and boxes](pictures/samples/elements.png)](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/elements) | **[Elements](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/elements)**<br>Every tag that a view can have | [Views](views.md), and lines to copy | 100 |
+| [![A lamp and the address of a web page](pictures/samples/web-panel.png)](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/web-panel) | **[Web Panel](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/web-panel)**<br>Open a page of the console on your phone, and switch a lamp on the TV | A [web page](files-and-network.md) with a form, and how to test it | 160 |
+| [![Four controllers with their buttons and sticks](pictures/samples/controller-tester.png)](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/controller-tester) | **[Controller Tester](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/controller-tester)**<br>See every button, stick and trigger of four controllers | [Four players](controllers.md#support-more-players), shapes, a program that needs no controller | 290 |
 
 ## Games
 
-### Coin Run
-
-![Coin Run](pictures/samples/platformer.png)
-
-Run, jump, take coins and reach the golden flag. The level is a text file.
-
-**Read it for:** [levels from text](levels.md), walls, a moving view, animation. About 580 lines. **[More about Coin Run](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/platformer)** · [Source code](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/platformer/src)
-
-### Comet Courier
-
-![Comet Courier](pictures/samples/comet-courier.png)
-
-Collect ten crystals in time, and mind the rocks.
-
-**Read it for:** models, sparks, a camera that follows, options. About 610 lines. **[More about Comet Courier](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/comet-courier)** · [Source code](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/comet-courier/src)
-
-### Number puzzles
-
-![Number puzzles](pictures/samples/number-puzzles.png)
-
-Six picture puzzles. Every board is kept while you are away.
-
-**Read it for:** a cursor on a grid, small text, saving a list. About 680 lines. **[More about the number puzzles](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/number-puzzles)** · [Source code](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/number-puzzles/src)
-
-### Maze Shooter
-
-![Maze Shooter](pictures/samples/maze-shooter.png)
-
-Find the key in a dark cellar full of slimes, and get out.
-
-**Read it for:** [worlds with depth](worlds.md): walls from text, fog, pictures that stand in the world. About 730 lines. **[More about Maze Shooter](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/maze-shooter)** · [Source code](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/maze-shooter/src)
-
-### Block World
-
-![Block World](pictures/samples/block-world.png)
-
-Walk through a world of blocks, dig and build. Your changes are saved.
-
-**Read it for:** meshes that the game makes, and a large world in little memory. About 870 lines. **[More about Block World](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/block-world)** · [Source code](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/block-world/src)
-
-### Storm Harbour
-
-![Storm Harbour](pictures/samples/pinball.png)
-
-A pinball table where six ships want to come home.
-
-**Read it for:** a physics package from crates.io, and rules with many parts. About 1400 lines. **[More about Storm Harbour](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/pinball)** · [Source code](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/pinball/src)
+| | What it is | Read it to learn | Lines |
+|---|---|---|---|
+| [![A hero on a platform with coins](pictures/samples/platformer.png)](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/platformer) | **[Coin Run](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/platformer)**<br>Run, jump, take coins and reach the flag | [Tile maps](tile-maps.md), walls, scrolling, animation | 580 |
+| [![A ship among rocks and crystals in space](pictures/samples/comet-courier.png)](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/comet-courier) | **[Comet Courier](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/comet-courier)**<br>Collect ten crystals in time, and avoid the rocks | 3D models, particles, a camera that follows, an options menu | 610 |
+| [![A grid with numbers at its edges](pictures/samples/number-puzzles.png)](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/number-puzzles) | **[Number Puzzles](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/number-puzzles)**<br>Find six images with the help of numbers | A cursor on a grid, small text, saving a list | 680 |
+| [![A dark cellar seen from the eyes of the player](pictures/samples/maze-shooter.png)](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/maze-shooter) | **[Maze Shooter](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/maze-shooter)**<br>Find the key in a cellar full of slimes, and get out | [3D](3d.md) walls from a text file, fog, flat images in a 3D world | 730 |
+| [![Hills made of blocks](pictures/samples/block-world.png)](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/block-world) | **[Block World](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/block-world)**<br>Walk through a world of blocks, dig and build | Meshes that the game makes, a large world in little memory | 870 |
+| [![A pinball table with a harbor](pictures/samples/pinball.png)](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/pinball) | **[Storm Harbour](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/pinball)**<br>Bring six ships home on a pinball table | A [package](rust.md#use-a-package-from-cratesio) for physics, and rules with many parts | 1400 |
 
 ## Tools
 
-### Cubeaway
+| | What it is | Read it to learn | Lines |
+|---|---|---|---|
+| [![A list of saves on two memory cards](pictures/samples/card-manager.png)](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/card-manager) | **[Card Manager](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/card-manager)**<br>Copy and delete the saves on both memory cards | Long lists, asking before a delete, tests with a broken card | 350 |
+| [![A green pattern of large pixels](pictures/samples/chip-8.png)](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/chip-8) | **[CHIP-8](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/chip-8)**<br>Run programs for a small imaginary computer from the 1970s | An image that the game paints, choosing a file, an emulator | 600 |
+| [![A song that plays, with its loudness](pictures/samples/music-player.png)](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/music-player) | **[Music Player](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/music-player)**<br>Play WAV files from an SD card | Large files, folders, [sound that you make](sound.md#sound-that-you-make) | 640 |
+| [![A GameCube with an open lid](pictures/samples/console-explorer.png)](https://github.com/PorpoiseGC/cubeaway/tree/main/console-rust) | <a id="cubeaway"></a>**[Cubeaway](https://github.com/PorpoiseGC/cubeaway/tree/main/console-rust)**<br>Turn a GameCube, open its lid and take it apart | A model with more than 80 parts, showing less detail at a distance, menus of its own | 2900 |
 
-![Cubeaway](pictures/samples/console-explorer.png)
+Cubeaway is in [a repository of its own](https://github.com/PorpoiseGC/cubeaway), so `porpoise samples` does not play it. You can also [try it in your browser](https://gamecube.guide/explore/).
 
-Turn a GameCube, open its lid, look through its case and take it apart.
-
-**Read it for:** a large model with more than 80 parts, only as much detail as the TV can show, and menus of your own. About 2900 lines. **[More about Cubeaway](https://github.com/PorpoiseGC/cubeaway/tree/main/console-rust)** · [Source code](https://github.com/PorpoiseGC/cubeaway/tree/main/console-rust/src) · [Try it in your browser](https://gamecube.guide/explore/)
-
-Its code is in [the Cubeaway repo](https://github.com/PorpoiseGC/cubeaway), beside the shapes it is built with, so `porpoise samples` does not play it.
-
-### Card Manager
-
-![Card Manager](pictures/samples/card-manager.png)
-
-Look at both memory cards, and copy or delete saves. It asks first.
-
-**Read it for:** long lists, questions before something is lost, and cards that fail in a test. About 450 lines. **[More about Card Manager](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/card-manager)** · [Source code](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/card-manager/src)
-
-### Elements
-
-![Elements](pictures/samples/elements.png)
-
-Everything that a screen made of tags can have: buttons, values, boxes and lists.
-
-**Read it for:** [views](views.md), and as a place to copy from. About 100 lines, and two view files. **[More about Elements](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/elements)** · [Source code](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/elements/src)
-
-### CHIP-8
-
-![CHIP-8](pictures/samples/chip-8.png)
-
-Runs programs for a small imaginary computer from the 1970s.
-
-**Read it for:** a picture that the program paints, a file picker, a small emulator. About 600 lines. **[More about CHIP-8](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/chip-8)** · [Source code](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/chip-8/src)
-
-### Music Player
-
-![Music Player](pictures/samples/music-player.png)
-
-Plays WAV files from the folders of an SD card.
-
-**Read it for:** large files, folders, and [sound that you make](sound.md#sound-that-you-make). About 630 lines. **[More about Music Player](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/music-player)** · [Source code](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/music-player/src)
-
-## Why these
-
-Each was chosen because it leans on a different part of the framework, and what was awkward in one was then made easier for all. [What each one tests](programs.md) has the list. The `NOTES.md` in a sample's folder says what was pleasant, what was not, and what nobody has checked.
+Each folder has a `README.md` with the controls and things to try. Most also have a `NOTES.md`, which says what was hard to build and what is untested.

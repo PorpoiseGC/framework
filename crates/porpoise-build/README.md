@@ -1,8 +1,8 @@
 # porpoise-build
 
-A part of [Porpoise](https://crates.io/crates/porpoise), which makes GameCube games in Rust. It runs on your computer while a game is built, and turns the pictures, sounds, models and text in the folder `assets` into data that the console reads directly.
+Turns the images, sounds, models and text files of a [Porpoise](https://crates.io/crates/porpoise) game into data that the GameCube reads directly. It runs on your computer while the game is built.
 
-A game's `build.rs` is this:
+Call it in the `build.rs` of your game. `porpoise new` writes this file for you:
 
 ```rust,ignore
 fn main() {
@@ -10,6 +10,6 @@ fn main() {
 }
 ```
 
-`porpoise new` writes it for you. With `porpoise_build::assets_with` a game can add shapes, textures, letters and sounds that it makes itself: [Assets](https://gamecube.guide/porpoise/docs/assets/) tells more.
+With `porpoise_build::assets_with`, your `build.rs` can also calculate models, textures, fonts and sounds. See [Make assets in build.rs](https://gamecube.guide/porpoise/docs/making-assets/).
 
 MIT.

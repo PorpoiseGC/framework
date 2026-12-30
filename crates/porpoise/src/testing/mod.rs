@@ -1,8 +1,4 @@
-//! Tests that read like the game. A test starts a scene, presses buttons, and looks at the screen.
-//!
-//! ```ignore
-//! it!("pauses", { start(Play::default()); press(START); see("Paused"); });
-//! ```
+//! Start a scene in a test, press buttons, and check the screen and the sound.
 
 mod expect;
 mod hands;

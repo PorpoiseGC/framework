@@ -1,6 +1,6 @@
-"""Checks that a visitor from the network cannot stop the launcher: opens the web panel from this Mac, goes on calling after it has closed, and looks whether other programs start and come back.
+"""Checks in Dolphin that calls from the network cannot stop the launcher. It opens the web panel from this Mac, goes on calling after the panel has closed, and starts other programs.
 
-A phone showed this first. The network adapter wanted attention for the phone's calls, and the launcher does not know what a network adapter is, so it stood still with a black picture."""
+The network adapter sends an interrupt for each call, and a program without the network has no handler for it. A program must turn the adapter off when it ends, or the next one hangs with a black screen."""
 import sys
 import tempfile
 import threading
@@ -21,11 +21,11 @@ VISITED = 'web-panel'
 AFTER_IT = ('number-puzzles', 'star-catcher')
 SECONDS_TO_FIND_A_NETWORK = 30
 BETWEEN_CALLS = .2
-FEWEST_COLORS = 1000        # the launcher has many, because of the picture of the chosen program, and a stopped one has one
+FEWEST_COLORS = 1000        # the launcher has many, because of its images, and a program that hangs shows one
 
 
 class Phone(threading.Thread):
-    """Calls the console again and again, whether somebody answers or not."""
+    """Calls the console again and again, also when it does not answer."""
 
     def __init__(self, port):
         super().__init__(daemon=True)

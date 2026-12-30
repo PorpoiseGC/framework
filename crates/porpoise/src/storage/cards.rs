@@ -1,4 +1,4 @@
-//! Memory cards as they are: every file of every game. For saves of your own use `save` and `load`.
+//! List, copy and delete the files on a memory card, of every game. For the progress of your own game, use `save` and `load`.
 use super::files::{Pending, lines};
 use crate::sys::{self, CardWork};
 use alloc::{
@@ -7,40 +7,61 @@ use alloc::{
     vec::Vec,
 };
 
-/// The two slots for memory cards.
+/// One of the two slots for memory cards.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Slot {
+    /// The left slot. `save` uses this one.
     A,
+    /// The right slot.
     B,
 }
 
-/// One file on a card.
+/// A file on a memory card.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CardFile {
+    /// The name of the file. The player does not see it in the console's own menu.
     pub name: String,
+    /// The code of the game: four characters for the game and two for its publisher.
     pub game: String,
+    /// The size in blocks. A block is usually 8 KB.
     pub blocks: u32,
+    /// The first line of text that the console's own menu shows.
     pub title: String,
+    /// The second line of text that the console's own menu shows.
     pub about: String,
 }
 
-/// What is on a card.
+/// The size and the files of a memory card.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CardList {
+    /// The size of the card in blocks.
     pub blocks: u32,
+    /// The number of free blocks.
     pub free: u32,
+    /// Every file on the card.
     pub files: Vec<CardFile>,
 }
 
-/// Starts reading what is on a card.
+/// Starts to list the files on a memory card. Take the result from the [`Pending`] in later updates.
+///
+/// # Errors
+/// The result is `NoCard` if the slot has no memory card, and `Failed` if the card cannot be read.
 pub fn read_card(slot: Slot) -> Pending<CardList> {
     Pending::new(sys::card_start(CardWork::List, slot.letter()), understand)
 }
-/// Copies a file to the other slot. It fails if a file with this name is there already.
+/// Starts to copy a file to the card in the other slot.
+///
+/// `slot` is the slot that the file is in. Two cards with blocks of different sizes cannot be used together.
+///
+/// # Errors
+/// The result is `AlreadyExists` if the other card has this file, `StorageFull` if it has no room, and `NoCard` if a card is missing. After an error, the other card keeps no part of the file.
 pub fn copy_to_other_slot(slot: Slot, file: &CardFile) -> Pending<()> {
     Pending::new(sys::card_start(CardWork::Copy, &file.address(slot)), |_| ())
 }
-/// Deletes a file for good. Ask the player first.
+/// Starts to delete a file. The player cannot get it back, so ask first.
+///
+/// # Errors
+/// The result is `NotFound` if the file is not on the card, and `NoCard` if the slot has no memory card.
 pub fn delete(slot: Slot, file: &CardFile) -> Pending<()> {
     Pending::new(sys::card_start(CardWork::Delete, &file.address(slot)), |_| ())
 }
@@ -54,13 +75,13 @@ impl Slot {
     }
 }
 impl CardFile {
-    /// How `engine/cards.c` wants to hear which file: the slot, six letters for the game, and the name.
+    /// Returns what `engine/cards.c` expects: the slot, six characters for the game, and the name.
     fn address(&self, slot: Slot) -> String {
         format!("{}{}{}", slot.letter(), self.game, self.name)
     }
 }
 
-/// The engine writes one line for the card and one for each file, with tabs between the parts.
+/// Reads the list from the engine: one line for the card and one for each file, with tabs between the parts.
 fn understand(answer: Vec<u8>) -> CardList {
     let mut list = CardList::default();
     for line in lines(&answer) {

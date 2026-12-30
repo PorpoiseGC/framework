@@ -1,6 +1,6 @@
-"""Checks what a console does to a game, in Dolphin: slow pictures, the Reset button, and a disc lid that is opened, a model with many faces.
+"""Checks in Dolphin what a real console does to a game: slow frames, the Reset button, an open disc lid, a program that ends, and a model with many faces.
 
-The program console-check does one of these at a time and says what it saw. `python3 tool/check_console.py rumble` runs only that one."""
+The program checks/console-check does one of these at a time and logs what it sees. Name a check to run only that one: `python3 tool/check_console.py rumble`."""
 import argparse
 import re
 import shutil
@@ -20,10 +20,10 @@ from gcdev.elf import ARGS_MARK
 from gcdev.project import Project
 
 GAME = 'console-check'
-SLOW = 25               # milliseconds, so each picture takes two of the TV's
+SLOW = 25               # milliseconds for each frame, so the TV shows two in that time
 VERY_SLOW = 200
 PRESSES = 8
-AT_ONCE = 6             # Dolphins, unless --jobs says otherwise
+DOLPHINS_AT_ONCE = 6    # without --jobs
 NUMBERS = ['check_updates', 'check_real_presses', 'check_presses', 'check_files', 'check_bytes', 'check_save', 'check_kept']
 
 
@@ -34,7 +34,7 @@ class ConsoleCheck:
         self.cards = {}
 
     def all(self):
-        """The name of each check, what it does, how slow a picture is, and whether it starts from a disc."""
+        """Returns the name of each check, its function, the milliseconds that a frame takes, and whether it starts from a disc."""
         return [
             ('speed', self.speed, 0, False),
             ('speed, slow', self.speed, SLOW, False),
@@ -51,7 +51,7 @@ class ConsoleCheck:
         ]
 
     def run(self, check):
-        """One start of the program, with a memory card of its own."""
+        """Runs one check: one start of the program, with a memory card of its own."""
         name, flow, slow, from_disc = check
         what = re.match(r'\w+', name)[0]
         label = re.sub(r'\W+', '-', name)
@@ -73,7 +73,7 @@ class ConsoleCheck:
     # ---- the checks ----
 
     def speed(self, gc):
-        """A game that draws slowly has the same number of updates in a second."""
+        """Checks that a slow game has the same number of updates in a second."""
         took = int(gc.wait_log(r'300 updates took (\d+) ms', 30)[1])
         gc.expect(4750 <= took <= 5250, f'300 updates took {took} ms, and 5000 were right')
 
@@ -90,7 +90,7 @@ class ConsoleCheck:
         gc.expect(all(abs(wait - right) <= 2 for wait, right in zip(waits, (23, 7, 7, 7))), f'a held stick stepped after {waits} updates, not after 23, 7, 7 and 7')
 
     def presses(self, gc):
-        """Each press is shorter than a picture. The program also looks at the controller itself all the time, and that says how many there were."""
+        """Each press is shorter than a frame. The program also reads the controller's register all the time, which counts the presses that arrived."""
         gc.wait_log('check begins')
         gc.wait(1)
         for number in range(PRESSES):
@@ -102,7 +102,7 @@ class ConsoleCheck:
         gc.expect(seen == real, f'the game saw {seen} of {real} short presses')
 
     def reset(self, gc):
-        """Dolphin presses the console's button when B, X and START are held for three seconds."""
+        """Dolphin presses the Reset button when B, X and START are held for three seconds."""
         gc.wait_log('check begins')
         for button in ('B', 'X', 'START'):
             gc.hold(button)
@@ -116,23 +116,23 @@ class ConsoleCheck:
         gc.expect(files, 'the save reached the memory card before the program ended')
 
     def wait_for_the_end(self, gc, reason):
-        """Dolphin closes when a program that nothing started ends. It also does that after a crash, so the program says that it ended in good order."""
+        """Waits until Dolphin closes. It does that when a program ends that no launcher started, and also after a crash. So the program logs that it ended in good order."""
         end = time.time() + 8
         while gc.alive() and time.time() < end:
             time.sleep(.05)
         gc.expect(not gc.alive(), f'the program ended after {reason}')
         gc.pump()
-        gc.expect('check ends' in gc.text, f'after {reason} the program stopped without ending in good order, as in a crash')
+        gc.expect('check ends' in gc.text, f'after {reason} the program must end normally. It crashed, or did not log its end')
 
     def model(self, gc):
-        """A model of many faces is cut into pieces, and those that face away are left out. A hole would show from one side or the other."""
+        """Compares screenshots of a model with many faces. Porpoise cuts it into pieces and leaves out those that face away. A piece that is missing by mistake leaves a hole."""
         gc.wait_log('check begins')
         gc.match('model from the front')
         gc.press('A')
         gc.match('model from behind')
 
     def lid(self, gc):
-        """The disc never comes back. The player must be told, and the memory card must still work."""
+        """The lid stays open. The player must see a message, and the memory card must still work."""
         gc.wait_value('check_updates', lambda updates: updates > 500, timeout=20)
         gc.expect(gc.value('check_files') == 1, 'the first file came before the lid opened, and the second one waits')
         gc.shot('lid open')
@@ -140,7 +140,7 @@ class ConsoleCheck:
         gc.see('lid of')
 
     def lid_closes(self, gc):
-        """Dolphin closes the lid after a second when it has another disc to put in. Whether the read then goes on can only be seen on a console: Dolphin says that it has the drive of a Wii, and the library stops at a drive that it does not know."""
+        """The lid closes after a second, because Dolphin has another disc to put in. Only a real console can show whether the read goes on. Dolphin says that it has the drive of a Wii, and libogc2 stops at a drive that it does not know."""
         gc.wait_value('check_updates', lambda updates: updates > 160, timeout=20)
         gc.see('lid of')
         gc.dont_see('lid of')
@@ -154,7 +154,7 @@ class ConsoleCheck:
         return pack.banner(picture, 'Console check', 'Porpoise', 'A check')
 
     def disc(self, label, args, twice):
-        """A disc with this program and two files. The settings are written into the program itself, because Dolphin gives none to a disc."""
+        """Makes a disc with this program and two files. Dolphin gives no settings to a disc, so they are written into the program."""
         program = bytearray(self.elf.with_suffix('.dol').read_bytes())
         at = program.index(ARGS_MARK)
         program[at:at + 256] = f'{args};see=1'.encode().ljust(256, b'\0')
@@ -171,8 +171,8 @@ class ConsoleCheck:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('wanted', nargs='*', metavar='CHECK', help='only checks whose name begins like this')
-    parser.add_argument('--jobs', type=int, default=AT_ONCE, help='how many Dolphins play at once')
+    parser.add_argument('wanted', nargs='*', metavar='CHECK', help='run only the checks whose names start with this')
+    parser.add_argument('--jobs', type=int, default=DOLPHINS_AT_ONCE, help='how many Dolphins run at once')
     args = parser.parse_args()
     use_project(ROOT)
     console = ConsoleCheck()

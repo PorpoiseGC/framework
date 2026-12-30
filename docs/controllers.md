@@ -1,23 +1,57 @@
 # Controllers
 
+Read buttons, sticks and triggers, make a controller rumble, and support up to four players. The [controller reference](api/controllers.md) lists every function.
+
+Call these functions in `update`. They read the controller in port 1. For another port, call the same functions on `player(2)`, as in [Support more players](#support-more-players).
+
+## React to a button
+
+`just_pressed` is true once for each press. `held` is true for as long as the player holds the button:
+
 ```rust
-if just_pressed(A) {} // just now
-if held(B) {} // as long as it is down
-ship += stick() * 5; // from -1 to 1 each way, and up is negative
-let look = c_stick(); // the yellow one
-let pull = trigger_right() - trigger_left(); // each from 0 to 1
-rumble(0.8, 15); // how strong, and for how many updates
+if just_pressed(A) {
+    play(COIN);
+}
+if held(B) {
+    ship.x += 8.0;
+}
 ```
 
-The buttons are called what is printed on them: `A`, `B`, `X`, `Y`, `Z`, `L`, `R` and `START`. The D-pad is `UP`, `DOWN`, `LEFT` and `RIGHT`.
+The buttons are `A`, `B`, `X`, `Y`, `Z`, `L`, `R` and `START`. The D-pad is `UP`, `DOWN`, `LEFT` and `RIGHT`.
 
-`stick()` has a round dead zone, so a worn stick that rests off its middle moves nothing, and it still reaches full speed. Up is negative because it is negative on the screen too, so `ship += stick() * 5` goes where you push.
+`just_pressed` also reports a press that was shorter than a [frame](glossary.md#frame), so a slow game loses no press.
 
-A press is never lost in a slow game, even when the button is up again before the next picture. Then `just_pressed(A)` is true and `held(A)` is not. Rumble and repeats count updates, so they last as long in a slow game as in a fast one.
+## Move with a stick
 
-## For menus and boards
+`stick()` returns a point with `x` and `y` from -1 to 1. Multiply it by the speed, in pixels for each [update](glossary.md#update):
 
-`menu_x()` and `menu_y()` are -1, 0 or 1. They listen to the stick and the D-pad, and repeat while you hold them, first slowly and then faster. A cursor on a board needs no more than this:
+```rust
+ship += stick() * 5;
+ship.keep_on_screen();
+```
+
+| The player pushes | `stick()` returns |
+|---|---|
+| nothing, or almost nothing | `x` 0, `y` 0 |
+| right, left | `x` 1, `x` -1 |
+| down, up | `y` 1, `y` -1 |
+
+Up is negative because `y` grows downwards on the screen. `c_stick()` does the same for the yellow C-stick.
+
+## Read a trigger
+
+A trigger has two parts. `trigger_left()` and `trigger_right()` return how far it is pressed, from 0 to 1. `L` and `R` are the clicks at the end:
+
+```rust
+ship.x += (trigger_right() - trigger_left()) * 6.0;
+if just_pressed(R) {
+    log!("the right trigger is all the way in");
+}
+```
+
+## Move a cursor
+
+`menu_x()` and `menu_y()` read the stick and the D-pad, and return -1, 0 or 1. Add them to the position in a grid:
 
 ```rust
 let mut cursor = (3, 3);
@@ -25,33 +59,105 @@ cursor.0 = (cursor.0 + menu_x()).clamp(0, 9);
 cursor.1 = (cursor.1 + menu_y()).clamp(0, 9);
 ```
 
-## Four players
+The cursor moves one step at once. While the player holds the direction, it moves again after 0.38 seconds, and then every 0.12 seconds. A [menu](menus.md) does this for you.
 
-Players are counted from 1.
+## Make the controller rumble
+
+Give `rumble` a strength from 0 to 1, and a time in updates. 60 updates are one second, also when your game draws only 30 [frames](glossary.md#frame) a second:
 
 ```rust
-for number in 1..=4 {
-    let pad = porpoise::input::player(number);
-    if pad.connected() && pad.just_pressed(START) {
-        log!("player {number} joins");
-        porpoise::input::rumble_player(number, 0.5, 20);
+rumble(0.8, 15);
+```
+
+The rumble stops by itself. A new call replaces the one before.
+
+## Support more players
+
+`player` returns the controller in port 1, 2, 3 or 4. This scene moves one ship with each of two controllers:
+
+```rust,tests
+use porpoise::input::{player, rumble_player};
+
+struct Race {
+    ships: [Vec2; 2],
+}
+
+impl Default for Race {
+    fn default() -> Self {
+        Race { ships: [vec2(200, 240), vec2(440, 240)] }
     }
-    ship += pad.stick * 5;
+}
+
+impl Scene for Race {
+    fn update(&mut self) {
+        for port in 1..=2 {
+            let pad = player(port);
+            self.ships[port - 1] += pad.stick * 5;
+            if pad.just_pressed(A) {
+                rumble_player(port, 0.5, 20);
+            }
+        }
+    }
+
+    fn draw(&self) {
+        for ship in self.ships {
+            draw(SHIP, ship);
+        }
+    }
+}
+
+it!("moves the second ship with the second controller", {
+    start(Race::default());
+
+    controller(2).push_stick(1, 0);
+    wait(10);
+    expect(current_scene::<Race>().ships[0].x).to_be(200.0);
+    expect(current_scene::<Race>().ships[1].x).to_be_greater_than(440);
+});
+```
+
+- `stick`, `c_stick`, `left` and `right` are fields of a controller, so write them without `()`. `left` and `right` are the triggers.
+- `just_pressed`, `held` and `connected` are functions. `connected()` is false when no controller is plugged into the port.
+- Ports count from 1. Lists count from 0, so the example uses `port - 1`.
+- The test belongs in `src/tests.rs`. In a [test](testing.md), `controller(2)` plugs in the second controller and presses its buttons. Controller 1 is plugged in from the start.
+
+To try two players in `porpoise dev`, connect a controller to your computer. Open [Dolphin](glossary.md#dolphin), choose Controllers, and configure port 1. That controller is then player 1, and the keyboard is player 2.
+
+## Hide the missing controller message
+
+When port 1 has no controller for half a second (30 updates), Porpoise shows "Plug a controller into port 1". Turn the message off if your game shows its own, or needs no controller. Call `hide_controller_message` once, in `enter` of your first scene. Porpoise calls `enter` when a scene opens:
+
+```rust,scene
+struct Title;
+
+impl Scene for Title {
+    fn enter(&mut self) {
+        porpoise::input::hide_controller_message();
+    }
+
+    fn draw(&self) {
+        if !connected() {
+            center!(240, "Please plug in a controller");
+        }
+    }
 }
 ```
 
-`pad` also has `held`, `c_stick`, `left` and `right`. In `raw` is exactly what the controller says, for a game with a feel of its own.
+## Play with the keyboard
 
-## Nobody is there
+In `porpoise dev` and `porpoise play`, these keys work as a controller:
 
-Porpoise tells the player when port 1 is empty. A program that does not need a controller there says so once:
+| Controller | Keyboard |
+|---|---|
+| control stick | arrow keys |
+| A, B, X, Y | X, Z, C, V |
+| Z, L, R | S, Q, W |
+| START | Return |
 
-```rust
-porpoise::input::hide_controller_message();
-```
+If Dolphin has a controller set up for port 1, the keyboard is player 2. Add `--keyboard` to make the keyboard player 1.
 
-## A button that opens a scene
+The keyboard has no keys for the D-pad and the C-stick.
 
-It is still `held` in the new scene, but not `just_pressed` there. So the A that starts the game does not also fire the first shot.
+## If a button acts twice
 
-Look it up: [Controllers](api/controllers.md).
+A player who presses A to open a scene still holds A when the new scene starts. `held(A)` is true there, and `just_pressed(A)` is false. Use `just_pressed` for actions, so that one press does one thing.

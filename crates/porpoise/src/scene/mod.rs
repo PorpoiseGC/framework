@@ -1,4 +1,6 @@
-//! Scenes: the title, the game, the pause menu. One is on top, and only that one is updated.
+//! Write the screens of your game, and move between them.
+//!
+//! Several scenes can be open on top of each other. Porpoise updates only the one on top.
 mod reload;
 mod run;
 mod screen_words;
@@ -19,43 +21,77 @@ use alloc::boxed::Box;
 use core::any::Any;
 use stage::{Change, Layer};
 
-/// A screen of the game. `update` runs 60 times for each second of play, on every TV; `draw` shows the result.
+/// One screen of a game, such as a title, a level or a pause menu.
+///
+/// Implement it for a struct that holds the state of the screen. Every function is optional.
+///
+/// # Examples
+/// ```ignore
+/// #[derive(Default)]
+/// struct Play {
+///     ship: Vec2,
+/// }
+///
+/// impl Scene for Play {
+///     fn update(&mut self) {
+///         self.ship += stick() * 5;
+///     }
+///
+///     fn draw(&self) {
+///         draw(SHIP, self.ship);
+///     }
+/// }
+/// ```
 pub trait Scene: Any {
-    /// Once, when the scene opens.
+    /// Runs once, when the scene opens, before its first `update` and `draw`.
     fn enter(&mut self) {}
-    /// The scene that was open on top of this one has closed.
+    /// Runs when the scene that was open on top of this one closes.
     fn resume(&mut self) {}
-    /// Decides what happens, 60 times for each second of play.
+    /// Changes the state of the scene. Porpoise calls it 60 times a second, on every TV.
+    ///
+    /// It does not run while another scene is on top. When the game draws fewer than 60 frames a second, it runs several times before a frame. Below 10 frames a second, the game slows down.
     fn update(&mut self) {}
-    /// Shows it. It cannot change the scene.
+    /// Draws the scene, once for each frame. It cannot change the scene.
     fn draw(&self) {}
-    /// What is on the screen, when it is described and not drawn: `view!(ui, <column>…</column>)`. `draw` comes on top of it.
+    /// Describes the screen with tags and classes: `view!(ui, <column>…</column>)`.
+    ///
+    /// Porpoise calls it after each `update`, and draws the result below what `draw` draws.
     fn view(&mut self, ui: &mut Ui) {
         let _ = ui;
     }
-    /// The rows of a menu, if this scene has one: `if menu.button("Play") { … }`.
+    /// Adds the rows of a menu: `if menu.button("Play") { … }`.
+    ///
+    /// Porpoise calls it after each `update`, and draws the menu on top of what `draw` draws.
     fn menu(&mut self, menu: &mut Menu) {
         let _ = menu;
     }
-    /// See-through scenes, such as a pause menu, are drawn over the one below.
+    /// Returns `true` to keep the scene below visible, as for a pause menu. The default is `false`.
     fn is_overlay(&self) -> bool {
         false
     }
 }
 
-/// Goes to another scene, after this update. What was open before is gone.
+/// Closes every open scene and opens this one.
+///
+/// The change happens after the current `update`, so the code after the call still runs. To come back later, use [`open`].
 pub fn go(scene: impl Scene) {
     change(Change::Go(Layer::of(scene)));
 }
-/// The same, but the picture goes dark in between.
+/// Closes every open scene and opens this one, with a fade to black and back.
+///
+/// Each half takes 15 updates (0.25 seconds). The old scene stops while the screen goes dark. A second call during that time does nothing.
 pub fn fade_to(scene: impl Scene) {
     change(Change::Fade(Layer::of(scene)));
 }
-/// Opens a scene on top. The one below waits.
+/// Opens a scene on top of the current one, after this `update`.
+///
+/// The scene below keeps its state and is not updated until [`close`]. It stays visible if the new scene returns `true` from [`Scene::is_overlay`].
 pub fn open(scene: impl Scene) {
     change(Change::Open(Layer::of(scene)));
 }
-/// Closes the scene on top, and the one below goes on.
+/// Closes the scene on top, after this `update`. The scene below goes on.
+///
+/// Porpoise then calls [`Scene::resume`] of the scene below. If only one scene is open, `close` does nothing.
 pub fn close() {
     change(Change::Close);
 }
@@ -63,18 +99,24 @@ fn change(change: Change) {
     state().stage.changes.push(change);
 }
 
-/// Ends the program, and goes back to where it was started from. What was saved is on the memory card by then. The Reset button does the same.
+/// Ends the program, after everything that was saved is on the memory card.
+///
+/// A program that a launcher made with Porpoise started goes back to that launcher. The Reset button does the same. In a test, `quit` fails the test.
 pub fn quit() {
     crate::save::finish();
     sys::quit()
 }
 
-/// True once in so many updates: `every(60)` is once a second.
+/// Returns `true` in one of every `updates` updates: `every(60)` is once a second.
+///
+/// 0 counts as 1, which is every update. All calls with the same number are `true` in the same update.
 pub fn every(updates: u32) -> bool {
     state().stage.updates.is_multiple_of(updates.max(1))
 }
 
-/// How many updates there have been.
+/// Returns the number of updates since the game started, 60 for each second.
+///
+/// The count goes on when the scene changes.
 pub fn update_count() -> u32 {
     state().stage.updates
 }
@@ -84,7 +126,7 @@ pub struct Scenes {
     pub label: Label,
 }
 
-/// One line of `scenes!`: a name, how to start it, and how to pick it up again after new code arrived.
+/// One scene of `scenes!`: its name, how to create it, and how to keep its values after a live change.
 pub struct Entry {
     pub name: &'static str,
     pub size: usize,
@@ -98,7 +140,9 @@ impl Scenes {
     }
 }
 
-/// The list of scenes; the first one is where the game starts. Each needs `Default` or `#[derive(Default)]`.
+/// Lists the scenes of the game, first the one that it starts with: `scenes!(Title, Play);`.
+///
+/// Write it once, in `lib.rs`. Each scene in the list needs `Default`. Leave out a scene that needs a value to start: open it with [`go`] or [`open`]. During `porpoise dev`, only scenes in the list keep their state when the code changes.
 #[macro_export]
 macro_rules! scenes {
     ($($scene:ident),+ $(,)?) => {

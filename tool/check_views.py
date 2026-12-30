@@ -1,4 +1,4 @@
-"""Makes mistakes in a view on purpose, and looks whether the message names the right line and helps. Each is one build of a small program."""
+"""Makes mistakes in a view, and checks that each message names the right line and helps. Each mistake is one build of a small program."""
 import re
 import shutil
 import sys
@@ -43,12 +43,12 @@ RIGHT = '''{{-- A page. --}}
     <toggle :value="&mut self.lamp">Lamp</toggle>
 </column>
 '''
-# What is changed into what, the line that the message has to name, and a part of the message.
+# The right text, the mistake, the line that the message must name, and a part of the message.
 MISTAKES = (
     ('p-4 gap-2', 'mt-4 gap-2', 2, 'There are no margins'),
     ('gap-2', 'gop-2', 2, 'Did you mean `gap-'),
     ('<title>Files</title>', '<titel>Files</titel>', 3, 'there is no <titel>'),
-    ('</title>', '', 3, '<title> is never closed. In line 11 stands </column>'),
+    ('</title>', '', 3, '<title> is never closed. Line 11 has </column>'),
     ('self.files', 'self.fils', 4, 'files'),
     ('@foreach', '@for', 4, 'there is no @for'),
     ('self.choose(number)', 'self.chose(number)', 5, 'choose'),
@@ -56,7 +56,7 @@ MISTAKES = (
     ('{{ file }}', '{{ fil }}', 6, 'cannot find value `fil`'),
     ('self.choose(number)', "self.choose(number", 5, 'is not Rust'),
     ('{{ file }}', '{{ file', 6, '`{{` without `}}`'),
-    ('    @endforeach\n', '', 4, 'this has no @endforeach. In line 10'),
+    ('    @endforeach\n', '', 4, 'this has no @endforeach. Line 10'),
     ('words="one"', '', 9, 'missing field `words`'),
     ('x-tab', 'x-tap', 9, 'Tap'),
     ('&mut self.lamp', 'self.lamp', 10, 'bool'),
@@ -69,7 +69,7 @@ def prepare():
     with tempfile.TemporaryDirectory() as folder:
         fresh = Path(folder) / HOME.name
         make(fresh)
-        shutil.copytree(fresh, HOME, dirs_exist_ok=True)     # what was compiled last time stays
+        shutil.copytree(fresh, HOME, dirs_exist_ok=True)     # keeps what was compiled last time
     (HOME / 'views').mkdir(exist_ok=True)
     (HOME / 'src/tests.rs').unlink()
     (HOME / 'src/lib.rs').write_text(PROGRAM)
@@ -92,7 +92,7 @@ def main():
             print(message)
         if not place or int(place[1]) != line or words not in message:
             failures.append(f'{right!r} became {wrong!r}, and the message should name line {line} and say {words!r}:\n{message}')
-    print('\n'.join(failures) if failures else f'PASS {len(MISTAKES)} mistakes in a view are shown where they are')
+    print('\n'.join(failures) if failures else f'PASS {len(MISTAKES)} mistakes in a view have the right line and message')
     sys.exit(bool(failures))
 
 

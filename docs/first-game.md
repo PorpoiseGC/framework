@@ -1,106 +1,173 @@
-# Your first game
+# Make your first game
 
-You make a game where you catch falling stars. The finished one is in [star-catcher](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/star-catcher). You need to know a little programming, but nothing about the GameCube.
+You will make Star Fall: stars fall, and your ship catches them. It has sound, a title, tests, and a best score that stays on the memory card. You need to know a little programming, and nothing about the GameCube.
 
-First [install what it needs](../README.md#start). Then:
+![A blue ship below falling yellow stars. The best score is at the top, and the score and the missed stars are at the bottom](pictures/first-game.png)
+
+[Install Porpoise](../README.md#start) first. `porpoise doctor` tells you if something is missing.
+
+## 1. Make a game and play it
+
+`porpoise new` makes a folder with a small game that already works:
 
 ```bash
 porpoise new star-fall
-```
-
-```bash
 cd star-fall
-```
-
-```bash
 porpoise dev
 ```
 
-Leave the window open. Each time you save `src/lib.rs`, the running game changes.
+The first start can take a few minutes. Then a window opens with a blue ship and a star. The window belongs to [Dolphin](glossary.md#dolphin), a program that imitates a GameCube.
 
-## A scene
+Fly to the star with the control stick of your controller, or with the arrow keys. A coin sounds, the score goes up, and the star jumps to another place. If the arrow keys do nothing, close the window and run `porpoise dev --keyboard`.
 
-A game is made of scenes: a title, the game itself, a pause menu. A scene is a `struct` with what it remembers, and two functions. `update` runs 60 times a second and decides what happens. `draw` shows it.
+Leave the window open for the next steps.
+
+## 2. Change the game while it runs
+
+Open `src/lib.rs` in your editor. The game has one [scene](glossary.md#scene), `Play`. A scene is one screen of a game, such as a title or a level. Its fields hold its state, like those of a Livewire component. Unlike a component, a scene runs all the time:
+
+- Porpoise calls `update` 60 times a second. It decides what happens.
+- Porpoise calls `draw` for each image on the TV. It shows the result.
+
+`stick()` returns how far the player pushes the control stick. In `src/lib.rs`, change `stick() * 5` to `stick() * 8`.
+
+Save the file. About a second later the ship is faster, and your score is still there.
+
+If the game shows "Does not compile", read the whole message in the terminal. Correct the line and save again.
+
+## 3. Let the star fall
+
+`vec2(0, 0)` is the top left corner of the screen, and `y` grows downwards. So a star falls when its `y` grows, and a `y` of -20 is above the screen. The [screen](drawing.md#draw-an-image) is 640 pixels wide and 480 high. `random(40, 600)` returns a whole number from 40 to 600.
+
+In `src/lib.rs`, add this code below the line `self.ship.keep_on_screen();`:
+
+```rust
+        self.star.y += 3.0;
+        if self.star.is_below_screen() {
+            self.star = vec2(random(40, 600), -20);
+        }
+```
+
+Save the file. The star falls off the screen, and then falls again from another place at the top.
+
+Your game came with two tests, in `src/tests.rs`. Open a second terminal in the folder `star-fall` and run them:
+
+```bash
+porpoise test
+```
+
+```text
+  star-fall
+  ✓ moves the ship with the stick
+  ✓ gives a point for a star
+
+  2 passed in 0.5 s
+```
+
+The order and the time can differ. A test starts a scene, moves the controller and checks what is on the screen. The tests do not use Dolphin, so they are quick. Run them after each step.
+
+## 4. Drop many stars
+
+Many stars need a list, a `Vec<Vec2>`. In `src/lib.rs`, replace everything from `struct Play {` to the end of the file with this code:
 
 ```rust
 struct Play {
     ship: Vec2,
     stars: Vec<Vec2>,
     score: i32,
+    missed: i32,
 }
 
 impl Default for Play {
     fn default() -> Self {
-        Play { ship: vec2(320, 400), stars: vec![], score: 0 }
+        Play { ship: vec2(320, 400), stars: vec![], score: 0, missed: 0 }
     }
 }
 
 impl Scene for Play {
     fn update(&mut self) {
-        self.ship += stick() * 5;
+        self.ship += stick() * 8;
         self.ship.keep_on_screen();
+
+        if every(30) {
+            self.stars.push(vec2(random(40, 600), -20));
+        }
+        for star in &mut self.stars {
+            star.y += 3.0;
+        }
+
+        let caught = self.stars.remove_if(|star| star.near(self.ship, 28));
+        if caught > 0 {
+            self.score += caught;
+            play(COIN);
+        }
+        self.missed += self.stars.remove_if(|star| star.is_below_screen());
     }
 
     fn draw(&self) {
+        for star in &self.stars {
+            draw(STAR, star);
+        }
         draw(SHIP, self.ship);
+        center!(430, "Score: {}   Missed: {}", self.score, self.missed);
     }
 }
 ```
 
-`Default` says how a new game starts. The screen is 640 wide and 480 high, and `vec2(0, 0)` is the top left. `SHIP` comes from `assets/ship.png`: put a picture in `assets`, and its name in capitals is there to draw. A TV can hide the outer edge, so keep words 30 or so away from it.
+- `impl Default for Play` says how a new game starts. `Play::default()` makes one, as `new Play()` does in PHP or JavaScript.
+- `&mut self` lets `update` change the fields. `&self` lets `draw` only read them.
+- `|star| …` is a function without a name, as `star => …` is in JavaScript. [Rust for PHP and JavaScript developers](rust.md#rust-for-php-and-javascript-developers) explains more of these signs.
+- `center!(430, …)` writes text in the middle of the line at `y` 430.
+- `every(30)` is true in every 30th update, which is twice a second.
+- `star.near(self.ship, 28)` is true when the star is less than 28 pixels from the ship.
+- `remove_if` removes the stars for which the condition is true, and returns how many it removed.
 
-## Falling stars
+The second test puts a star on the ship, so it needs the list too. In `src/tests.rs`, change `play.star = play.ship;` to `play.stars = vec![play.ship];`.
 
-Add this to `update`:
+Save both files. The game starts again, because `Play` has other fields. Two stars fall each second. Run `porpoise test`: both tests pass.
 
-```rust,in=update
-if every(30) {
-    self.stars.push(vec2(random(20, 620), -20));
-}
-for star in &mut self.stars {
-    star.y += 3.0;
-}
-self.stars.remove_if(|star| star.is_below_screen());
+## 5. Keep the best score
+
+`save("best", 12)` writes a value to the memory card under a name. In Dolphin, the card is a folder on your computer. `load("best", 0)` reads it, and returns 0 if nothing was saved yet.
+
+In `src/lib.rs`, add this code below the line `play(COIN);`:
+
+```rust
+            if self.score > load("best", 0) {
+                save("best", self.score);
+            }
 ```
 
-`every(30)` is true twice a second. `remove_if` takes out what you do not need any more, so the list never grows without end.
+Then show the best score. In `src/lib.rs`, add this code below the line `draw(SHIP, self.ship);`:
 
-And this to `draw`:
-
-```rust,in=draw
-for star in &self.stars {
-    draw(STAR, star);
-}
-text!(40, 30, "Stars {}", self.score);
+```rust
+        center!(40, "Best: {}", load("best", 0));
 ```
 
-## Catching them
+At the end of `src/tests.rs`, add this code:
 
-`remove_if` says how many it took out, which is just what a score needs:
+```rust
+it!("keeps the best score", {
+    let mut play = Play::default();
+    play.stars = vec![play.ship];
+    start(play);
+    wait(1);
 
-```rust,in=update
-let caught = self.stars.remove_if(|star| star.near(self.ship, 28));
-if caught > 0 {
-    self.score += caught;
-    play(COIN);
-}
+    restart(Play::default);
+    see("Score: 0");
+    see("Best: 1");
+});
 ```
 
-## Keeping the best score
+`restart` acts as if the player switched the console off and on again. Only saved values are left.
 
-`save` keeps a value on the memory card and `load` gets it back. The second word of `load` is what you get when nothing was saved yet. You do not wait for the card, and Porpoise tells the player when there is none.
+Save both files and catch some stars. Then close the window and run `porpoise dev` again. The score is 0, and your best score is still there. Run `porpoise test`: three tests pass.
 
-```rust,in=update
-if self.score > load("best", 0) {
-    save("best", self.score);
-}
-```
+## 6. Add a title and an end
 
-## Another scene
+The title is a second scene. `go` replaces the open scene with another one. At the end of `src/lib.rs`, add this code:
 
-Write a second `struct`, name it in `scenes!`, and go there with `go`:
-
-```rust,scene
+```rust
 #[derive(Default)]
 struct Title;
 
@@ -112,37 +179,73 @@ impl Scene for Title {
     }
 
     fn draw(&self) {
-        title!(150, "STAR FALL");
-        center!(230, "Best score {}", load("best", 0));
+        title!(150, "Star Fall");
+        center!(230, "Best: {}", load("best", 0));
         center!(300, "Press A to start");
     }
 }
 ```
 
-## A test
+A game starts with the first scene in `scenes!`. In `src/lib.rs`, change `scenes!(Play);` to `scenes!(Title, Play);`.
 
-A test starts a scene, presses buttons and looks at the screen. It runs on the Mac, so all of them together take about a second.
+End the game after five missed stars. In `src/lib.rs`, add this code below the line `self.missed += self.stars.remove_if(|star| star.is_below_screen());`:
 
-```rust,test
-it!("gives a point for a star", {
+```rust
+        if self.missed >= 5 {
+            go(Title);
+        }
+```
+
+At the end of `src/tests.rs`, add this code:
+
+```rust
+it!("starts with A", {
+    start(Title);
+    press(A);
+    see("Score: 0");
+});
+
+it!("ends after five missed stars", {
     let mut play = Play::default();
-    play.stars = vec![play.ship];
+    play.missed = 5;
     start(play);
 
     wait(1);
-    see("Stars 1");
-    hear(COIN);
+    see("Press A to start");
 });
 ```
+
+Save both files. The window still shows `Play`. Let five stars fall, and the title appears. Press A to play again. On the keyboard, A is the X key.
+
+Run the tests:
 
 ```bash
 porpoise test
 ```
 
-## On the console
+```text
+  star-fall
+  ✓ moves the ship with the stick
+  ✓ gives a point for a star
+  ✓ keeps the best score
+  ✓ starts with A
+  ✓ ends after five missed stars
+
+  5 passed in 0.5 s
+```
+
+## 7. Make the file for a console
+
+`porpoise dev` plays a version with development tools in it. This command makes the smaller version for players:
 
 ```bash
 porpoise release
 ```
 
-This makes `out/star-fall-release.dol`, which Swiss or another loader can start. The command also says how many memory card blocks it would take.
+It writes `out/star-fall-release.dol`. A [`.dol`](glossary.md#dol) file is a GameCube program. To play it in Dolphin, run `porpoise play`. For a real GameCube, see [On the console](console.md).
+
+## What next
+
+- Add rocks and lives. [Star Catcher](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/star-catcher) is a similar game that has both.
+- Draw your own ship: change `assets/ship.png` while the game runs. The [assets page](assets.md) lists the files that you can use.
+- Fix something that does not work: see [Fix problems](troubleshooting.md).

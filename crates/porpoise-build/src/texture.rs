@@ -1,27 +1,27 @@
-//! Textures: pictures in the order in which the graphics chip reads them, in small tiles.
+//! Writes images in the order in which the graphics chip reads them, in small tiles.
 use crate::{Result, data, pad, picture::Picture};
 use std::fmt::Write;
 
-/// How a dot is stored. The numbers are the chip's own.
+/// How a pixel is stored. The numbers are the chip's own.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Format {
-    /// 4 bits that only say how solid the dot is.
+    /// 4 bits of opacity, without a color.
     I4 = 0,
-    /// 16 bits of color, always solid.
+    /// 16 bits of color, always opaque.
     Rgb565 = 4,
-    /// 16 bits: 5 for each color when solid, or 4 for each and 3 for how solid.
+    /// 16 bits: 5 for each color if the pixel is opaque, or else 4 for each and 3 for the opacity.
     Rgb5a3 = 5,
 }
 
 impl Format {
-    /// The one that keeps the most of a picture.
+    /// Returns the format that keeps the most of these images.
     pub fn best<'a>(pictures: impl IntoIterator<Item = &'a Picture>) -> Format {
         let solid = pictures.into_iter().all(|picture| picture.rgba.iter().all(|dot| dot[3] == 255));
         if solid { Format::Rgb565 } else { Format::Rgb5a3 }
     }
 }
 
-/// What goes with a texture: whether it repeats, and whether smaller copies are made for when it is far away.
+/// Whether a texture repeats, and whether it has smaller copies for the distance.
 #[derive(Clone, Copy, Default)]
 pub struct Options {
     pub repeat: bool,
@@ -65,7 +65,7 @@ pub fn encode(picture: &Picture, format: Format) -> Vec<u8> {
         }),
         Format::Rgb5a3 => tiles(picture, 4, 4, |dot| {
             let [r, g, b, a] = dot.map(u16::from);
-            let solid = a >= 0xE0; // the 3 bits for how solid would be full anyway
+            let solid = a >= 0xE0; // the 3 bits of opacity would be full anyway
             let value = if solid {
                 0x8000 | (r >> 3) << 10 | (g >> 3) << 5 | b >> 3
             } else {
@@ -78,7 +78,7 @@ pub fn encode(picture: &Picture, format: Format) -> Vec<u8> {
     out
 }
 
-/// Goes through a picture tile by tile, and through each tile row by row.
+/// Goes through an image tile by tile, and through each tile row by row.
 fn tiles(picture: &Picture, wide: usize, high: usize, mut each: impl FnMut([u8; 4])) {
     for top in (0..picture.height).step_by(high) {
         for left in (0..picture.width).step_by(wide) {
@@ -92,11 +92,11 @@ fn tiles(picture: &Picture, wide: usize, high: usize, mut each: impl FnMut([u8; 
 }
 
 #[cfg(test)]
-#[allow(clippy::unusual_byte_groupings)] // the groups are the chip's
+#[allow(clippy::unusual_byte_groupings)] // the groups are the color channels, as the chip reads them
 mod tests {
     use super::*;
 
-    /// The first dot of a picture that has only this color, as the chip reads it.
+    /// Returns the first pixel of an image that has only this color, as the chip reads it.
     fn dot(rgba: [u8; 4], format: Format) -> u16 {
         let bytes = encode(&Picture { width: 1, height: 1, rgba: vec![rgba] }, format);
         assert_eq!(bytes.len(), 32, "one tile");

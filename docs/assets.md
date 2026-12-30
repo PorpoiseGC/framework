@@ -1,52 +1,56 @@
 # Assets
 
-Everything in a game's `assets` folder has a name in the code. There is no list to keep and nothing to load.
+Add images, sounds, models and text to your game. Save a file in the folder `assets`, and your code can use it by name:
 
-```rust,ignore
-assets!(); // once, at the top of lib.rs
+```rust
+draw(SHIP, vec2(320, 240)); // assets/ship.png
+play(COIN); // assets/coin.wav
 ```
 
-| File | In the code | What it is |
+The line `assets!();` at the top of `src/lib.rs` makes the names. `porpoise new` writes it for you.
+
+While `porpoise dev` runs, save a file in `assets` again, and the game uses the new one.
+
+## File types
+
+| File | In your code | What you can do with it |
 |---|---|---|
-| `ship.png` | `SHIP` | a [picture](pictures.md), see-through where the file is |
-| `big-coin.wav` | `BIG_COIN` | a [sound](sound.md), with one or two channels |
-| `rock.obj` | `ROCK` | a [model](worlds.md), with the colors and pictures of its `.mtl` file |
-| `level.txt`, `names.csv`, `page.html` | `LEVEL`, `NAMES`, `PAGE` | text |
-| anything else, such as `pong.ch8` | `PONG` | its bytes |
-| `icon.png`, 32 by 32 | | the picture beside your save in the console's own menu |
+| `ship.png` | `SHIP` | [draw it](drawing.md), at most 1024 by 1024 pixels. Transparent pixels stay transparent |
+| `big-coin.wav` | `BIG_COIN` | [play it](sound.md), mono or stereo, with 8, 16 or 24 bits |
+| `rock.obj` | `ROCK` | [draw it in 3D](3d.md), with the colors and textures of its `.mtl` file |
+| `level.txt`, `names.csv`, `page.html` | `LEVEL`, `NAMES`, `PAGE` | read it as text, a `&str` |
+| any other file, such as `pong.ch8` | `PONG` | read its bytes, a `&[u8]` |
+| `icon.png` | no name | the icon of your save in the console's memory card menu. It must be 32 by 32 pixels |
 
-The name is the file's name in capitals, and what is not a letter or digit becomes `_`. When you write `SHPI`, the build says so. A missing file can never surprise a player.
+MP3, OGG and JPG files count as "any other file". Convert them to WAV and PNG first.
 
-A game can also calculate shapes, sounds, letters and pictures while it is built: see [assets from your own code](making-assets.md).
+## Names
 
-## What happens to them
+The name is the file name in capitals. Every character that is not an English letter or a digit becomes `_`. A wrong name, such as `SHPI`, is an error when you build, so a player never meets a missing file.
 
-The build turns each file into what the chips read directly, so the console spends no time on it:
+These names stop the build:
 
-- Small pictures share a sheet, and are drawn together in one go.
-- Sounds are packed to about a quarter of their size.
-- Models are cut into pieces, so that what faces away can be left out, and joined into strips.
+- **A name that starts with a digit,** such as `1up.png`.
+- **Two files with one name,** such as `ship.png` and `ship.wav`.
+- **A name that Porpoise uses,** such as `gold.png` for the color `GOLD`. The compiler says "`GOLD` is ambiguous" where you use it.
 
-## When a file does not suit the console
+Rename the file in each case.
 
-The build tells you what is wrong and what to do:
+Porpoise gives no names to files in subfolders. Put the textures of your models there, for example in `assets/textures`, and name them in the `.mtl` file as `textures/ground.png`.
 
-```text
-assets/1up.png cannot be a name in the game, because it starts with a digit. Rename the file
-```
+## How the build stores your files
 
-```text
-assets/ship.png and assets/ship.wav would both be called SHIP. Rename one of them
-```
+Your program and everything in `assets` share the [memory of the console](rust.md#mind-the-memory):
 
-## Change them while the game runs
+| Asset | Memory |
+|---|---|
+| an image | 2 bytes for each pixel. 640 by 480 pixels are 600 KB |
+| a sound | about a quarter of a 16-bit WAV. A minute of stereo at 32,000 Hz is 2.2 MB |
 
-Save a picture or a sound during `porpoise dev`, and the running game has it. See [changes while it runs](live.md).
+Images up to 256 by 256 pixels share a [sprite sheet](glossary.md#sprite-sheet), so the console can draw many of them at once.
 
-## Shapes and pictures from your own code
+If your music or levels do not fit, read them from an [SD card](files-and-network.md#files-on-an-sd-card) while the game runs.
 
-`build.rs` runs on the Mac when the game is built. With `porpoise_build::assets_with` it can add shapes, textures, letters and sounds that it makes itself. [Cubeaway](samples.md#cubeaway) does this for formats that Porpoise does not know.
+## Make assets with code
 
-## Too large for the program
-
-The console has 24 MB for everything. Long music and many levels can stay on the SD card: see [files](apps.md#files-on-an-sd-card).
+Your game's `build.rs` can calculate models, textures, fonts and sounds, or read a file format that Porpoise does not know. See [Make assets in build.rs](making-assets.md).

@@ -1,8 +1,14 @@
-//! Lists.
+//! Change a list.
 
-/// What game code often wants from a list.
+/// An extra method for every `Vec`.
 pub trait List<T> {
-    /// Takes out everything that fits the question, and says how many that were.
+    /// Removes every item for which `question` returns `true`. Returns how many it removed.
+    ///
+    /// # Examples
+    /// ```ignore
+    /// let mut stars = vec![vec2(100, 530), vec2(200, 100)];
+    /// let missed = stars.remove_if(|star| star.is_below_screen()); // 1
+    /// ```
     fn remove_if(&mut self, question: impl FnMut(&T) -> bool) -> i32;
 }
 impl<T> List<T> for alloc::vec::Vec<T> {

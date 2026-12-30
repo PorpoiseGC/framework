@@ -5,11 +5,11 @@
 
 # Make your own GameCube game
 
-Porpoise makes GameCube games and programs in Rust. It aims to be friendly on the first day, and to stay out of the way after that.
+Porpoise is a framework for making GameCube games and tools in Rust. It is for people who can program a little. You need no experience with consoles, and no GameCube: your game runs in [Dolphin](docs/glossary.md#dolphin), an emulator for your computer. Porpoise makes no programs for the Wii.
 
 ![Star Catcher: a blue ship among falling stars and rocks](docs/pictures/star-catcher.png)
 
-This is a whole program. The ship follows the stick:
+The code of a whole game is short. The player moves the ship from `assets/ship.png` with the stick:
 
 ```rust
 use porpoise::prelude::*;
@@ -35,82 +35,70 @@ impl Scene for Play {
 }
 ```
 
-`SHIP` is the picture `assets/ship.png`. [Your first game](docs/first-game.md) goes on from here to the game in the picture.
-
-**An early preview.** Everything here was tried in Dolphin, the emulator, and nothing on a real console yet. Names may still change. The code, the docs and the art were made with AI, and a person directed the work and played the results.
+**An early preview.** Games made with Porpoise run in Dolphin, and one has run on a real GameCube. This version of Porpoise has not been tried on one, and names can still change. If you try a console, [report what happened](https://github.com/PorpoiseGC/framework/issues). The code, the docs and the art were made with AI. A person directed the work and played the results.
 
 ## Start
 
-You need a Mac, and these on it:
+You need a Mac with [Homebrew](https://brew.sh). Porpoise does not work on Windows or Linux: its commands look for Dolphin where a Mac keeps it.
 
-| | |
-|---|---|
-| [Rust](https://rustup.rs) 1.100 | with its own source: `rustup component add rust-src`. Rust from Homebrew has it already |
-| [Docker](https://www.docker.com/products/docker-desktop/) | it must be running. The C compiler for the GameCube lives in it, and the first build gets that |
-| [Dolphin](https://dolphin-emu.org) | in Applications, to play in a window |
-| Python 3.12 or later, ImageMagick, ffmpeg | `brew install python imagemagick ffmpeg` |
-| [gcdev](https://github.com/PorpoiseGC/gcdev) | plays your game from a script. Get it into the same folder as Porpoise, and run its `gcdev setup-dolphin` as its page says |
+1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and [Dolphin](https://dolphin-emu.org). Put both in Applications, and start Docker Desktop. Porpoise runs the C compiler for the GameCube in Docker.
+2. Install [Rust](https://rustup.rs), and then version 1.100 with its source code:
 
-1. Get Porpoise:
+   ```bash
+   rustup toolchain install 1.100 --component rust-src
+   rustup default 1.100
+   ```
+3. Install the other tools:
+
+   ```bash
+   brew install python imagemagick ffmpeg
+   ```
+4. Get Porpoise and [gcdev](docs/glossary.md#gcdev), the tool that it uses to build and play games. Keep the two folders beside each other:
 
    ```bash
    git clone https://github.com/PorpoiseGC/framework
+   git clone https://github.com/PorpoiseGC/gcdev
    ```
-2. Make its command work everywhere:
+5. In the same folder, make the command `porpoise` work everywhere:
 
    ```bash
-   ln -s "$PWD/framework/porpoise" /opt/homebrew/bin/porpoise
+   ln -s "$PWD/framework/porpoise" "$(brew --prefix)/bin/porpoise"
    ```
-3. Ask whether anything is missing. It says what to do about it:
+6. Check the installation. Each line should start with ✓. The C compiler shows – until your first build downloads it. A line with ✗ says what to do:
 
    ```bash
    porpoise doctor
    ```
-4. Make a game, anywhere you like:
+7. Make a game and play it:
 
    ```bash
    porpoise new moon-lander
-   ```
-   ```bash
    cd moon-lander
-   ```
-   ```bash
    porpoise dev
    ```
 
-A window opens with the game in it. Change `src/lib.rs`, save, and about a second later the running game has the change.
+The first start takes some minutes. Then a window opens with a ship and a star. Move the ship with the arrow keys. Change `src/lib.rs` and save, and the running game changes about a second later.
 
-What you cloned is the command and the docs. The library that your game uses is a package, [`porpoise`](https://crates.io/crates/porpoise), and Cargo gets it for each game. [Commands](docs/commands.md#a-newer-porpoise) says how to update both.
-
-| Command | What it does |
-|---|---|
-| `porpoise doctor` | says what is missing on your computer |
-| `porpoise new NAME` | makes a small game that works |
-| `porpoise dev` | plays it in a window, and changes it while it runs |
-| `porpoise test` | runs its tests on the Mac, in about a second |
-| `porpoise flow` | plays a script in Dolphin and takes pictures |
-| `porpoise check` | looks for mistakes that Dolphin forgives and a console does not |
-| `porpoise release` | makes the program for the console |
-
-[All commands](docs/commands.md) are on a page of their own.
+Next, [make your first game](docs/first-game.md). If a step fails, see [Fix problems](docs/troubleshooting.md).
 
 ## Read on
 
-The same pages are [on gamecube.guide](https://gamecube.guide/porpoise/docs/), with a search.
+These pages are also [on gamecube.guide](https://gamecube.guide/porpoise/docs/), with a search.
 
-- [What is in the box](docs/features.md): everything Porpoise does, on one page.
-- [Your first game](docs/first-game.md): from an empty scene to a game with a score, sound and a save.
-- [Sample programs](docs/samples.md): games and tools to play, read and change. They live in [porpoise-samples](https://github.com/PorpoiseGC/porpoise-samples).
-- [How do I…?](docs/how-do-i.md): short answers with code.
-- [Views](docs/views.md): screens from tags and classes, as in Blade and Tailwind, in the Rust file or in a file of their own.
-- [Menus](docs/menus.md) and [tests](docs/testing.md) are good places to see what it feels like.
-- [API reference](docs/api/README.md): every function, made from the code.
-- [Upgrade a game from 0.1.0](docs/upgrading.md): every name that changed.
-- [How it is made](docs/how-it-is-made.md): the parts, and the rules for changing them.
-- [What we learned](docs/lessons.md): ideas that turned out wrong, so that nobody has to find out twice.
+| To do | Pages |
+|---|---|
+| Start | [First game](docs/first-game.md), [commands](docs/commands.md), [sample programs](docs/samples.md), [Rust on the GameCube](docs/rust.md) |
+| Make screens | [Scenes](docs/scenes.md), [drawing](docs/drawing.md), [text](docs/text.md), [menus](docs/menus.md), [views](docs/views.md) with tags and classes as in HTML and Tailwind |
+| Play and remember | [Controllers](docs/controllers.md), [sound](docs/sound.md), [saving](docs/saving.md) |
+| Build a world | [Movement and math](docs/movement.md), [tile maps](docs/tile-maps.md), [3D](docs/3d.md), [assets](docs/assets.md), [assets made by code](docs/making-assets.md) |
+| Connect | [SD cards, memory cards and the network](docs/files-and-network.md) |
+| Finish | [Tests](docs/testing.md), [scripts and performance](docs/scripts.md), [on the console](docs/console.md) |
+| Look up | [API reference](docs/api/README.md), [glossary](docs/glossary.md), [problems](docs/troubleshooting.md), [new names since 0.1.0](docs/upgrading.md) |
 
-## Help, and the licence
+To change Porpoise itself, read [Helping with Porpoise](CONTRIBUTING.md) and [how it is made](docs/how-it-is-made.md).
 
-[Helping with Porpoise](CONTRIBUTING.md) says how. It is under the [MIT licence](LICENSE), and your game is yours. A finished program also contains work by others: [the notices](NOTICES.md) say what to put beside it.
+## License
 
-Porpoise is a project by fans. It has nothing to do with Nintendo, and nothing here comes from Nintendo.
+Porpoise is under the [MIT license](LICENSE), and your game is yours. A finished game also contains work by others: put [the notices](NOTICES.md) beside it when you share it.
+
+Porpoise is a project by fans. It is not connected to Nintendo, and contains nothing from Nintendo.

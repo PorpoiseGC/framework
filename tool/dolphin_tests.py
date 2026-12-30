@@ -1,6 +1,6 @@
-"""Runs the tests that say `in_dolphin`. The program is full of them and plays itself; this starts it, listens how each went, and compares pictures.
+"""Runs the tests with `in_dolphin`. The program contains its tests and runs them itself. This script starts it, reads the results, and compares screenshots.
 
-One start of Dolphin is enough for many tests. The first round saves no pictures, which takes most of Dolphin's time. Tests that compare one, and tests that failed, then run once more with pictures."""
+One start of Dolphin runs many tests. The first round saves no screenshots, because saving them takes most of the time. Tests that compare one, and tests that failed, then run once more with screenshots."""
 import dataclasses
 import json
 import re
@@ -16,8 +16,8 @@ from workspace import BOLD, DIM, DOLPHINS, END, home, short
 from gcdev.project import Project
 
 AS_FAST_AS_IT_CAN = '0'     # Dolphin's setting for the speed
-LONGEST_TEST = 60           # seconds of the Mac
-MOST_IN_A_ROUND = 8         # tests with pictures in one Dolphin. A setting has room for 63 letters
+LONGEST_TEST = 60           # seconds on the Mac
+MOST_IN_A_ROUND = 8         # tests with screenshots in one Dolphin. A setting has room for 63 characters
 FAILURE = '@failure'        # as in crates/porpoise/src/testing/in_dolphin.rs
 MARK = re.compile(r'\bin_dolphin\s*,\s*\{')
 
@@ -30,10 +30,10 @@ class Result:
     trouble: list = dataclasses.field(default_factory=list)
     place: str = ''
     needs_pictures: bool = False
-    picture: str = ''       # of the screen when it failed
+    picture: str = ''       # the screen when it failed
 
     def explanation(self):
-        """The same lines as for a test on the Mac, and where the picture is."""
+        """Returns the same lines as for a test on the Mac, and the path of the screenshot."""
         at = [f'at {self.place.replace(" line ", ":")}'] if self.place else []
         picture = [f'The screen: {short(self.picture)}'] if self.picture else []
         return at + [line for line in self.trouble if line] + picture
@@ -45,9 +45,9 @@ def count_dolphin_tests(game):
 
 
 def test_in_dolphin(games, only=None, **options):
-    """Runs and prints the tests of these games. Returns whether everything passed."""
+    """Runs the tests of these games and prints the results. Returns whether all passed."""
     if not any(map(count_dolphin_tests, games)):
-        print('\n  No test here plays the real program in Dolphin. How to write one: https://gamecube.guide/porpoise/docs/dolphin-tests/')
+        print('\n  There is no test with in_dolphin here. How to write one: https://gamecube.guide/porpoise/docs/testing/')
         return True
     started = time.time()
     passed = failed = 0
@@ -83,7 +83,7 @@ def run_dolphin_tests(game, only=None, settings=None, args=None):
 
 
 def first_round(session, only):
-    """A test can take the whole program with it. Then the next one begins with a new start."""
+    """Runs all tests without screenshots. When a test crashes the program, the next test begins with a new start."""
     results, first = [], 0
     while first is not None:
         run = session('in-dolphin', args={'from': first, 'only': (only or '').replace(' ', '_')})
@@ -93,7 +93,7 @@ def first_round(session, only):
 
 
 def round_with_pictures(session, number, results):
-    """Adds what the pictures say to the results. Returns gcdev's report."""
+    """Runs these tests with screenshots, and adds what those show to the results. Returns gcdev's report."""
     run = session(f'in-dolphin-{number}', args={'numbers': ','.join(str(result.number) for result in results), 'pictures': 1}, pictures=True)
     run.play()
     seen = {result.number: result for result in run.results}
@@ -101,7 +101,7 @@ def round_with_pictures(session, number, results):
         again = seen.get(result.number)
         if not again:
             result.passed = False
-            result.trouble.append(f'It did not run again for its pictures: {run.report_["error"]}')
+            result.trouble.append(f'The test did not run again for its screenshots: {run.report_["error"]}')
             continue
         result.picture = again.picture
         if result.passed and not again.passed:
@@ -111,14 +111,14 @@ def round_with_pictures(session, number, results):
 
 class TestSession(GameDolphin):
     """One start of the program."""
-    may_stop = True         # a broken test is over, and the next one runs
+    may_stop = True         # when a test stops the program, the next one still runs
     limit = 600
 
     def __init__(self, game, elf, label, args, settings=None, pictures=False, **options):
         project = Project(home(game))
         self.results = []
         self.is_over = False
-        self.wanted = None      # the picture that a test waits for
+        self.wanted = None      # the screenshot that a test waits for
         self.saves_pictures = pictures
         sd = project.path(project.c['sd']) if project.c['sd'] else None
         super().__init__(
@@ -138,7 +138,7 @@ class TestSession(GameDolphin):
             super().shot(name, force)
 
     def play(self):
-        """Returns the number of the test to go on with, when one took the whole program with it."""
+        """Returns the number of the test to go on with when one crashed the program."""
         self.report_ = self.run(TestSession.listen)
         if self.is_over:
             return None
@@ -167,12 +167,12 @@ class TestSession(GameDolphin):
         self.match(name)
         picture = self.pictures_checked[-1]
         if picture['status'] == 'new':
-            result.trouble.append(f'"{name}" has no approved picture yet. Look at it: {short(self.dir / picture["file"])}')
+            result.trouble.append(f'"{name}" has no approved screenshot yet. Look at the new one: {short(self.dir / picture["file"])}')
         elif picture['status'] == 'changed':
             result.trouble.append(f'{picture["share"]:.2%} of "{name}" looks different. What changed: {short(self.dir / picture["diff"])}')
 
     def answer(self):
-        """The program waits for a button of the real controller, which the tests do not use."""
+        """Presses a button of the real controller, which the tests do not use. The program waits for it."""
         self.hold('A')
         self.wait_frames(2)
         self.release('A')
@@ -203,7 +203,7 @@ class TestSession(GameDolphin):
 
 
 def write_last(game, reports):
-    """`approve` looks here for new pictures."""
+    """Writes down the screenshots of this run, so that `approve` finds them."""
     folder = home(game) / '.gcdev'
     folder.mkdir(exist_ok=True)
     last = {'kind': 'in dolphin', 'when': time.strftime('%Y-%m-%d %H:%M'), 'results': reports}

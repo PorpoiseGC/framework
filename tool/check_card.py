@@ -1,6 +1,6 @@
-"""Checks saves on a memory card in Dolphin: a second start, a save that grows, a damaged newest copy, a file with nothing good left, and the saves that older versions of Porpoise wrote.
+"""Checks saves on a memory card in Dolphin: a second start, a save that grows, a damaged newest copy, a file with no good copy, another card, and the saves of older versions of Porpoise.
 
-The game card-check prints what it finds on the card at its start, and how saving went at its end."""
+The program checks/card-check logs what it finds on the card when it starts, and the result of saving when it ends."""
 import re
 import shutil
 import sys
@@ -15,10 +15,10 @@ from gcdev.project import Project
 
 GAME = 'card-check'
 
-# A card file starts with Dolphin's own header and then a block for the name and the picture. After that come two copies of the save, of the same size.
+# A card file starts with Dolphin's own header. Then comes a block with the title and the icon, and then two copies of the save, of the same size.
 COPIES_START = 64 + 8192
 COUNTER = slice(4, 8)       # in a copy: a number that is higher in the newer one
-DAMAGED_BYTE = 20           # in a copy: any byte of what it keeps
+DAMAGED_BYTE = 20           # in a copy: any byte of the saved data
 QUESTION = 'This memory card already has a save of this game'
 OLD_SAVES = ROOT / 'checks/card-check/saves'     # one for each version, with `runs` at 7
 
@@ -26,7 +26,7 @@ OLD_SAVES = ROOT / 'checks/card-check/saves'     # one for each version, with `r
 class CardCheck:
     def __init__(self, card):
         self.card = card / 'a'
-        self.other_card = card / 'b'     # with a save of the same game, where `runs` is 7
+        self.other_card = card / 'b'     # has a save of the same game, where `runs` is 7
         self.card.mkdir()
         self.other_card.mkdir()
         shutil.copy(OLD_SAVES / '0.1.0.gci', self.other_card)
@@ -59,7 +59,7 @@ class CardCheck:
         self.another_card()
 
     def another_card(self):
-        """The player puts in a card with a save that the game has not read, before the first save of the game or after it. That save must stay until the player decides."""
+        """Checks a card that the player puts in while the game runs, before the first save of the game or after it. The save on that card must stay until the player decides."""
         for swap in ('before', 'after'):
             self.empty(self.card)
             self.expect(f'another card, {swap} a save', 'NoSave runs 0 big 0', 'Unread', swap=swap, answer=('A',))
@@ -80,7 +80,7 @@ class CardCheck:
             file.unlink()
 
     def expect(self, what, at_start, at_end, has_card=True, answer=None, **settings):
-        """Starts the game once with these settings, and compares what it says. `answer` are the buttons for the question what to do with another save."""
+        """Starts the program once with these settings, and compares what it logs. `answer` has the buttons that answer the question about another save."""
         said = []
 
         def flow(dolphin):
@@ -95,7 +95,7 @@ class CardCheck:
                     return
                 for button in answer:
                     dolphin.press(button)
-            # A game that loaded another save starts again and says so.
+            # After the player loads another save, the game starts again and logs its start.
             said.append(dolphin.wait_log(r'card (?:end|start) (.*)', 15)[1])
             if said[-1].startswith('Ready runs'):
                 dolphin.wait_log(r'card end Ready', 15)
@@ -115,7 +115,7 @@ class CardCheck:
         print('FAIL', what, f'{said}, not {wanted}. {report["error"] or ""}')
 
     def wait_for_the_file(self, dolphin):
-        """Dolphin writes the card to the Mac a moment after the game did, and a file that is cut off there is a fault of this check."""
+        """Waits until Dolphin has written the card to the Mac, which is a moment after the game wrote it. Otherwise this check would cut the file off."""
         content = lambda: [file.read_bytes() for file in sorted(self.card.rglob('*.gci'))]
         before = None
         while (now := content()) != before:
@@ -123,14 +123,14 @@ class CardCheck:
             dolphin.wait_seconds(1.5)
 
     def dolphin_settings(self, has_card):
-        """Slot A is a memory card kept as a folder (8), or empty (255)."""
+        """Puts a memory card in slot A (8, a card that is a folder on the Mac), or nothing (255)."""
         if not has_card:
             return {'SlotA': '255'}
         other = {'SlotB': '8', 'GCIFolderBPath': self.other_card, 'GCIFolderBPathOverride': self.other_card}
         return {'SlotA': '8', 'GCIFolderAPath': self.card, 'GCIFolderAPathOverride': self.card} | other
 
     def put_in(self, save):
-        """Puts a file from another version in the place of ours, under the name that Porpoise gave it."""
+        """Replaces the save on the card with one from another version, under the same name."""
         ours = next(self.card.rglob('*.gci'))
         ours.write_bytes(save.read_bytes())
 
@@ -141,7 +141,7 @@ class CardCheck:
         self.damage(2)
 
     def damage(self, count):
-        """Changes one bit in each of the newest copies."""
+        """Changes one bit in the newest `count` copies."""
         file = next(self.card.rglob('*.gci'))
         content = bytearray(file.read_bytes())
         for start in copies_oldest_first(content)[-count:]:
@@ -150,7 +150,7 @@ class CardCheck:
 
 
 def copies_oldest_first(content):
-    """Where the two copies of the save start."""
+    """Returns the positions of the two copies of the save, the older one first."""
     size = (len(content) - COPIES_START) // 2
     starts = [COPIES_START, COPIES_START + size]
     return sorted(starts, key=lambda start: content[start:start + size][COUNTER])

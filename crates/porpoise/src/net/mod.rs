@@ -1,4 +1,4 @@
-//! The network, through the broadband adapter: fetch a page, or be one.
+//! Load a page from the network, or serve one, through the broadband adapter.
 
 mod form;
 
@@ -8,40 +8,60 @@ use crate::{
 };
 use alloc::{format, string::String, vec::Vec};
 
-/// Starts fetching an address that begins with `http://` and a number, such as `http://192.168.1.10/news.txt`. Names such as `example.com` do not work yet. Take the answer as with a file.
+/// Starts to load a page from the network. Take the result from the [`Pending`] in later updates.
+///
+/// `address` has an IP address, such as `http://192.168.1.10/news.txt`, and can have a port. Names such as `example.com` and `https` do not work.
+///
+/// # Errors
+/// The result is `NoCard` if there is no network. It is `NotFound` if the other computer does not answer or does not have the page. For a wrong address and all other answers, it is `Failed`.
 pub fn fetch(address: &str) -> Pending {
     Pending::new(sys::fetch_start(address), |bytes| bytes)
 }
 
-/// A small web server. Look at `next_request` in every update.
+/// A web server on the console.
+///
+/// Keep it in a field of your scene, and call [`next_request`](WebServer::next_request) in every update. It stops when it is dropped.
+///
+/// # Examples
+/// ```ignore
+/// use porpoise::net::WebServer;
+///
+/// let mut server = WebServer::open(80);
+/// if let Some(request) = server.next_request() {
+///     request.send_html("<h1>Hello</h1>");
+/// }
+/// ```
 pub struct WebServer {
     port: u16,
 }
 
-/// Somebody asks for a page.
+/// A request from a browser. Answer it with one of the methods within 5 seconds.
 pub struct Request {
-    /// Such as `/lamp`, without what comes after a question mark.
+    /// The path of the page, such as `/lamp`, without the question mark and what follows it.
     pub path: String,
-    /// What a form sent, or the words after the question mark. `field` reads it.
+    /// The data of a form, or else the text after the question mark. Read it with [`field`](Request::field).
     pub body: String,
 }
 
 impl WebServer {
-    /// Starts to listen on a port. With 80 the address needs no number at its end.
+    /// Starts the server on a port, such as 80. For Dolphin, use the port that is `visitors` in your `Cargo.toml`.
     pub fn open(port: u16) -> WebServer {
         sys::server_open(port);
         WebServer { port }
     }
-    /// Where a browser finds it, once there is a network. Before that it says why not.
+    /// Returns the address for a browser, such as `http://192.168.1.20/`. The port is in it, unless it is 80.
+    ///
+    /// # Errors
+    /// Returns a sentence for the player while there is no network. It can go away, so ask again in every `draw`.
     pub fn address(&self) -> Result<String, &'static str> {
         match sys::server_state() {
             Network::Looking => Err("Looking for a network"),
-            Network::Missing => Err("No network. Is a broadband adapter in, and the cable?"),
+            Network::Missing => Err("No network. Check the broadband adapter and its cable"),
             Network::Ready if self.port == 80 => Ok(format!("http://{}/", sys::server_address())),
             Network::Ready => Ok(format!("http://{}:{}/", sys::server_address(), self.port)),
         }
     }
-    /// The next visitor who waits for an answer, or nothing.
+    /// Returns the next request that waits for an answer, or `None` if there is none.
     pub fn next_request(&mut self) -> Option<Request> {
         let asked = sys::server_request()?;
         let (head, body) = asked.split_once("\r\n\r\n").unwrap_or((&asked, ""));
@@ -59,23 +79,29 @@ impl Drop for WebServer {
 }
 
 impl Request {
-    /// What was filled in on a form: `request.field("color")` for `<input name="color">`. Nothing when there is no such field.
+    /// Returns the value of a form field, or `None` if there is no such field.
+    ///
+    /// `request.field("color")` reads `<input name="color">`. Before you show the value on a page, use [`escape_html`].
     pub fn field(&self, name: &str) -> Option<String> {
         form::field(&self.body, name)
     }
-    /// Sends a page of text with HTML in it.
+    /// Answers with an HTML page.
     pub fn send_html(self, page: &str) {
         self.respond("text/html", page.as_bytes())
     }
-    /// Sends the browser to another page: after a form, `request.redirect("/")` shows the first page again.
+    /// Sends the browser to another page of the server.
+    ///
+    /// Use it after a form, such as `request.redirect("/")`. A reload then does not send the form again.
     pub fn redirect(self, path: &str) {
         self.send(&format!("303 See Other\r\nLocation: {path}"), "text/plain", b"")
     }
-    /// Sends a page: `request.respond("text/html", page.as_bytes())`.
+    /// Answers with data of any kind.
+    ///
+    /// `kind` is the content type, such as `"application/json"` or `"image/png"`. `page` is the data.
     pub fn respond(self, kind: &str, page: &[u8]) {
         self.send("200 OK", kind, page)
     }
-    /// Says that there is no such page.
+    /// Answers with the error 404, for a page that does not exist.
     pub fn not_found(self) {
         self.send("404 Not Found", "text/plain", b"There is no such page")
     }
@@ -90,7 +116,9 @@ impl Request {
     }
 }
 
-/// Words that somebody typed, made safe to put in a page: a `<` in them shows as `<`.
+/// Escapes the HTML characters `&`, `<`, `>` and `"` in a text.
+///
+/// Use it for all text that a visitor typed, or the visitor can put HTML into your page. In an attribute, put double quotes around the value, because `'` is not escaped.
 pub fn escape_html(words: &str) -> String {
     words.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }

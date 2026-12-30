@@ -1,4 +1,4 @@
-//! The real machine. Every unsafe call into the engine is in this folder.
+//! The real console. All unsafe calls into the engine are in this folder.
 mod development;
 mod graphics;
 mod memory;
@@ -49,7 +49,7 @@ pub fn quit() {
     unsafe { eng_quit() }
 }
 
-/// Somebody pressed Reset, or holds START and Z to go back to the launcher.
+/// Whether the player pressed Reset, or held START and Z to go back to the launcher.
 pub fn wants_to_leave() -> bool {
     unsafe { eng_wants_to_leave() != 0 }
 }
@@ -78,7 +78,7 @@ pub fn motor(port: usize, on: bool) {
     unsafe { eng_motor(port as i32, on as i32) }
 }
 
-/// Words with an end that C understands, on the stack. Longer ones are cut.
+/// A text for C on the stack, with a 0 at its end. A text longer than 255 bytes is cut.
 struct CText {
     bytes: [u8; CText::MOST + 1],
     used: usize,
@@ -120,14 +120,14 @@ fn panic(info: &core::panic::PanicInfo) -> ! {
     }
 }
 
-/// What the test that runs now does and sees. Only one thread runs game code, and nothing holds on to this between calls.
+/// The input and the output of the current test. Only one thread runs game code, and nothing keeps a reference between calls.
 #[cfg(watched)]
 pub fn console<R>(with: impl FnOnce(&mut Pretend) -> R) -> R {
     static mut CONSOLE: Option<Pretend> = None;
     with(unsafe { &mut *(&raw mut CONSOLE) }.get_or_insert_with(Pretend::new))
 }
 
-/// Where `engine/video.c` hands over.
+/// The start of the Rust code. `engine/video.c` calls it.
 #[unsafe(no_mangle)]
 extern "C" fn porpoise_main(scenes: &'static Scenes) -> ! {
     #[cfg(watched)]

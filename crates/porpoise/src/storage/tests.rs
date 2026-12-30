@@ -1,7 +1,7 @@
-//! What a memory card gives back: saves of older versions, values of another type, and damaged ones.
+//! Tests of saves: from older versions, with values of another type, damaged ones, and another memory card.
 use crate::{prelude::*, save::*, sys::console, testing::*};
 
-/// Written by a small program with porpoise 0.1.0 from crates.io, which saved the values that the first test here loads. A game must be able to load this for ever.
+/// A save from a small program with porpoise 0.1.0 from crates.io. It has the values that the first test loads. Every later version must load it.
 const SAVE_OF_0_1_0: &[u8] = include_bytes!("saves/0.1.0.bin");
 
 #[derive(Default)]
@@ -10,7 +10,7 @@ impl Scene for Game {
     fn draw(&self) {}
 }
 
-/// Switches a console on with this save on its memory card.
+/// Starts a game with this save on the memory card.
 fn start_with(save: &[u8]) {
     start(Game);
     console(|c| c.card = save.to_vec());
@@ -23,7 +23,7 @@ fn on_the_card() -> Vec<u8> {
 fn is_on_the_card(words: &str) -> bool {
     on_the_card().windows(words.len()).any(|bytes| bytes == words.as_bytes())
 }
-/// What the log says about types.
+/// Returns the log messages about types.
 fn told() -> Vec<String> {
     console(|c| c.log.iter().filter(|line| line.contains("was saved as")).cloned().collect())
 }
@@ -69,7 +69,7 @@ it!("gives a value of 0.1.0 its type when it is saved again, also when it is the
     expect(load("runs", 0.5f32)).to_be(0.5);
 });
 
-// The whole save, byte for byte. When this test fails, the games of players lose what they kept.
+// The whole save, byte for byte. If this test fails, players lose what they saved.
 it!("writes the types on the card", {
     start(Game);
     save("best", 12);
@@ -153,7 +153,7 @@ it!("moves a value to a new type under a new name", {
     expect(told()).to_be(Vec::<String>::new());
 });
 
-/// A type of a game, as games wrote them before types had names.
+/// A type of a game, without a name for the memory card.
 #[derive(Clone, Debug, PartialEq)]
 struct Place(u8, u8);
 impl Saveable for Place {
@@ -164,7 +164,7 @@ impl Saveable for Place {
         Some(Place(u8::read(from)?, u8::read(from)?))
     }
 }
-/// The same with a name.
+/// `Place` with a name for the memory card.
 #[derive(Debug, PartialEq)]
 struct Named(Place);
 impl Saveable for Named {
@@ -255,7 +255,7 @@ impl Scene for Counter {
     fn draw(&self) {}
 }
 
-/// The game has saved on its own card, and then somebody puts in another one, where the best is 50.
+/// Saves on the first card, and then puts in another one, where `best` is 50. Returns the save on the second card.
 fn with_other_card() -> Vec<u8> {
     start(Counter::default());
     save("best", 10);
@@ -263,7 +263,7 @@ fn with_other_card() -> Vec<u8> {
     insert_other_card("best", 50);
     on_the_card()
 }
-/// Waits until the question takes an answer, and gives the one in this row.
+/// Waits until the question accepts a button, and chooses the answer in this row.
 fn answer(row: usize) {
     wait(31);
     (0..row).for_each(|_| press(DOWN));

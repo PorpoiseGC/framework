@@ -1,8 +1,8 @@
-//! Tells the scripts on the Mac which words are on the screen, so that they can wait for some. Only when a script asked for it at the start.
+//! Sends the text on the screen to a script on the Mac, so that the script can wait for it. A script turns this on with the setting `see`.
 use crate::{state::state, sys};
 use alloc::{format, string::String};
 
-/// The words of a picture in one text, a line for each. So nothing asks for memory while a game is measured.
+/// The text of a frame, with one line for each piece. One `String` keeps its memory, so nothing is allocated while a game is measured.
 #[derive(Default)]
 pub struct ScreenWords {
     wanted: bool,
@@ -14,7 +14,7 @@ pub(super) fn begin() {
     state().screen_words.wanted = !sys::argument("see").is_empty();
 }
 
-#[cfg(not(watched))] // tests have a list of their own
+#[cfg(not(watched))] // tests use sys/watched.rs
 pub(crate) fn note(words: core::fmt::Arguments) {
     use core::fmt::Write;
 
@@ -24,7 +24,7 @@ pub(crate) fn note(words: core::fmt::Arguments) {
     }
 }
 
-/// Once for each picture. The same words are not sent again. `tool/game_session.py` listens.
+/// Sends the text of this frame if it changed. Call it once for each frame. `tool/game_session.py` reads it.
 pub(super) fn tell() {
     let screen = &mut state().screen_words;
     if screen.wanted && screen.now != screen.before {

@@ -1,4 +1,4 @@
-//! What a test puts into a console, and what a player would see and hear. The pretend console on the Mac works with all of it. In Dolphin the console is real, so there it is only for the controllers, for how the memory card is, and for looking.
+//! What a test puts into the console, and what a player would see and hear. The simulated console on the Mac uses all of it. In Dolphin, tests use it only for the controllers, the state of the memory card, and for what was drawn and played.
 use super::{Pad, Texture, console};
 use crate::{
     files::FileError,
@@ -13,59 +13,60 @@ use alloc::{
 };
 use core::fmt::Arguments;
 
-/// What goes into this console, and what comes out of it.
+/// The input and the output of the console in a test.
 #[derive(Default)]
 pub struct Pretend {
-    /// Whether it was switched on. What is put in before that stays.
+    /// Whether `start` was called. What a test sets up before that stays.
     pub is_on: bool,
     pub pads: [Pad; 4],
     pub motor: [bool; 4],
-    /// How many updates a slow game does before it draws. 0 counts as 1.
+    /// How many updates the game runs for each frame. 0 counts as 1.
     pub updates_per_frame: u32,
 
     pub words: Vec<String>,
-    /// The texture, the part of it, and the place on the screen.
+    /// The texture, the part of it, and the position on the screen.
     pub pictures: Vec<(usize, [u16; 4], Vec2)>,
     pub models: Vec<(usize, Vec3)>,
-    /// What the graphics chip was sent, in the order in which it was: the texture and the corners of the rectangles.
+    /// What was sent to the graphics chip, in this order: the texture and the corners of the rectangles.
     #[cfg(not(target_os = "none"))]
     pub sent: Vec<(usize, Vec<super::Corner>)>,
-    /// How much of the frames before went into each frame with smooth edges, of 255.
+    /// How much of the earlier frames went into each frame with smooth edges, from 0 to 255.
     #[cfg(not(target_os = "none"))]
     pub blended: Vec<u8>,
-    /// The name and how loud.
+    /// The name and the volume.
     pub sounds: Vec<(&'static str, f32)>,
-    /// All samples that ever went into a stream, and the stream that is open.
+    /// Every sample that went into a stream, and the stream that is open.
     pub stream: Vec<i16>,
     #[cfg(not(target_os = "none"))]
     pub listening: super::Listening,
     #[cfg(not(target_os = "none"))]
     pub voices: super::Voices,
     pub log: Vec<String>,
-    /// What the code said when it stopped, in Dolphin.
+    /// The message of the panic, in Dolphin.
     pub trouble: String,
     /// The program that this one started, and the one that ran before it.
     pub started: Option<String>,
     pub last_program: String,
 
-    /// The save on the memory card, how the card is, and what it says next.
+    /// The save on the memory card, the state of the card, and its next answer.
     pub card: Vec<u8>,
     pub card_state: CardStatus,
     pub card_answer: CardStatus,
-    /// What this program read from the card or wrote on it last, and whether it could do nothing with that.
+    /// The save that this program read or wrote last.
     pub known_save: Option<Vec<u8>>,
+    /// Whether the program could not use that save.
     pub save_is_rejected: bool,
-    /// In Dolphin: whether a test has saved something, and whether it said how the card is. Then the real one is left alone.
+    /// In Dolphin: whether a test saved something, and whether `with_card` replaced the real card, which is then not used.
     pub has_saved: bool,
     pub card_is_pretended: bool,
-    /// Whole cards, for `porpoise::cards`.
+    /// The cards in both slots, for `porpoise::cards`.
     pub cards: [Option<PretendCard>; 2],
-    /// What was copied or deleted, and why the next work fails.
+    /// What was copied or deleted, and the error for the next copies and deletes.
     pub card_operations: Vec<String>,
     pub card_work_fails: Option<FileError>,
     pub files: Option<BTreeMap<String, Vec<u8>>>,
 
-    /// What browsers ask, what they were sent, and what is out there on the network.
+    /// The requests of browsers, the answers to them, and the pages on the network.
     pub requests: Vec<String>,
     pub pages: Vec<String>,
     pub web: BTreeMap<String, Vec<u8>>,
@@ -82,7 +83,7 @@ impl Pretend {
     }
 }
 
-/// A whole memory card. `files` has the lines that the engine would write: game, name, blocks, title and comment, with tabs between.
+/// A memory card with its files. `files` has the lines that the engine would write: game, name, blocks, title and comment, separated by tabs.
 pub struct PretendCard {
     pub blocks: u32,
     pub free: u32,

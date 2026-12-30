@@ -1,4 +1,4 @@
-"""The commands that run a game in Dolphin without a window: scripts with pictures, and budgets. The work is gcdev's."""
+"""The commands that run a script in Dolphin without a window: flow, check, approve and perf. gcdev does the work."""
 import argparse
 import contextlib
 import sys
@@ -11,13 +11,13 @@ from workspace import DOLPHINS, choose_game, home, short
 
 from gcdev import cli
 
-PICTURES = 240                  # that perf measures
-PICTURES_WITH_FLOW = 2700       # 45 seconds
+FRAMES = 240                  # that perf measures
+FRAMES_WITH_FLOW = 2700       # 45 seconds
 
-# Dolphin 2612 and later leave out some of the cache's work, and then right programs fail too. gcdev's Dolphin is older. If a newer one takes its place, add CPUCore=0, the slow and exact processor.
+# Dolphin 2612 and later copy less of the processor's cache, so correct programs fail there too. gcdev's own Dolphin is older. If a newer one replaces it, add CPUCore=0, the slow and exact processor.
 LIKE_A_CONSOLE = ['AccurateCPUCache=True']
 
-# gcdev's commands expect everything that its own command line can set.
+# The options that gcdev's own command line can set. Its commands expect all of them.
 GCDEV_OPTIONS = {
     'names': [],
     'no_build': True,
@@ -30,7 +30,7 @@ GCDEV_OPTIONS = {
     'no_video': True,
     'speed': '1.0',
     'scene': None,
-    'frames': PICTURES,
+    'frames': FRAMES,
     'warmup': 30,
     'hz': 1009,
     'flow': None,
@@ -46,12 +46,12 @@ def flow_command(arguments):
 
 
 def check_command(arguments):
-    """Runs the tests in Dolphin and the scripts with approved pictures again, as a console would: with a real cache between the processor and the chips, and with junk in the memory that nobody has used. Dolphin forgives mistakes with both. Then its pictures differ, or the game stops."""
+    """Runs the tests in Dolphin and the scripts with approved screenshots again, with two things that a console has: a real cache between the processor and the chips, and junk in unused memory. A game with a mistake there shows other screenshots, or stops."""
     game = choose_game(arguments.game)
     names = arguments.names or approved_flows(game)
     has_tests = count_dolphin_tests(game) and not arguments.names
     if not names and not has_tests:
-        raise SystemExit(f'{short(home(game))} has no approved pictures to compare with. docs/scripts.md shows how to make them')
+        raise SystemExit(f'{short(home(game))} has no approved screenshots. How to make them: https://gamecube.guide/porpoise/docs/scripts/')
     settings = dict(setting.split('=') for setting in LIKE_A_CONSOLE)
     if has_tests and not test_in_dolphin([game], settings=settings, args={'junk': 1}):
         raise SystemExit(1)
@@ -75,17 +75,17 @@ def perf_command(arguments):
     game = choose_game(arguments.game)
     build(game)
     make_card(game)
-    pictures = arguments.frames or (PICTURES_WITH_FLOW if arguments.flow else PICTURES)
+    frames = arguments.frames or (FRAMES_WITH_FLOW if arguments.flow else FRAMES)
     run_gcdev(
         cli.cmd_perf, game,
-        flow=arguments.flow, frames=pictures, save=arguments.save, scene=arguments.budget,
+        flow=arguments.flow, frames=frames, save=arguments.save, scene=arguments.budget,
         set=settings_of_flow(game, arguments.flow),
-        arg=['see=1'] if arguments.flow else [],    # a script waits for words on the screen, and the game only tells them when asked
+        arg=['see=1'] if arguments.flow else [],    # a script waits for text on the screen, and the game only reports its text with this setting
     )
 
 
 def settings_of_flow(game, flow):
-    """The settings for Dolphin at the top of a flow. gcdev only looks at them when it runs the flow as a test."""
+    """Returns the settings for Dolphin at the top of a script. gcdev only reads them when it runs the script as a test."""
     if not flow:
         return []
     settings = cli.load(home(game) / 'flows' / f'{flow}.py').get('DOLPHIN', {})
@@ -93,7 +93,7 @@ def settings_of_flow(game, flow):
 
 
 def run_gcdev(command, game, **options):
-    """Runs one of gcdev's commands in the game's folder, where it looks for gcdev.toml, and ends with its exit code."""
+    """Runs one of gcdev's commands in the game's folder, where gcdev.toml is, and ends with its exit code."""
     use_game_sessions()
     with contextlib.chdir(home(game)):
         sys.exit(command(argparse.Namespace(**(GCDEV_OPTIONS | options))))

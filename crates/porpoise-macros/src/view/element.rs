@@ -1,16 +1,16 @@
-//! What each tag becomes: the ones of Porpoise, and the ones that a program makes itself.
+//! Writes the code for each tag: those of Porpoise, and those that a game defines.
 use super::{
     code::{Writer, round, split},
     *,
 };
 use std::sync::atomic::{AtomicU32, Ordering};
 
-/// The usual look of something that the controller can choose.
+/// The classes that everything with a focus starts with.
 const CHOOSE: &str = "px-5 h-[34] focus:bg-white/10 focus:text-accent disabled:text-gray/60";
 
 struct Tag {
     name: &'static str,
-    /// What it starts with. Its own classes come after these, so they win.
+    /// The classes that it starts with. Its own classes come after these, so they win.
     classes: &'static str,
     /// Its attributes besides those that every tag can have.
     attributes: &'static [&'static str],
@@ -56,7 +56,7 @@ impl Writer<'_> {
                 let mut words = Vec::new();
                 for node in &element.inside {
                     let Node::Words(more) = node else {
-                        return problem(element.place, format!("only words can stand in a <{tag}>"));
+                        return problem(element.place, format!("<{tag}> can only have text inside"));
                     };
                     words.extend(more.iter().map(|piece| match piece {
                         Piece::Words(words) => Piece::Words(words.clone()),
@@ -68,7 +68,7 @@ impl Writer<'_> {
             }
             "image" => {
                 let Some(source) = value(element, "src") else {
-                    return problem(element.place, "an image needs a picture: src={LAMP}");
+                    return problem(element.place, "<image> needs `src`, such as src={LAMP}");
                 };
                 let mut arguments = parse(&format!("{classes},"), place)?;
                 arguments.extend(source);
@@ -95,13 +95,16 @@ impl Writer<'_> {
         }
     }
 
-    /// The code of its classes, and where they stand.
+    /// Returns the code of the classes, and where they are.
     fn classes(&self, element: &Element, tag: &Tag) -> Result<(String, Place)> {
         let own = element.attributes.iter().find(|attribute| attribute.name == "class");
         let (own, place) = match own {
             Some(Attribute { value: Value::Words(words), place, .. }) => (words.as_str(), *place),
             Some(other) => {
-                return problem(other.place, "class takes words. For now and then: @class([\"p-2\" => open])");
+                return problem(
+                    other.place,
+                    "`class` takes fixed text. For conditional classes: @class([\"p-2\" => open])",
+                );
             }
             None => ("", element.place),
         };
@@ -112,12 +115,12 @@ impl Writer<'_> {
         }
     }
 
-    /// What every element can have.
+    /// Writes what every element can have.
     fn extras(&mut self, element: &Element) -> Result<()> {
         for Attribute { name, value, place } in &element.attributes {
             match (name.as_str(), value) {
                 ("name", Value::Words(words)) => self.call("name", parse(&format!("{words:?}"), *place)?)?,
-                ("name", _) => return problem(*place, "a name is words in quotes: name=\"list\""),
+                ("name", _) => return problem(*place, "`name` takes fixed text: name=\"list\""),
                 ("@class", Value::Code(list)) => self.now_and_then(list.clone(), *place)?,
                 _ => {}
             }
@@ -125,10 +128,10 @@ impl Writer<'_> {
         Ok(())
     }
 
-    /// `["text-gold" => is_chosen, "p-2" => is_open]`
+    /// Writes the conditional classes of `@class`: `["text-gold" => is_chosen, "p-2" => is_open]`.
     fn now_and_then(&mut self, list: TokenStream, place: Place) -> Result<()> {
         let Some(TokenTree::Group(list)) = shown::unmark(list).1.into_iter().next() else {
-            return problem(place, "write it like this: @class([\"text-gold\" => is_chosen])");
+            return problem(place, "write it as @class([\"text-gold\" => is_chosen])");
         };
         for part in split(list.stream()) {
             let mut tokens = part.into_iter();
@@ -150,7 +153,7 @@ impl Writer<'_> {
         self.if_called("open_button", arguments, value(element, "@press"))
     }
 
-    /// A `<toggle>`, `<slider>` or `<select>`.
+    /// Opens a `<toggle>`, `<slider>` or `<select>`.
     fn open_control(&mut self, element: &Element, mut arguments: TokenStream) -> Result<()> {
         let (call, needs): (_, &[_]) = match element.tag.as_str() {
             "toggle" => ("open_toggle", &[("value", "&mut self.music")]),
@@ -161,7 +164,7 @@ impl Writer<'_> {
         for (name, example) in needs {
             let Some(code) = number_or_code(element, name)? else {
                 let tag = &element.tag;
-                return problem(element.place, format!("a <{tag}> needs `{name}`, such as {example}"));
+                return problem(element.place, format!("<{tag}> needs `{name}`, such as {example}"));
             };
             arguments.extend(parse(",", Span::mixed_site())?);
             arguments.extend(code);
@@ -169,7 +172,7 @@ impl Writer<'_> {
         self.if_called(call, arguments, value(element, "@change"))
     }
 
-    /// `if ui.name(arguments) { action }`
+    /// Writes `if ui.name(arguments) { action }`.
     fn if_called(&mut self, name: &str, arguments: TokenStream, action: Option<TokenStream>) -> Result<()> {
         self.code.extend(parse("if", Span::mixed_site())?);
         self.code.extend([self.ui.clone()]);
@@ -180,7 +183,7 @@ impl Writer<'_> {
         Ok(())
     }
 
-    /// `<Tab slot={Slot::A} />` or `<x-tab :slot="Slot::A" />` is `Tab { slot: Slot::A }.view(ui)`. What stands inside it goes along as a function, which draws it where the component says `<slot />`. With `@press`, `view` says whether it was pressed.
+    /// Writes a tag of the game. `<Tab slot={Slot::A} />` and `<x-tab :slot="Slot::A" />` become `Tab { slot: Slot::A }.view(ui)`. What is inside the tag becomes a function, which `<slot />` calls. With `@press`, `view` returns whether it was pressed.
     fn component(&mut self, element: &Element) -> Result<()> {
         let words = element.tag.trim_start_matches("x-").split('-');
         let name: String = words
@@ -223,7 +226,7 @@ impl Writer<'_> {
     }
 }
 
-/// What Porpoise has to know of something that can be chosen: a number that no other place in the program has, so that the focus stays on it when others come and go; whether it is switched off; and whether the controller starts there.
+/// Adds what an element with a focus needs. This is a number that no other place in the game has, so that the focus stays when other elements come and go, and whether it is disabled, and whether the focus starts there.
 fn add_state(element: &Element, arguments: &mut TokenStream) -> Result<()> {
     static PLACES: AtomicU32 = AtomicU32::new(1);
     let place = PLACES.fetch_add(1, Ordering::Relaxed);
@@ -248,19 +251,19 @@ fn check_attributes(element: &Element, tag: &Tag) -> Result<()> {
     Ok(())
 }
 
-/// A number can also stand in quotes: min="0".
+/// Returns the code of an attribute that can also be a number in quotes, such as `min="0"`.
 fn number_or_code(element: &Element, name: &str) -> Result<Option<TokenStream>> {
     let attribute = element.attributes.iter().find(|attribute| attribute.name == name);
     match attribute.map(|attribute| (&attribute.value, attribute.place)) {
         Some((Value::Words(words), place)) if words.parse::<i32>().is_ok() => parse(words, place).map(Some),
         Some((Value::Words(_), place)) => {
-            problem(place, format!("`{name}` is Rust code here: {name}={{…}}, or in a view file :{name}=\"…\""))
+            problem(place, format!("`{name}` needs Rust code: {name}={{…}}, or in a view file :{name}=\"…\""))
         }
         _ => Ok(value(element, name)),
     }
 }
 
-/// The code of an attribute, if it is there and has some.
+/// Returns the code of an attribute, if it is there and has some.
 fn value(element: &Element, name: &str) -> Option<TokenStream> {
     element.attributes.iter().find(|attribute| attribute.name == name).and_then(|attribute| match &attribute.value {
         Value::Code(code) => Some(code.clone()),

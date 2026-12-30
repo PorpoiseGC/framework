@@ -1,4 +1,4 @@
-//! Decides which pieces of a model are worth sending to the graphics chip: not those that face away, and not those beside the picture.
+//! Decides which pieces of a model to send to the graphics chip: not those that face away, and not those outside the view.
 use crate::{
     math::*,
     state::state,
@@ -7,16 +7,16 @@ use crate::{
 
 const AT_ONCE: usize = 16;
 
-/// What sees a model, in the model's own units.
+/// The camera, in the units of a model.
 pub struct Eye {
     at: Vec3,
     sides: [Vec3; 4],
-    /// Stretched models are drawn whole: the angles of their faces are not what the numbers say.
+    /// Whether the model is not stretched. A stretched one is drawn whole, because the stored angles of its faces are wrong then.
     knows: bool,
 }
 
 impl Eye {
-    /// `turned` goes from the model to the camera without its scale, and `sides` are those of the picture.
+    /// Returns the camera for a model. `rotated` goes from the model to the camera without the scale, and `sides` are the sides of the view.
     pub fn new(rotated: &Matrix, scale: Vec3, sides: &[Vec3; 4]) -> Eye {
         Eye {
             at: rotated.inverse_transform_point(vec3(0, 0, 0)) / scale.x,
@@ -30,7 +30,7 @@ impl Eye {
         if self.sides.iter().any(|side| to.dot(*side) > piece.radius) {
             return false;
         }
-        // The eye is behind the deepest corner. Faces that lean away from the axis need it to be further behind.
+        // The camera is behind the deepest corner. Faces that lean away from the axis need it to be further behind.
         let behind = piece.near - place_of(piece.axis).dot(self.at) - piece.lean * piece.radius;
         let hidden = behind >= 0.0 && behind * behind >= piece.lean * piece.lean * to.dot(to);
         !hidden
@@ -41,7 +41,7 @@ fn place_of([x, y, z]: [f32; 3]) -> Vec3 {
     Vec3 { x, y, z }
 }
 
-/// Gives what can be seen of a part, some runs at a time. Neighbours are joined, so the chip is asked less often.
+/// Calls `draw` with the visible runs of a part, some at a time. Joins neighbors, so that the graphics chip gets fewer calls.
 pub fn each_run(part: &Part, eye: &Eye, mut draw: impl FnMut(&[Run])) {
     let counts = &mut state().counts;
     if part.pieces.len() < 2 || !eye.knows {
@@ -60,6 +60,7 @@ pub fn each_run(part: &Part, eye: &Eye, mut draw: impl FnMut(&[Run])) {
                 draw(&runs);
                 used = 0;
             }
+            // SAFETY: a piece starts inside the list of its part.
             runs[used] = Run { list: unsafe { part.list.add(piece.start as usize) }, bytes: piece.bytes };
             used += 1;
         }
@@ -77,9 +78,9 @@ mod tests {
     use porpoise_build::pieces::{self, Corner, Face, Normal};
 
     const AROUND: usize = 32;
-    const EVERYTHING: [Vec3; 4] = [Vec3 { x: 0.0, y: 0.0, z: 0.0 }; 4]; // sides that nothing is beside
+    const EVERYTHING: [Vec3; 4] = [Vec3 { x: 0.0, y: 0.0, z: 0.0 }; 4]; // planes that leave nothing out
 
-    /// A ring, clockwise from outside. It faces every way, and also has faces that look at each other across the hole.
+    /// Returns a ring, with its corners clockwise from outside. It has faces in every direction, and faces that are opposite each other across the hole.
     fn ring() -> (Vec<Face>, Vec<[f32; 3]>) {
         let turn = 360.0 / AROUND as f32;
         let place = |i: usize| {
@@ -105,7 +106,7 @@ mod tests {
         let pieces::Piece { axis, near, lean, middle, radius, .. } = *piece;
         Piece { start: 0, bytes: 0, corners: 0, triangles: 0, axis, near, lean, middle, radius }
     }
-    /// Whether an eye at this place is in front of any of its faces.
+    /// Whether a camera at this position is in front of any of its faces.
     fn shows(piece: &pieces::Piece, places: &[[f32; 3]], eye: Vec3) -> bool {
         let faces = piece.strips.iter().flat_map(|strip| strip.windows(3).enumerate());
         faces.into_iter().any(|(i, corners)| {

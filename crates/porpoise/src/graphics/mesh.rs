@@ -1,4 +1,4 @@
-//! Shapes built while the game runs: mazes, hills, worlds of blocks. Build them once, and draw them like a model.
+//! Build 3D shapes while the game runs, such as mazes, hills and worlds of blocks.
 use super::{
     Drawable,
     color::{Color, WHITE},
@@ -12,9 +12,9 @@ use crate::{
 };
 use alloc::{boxed::Box, vec::Vec};
 
-const TRIANGLES: u8 = 0x90 | 1; // the chip's command, with the layout for models
-const MOST_CORNERS: usize = 60_000; // in one command; a multiple of three
-const MOST_SENT: f32 = 1.9999; // as a number for the chip
+const TRIANGLES: u8 = 0x90 | 1; // the command of the graphics chip, with the vertex layout for models
+const MOST_CORNERS: usize = 60_000; // in one command, a multiple of three
+const MOST_SENT: f32 = 1.9999; // the largest position that the graphics chip can read here
 
 struct Corner {
     at: Vec3,
@@ -24,14 +24,14 @@ struct Corner {
     v: i16,
 }
 
-/// Collects faces. `MeshBuilder::new()` has plain colors, `MeshBuilder::with(BRICKS)` a picture.
+/// Collects the faces of a mesh. `MeshBuilder::new()` uses plain colors, and `MeshBuilder::with(BRICKS)` an image.
 pub struct MeshBuilder {
     corners: Vec<Corner>,
     image: Option<Image>,
     lit: bool,
 }
 
-/// A finished shape. It is drawn with `draw(&self.maze, place)`, or as `self.maze.model().rotate(20)`.
+/// A finished mesh. Draw it with `draw(&self.maze, position)`, or rotate it first: `self.maze.model().rotate(20.0)`.
 pub struct Mesh {
     shape: Box<Shape>,
     _list: Vec<Line>,
@@ -49,40 +49,51 @@ impl Default for MeshBuilder {
 }
 
 impl MeshBuilder {
-    /// An empty mesh with plain colors.
+    /// Returns an empty mesh with plain colors.
     pub fn new() -> MeshBuilder {
         MeshBuilder { corners: Vec::new(), image: None, lit: true }
     }
 
-    /// Faces show a picture, or a part of one.
+    /// Returns an empty mesh whose faces show an image, or one frame of it.
     pub fn with(image: Image) -> MeshBuilder {
         MeshBuilder { image: Some(image), ..MeshBuilder::new() }
     }
 
-    /// Shows colors as they are, without light and shade.
+    /// Shows the colors as they are, without light and shade.
     pub fn unlit(mut self) -> MeshBuilder {
         self.lit = false;
         self
     }
 
-    /// A face with four corners, counter-clockwise as seen from its front. The picture stands upright when they start at the bottom left.
+    /// Adds a face with four corners, counter-clockwise as seen from the front. Start at the bottom left, so that an image stands upright.
     pub fn face(&mut self, corners: [Vec3; 4], color: Color) {
         self.face_with_image(corners, color, self.image);
     }
 
-    /// The same with another part of the same sheet: `mesh.face_with_image(…, OFF_WHITE, Some(TILES.frame(3, 4, 4)))`.
+    /// Adds a face with another image from the same sprite sheet. For one frame of `TILES`: `mesh.face_with_image(corners, WHITE, Some(TILES.frame(3, 4, 4)))`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the image is on another texture than the images before it.
     pub fn face_with_image(&mut self, corners: [Vec3; 4], color: Color, image: Option<Image>) {
         self.add(corners, [color; 4], image);
     }
 
-    /// A face with a color at each corner, which flow into each other: for soft shadows where walls meet.
+    /// Adds a face with a color at each corner. The colors blend into each other, for soft shadows where walls meet.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the image is on another texture than the images before it.
     pub fn face_with_colors(&mut self, corners: [Vec3; 4], colors: [Color; 4], image: Option<Image>) {
         self.add(corners, colors, image);
     }
 
     fn add(&mut self, corners: [Vec3; 4], colors: [Color; 4], image: Option<Image>) {
         if let (Some(own), Some(other)) = (self.image, image) {
-            assert!(core::ptr::eq(own.texture, other.texture), "all pictures of a mesh must be on the same sheet");
+            assert!(
+                core::ptr::eq(own.texture, other.texture),
+                "a mesh can use one texture. Images over 256 pixels get their own: put these parts in one PNG"
+            );
         }
         let normal = (corners[1] - corners[0]).cross(corners[2] - corners[0]).direction();
         let in_picture = image.map_or([(0, 0); 4], corners_in_picture);
@@ -92,7 +103,7 @@ impl MeshBuilder {
         }
     }
 
-    /// A face whose corners each have a color and a spot on the picture, where 1 is its whole width. More than 1 repeats it, if its sides are 2, 4, 8, 16 and so on.
+    /// Adds a face whose corners each have a color and a position on the texture. On the texture, 1 is the full width or height. More than 1 repeats a texture that was made with `repeat`.
     pub fn face_with_uvs(&mut self, corners: [(Vec3, Color, Vec2); 4]) {
         let places = corners.map(|(at, ..)| at);
         let normal = (places[1] - places[0]).cross(places[2] - places[0]).direction();
@@ -102,7 +113,7 @@ impl MeshBuilder {
         }
     }
 
-    /// A box between two opposite corners.
+    /// Adds a box between two opposite corners.
     pub fn block(&mut self, low: Vec3, high: Vec3, color: Color) {
         let (left, right) = (low.x, high.x);
         let (floor, top) = (low.y, high.y);
@@ -120,12 +131,12 @@ impl MeshBuilder {
         }
     }
 
-    /// Nothing was put into it.
+    /// Returns `true` if the mesh has no faces.
     pub fn is_empty(&self) -> bool {
         self.corners.is_empty()
     }
 
-    /// Turns the faces into a list that the graphics chip reads by itself. This costs some time, so not in every update.
+    /// Turns the faces into a list that the graphics chip can read. This takes time, so do not call it in every update.
     pub fn build(self) -> Mesh {
         let largest = |most: f32, c: &Corner| most.max(c.at.x.abs()).max(c.at.y.abs()).max(c.at.z.abs());
         let scale = scale_for(self.corners.iter().fold(0.0, largest));
@@ -146,7 +157,7 @@ impl MeshBuilder {
             pieces: &[],
         };
         let parts: Box<[sys::Part]> = if self.is_empty() { Box::new([]) } else { Box::new([part]) };
-        // The shape points at the parts and the parts at the list. All three are in this Mesh, in boxes that never move.
+        // SAFETY: the shape points to the parts, and the parts to the list. This `Mesh` holds all three in boxes that never move.
         let shape = Box::new(Shape {
             parts: unsafe { &*(&*parts as *const [sys::Part]) },
             places: core::ptr::null(),
@@ -163,7 +174,7 @@ impl MeshBuilder {
         for some in self.corners.chunks(MOST_CORNERS) {
             out.push(TRIANGLES);
             out.extend((some.len() as u16).to_be_bytes());
-            // The chip takes clockwise as the front, so the last two corners change places.
+            // The graphics chip takes clockwise as the front, so swap the last two corners.
             for corner in some.chunks_exact(3).flat_map(|three| [&three[0], &three[2], &three[1]]) {
                 out.extend([corner.at.x, corner.at.y, corner.at.z].map(to_chip).as_flattened());
                 if self.lit {
@@ -180,7 +191,7 @@ impl MeshBuilder {
     }
 }
 
-/// Places are sent as numbers between -2 and 2, so they are divided by this. Only powers of two: then meshes of about the same size that touch round their corners to the same spot, and no gap shows between them. When one is more than twice as large, that is only sure for places such as 3 or 0.25, which need no rounding.
+/// Returns the number to divide positions by, because they are sent as numbers between -2 and 2. It is always a power of two. Meshes of about the same size that touch then round their corners to the same position, and no gap shows between them. When one mesh is more than twice as large as the other, that is certain only for positions that need no rounding, such as 3 or 0.25.
 fn scale_for(largest: f32) -> f32 {
     let mut scale = 1.0 / 1024.0;
     while scale * MOST_SENT < largest {
@@ -193,14 +204,14 @@ fn nearest(v: f32) -> i32 {
     (v + if v < 0.0 { -0.5 } else { 0.5 }) as i32
 }
 
-/// From the bottom left, counter-clockwise. One step inside the edge, so that no neighbour on the sheet shines through.
+/// Returns the corners of an image on its texture, counter-clockwise from the bottom left. They are one step inside the edge, so that no neighbor on the sheet shows.
 fn corners_in_picture(image: Image) -> [(i16, i16); 4] {
-    let [left, top, right, bottom] = image.part.map(|v| (v / 32) as i16); // a whole texture is 32768 there, and 1024 in models
+    let [left, top, right, bottom] = image.part.map(|v| (v / 32) as i16); // a full texture is 32768 there, and 1024 in models
     let (left, top, right, bottom) = (left + 1, top + 1, right - 1, bottom - 1);
     [(left, bottom), (right, bottom), (right, top), (left, top)]
 }
 
-/// The chip reads lists in lines of 32 bytes, and skips zeros at the end.
+/// Splits the list into lines of 32 bytes, as the graphics chip reads it. The chip skips zeros at the end.
 fn in_lines(bytes: &[u8]) -> Vec<Line> {
     let line = |some: &[u8]| {
         let mut line = Line([0; 32]);
@@ -211,11 +222,12 @@ fn in_lines(bytes: &[u8]) -> Vec<Line> {
 }
 
 impl Mesh {
-    /// The same as a model, so that it can be turned, tinted and scaled.
+    /// Returns the mesh as a model, to rotate, tint or scale it.
     pub fn model(&self) -> Model {
+        // SAFETY: the shape is in a box that never moves, and the frame is finished before a scene and its meshes are removed.
         Model::new(unsafe { &*(&*self.shape as *const Shape) })
     }
-    /// Nothing was put into it.
+    /// Returns `true` if the mesh has no faces.
     pub fn is_empty(&self) -> bool {
         self.parts.is_empty()
     }
@@ -242,11 +254,11 @@ mod tests {
     use super::*;
     use crate::testing::*;
 
-    /// The corners as the chip gets them: read from the finished list and multiplied by the scale.
+    /// Returns the corners as the chip gets them: read from the finished list and multiplied by the scale.
     fn sent(mesh: &Mesh) -> Vec<Vec3> {
         let list = unsafe { core::slice::from_raw_parts(mesh.parts[0].list, mesh.parts[0].bytes as usize) };
         let count = u16::from_be_bytes([list[1], list[2]]) as usize;
-        let bytes_of_a_corner = 6 + 3 + 4; // place, normal and color
+        let bytes_of_a_corner = 6 + 3 + 4; // position, normal and color
         let place = |corner: &[u8]| {
             let number = |i: usize| i16::from_be_bytes([corner[i], corner[i + 1]]) as f32 * mesh.shape.scale / 16384.0;
             vec3(number(0), number(2), number(4))

@@ -1,4 +1,4 @@
-//! Models: lists of commands that the graphics chip reads by itself.
+//! Turns models into lists of commands that the graphics chip reads by itself.
 use crate::{
     Result, data,
     obj::{self, Group, Material},
@@ -9,32 +9,37 @@ use crate::{
 };
 use std::{collections::HashMap, fmt::Write, path::Path};
 
-/// What each corner carries besides its place, as in `crates/porpoise/engine/engine.h`.
+/// What each corner has besides its position, as in `crates/porpoise/engine/engine.h`.
 const NORMALS: u8 = 1;
 const COLORS: u8 = 2;
 const TEXTURE: u8 = 4;
 const NUMBERED_NORMALS: u8 = 16;
 const NUMBERED: u8 = 8;
 
-const LAYOUT: u8 = 1; // the chip's layout for models
+const LAYOUT: u8 = 1; // the vertex layout for models
 const TRIANGLES: u8 = 0x90 | LAYOUT;
 const STRIP: u8 = 0x98 | LAYOUT;
-const MOST_CORNERS: usize = 60_000; // in one command; a multiple of three
+const MOST_CORNERS: usize = 60_000; // in one command, a multiple of three
 const WHITE: u32 = !0;
 
-/// A shape as it comes from a file or from a game's own `build.rs`. Triangles are counter-clockwise when seen from their front, as in most 3D programs.
+/// A model for [`Assets::model`](crate::Assets::model). List the corners of a triangle counter-clockwise, as seen from the front.
 #[derive(Default)]
 pub struct Geometry {
+    /// The triangles, in any order.
     pub triangles: Vec<Triangle>,
-    /// Red, green, blue and how solid.
+    /// Red, green, blue and opacity, each from 0 to 255. At most 256 colors.
     pub colors: Vec<[u8; 4]>,
 }
 #[derive(Clone, Copy)]
+/// One triangle of a model.
 pub struct Triangle {
+    /// The positions of the three corners.
     pub places: [[f32; 3]; 3],
+    /// The direction that each corner faces, with a length of 1.
     pub normals: [[f32; 3]; 3],
+    /// The position of each corner on a texture, where 1 is its full width or height.
     pub uvs: [[f32; 2]; 3],
-    /// The number of a color.
+    /// The number of its color in `colors`, from 0.
     pub color: u8,
 }
 
@@ -54,7 +59,7 @@ pub fn write_obj(code: &mut String, name: &str, file: &Path) -> Result<()> {
     write(code, name, &parts).map_err(|e| format!("{} {e}", file.display()).into())
 }
 
-/// Each material becomes one color. With a picture that is only what the picture is multiplied with.
+/// Turns each material into one color. A material with a texture gets white, so its `Kd` has no effect.
 fn geometry_of(groups: &[Group]) -> Result<Geometry> {
     let mut out = Geometry::default();
     for group in groups {
@@ -81,11 +86,11 @@ fn bytes_of(material: &Material) -> [u8; 4] {
     material.color.map(|part| (part.clamp(0.0, 1.0) * 255.0).round() as u8)
 }
 
-/// Writes `NAME`, with a part for each picture. All parts share one table of places.
+/// Writes the constant `name`, with a part for each texture. All parts share one table of positions.
 pub fn write(code: &mut String, name: &str, parts: &[(Geometry, Option<Picture>)]) -> Result<()> {
     let all = || parts.iter().flat_map(|(shape, _)| &shape.triangles).flat_map(|triangle| triangle.places);
     let largest = all().flatten().fold(0.001f32, |most, v| most.max(v.abs()));
-    let scale = largest / 1.9999; // places are sent as numbers between -2 and 2
+    let scale = largest / 1.9999; // positions are sent as numbers between -2 and 2
     let reach = all().map(|at| at.iter().map(|v| v * v).sum::<f32>().sqrt()).fold(0.0, f32::max);
 
     let mut table = Places { scale, numbers: HashMap::new(), places: Vec::new() };
@@ -112,7 +117,7 @@ fn write_part(
     let mut kind = NORMALS | NUMBERED;
     let mut texture = "::core::ptr::null()".to_string();
     if let Some(picture) = picture {
-        // The chip only repeats, and only makes smaller, what has sides of 2, 4, 8, 16 and so on.
+        // The graphics chip only repeats and shrinks textures whose sides are powers of two.
         let even = picture.width.is_power_of_two() && picture.height.is_power_of_two();
         let options = Options { repeat: even, smaller_copies: even };
         texture::write(code, name, picture, Format::best([picture]), options)?;
@@ -152,7 +157,7 @@ fn write_part(
     ))
 }
 
-/// Models with the same colors share them. Returns the name of the data.
+/// Writes a table of colors and returns its name. Models with equal colors share a table.
 fn write_colors(code: &mut String, name: &str, colors: &[[u8; 4]]) -> Result<String> {
     let mark = format!("// the colors {colors:?} are ");
     if let Some(at) = code.find(&mark) {
@@ -167,12 +172,12 @@ fn write_colors(code: &mut String, name: &str, colors: &[[u8; 4]]) -> Result<Str
     Ok(name)
 }
 
-/// The way a corner faces, 64 long.
+/// Returns a normal with a length of 64, as the graphics chip reads it.
 fn to_chip(normal: [f32; 3]) -> [i8; 3] {
     normal.map(|v| (v * 64.0).round() as i8)
 }
 
-/// A shape in several poses. Corners that are the same in all of them share their numbers, so there is one list for all.
+/// Writes a model in several poses. Corners that are equal in all poses share a number, so there is one list for all.
 pub fn write_poses(code: &mut String, name: &str, poses: &[Geometry]) -> Result<()> {
     let first = poses.first().ok_or("a shape that bends needs poses")?;
     if poses.iter().any(|pose| pose.triangles.len() != first.triangles.len()) {
@@ -227,7 +232,7 @@ pub fn write_poses(code: &mut String, name: &str, poses: &[Geometry]) -> Result<
     Ok(())
 }
 
-/// The same thing in every pose, each combination once.
+/// Holds each value in all poses, each combination once.
 struct Table<T> {
     numbers: HashMap<Vec<T>, u16>,
     rows: Vec<Vec<T>>,
@@ -251,12 +256,12 @@ impl<T: Clone + Eq + std::hash::Hash> Table<T> {
     }
 }
 
-/// Places are sent as numbers between -2 and 2.
+/// Returns a position as the graphics chip reads it, between -2 and 2.
 fn in_steps(at: [f32; 3], scale: f32) -> [i16; 3] {
     at.map(|v| (v / scale * 16384.0).round().clamp(-32768.0, 32767.0) as i16)
 }
 
-/// The places of a shape, each once.
+/// The positions of a model, each once.
 struct Places {
     scale: f32,
     numbers: HashMap<[i16; 3], u16>,
@@ -275,12 +280,12 @@ impl Places {
         Ok(number)
     }
 
-    /// The chip counts clockwise as the front, and 3D programs the other way round, so the last two corners change places.
+    /// Adds a triangle. The graphics chip takes clockwise as the front, and 3D programs the opposite, so the last two corners change places.
     fn face(&mut self, triangle: &Triangle, kind: u8) -> Result<Face> {
         let mut corners = Vec::with_capacity(3);
         for i in [0, 2, 1] {
             let [u, v] = triangle.uvs[i];
-            let in_picture = [u, 1.0 - v].map(|t| (t * 1024.0) as i16); // pictures start at the top, and OBJ at the bottom
+            let in_picture = [u, 1.0 - v].map(|t| (t * 1024.0) as i16); // images start at the top, and OBJ at the bottom
             corners.push(Corner {
                 place: self.number(triangle.places[i])?,
                 normal: Normal::Way(to_chip(triangle.normals[i])),
@@ -291,17 +296,17 @@ impl Places {
         Ok([corners[0], corners[1], corners[2]])
     }
 
-    /// The places as they were, after rounding.
+    /// Returns the positions in the model's units, after rounding.
     fn in_units(&self) -> Vec<[f32; 3]> {
         self.places.iter().map(|place| place.map(|v| v as f32 / 16384.0 * self.scale)).collect()
     }
 }
 
-/// Strips of one triangle go together in one command.
+/// Adds the commands for a piece. Strips of one triangle go together in one command.
 fn add_commands(list: &mut Vec<u8>, piece: &Piece, kind: u8) {
     let (long, single): (Vec<_>, Vec<_>) = piece.strips.iter().partition(|strip| strip.len() > 3);
     for strip in long {
-        // The next command starts with the last two corners again, at an even place, so that the front stays the front.
+        // The next command starts with the last two corners again, at an even position, so that the front stays the front.
         let step = MOST_CORNERS - 2;
         for start in (0..strip.len() - 2).step_by(step) {
             add_command(list, STRIP, &strip[start..(start + MOST_CORNERS).min(strip.len())], kind);

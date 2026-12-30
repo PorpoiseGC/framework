@@ -1,4 +1,4 @@
-//! Shapes that bend: a flag, a cable, somebody who walks. The Mac makes a few poses with the same corners, and the console mixes the two nearest.
+//! Animate a model by blending between poses, for a flag or a walking person.
 use super::{
     model::{Model, Shape},
     queue::flush,
@@ -6,20 +6,23 @@ use super::{
 use crate::sys;
 use alloc::{boxed::Box, vec::Vec};
 
-/// The poses, from a game's `build.rs`.
+/// The poses of a model, from `assets.poses` in your `build.rs`.
 pub struct Poses {
+    /// The model, whose corners all poses share.
     pub shape: Shape,
-    /// For each pose, three numbers for each corner.
+    /// For each pose, three numbers for each position.
     pub places: &'static [&'static [i16]],
+    /// For each pose, three numbers for each direction that a corner faces.
     pub normals: &'static [&'static [i8]],
 }
 
+// SAFETY: nothing writes through the pointers in `shape`. They point to data of the program.
 unsafe impl Sync for Poses {}
 
-/// One thing in a pose of its own. Two that differ need two of these.
+/// A model between two poses. Two things in different poses need one each.
 pub struct Morph {
     poses: &'static Poses,
-    /// The graphics chip reads these two.
+    // The graphics chip reads these two.
     places: Vec<Line<i16, 16>>,
     normals: Vec<Line<i8, 32>>,
     shape: Box<Shape>,
@@ -31,7 +34,7 @@ pub struct Morph {
 struct Line<T, const N: usize>([T; N]);
 
 impl Morph {
-    /// In the first pose: `Morph::new(&FLAG)`.
+    /// Returns the first pose, such as `Morph::new(&FLAG)`.
     pub fn new(poses: &'static Poses) -> Morph {
         let places = alloc::vec![Line([0; 16]); poses.places[0].len().div_ceil(16)];
         let normals = alloc::vec![Line([0; 32]); poses.normals[0].len().div_ceil(32)];
@@ -45,7 +48,7 @@ impl Morph {
         new
     }
 
-    /// 0 is the first pose, 1 the second, and 0.5 is halfway between them. Call it in `update`.
+    /// Blends to a pose: 0 is the first, 1 the second, and 0.5 is halfway between them. Values outside the poses use the first or the last. Call it in `update`.
     pub fn pose(&mut self, pose: f32) {
         let last = self.poses.places.len() - 1;
         let pose = pose.max(0.0).min(last as f32);
@@ -73,14 +76,14 @@ impl Morph {
         sys::flush_memory(self.normals.as_ptr() as *const u8, size_of_val(&*self.normals));
     }
 
-    /// The shape as it is now, to draw it: `draw(self.flag.model(), vec3(0, 1, 0))`.
+    /// Returns the model in its current pose: `draw(self.flag.model(), vec3(0, 1, 0))`.
     pub fn model(&self) -> Model {
-        // The shape is in a box that never moves, and the picture is finished before anything of this scene goes away.
+        // SAFETY: the shape is in a box that never moves, and the frame is finished before a scene and its morphs are removed.
         Model::new(unsafe { &*(&*self.shape as *const Shape) })
     }
 }
 
-/// `part` is how much of the second there is, of 256.
+/// Blends two lists. `part` is the share of the second, of 256.
 fn mix<'a, T: Copy + Into<i32> + TryFrom<i32> + 'a>(
     first: &[T], second: &[T], part: i32, out: impl Iterator<Item = &'a mut T>,
 ) {

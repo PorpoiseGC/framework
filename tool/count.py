@@ -1,4 +1,4 @@
-"""Counts lines that are not empty and not only a comment: count.py FOLDER…"""
+"""Counts lines of code, without empty lines and comments: count.py FOLDER…"""
 import re
 import sys
 from pathlib import Path
@@ -31,7 +31,7 @@ def count_lines(file):
 
 
 def without_block_comments(code):
-    """Keeps the line breaks, so that code after a comment stays on its own line."""
+    """Removes block comments and keeps their line breaks, so that code after a comment stays on its own line."""
     return re.sub(r'/\*.*?\*/', lambda comment: '\n' * comment[0].count('\n'), code, flags=re.DOTALL)
 
 

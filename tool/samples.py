@@ -1,6 +1,6 @@
-"""`porpoise samples`: every program on one disc, with a launcher that starts them.
+"""`porpoise samples`: puts every sample on one disc, with a launcher that starts them.
 
-The disc holds `programs/list.txt`, and a folder for each program with its DOL file and its picture. A program's name, words and picture come from its Cargo.toml and picture.png. What a program wants on its SD card is on the disc too, because Dolphin for the Mac has no SD card slot."""
+The disc has `programs/list.txt`, and a folder for each program with its DOL file and its image. The title and the description come from Cargo.toml, and the image from picture.png. The files for a program's SD card are on the disc too, because Dolphin for the Mac has no SD card slot."""
 import contextlib
 import shutil
 import struct
@@ -23,29 +23,29 @@ LAUNCHER = 'launcher'
 PICTURE_SIZE = (288, 216)
 SECTOR = 2048
 DISC_BYTES = 1_459_978_240
-AT_ONCE = 3     # builds
+BUILDS_AT_ONCE = 3
 LOADING_PICTURE = 0x80000000 + 0x1780000 - 1280 * 576      # LOADER_SCREEN in crates/porpoise/engine/loader/loader.h
-SECTIONS = 18       # of a DOL file, and after their starts, addresses and sizes come the address and size of the memory that begins empty
-PLACE_OF_LIST = 0x424       # in the header: where the list of files is, its size, and the most it can be
+SECTIONS = 18       # of a DOL file. After their offsets, addresses and sizes come the address and size of the memory that starts empty
+PLACE_OF_LIST = 0x424       # in the header: the offset of the file list, its size, and its largest size
 
 
 def samples_command(arguments):
     if LAUNCHER not in games():
-        raise SystemExit('This project has no launcher. The sample programs have one')
+        raise SystemExit('This project has no launcher. Run the command in the folder of porpoise-samples')
     disc = make_disc()
     if not arguments.only_disc:
         play_disc(disc)
 
 
 def samples():
-    """The programs that have a picture to show."""
+    """Returns the programs that have an image."""
     return [game for game in games() if (home(game) / 'picture.png').exists()]
 
 
 def make_disc():
     names = samples()
     say(f'Building {len(names)} programs. The first time takes some minutes.')
-    with ThreadPoolExecutor(AT_ONCE) as pool:
+    with ThreadPoolExecutor(BUILDS_AT_ONCE) as pool:
         programs = dict(zip([LAUNCHER, *names], pool.map(release_of, [LAUNCHER, *names])))
     content = {'programs': {'list.txt': list_of(names)}}
     for name in names:
@@ -79,7 +79,7 @@ def end_in_memory(program):
 
 
 def list_of(names):
-    """One line for each program: the folder, the title and what it is, with tabs between them."""
+    """Returns the text of the list. Each program has a line: its folder, its title and its description, with tabs between them."""
     return ''.join('\t'.join(words_of(name)) + '\n' for name in names).encode()
 
 
@@ -90,7 +90,7 @@ def words_of(name):
 
 
 def picture_of(name):
-    """RGB565 in blocks of 4 by 4, as the graphics chip reads it."""
+    """Returns an image as RGB565 in blocks of 4 by 4 pixels, as the graphics chip reads it."""
     width, height = PICTURE_SIZE
     command = ['magick', home(name) / 'picture.png', '-resize', f'{width}x{height}!', '-depth', '8', 'rgb:-']
     dots = subprocess.run(command, capture_output=True, check=True).stdout
@@ -105,7 +105,7 @@ def picture_of(name):
 
 
 def empty_disc(launcher):
-    """gcdev makes a disc that starts with one program and has only a banner on it."""
+    """Makes a disc that starts with one program. gcdev puts only a banner on it."""
     project = Project(home(LAUNCHER))
     with tempfile.TemporaryDirectory() as folder:
         picture = Path(folder) / 'banner.png'
@@ -115,15 +115,15 @@ def empty_disc(launcher):
 
 
 class Disc:
-    """Adds files to a disc image. The list of files is written again at the end, and the header then points to the new one."""
+    """Adds files to a disc image. `finish` writes a new list of files at the end, and points the header to it."""
 
     def __init__(self, image):
         self.image = bytearray(image)
-        self.entries = [(1, 0, 0, 0)]       # a folder or not, the name, the start or the folder around it, the size or the end
+        self.entries = [(1, 0, 0, 0)]       # a folder or not, the name, the offset or the parent folder, the size or the end
         self.names = bytearray()
 
     def add(self, content, around=0):
-        """What is in a folder comes right after it in the list."""
+        """Adds a file or a folder. The contents of a folder come right after it in the list."""
         for name, inside in content.items():
             place_of_name = len(self.names)
             self.names += name.encode('ascii') + b'\0'
@@ -167,7 +167,7 @@ def play_disc(disc):
 
 
 def visitors(folder):
-    """Opens the door for the one program that wants visitors. All programs run in the same Dolphin, so they would have to share a port."""
+    """Opens the port of the one program with a web page. All programs run in the same Dolphin, so two would have to share a port."""
     ports = {port for name in samples() if (port := port_for_visitors(name))}
     assert len(ports) <= 1, 'the programs on one disc must use the same port for visitors'
     return gateway(folder, ports.pop()) if ports else contextlib.nullcontext(({}, None))

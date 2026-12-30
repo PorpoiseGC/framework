@@ -1,8 +1,8 @@
-//! Pictures as the Mac has them: read from PNG, copied and made smaller.
+//! Reads PNG files, and copies images and makes them smaller.
 use crate::Result;
 use std::{fs::File, io::BufReader, path::Path};
 
-const LARGEST: usize = 1024; // the graphics chip takes no more
+const LARGEST: usize = 1024; // pixels. The graphics chip takes no more
 
 #[derive(Clone)]
 pub struct Picture {
@@ -18,7 +18,7 @@ impl Picture {
     pub fn at(&self, x: usize, y: usize) -> [u8; 4] {
         self.rgba[y.min(self.height - 1) * self.width + x.min(self.width - 1)]
     }
-    /// Copies a picture in, and repeats its edge once, so smoothing never shows a neighbour.
+    /// Copies an image in, and repeats its edge once, so that smoothing never shows a neighbor.
     pub fn place(&mut self, from: &Picture, left: usize, top: usize) {
         for y in 0..from.height + 2 {
             for x in 0..from.width + 2 {
@@ -32,7 +32,7 @@ impl Picture {
             }
         }
     }
-    /// Copies a picture in as it is. Letters fade out by themselves, so their edge is not repeated.
+    /// Copies an image in without repeating its edge. Characters of a font fade out by themselves.
     pub fn place_bare(&mut self, from: &Picture, left: usize, top: usize) {
         for y in 0..from.height {
             let start = (top + y) * self.width + left;
@@ -40,7 +40,7 @@ impl Picture {
         }
     }
 
-    /// Half as wide and half as high: each dot is the middle of four.
+    /// Returns the image at half the width and height. Each pixel is the average of four.
     pub fn half(&self) -> Picture {
         let mut small = Picture::blank((self.width / 2).max(1), (self.height / 2).max(1));
         for y in 0..small.height {
@@ -69,7 +69,7 @@ pub fn read(file: &Path) -> Result<Picture> {
     let rgba = match info.color_type.samples() {
         4 => bytes[..info.buffer_size()].chunks_exact(4).map(|p| [p[0], p[1], p[2], p[3]]).collect(),
         2 => bytes[..info.buffer_size()].chunks_exact(2).map(|p| [p[0], p[0], p[0], p[1]]).collect(),
-        n => return Err(wrong(format!("{n} values for each dot are not supported")).into()),
+        n => return Err(wrong(format!("has {n} values for each pixel. Save the PNG as RGB or RGBA")).into()),
     };
     let picture = Picture { width: info.width as usize, height: info.height as usize, rgba };
     if picture.width > LARGEST || picture.height > LARGEST {

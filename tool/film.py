@@ -1,6 +1,6 @@
-"""Films a test in Dolphin, with sound. Dolphin writes picture and sound by the clock of the game, so a film is right on a busy Mac too, and is made faster than it plays.
+"""Films a test in Dolphin, with sound. Dolphin records image and sound by the game's clock, so a film is right on a busy Mac too. Making it takes less time than playing it.
 
-A film never changes a test: before a button the picture stands still for a moment, and the game does not run meanwhile."""
+A film never changes a test. Before a button press the image stands still for a moment, and the game does not run meanwhile."""
 import re
 import shutil
 import subprocess
@@ -26,7 +26,7 @@ FILM_LINE = re.compile(r'@film (\d+) (\w+) ?(.*)')
 def film_command(arguments):
     game = choose_game(arguments.game)
     if not count_dolphin_tests(game):
-        raise SystemExit(f'{short(home(game))} has no test that says in_dolphin. docs/testing.md shows how to write one')
+        raise SystemExit(f'{short(home(game))} has no test with in_dolphin. How to write one: https://gamecube.guide/porpoise/docs/testing/')
     session = FilmSession(game, arguments.sentence)
     session.play()
     if not session.results:
@@ -44,12 +44,12 @@ def film_command(arguments):
 
 
 class FilmSession(TestSession):
-    """One run with everything written down. The files stay until `throw_away`."""
+    """One run with everything recorded. The files stay until `throw_away`."""
 
     def __init__(self, game, sentence):
         elf, _ = build(game, TESTS)
         make_card(game)
-        self.moments = []       # the picture, the kind and the words
+        self.moments = []       # the frame, the kind and the text of each
         super().__init__(game, elf, 'film', args={'only': sentence.replace(' ', '_'), 'film': 1})
         self.folder = output(game) / 'film'
         shutil.rmtree(self.folder, ignore_errors=True)
@@ -75,7 +75,7 @@ class FilmSession(TestSession):
         return next((self.folder / 'Frames').glob('*.avi'))
 
     def sounds(self):
-        """Dolphin begins a new file when the program chooses another rate, so there can be a short one before the real one."""
+        """Returns the sound file of the test. Dolphin starts a new file when the program changes the sample rate, so a short one can come first."""
         return sorted((self.folder / 'Audio').glob('*_dspdump*.wav'), key=lambda file: (len(file.name), file.name))
 
     def throw_away(self):
@@ -89,7 +89,7 @@ def change(file, old, new):
 
 
 def scenes(moments):
-    """The moments of each test, from its begin to its end."""
+    """Returns the moments of each test, from its start to its end."""
     scene = []
     for moment in moments:
         scene = [moment] if moment[1] == 'begins' else [*scene, moment]
@@ -98,7 +98,7 @@ def scenes(moments):
 
 
 def cut(session, scene, sentence, out, clean):
-    """Cuts one test out of the film, and puts the words below it."""
+    """Cuts one test out of the film, and puts its text below the image."""
     begin, end = seconds(scene[0]), seconds(scene[-1])
     sounds = session.sounds()
     inputs = ['-i', session.picture(), *(part for sound in sounds for part in ('-i', sound))]
@@ -127,7 +127,7 @@ def seconds(moment):
 
 
 def captions(scene, sentence, begin, end):
-    """The words, their side, and when they come and go: the sentence or the last step at the left, and what is pressed at the right."""
+    """Yields each text, its side, and when it appears and goes. The sentence or the last caption is at the left, and the pressed buttons at the right."""
     steps = [(0, sentence), *((seconds(moment) - begin, moment[2]) for moment in scene if moment[1] == 'step')]
     for (start, words), (stop, _) in zip(steps, [*steps[1:], (end - begin, '')]):
         if stop > start:
@@ -145,7 +145,7 @@ def write_words(words, file):
 
 
 def compare(game, sentence, commit, after):
-    """The same test with the code of an older commit, side by side. The test itself is today's."""
+    """Films the test with the code of an older commit too, and puts both side by side. The test itself is the current one."""
     top = Path(succeed(['git', '-C', project(), 'rev-parse', '--show-toplevel']).stdout.strip())
     top = Path(succeed(['git', '-C', project(), 'rev-parse', '--show-toplevel']).stdout.strip())
     old = checkout(top, commit) / home(game).relative_to(top)
@@ -165,7 +165,7 @@ def compare(game, sentence, commit, after):
 
 
 def checkout(top, commit):
-    """One folder for all old commits, so that the next build is quick."""
+    """Checks out an older commit. All of them share one folder, so that the next build is quick."""
     folder = target_folder() / 'before'
     if folder.exists():
         succeed(['git', '-C', folder, 'checkout', '--force', '--detach', commit])

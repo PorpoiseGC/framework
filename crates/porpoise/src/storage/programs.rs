@@ -1,14 +1,22 @@
-//! Starting other programs from the disc, for a launcher. `porpoise disc` makes one.
+//! Start other programs from the same disc, for a launcher. `porpoise samples` makes such a disc.
 use crate::sys;
 use alloc::string::String;
 
-/// Ends this program and starts another one, such as "programs/pinball/program.dol". That one comes back here when it ends, or when START and Z are held in it. It only returns when there is no such program.
+/// Ends this program and starts another one from the same disc.
+///
+/// `path` is the `.dol` file on the disc, such as `"programs/pinball/program.dol"`. Porpoise finishes the save first. This function returns only if the disc has no such file, or if the console did not start from a disc.
+///
+/// When the other program ends, or when the player holds START and Z, the program that the disc started with runs again.
+///
+/// While the next program loads, the TV shows the last frame, with an animation from `y` 330 to 422. Leave these lines empty.
 pub fn start_program(path: &str) {
     super::save::finish();
     sys::start_program(path);
 }
 
-/// The program that ran before this one, or nothing.
+/// Returns the path of the program that ran before this one, or an empty text if there was none.
+///
+/// The path is the one that was given to [`start_program`].
 pub fn last_program() -> String {
     sys::last_program()
 }

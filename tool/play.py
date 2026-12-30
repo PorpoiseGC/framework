@@ -1,4 +1,4 @@
-"""Plays a game in Dolphin's window. `porpoise dev` also sends every saved change to the game while it runs, and `porpoise play` shows it as the console will get it."""
+"""Plays a game in Dolphin's window. `porpoise dev` also sends every saved change to the running game. `porpoise play` runs the release build."""
 import contextlib
 import re
 import shutil
@@ -39,7 +39,7 @@ Triggers/L = Q
 Triggers/R = W
 '''
 
-# In Dolphin, 12 is a network adapter that it plays itself. The console can call others through it, and nobody can call the console.
+# In Dolphin, 12 is a network adapter that Dolphin simulates. The console can call others through it, and nothing can call the console.
 OWN_NETWORK = {'SerialPort1': 12, 'BBA_BUILTIN_DNS': '1.1.1.1'}
 
 # SIDevice 6 is a normal controller. SlotA 8 is a memory card kept as a folder, and 255 is an empty slot.
@@ -65,7 +65,7 @@ FallbackRegion = 1
 RenderToMain = False
 '''
 
-# Without this, Dolphin keeps pictures only on the graphics card, and the name of a program that loads is lost.
+# Without this, Dolphin keeps frames only on the graphics card. The loading screen draws over the last frame in memory, and would show purple.
 PICTURE_SETTINGS = '''[Hacks]
 XFBToTextureEnable = False
 '''
@@ -74,7 +74,7 @@ XFBToTextureEnable = False
 def dev_command(arguments):
     say('Building. The first time takes longest.')
     live = Live(choose_game(arguments.game))
-    # Being told to stop must also close Dolphin, so it becomes an exception that reaches `finally`.
+    # A request to stop must also close Dolphin, so it becomes an exception that reaches `finally`.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
     server = socket.create_server(('', 0))
     server.settimeout(SECONDS_TO_CALL_BACK)
@@ -91,7 +91,7 @@ def dev_command(arguments):
     except (KeyboardInterrupt, BrokenPipeError):
         pass
     except TimeoutError:
-        print('The game did not call back. Try once more.')
+        print(f'The game did not connect to porpoise dev in {SECONDS_TO_CALL_BACK} seconds. Run the command again.')
     finally:
         if dolphin:
             if dolphin.poll() is None:
@@ -112,7 +112,7 @@ def play_command(arguments):
 
 
 def play_in_window(folder, program):
-    """Until the window is closed, or somebody presses Control and C."""
+    """Waits until the window is closed or the user presses Control and C."""
     dolphin = subprocess.Popen([DOLPHIN, '-b', '-u', folder, '-e', program], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         dolphin.wait()
@@ -122,7 +122,7 @@ def play_in_window(folder, program):
 
 
 class RunningGame:
-    """The connection with a game in its window. One thread prints what the game says, while the other looks for saved files."""
+    """The connection with a running game. One thread prints what the game says, and the other one looks for saved files."""
 
     def __init__(self, live, connection):
         self.live = live
@@ -163,7 +163,7 @@ class RunningGame:
             self.hear(line)
 
     def hear(self, line):
-        """The engine's own messages start with @gc. Everything else is what the game prints."""
+        """Prints a line from the game. The engine's own messages start with @gc."""
         if line.startswith('@gc code live'):
             say(f'  running, {time.time() - self.saved_at:.1f} s after you saved')
         elif line.startswith('@gc stopped'):
@@ -177,7 +177,7 @@ class RunningGame:
 
 
 def write_settings(folder, game, keyboard, network=None):
-    """Dolphin gets a settings folder of its own, so the player's settings stay as they are. `network` is what a gateway asks for."""
+    """Writes the settings of a separate Dolphin profile, so the user's own settings stay as they are. `network` has the settings from gateway.py."""
     lines = ''.join(f'{name} = {value}\n' for name, value in (network or OWN_NETWORK).items())
     card = output(game) / 'card'
     card.mkdir(exist_ok=True)
@@ -189,7 +189,7 @@ def write_settings(folder, game, keyboard, network=None):
 
 
 def controllers(keyboard):
-    """Controller 1 is the one the player set up in Dolphin, and the keyboard is controller 2. If they set up none, or ask for it, the keyboard is controller 1."""
+    """Controller 1 is the one set up in Dolphin, and the keyboard is controller 2. Without one, or with --keyboard, the keyboard is controller 1."""
     own_settings = OWN_CONTROLLERS.read_text() if OWN_CONTROLLERS.exists() else ''
     own_controller = re.search(r'\[GCPad1\].*?(?=\[GCPad2\]|\Z)', own_settings, re.DOTALL)
     if keyboard or not own_controller:
@@ -198,7 +198,7 @@ def controllers(keyboard):
 
 
 def start_dolphin(folder, elf, mac, port):
-    """Starts the game with our address written into it, so that it can call back."""
+    """Starts the game with this Mac's address written into it, so that it can connect."""
     program = folder / 'game.elf'
     program.write_bytes(Elf(elf).with_args({'host': f'{mac}:{port}'}))
     command = [DOLPHIN, '-b', '-u', folder, '-e', program]

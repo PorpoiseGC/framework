@@ -1,4 +1,4 @@
-/* A small web server and a small web browser on threads of their own, so a slow network never holds up a picture. */
+/* A web server and a web client on threads of their own, so that a slow network never delays a frame. */
 #define _GNU_SOURCE
 #include "internal.h"
 #include <errno.h>
@@ -8,7 +8,7 @@
 #include <string.h>
 #include <unistd.h>
 
-#define SEGMENT 1460 /* what fits in one packet */
+#define SEGMENT 1460 /* bytes that fit in one packet */
 #define REQUEST 4096
 #define BETWEEN_LOOKS 100000 /* microseconds */
 #define GAME_ANSWERS_WITHIN 1000 /* steps of 5 ms */
@@ -16,7 +16,7 @@
 static volatile int state = NETWORK_LOOKING;
 static char address[16];
 
-/* ---- telling the adapter to be quiet ---- */
+/* ---- turning the adapter off ---- */
 
 #define PORT ((vu32 *)0xCC006800) /* the adapter is the third device at the first port */
 #define SELECT_ADAPTER 0x250 /* at 32 MHz */
@@ -40,19 +40,19 @@ static void set(u32 what, u32 bytes, u32 value)
 	PORT[PORT_STATE] = 0;
 }
 
-/* Else it goes on asking for attention for every visitor, and the next program does not know what that is. Interrupts are off, so this speaks to the adapter itself. The numbers are those of libogc2's driver, gcif.c. */
+/* Turns off the interrupts of the adapter. Otherwise it sends one for each packet, and the next program has no handler for them. Interrupts are off here, so this writes to the adapter's registers itself. The numbers are from libogc2's driver, gcif.c. */
 static void quiet(void)
 {
 	while (PORT[PORT_CONTROL] & 1)
 		;
 	PORT[PORT_STATE] = 0; /* the library may have been in the middle of something */
 	set(0x4200, 2, 0); /* no more interrupts */
-	set(0xC0000000, 4, 0); /* no more packets */
-	set(0xC0000800, 4, 0); /* none of the kinds of interrupt */
-	set(0xC0000900, 4, 0xFF); /* and those until now were seen */
+	set(0xC0000000, 4, 0); /* receive no more packets */
+	set(0xC0000800, 4, 0); /* turn off each kind of interrupt */
+	set(0xC0000900, 4, 0xFF); /* clear those that already came */
 }
 
-/* Starts the network at the first call, which can take seconds. When there was none, the library goes on asking for an address by itself, so later calls look whether one came. */
+/* Starts the network at the first call, which can take seconds. Without a network, the library goes on asking for an address, so later calls check whether one came. */
 static bool is_ready(void)
 {
 	static mutex_t starting = LWP_MUTEX_NULL;
@@ -62,7 +62,8 @@ static bool is_ready(void)
 	LWP_MutexLock(starting);
 	if (!tried) {
 		end_network = quiet;
-		u32 own = gc_arg("host") ? net_gethostip() : 0; /* the link to the Mac has started it already */
+		/* the link to gcdev on the Mac has started the network already */
+		u32 own = gc_arg("host") ? net_gethostip() : 0;
 		char mask[16], gate[16];
 		bool good = own || if_config(address, mask, gate, true) >= 0;
 		if (own)
@@ -94,7 +95,7 @@ static bool send_all(s32 to, const void *data, u32 bytes)
 	return true;
 }
 
-/* ---- being a page ---- */
+/* ---- the web server ---- */
 
 static lwp_t server = LWP_THREAD_NULL;
 static volatile bool is_open;
@@ -104,7 +105,7 @@ static volatile bool asked; /* the request waits for the game */
 static void *volatile answer;
 static u32 answer_bytes;
 
-/* A request ends with an empty line, and with its body when it says that it has one. */
+/* A request ends with an empty line, or after its body when it has one. */
 static bool is_complete(const char *all, int used)
 {
 	const char *end = strstr(all, "\r\n\r\n");
@@ -135,7 +136,7 @@ static void serve_request(s32 client)
 {
 	if (!read_request(client))
 		return;
-	free(answer); /* one that came too late for the visit before */
+	free(answer); /* an answer that came too late for the request before */
 	answer = NULL;
 	asked = true;
 	for (int i = 0; i < GAME_ANSWERS_WITHIN && !answer && is_open; i++)
@@ -148,24 +149,25 @@ static void serve_request(s32 client)
 	answer = NULL;
 }
 
-static s32 open_door(void)
+static s32 open_listener(void)
 {
-	s32 door = net_socket(AF_INET, SOCK_STREAM, IPPROTO_IP), again = 1;
+	s32 listener = net_socket(AF_INET, SOCK_STREAM, IPPROTO_IP), again = 1;
 	struct sockaddr_in here = {.sin_family = AF_INET, .sin_port = htons(port), .sin_addr.s_addr = htonl(INADDR_ANY)};
-	net_setsockopt(door, SOL_SOCKET, SO_REUSEADDR, &again, sizeof again);
-	if (net_bind(door, (struct sockaddr *)&here, sizeof here) >= 0 && net_listen(door, 4) >= 0)
-		return door;
-	net_close(door);
+	net_setsockopt(listener, SOL_SOCKET, SO_REUSEADDR, &again, sizeof again);
+	if (net_bind(listener, (struct sockaddr *)&here, sizeof here) >= 0 && net_listen(listener, 4) >= 0)
+		return listener;
+	net_close(listener);
 	return -1;
 }
 
-static bool somebody_knocks(s32 door)
+/* libbba has no net_poll, so this uses net_select. */
+static bool has_client(s32 listener)
 {
-	fd_set doors;
+	fd_set listeners;
 	struct timeval soon = {0, 100000};
-	FD_ZERO(&doors);
-	FD_SET(door, &doors);
-	return net_select(door + 1, &doors, NULL, NULL, &soon) > 0;
+	FD_ZERO(&listeners);
+	FD_SET(listener, &listeners);
+	return net_select(listener + 1, &listeners, NULL, NULL, &soon) > 0;
 }
 
 static void *serve(void *unused)
@@ -176,23 +178,23 @@ static void *serve(void *unused)
 			return NULL;
 		usleep(BETWEEN_LOOKS);
 	}
-	s32 door = open_door();
-	if (door < 0) {
+	s32 listener = open_listener();
+	if (listener < 0) {
 		state = NETWORK_MISSING;
 		return NULL;
 	}
 	while (is_open) {
-		if (!somebody_knocks(door))
+		if (!has_client(listener))
 			continue;
 		struct sockaddr_in who;
 		socklen_t size = sizeof who;
-		s32 client = net_accept(door, (struct sockaddr *)&who, &size);
+		s32 client = net_accept(listener, (struct sockaddr *)&who, &size);
 		if (client < 0)
 			continue;
 		serve_request(client);
 		net_close(client);
 	}
-	net_close(door);
+	net_close(listener);
 	return NULL;
 }
 
@@ -234,10 +236,10 @@ void eng_server_respond(const void *data, uint32_t bytes)
 	void *copy = malloc(bytes);
 	memcpy(copy, data, bytes);
 	answer_bytes = bytes;
-	answer = copy; /* last, because the server waits for it */
+	answer = copy; /* last, because the server's thread waits for it */
 }
 
-/* ---- fetching one ---- */
+/* ---- the web client ---- */
 
 typedef struct {
 	char host[128];
@@ -245,7 +247,7 @@ typedef struct {
 	int port;
 } Url;
 
-/* http://host:port/page, where the port and the page may be missing */
+/* Takes http://host:port/page apart. The port and the page may be missing. */
 static bool understand(Url *url, const char *text)
 {
 	const char *start = "http://";
@@ -261,7 +263,7 @@ static bool understand(Url *url, const char *text)
 	return true;
 }
 
-/* Everything the other side sends, with a zero behind it. */
+/* Receives everything until the other side closes, and adds a zero at the end. */
 static char *receive_all(s32 from, u32 *bytes)
 {
 	u32 used = 0, room = 16384;
@@ -279,7 +281,7 @@ static char *receive_all(s32 from, u32 *bytes)
 	return all;
 }
 
-/* Keeps the body of an answer that says 200. */
+/* Keeps the body of an answer with status 200. */
 static int keep_body(Work *work, char *all, u32 bytes)
 {
 	char *body = strstr(all, "\r\n\r\n");
@@ -301,7 +303,7 @@ static int fetch(Work *work)
 	struct sockaddr_in there = {.sin_family = AF_INET};
 	if (!understand(&url, work->what))
 		return JOB_FAILED;
-	/* The library for this console looks up no names, so only numbers work. */
+	/* libbba has no DNS, so only an IP address works. */
 	if (!inet_aton(url.host, &there.sin_addr))
 		return JOB_FAILED;
 	there.sin_port = htons((u16)url.port);

@@ -1,4 +1,4 @@
-//! Pictures made while the game runs: read from a file, or painted dot by dot.
+//! Paint an image pixel by pixel while the game runs.
 
 use super::{
     Drawable,
@@ -13,7 +13,7 @@ use crate::{
 
 use alloc::{boxed::Box, vec::Vec};
 
-/// A picture of its own. It can be painted, and drawn like one from `assets`.
+/// An image that your code paints. Draw it as you draw one from `assets`: `draw(&self.map, vec2(320, 240))`.
 pub struct Canvas {
     texture: Box<sys::Texture>,
     dots: Vec<Block>,
@@ -23,10 +23,10 @@ pub struct Canvas {
 
 #[repr(C, align(32))]
 #[derive(Clone, Copy)]
-struct Block([u16; 16]); // 4 by 4 dots, as the chip reads them
+struct Block([u16; 16]); // 4 by 4 pixels, in the order of the graphics chip
 
 impl Canvas {
-    /// Clear all over. The sides are rounded up to a multiple of 4.
+    /// Returns a transparent canvas. In memory, both sides are rounded up to a multiple of 4. The largest side is 1024.
     pub fn new(width: u16, height: u16) -> Canvas {
         let (across, down) = (width.div_ceil(4), height.div_ceil(4));
         let dots = alloc::vec![Block([0; 16]); across as usize * down as usize];
@@ -43,7 +43,7 @@ impl Canvas {
             changed: core::cell::Cell::new(true),
         }
     }
-    /// From bytes that a tool already put in the chip's order: RGB565, in blocks of 4 by 4.
+    /// Returns a canvas from bytes that are already in the order of the graphics chip. That is RGB565 in tiles of 4 by 4 pixels, high byte first. Returns `None` if there are too few bytes. Do not paint on it.
     pub fn from_blocks(width: u16, height: u16, bytes: &[u8]) -> Option<Canvas> {
         let mut new = Canvas::new(width, height);
         if bytes.len() < new.dots.len() * 32 {
@@ -57,20 +57,20 @@ impl Canvas {
         new.texture.format = format::RGB565;
         Some(new)
     }
-    /// Keeps the dots sharp when it is drawn larger.
+    /// Keeps hard edges between the pixels when you draw the canvas larger.
     pub fn sharp(mut self) -> Canvas {
         self.texture.smooth = 0;
         self
     }
-    /// How wide it is, in dots.
+    /// Returns the width in pixels.
     pub fn width(&self) -> u16 {
         self.size.0
     }
-    /// How high it is, in dots.
+    /// Returns the height in pixels.
     pub fn height(&self) -> u16 {
         self.size.1
     }
-    /// Paints one dot. Outside the picture nothing happens.
+    /// Paints one pixel. Outside the canvas, it does nothing.
     #[inline]
     pub fn set(&mut self, x: impl Number, y: impl Number, color: Color) {
         self.set_dot(x.float() as i32, y.float() as i32, dot(color));
@@ -83,13 +83,13 @@ impl Canvas {
             self.changed.set(true);
         }
     }
-    /// Paints all of it in one color.
+    /// Paints the whole canvas in one color.
     pub fn fill(&mut self, color: Color) {
         let dot = dot(color);
         self.dots.fill(Block([dot; 16]));
         self.changed.set(true);
     }
-    /// Paints many dots with a question for each: `picture.paint(|x, y| if on(x, y) { OFF_WHITE } else { BLACK })`.
+    /// Paints every pixel with the color that a function returns for its position. An example: `map.paint(|x, y| if wall(x, y) { OFF_WHITE } else { BLACK })`.
     pub fn paint(&mut self, mut color: impl FnMut(i32, i32) -> Color) {
         for y in 0..self.size.1 as i32 {
             for x in 0..self.size.0 as i32 {
@@ -97,7 +97,7 @@ impl Canvas {
             }
         }
     }
-    /// To draw it larger, turned or tinted: `draw(self.screen.image().scale(8), at)`.
+    /// Returns the canvas as an image, to scale, rotate or tint it: `draw(self.map.image().scale(8.0), at)`. After a change, waits until the graphics chip has finished.
     pub fn image(&self) -> Image {
         if self.changed.replace(false) {
             flush();
@@ -105,7 +105,7 @@ impl Canvas {
             sys::flush_memory(self.dots.as_ptr() as *const u8, self.dots.len() * 32);
         }
         let part = |n: u16, all: u16| (n as u32 * 32768 / all as u32) as u16;
-        // The picture lives in a box that never moves, and dropping it waits for the chip.
+        // SAFETY: the texture is in a box that never moves, and dropping the canvas waits for the graphics chip.
         Image {
             texture: unsafe { &*(&*self.texture as *const sys::Texture) },
             size: self.size,
@@ -114,7 +114,7 @@ impl Canvas {
     }
 }
 
-/// 5 bits for each color when it is solid; 4 for each and 3 for how solid it is otherwise.
+/// Returns a pixel as the graphics chip reads it. That is 5 bits for each color if it is opaque, or else 4 bits for each and 3 for the opacity.
 fn dot(color: Color) -> u16 {
     let [r, g, b, a] = color.0.to_be_bytes().map(|v| v as u16);
     if a >= 0xE0 {

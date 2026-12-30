@@ -10,7 +10,7 @@ LONGEST_ERROR = 6000
 
 
 def run(*command):
-    """Runs a program and returns what it printed. Its warnings and errors go to our own error output, and an error ends this script."""
+    """Runs a program and returns what it printed. Warnings and errors go to the error output, and an error ends this script."""
     result = subprocess.run([str(part) for part in command], capture_output=True, text=True)
     if result.returncode:
         print(result.stdout + result.stderr[:LONGEST_ERROR], file=sys.stderr)
@@ -21,5 +21,5 @@ def run(*command):
 
 
 def library_name(game):
-    """Cargo writes a game's name with _ where the folder has -."""
+    """Returns the file name of a game's library. Cargo writes a name with _ where the folder has -."""
     return game.replace('-', '_')

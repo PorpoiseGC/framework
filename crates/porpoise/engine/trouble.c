@@ -1,4 +1,4 @@
-/* When the game's code breaks. A development build comes back from it and waits for a repair; a release says what happened and stops. */
+/* When the game crashes. A development build goes on after a repair. A release shows the reason and stops. */
 #include "internal.h"
 #include <setjmp.h>
 #include <stdio.h>
@@ -6,7 +6,7 @@
 #include <string.h>
 
 #ifdef GCDEV
-#define ENDLESS_LOOP 99 /* gcdev's number for a frame that took over two seconds */
+#define ENDLESS_LOOP 99 /* gcdev's code for a frame that took over two seconds */
 
 extern vu32 gcdev_in_game, gcdev_crash[];
 extern void (*gcdev_recover)(void);
@@ -16,7 +16,7 @@ static char reason[300];
 static bool trying;
 vu32 porpoise_broke; /* scripts count these */
 
-/* gcdev calls this after the processor refused an instruction. */
+/* gcdev calls this after the processor stopped at an instruction. */
 static void after_crash(void)
 {
 	bool endless = gcdev_crash[1] == ENDLESS_LOOP;
@@ -27,7 +27,7 @@ static void after_crash(void)
 	longjmp(safe_place, 1);
 }
 
-/* gcdev gives up on a number that stays the same for two seconds. */
+/* gcdev reports an endless loop when this number stays the same for two seconds. */
 void eng_still_alive(void)
 {
 	static u32 turn;

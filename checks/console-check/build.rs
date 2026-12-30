@@ -8,7 +8,7 @@ fn main() {
     porpoise_build::assets_with(|assets| assets.model("BALL", ball()));
 }
 
-/// A ball with a dent, in patches of four colors. It has more than five hundred faces, so Porpoise cuts it into pieces and leaves out those that nobody can see.
+/// Returns a ball with a dent, in patches of four colors. It has more than 500 faces, so Porpoise cuts it into pieces and leaves out the pieces that face away from the camera.
 fn ball() -> Geometry {
     let place = |round: usize, high: usize| {
         let (across, up) = (round as f32 / ROUND as f32 * TAU, high as f32 / HIGH as f32 * PI);

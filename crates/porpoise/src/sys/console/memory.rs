@@ -1,4 +1,4 @@
-//! Memory from the engine, counted.
+//! The allocator. It takes memory from the engine and counts the calls.
 use super::eng_free;
 use core::alloc::{GlobalAlloc, Layout};
 
@@ -7,19 +7,21 @@ unsafe extern "C" {
     fn eng_memory(bytes: u32, align: u32) -> *mut u8;
 }
 
-/// How many bytes are free. They may be in several pieces.
+/// Returns how many bytes of main memory are free.
+///
+/// They may be in several pieces, so one large allocation can fail although the sum is large enough. In a test it is always 16 MB.
 pub fn memory_left() -> usize {
     unsafe { eng_memory_left() as usize }
 }
 
-/// How often memory was asked for. In the middle of a game this should stay at nothing.
+/// The number of allocations since the last call of `asked`. In the middle of a game it should stay at 0.
 static mut ASKED: u32 = 0;
 
 pub fn asked() -> u32 {
     unsafe { core::mem::take(&mut *(&raw mut ASKED)) }
 }
 
-/// Memory for something the game can do without.
+/// Allocates memory for something optional. Returns `None` if there is not enough.
 pub fn try_memory(bytes: usize) -> Option<*mut u8> {
     let memory = unsafe { eng_memory(bytes as u32, 32) };
     (!memory.is_null()).then_some(memory)

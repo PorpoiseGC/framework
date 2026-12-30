@@ -1,8 +1,6 @@
-"""Takes the pictures in docs/pictures: every example that says `show=NAME` is built into one program, and Dolphin takes a picture of each.
+"""Takes the screenshots in docs/pictures. Every example with `show=NAME` is built into one program in target/doc-pictures, and Dolphin takes a screenshot of each.
 
-    python3 tool/doc_pictures.py [NAME ...]
-
-So a picture always shows what the code above it does. The program is made in target/doc-pictures."""
+    python3 tool/doc_pictures.py [NAME ...]"""
 import re
 import shutil
 import sys
@@ -57,7 +55,7 @@ def flow(gc):
 
 
 def examples():
-    """The name, the kind and the code of each example that wants a picture, and the files that come with it."""
+    """Yields each example that wants a screenshot: its name, its kind, its code, and the file that comes with it."""
     for page in RECIPES:
         text = page.read_text()
         for match in re.finditer(r'^```rust,(\w+),show=([\w-]+)(?:,asset=(\S+))?\n(.*?)^```', text, re.M | re.S):
@@ -112,7 +110,7 @@ def take(chosen):
 def main():
     chosen = [example for example in examples() if not sys.argv[1:] or example[0] in sys.argv[1:]]
     take(chosen)
-    print(f'{len(chosen)} pictures in docs/pictures')
+    print(f'{len(chosen)} screenshots in docs/pictures')
 
 
 if __name__ == '__main__':

@@ -1,61 +1,74 @@
-//! Places in the world.
+//! Positions, distances and directions in a 3D world.
 use super::{FloatExt, Number, RADIANS, arithmetic};
 use crate::sys;
 use core::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
 
-/// A place in the world: x to the right, y up, z towards you.
+/// A position, a distance or a direction in a 3D world.
+///
+/// `x` grows to the right, `y` grows upwards, and `z` grows towards the viewer. You choose what one unit means, for example a meter.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Vec3 {
+    /// It grows to the right.
     pub x: f32,
+    /// It grows upwards.
     pub y: f32,
+    /// It grows towards the viewer.
     pub z: f32,
 }
 
-/// A place in the world, from whole numbers or decimals.
+/// Makes a [`Vec3`] from integers or decimals.
 #[inline]
 pub fn vec3(x: impl Number, y: impl Number, z: impl Number) -> Vec3 {
     Vec3 { x: x.float(), y: y.float(), z: z.float() }
 }
 
 impl Vec3 {
-    /// How far one goes along the other, times how long that is.
+    /// Returns the dot product.
+    ///
+    /// The result is positive when both point roughly the same way, 0 at a right angle, and negative when they point apart.
     pub fn dot(self, o: Vec3) -> f32 {
         self.x * o.x + self.y * o.y + self.z * o.z
     }
-    /// The direction that is square to both.
+    /// Returns the cross product: a vector at a right angle to both.
     pub fn cross(self, o: Vec3) -> Vec3 {
         vec3(self.y * o.z - self.z * o.y, self.z * o.x - self.x * o.z, self.x * o.y - self.y * o.x)
     }
-    /// How far it is from the middle of the world.
+    /// Returns the length of the vector, such as the distance `(a - b).length()`.
     pub fn length(self) -> f32 {
         FloatExt::sqrt(self.dot(self))
     }
-    /// The same direction, one long.
+    /// Returns a vector with this direction and the length 1 (normalized).
+    ///
+    /// A vector of length 0 has no direction, and stays as it is.
     #[doc(alias = "normalize")]
     pub fn direction(self) -> Vec3 {
         let length = self.length();
         if length > 0.0 { self * (1.0 / length) } else { self }
     }
-    /// Whether two places are closer than this.
+    /// Returns `true` if the distance to `other` is less than `distance`, in units of the world.
     pub fn near(self, other: Vec3, distance: impl Number) -> bool {
         let gap = self - other;
         gap.dot(gap) < distance.float() * distance.float()
     }
-    /// Moves it, by so much each way.
+    /// Adds `x`, `y` and `z` to the position.
     pub fn move_by(&mut self, x: impl Number, y: impl Number, z: impl Number) {
         *self += vec3(x, y, z);
     }
-    /// How far to turn a model so that it looks this way. Models look away from you, along -z.
+    /// Returns the angle in degrees that turns a model into this direction, around the vertical axis.
+    ///
+    /// A model with the angle 0 looks away from the viewer, along negative `z`.
     pub fn heading(self) -> f32 {
         sys::atan2(-self.x, -self.z) / RADIANS
     }
-    /// Moves towards a goal by at most `step`.
+    /// Returns a position that is closer to `goal` by at most `step`, and never past it.
     pub fn move_towards(self, goal: Vec3, step: impl Number) -> Vec3 {
         let gap = goal - self;
         let (far, step) = (gap.length(), step.float());
         if far <= step { goal } else { self + gap * (step / far) }
     }
-    /// Part of the way to another place: 0 is this one, 1 is the other.
+    /// Returns a point between two points.
+    ///
+    /// `amount` 0.0 is the point itself, 0.5 is halfway, and 1.0 is `other`.
     pub fn lerp(self, other: Vec3, amount: f32) -> Vec3 {
         self + (other - self) * amount
     }

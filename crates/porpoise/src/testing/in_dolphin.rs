@@ -1,4 +1,4 @@
-//! Tests in Dolphin: the program plays itself. Each picture that a test waits for is one that the TV shows, so everything is drawn, heard and saved for real. `tool/dolphin_tests.py` starts it and listens.
+//! Runs tests inside the real program in Dolphin. The program shows a frame for each update of a test, so everything is drawn, played and saved for real. `tool/dolphin_tests.py` starts the program and reads its log.
 use crate::{
     input::{self, Button},
     save::{self, Label},
@@ -10,20 +10,20 @@ use crate::{
 use alloc::{format, vec::Vec};
 use core::fmt::Display;
 
-const LONGEST_WORK: u32 = 600; // pictures that a card or a network may take
-const LONGEST_LOOK: u32 = 6000; // pictures that the Mac may take to compare one. Dolphin can be fast
-const FAILURE: &str = "@failure"; // the Mac keeps this picture and compares it with nothing
+const LONGEST_WORK: u32 = 600; // frames that a card or a network may take
+const LONGEST_LOOK: u32 = 6000; // frames that the Mac may take to compare a screenshot. Dolphin runs faster than a console here
+const FAILURE: &str = "@failure"; // tells the Mac to keep this screenshot and compare it with nothing
 
-// In a film the picture stands still for so long, so that people can follow.
+// Frames that a film pauses, so that people can follow.
 const BEFORE_A_BUTTON: u32 = 24;
-const AFTER_A_START: u32 = 45; // and after a step
-const AFTER_THE_END: u32 = 75; // here the game runs on, because nothing is tested any more
+const AFTER_A_START: u32 = 45; // and after a caption
+const AFTER_THE_END: u32 = 75; // the game runs on here, because the test is over
 
-/// A test in the program. `it!` makes it, and the linker puts all of them in a row.
+/// A test in the program. `it!` creates it, and the linker puts all tests in one array.
 #[repr(C)]
 pub struct Test {
     pub sentence: &'static str,
-    /// The file and the line, which put the tests in the order in which people wrote them.
+    /// The file and the line. They sort the tests in the order of the source code.
     pub place: (&'static str, u32),
     pub run: fn(),
 }
@@ -37,10 +37,11 @@ unsafe extern "C" {
 
 fn tests() -> &'static [Test] {
     let (first, end) = (&raw const FIRST as *const Test, &raw const END as *const Test);
+    // SAFETY: the linker sets both symbols, around a section that contains only values of `Test`.
     unsafe { core::slice::from_raw_parts(first, end.offset_from(first) as usize) }
 }
 
-/// How many pictures the TV has shown, which is the time in a film.
+/// The frames that the TV has shown, which is the time in a film.
 static mut SHOWN: u32 = 0;
 
 fn moment() -> u32 {
@@ -53,7 +54,9 @@ fn label() -> &'static Label {
     unsafe { LABEL }.expect("the tests have not started")
 }
 
-/// Runs the tests that the Mac asked for, one after the other, and tells how each went. `from` is the first number, `only` a part of the sentence, and `numbers` a list such as `2,5`.
+/// Runs the tests that the Mac asked for, and logs the result of each.
+///
+/// The settings are `from`, the number of the first test, `only`, a part of the name, and `numbers`, a list such as `2,5`.
 pub(crate) fn run_all(scenes: &'static Scenes) -> ! {
     unsafe { LABEL = Some(&scenes.label) };
     state::start();
@@ -94,22 +97,22 @@ fn run(number: usize, test: &Test) {
     show_picture();
 }
 
-/// The screen at the moment when a test failed. When the game itself broke, drawing it may break again.
+/// Saves a screenshot of the moment when a test failed. If the game crashed, drawing it can crash again.
 fn show_failure() {
     if pictures_are_saved() {
         state().queue.clear();
         let _ = sys::attempt(&mut || matches_screenshot(FAILURE));
     }
     sound::hush();
-    state::start(); // what the broken one left behind is not touched again
+    state::start(); // the crashed game may have left its state broken, so it is not freed
 }
 
-/// Dolphin is much faster when it does not save each picture. Then a test that needs one runs again later.
+/// Whether Dolphin saves each frame in this run. It is much faster when it does not, so a test that needs a screenshot runs again later.
 fn pictures_are_saved() -> bool {
     !sys::argument("pictures").is_empty()
 }
 
-/// Shows a scene, on a console that knows nothing yet. What an earlier test saved is not read.
+/// Opens a scene and draws it. It does not read what an earlier test saved.
 #[track_caller]
 pub fn start(first: impl Scene) {
     if console(|c| core::mem::replace(&mut c.is_on, true)) {
@@ -121,7 +124,7 @@ pub fn start(first: impl Scene) {
     pause_film(AFTER_A_START);
 }
 
-/// Starts the program again: `restart(Title::default)`. What was saved is read from the memory card, as after switching the console on.
+/// Reads the memory card again and opens a scene, as after switching the console on: `restart(Title::default)`.
 #[track_caller]
 pub fn restart<S: Scene>(first: impl FnOnce() -> S) {
     wait_for_work();
@@ -141,7 +144,9 @@ fn begin_again() {
     state::start();
 }
 
-/// Lets the game run for so many updates; 60 are a second. A slow game, with more than one `updates_per_frame`, finishes its last frame.
+/// Runs the game for a number of updates, with a frame for each. One second of the game is 60 updates.
+///
+/// After [`updates_per_frame`], the game finishes its last frame, so up to 5 more updates can run.
 #[track_caller]
 pub fn wait(updates: u32) {
     let in_a_frame = console(|c| c.updates_per_frame).max(1);
@@ -153,7 +158,7 @@ pub fn wait(updates: u32) {
     }
 }
 
-/// Cards and networks take no time in the game, because their time is never the same.
+/// Waits for cards and networks between two updates, because the time that they take is different in every run.
 #[track_caller]
 fn wait_for_work() {
     for _ in 0..LONGEST_WORK {
@@ -162,10 +167,10 @@ fn wait_for_work() {
         }
         show_picture();
     }
-    panic!("\nThe card or the network did not answer in {} seconds\n", LONGEST_WORK / 60);
+    panic!("\nThe memory card, the SD card or the network did not answer within {} seconds\n", LONGEST_WORK / 60);
 }
 
-/// One picture on the TV, of how things are now. Returns what the real controllers do, which is how the Mac answers.
+/// Shows one frame. Returns the real controllers: the Mac presses a button there to answer.
 fn show_picture() -> [Pad; 4] {
     sys::still_alive();
     sys::frame_begin();
@@ -178,7 +183,7 @@ fn show_picture() -> [Pad; 4] {
     });
     scene::draw_all();
     save::look(label());
-    save::wants_new_start(); // a test has no first scene, so the open one goes on
+    save::wants_new_start(); // a test has no list of scenes, so the open scene stays
     save::tell();
     input::tell();
     crate::queue::flush();
@@ -186,7 +191,7 @@ fn show_picture() -> [Pad; 4] {
     pads
 }
 
-/// The screen must look like the approved picture with this name.
+/// Fails the test if the screen differs from the approved screenshot with this name.
 #[track_caller]
 pub fn matches_screenshot(name: &str) {
     if !pictures_are_saved() {
@@ -198,18 +203,18 @@ pub fn matches_screenshot(name: &str) {
         let mut left = LONGEST_LOOK;
         while (show_picture()[0].held != 0) != answer {
             left -= 1;
-            assert!(left > 0, "\nNobody looked at the picture \"{name}\"\n");
+            assert!(left > 0, "\nThe screenshot \"{name}\" was not compared in time. Run the test again\n");
         }
     }
 }
 
-/// What happens next, as a line under a film.
+/// Sets the text below the film that `porpoise film` makes, from this moment on.
 pub fn caption(what: impl Display) {
     tell_film("step", what);
     pause_film(AFTER_A_START);
 }
 
-/// In a film there is a moment before each button. The game does not run meanwhile, so the test stays the same.
+/// Pauses a film before a button is pressed. The game does not run meanwhile, so the test stays the same.
 pub(super) fn show_press(button: Button) {
     pause_film(BEFORE_A_BUTTON);
     if is_film() {
@@ -227,13 +232,15 @@ fn is_film() -> bool {
     !sys::argument("film").is_empty()
 }
 
-/// `tool/film.py` writes these below the picture.
+/// Logs a line for `tool/film.py`, which writes the text below the film.
 fn tell_film(kind: &str, what: impl Display) {
     sys::say(&format!("@film {} {kind} {what}", moment()));
 }
 
-/// What the pretend console can do and a real one cannot.
+/// Fails a test that needs something which only the simulated console on the Mac has.
 #[track_caller]
 pub(super) fn only_on_the_mac(what: &str) {
-    panic!("\n{what} is for tests on the Mac. In Dolphin the SD card is real, and comes from the game's card.py\n");
+    panic!(
+        "\n`{what}` does not work in Dolphin. Remove `in_dolphin` from this test. To put files on the SD card, use the game's card.py\n"
+    );
 }

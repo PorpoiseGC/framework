@@ -1,4 +1,4 @@
-//! Sounds: one channel or two, from a WAV file or from what a game makes itself.
+//! Turns sounds into data for the console, from a WAV file or from the `build.rs` of a game.
 use crate::{
     Result, data,
     pack::{Packed, pack_samples},
@@ -6,14 +6,15 @@ use crate::{
 };
 use std::{fmt::Write, fs, path::Path};
 
-/// A sound for `Assets::sound`.
+/// A sound for [`Assets::sound`](crate::Assets::sound).
 pub struct Sound {
-    /// How many samples, and how many of them are played in a second.
+    /// The number of samples in each channel.
     pub length: usize,
+    /// The number of samples in a second, such as 32,000.
     pub rate: u32,
-    /// Where it goes on after its end, when it repeats.
+    /// The sample where it continues after its end. `None` if it does not repeat.
     pub loop_start: Option<usize>,
-    /// One, or two for left and right.
+    /// One channel, or two for left and right.
     pub channels: Vec<Packed>,
 }
 
@@ -55,7 +56,7 @@ pub fn write(code: &mut String, name: &str, sound: &Sound) -> Result<()> {
 }
 
 impl Wav<'_> {
-    /// A WAV file is a row of pieces, each with a name of four letters and a size.
+    /// Reads a WAV file, which is a row of blocks. Each has a name of four characters and a size.
     fn read(bytes: &[u8]) -> Result<Wav<'_>> {
         if bytes.len() < 12 || &bytes[..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
             return Err("is not a WAV file".into());
@@ -74,7 +75,7 @@ impl Wav<'_> {
             }
             at += 8 + size.next_multiple_of(2);
         }
-        let (Some(form), Some(samples)) = (form, samples) else { return Err("has no sound in it".into()) };
+        let (Some(form), Some(samples)) = (form, samples) else { return Err("has no samples".into()) };
         Ok(Wav {
             channels: u16::from_le_bytes([form[2], form[3]]).max(1) as usize,
             rate: u32::from_le_bytes(form[4..8].try_into()?),
@@ -98,14 +99,14 @@ impl Wav<'_> {
         })
     }
 
-    /// All samples as if they had 16 bits, with the channels in turn.
+    /// Returns all samples as 16-bit values, with the channels in turn.
     fn values(&self) -> Result<Vec<i32>> {
         let samples = self.samples;
         Ok(match self.bits {
             8 => samples.iter().map(|&b| (b as i32 - 128) << 8).collect(),
             16 => samples.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as i32).collect(),
             24 => samples.chunks_exact(3).map(|b| i32::from_le_bytes([0, b[0], b[1], b[2]]) >> 16).collect(),
-            bits => return Err(format!("has samples of {bits} bits. Use 16").into()),
+            bits => return Err(format!("has {bits}-bit samples. Export it as 16-bit PCM").into()),
         })
     }
 }
@@ -114,13 +115,13 @@ impl Wav<'_> {
 mod tests {
     use super::*;
 
-    /// A WAV file with 8000 samples a second.
+    /// Returns a WAV file with 8000 samples a second.
     fn wav(channels: u16, bits: u16, samples: &[u8]) -> Vec<u8> {
         let mut form = Vec::new();
         form.extend(1u16.to_le_bytes());
         form.extend(channels.to_le_bytes());
         form.extend(8000u32.to_le_bytes());
-        form.extend([0; 6]); // bytes a second and for each moment, which nobody reads
+        form.extend([0; 6]); // bytes a second and bytes in a frame, which Porpoise does not read
         form.extend(bits.to_le_bytes());
         let piece = |name: &[u8], body: &[u8]| {
             let mut all = [name, &(body.len() as u32).to_le_bytes(), body].concat();
@@ -162,7 +163,7 @@ mod tests {
     #[test]
     fn says_what_is_wrong_with_a_file() {
         assert_eq!(problem(b"ID3 this is an MP3"), "is not a WAV file");
-        assert_eq!(problem(b"RIFF\x04\0\0\0WAVE"), "has no sound in it");
-        assert_eq!(problem(&wav(1, 32, &[0; 8])), "has samples of 32 bits. Use 16");
+        assert_eq!(problem(b"RIFF\x04\0\0\0WAVE"), "has no samples");
+        assert_eq!(problem(&wav(1, 32, &[0; 8])), "has 32-bit samples. Export it as 16-bit PCM");
     }
 }

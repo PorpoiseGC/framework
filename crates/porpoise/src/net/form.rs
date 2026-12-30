@@ -1,10 +1,10 @@
-//! What a form on a page sends: `words=Hello+there%21&color=red`.
+//! Reads what a form sends, such as `message=Hello+there%21&color=red`.
 use alloc::{
     string::{String, ToString},
     vec::Vec,
 };
 
-/// The value of one field, or nothing when the form has no such field.
+/// Returns the value of a field, or `None` if the form has no such field.
 pub(super) fn field(form: &str, wanted: &str) -> Option<String> {
     form.split('&')
         .filter_map(|pair| pair.split_once('='))
@@ -12,7 +12,7 @@ pub(super) fn field(form: &str, wanted: &str) -> Option<String> {
         .map(|(_, value)| decode(value))
 }
 
-/// Browsers send a space as `+`, and other special letters as `%` with two digits for each byte.
+/// Decodes a value. Browsers send a space as `+`, and other special characters as `%` with two hexadecimal digits for each byte.
 fn decode(text: &str) -> String {
     let mut bytes = Vec::new();
     let mut rest = text.as_bytes();
@@ -33,7 +33,7 @@ fn decode(text: &str) -> String {
     String::from_utf8_lossy(&bytes).to_string()
 }
 
-/// A byte from two hexadecimal digits, such as `3F`.
+/// Returns a byte from two hexadecimal digits, such as `3F`.
 fn two_digits(text: &[u8]) -> Option<u8> {
     let high = (*text.first()? as char).to_digit(16)?;
     let low = (*text.get(1)? as char).to_digit(16)?;

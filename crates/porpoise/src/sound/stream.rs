@@ -1,24 +1,39 @@
-//! Sound made while the game runs: music from a file, an emulator, an instrument.
+//! Play samples that the game calculates or reads from a file.
 use crate::sys;
 
-const AT_ONCE: usize = 256;
+const AT_ONCE: usize = 256; // samples
 
-/// Plays what is pushed into it, one after the other. Only one can be open.
+/// Plays the samples that you push into it, one after the other.
+///
+/// It holds 8192 samples for each speaker. The sound starts when 1024 samples wait. If the stream runs empty, the sound pauses until 1024 samples wait again. Only one stream can be open. Dropping it stops the sound.
+///
+/// # Examples
+/// ```ignore
+/// use porpoise::stream::Stream;
+///
+/// let mut stream = Stream::open(32_000);
+/// let samples = vec![0; stream.free_samples()];
+/// stream.push(&samples);
+/// ```
 pub struct Stream {
     rate: u32,
 }
 
 impl Stream {
-    /// `rate` is how many samples a second has, such as 32000.
+    /// Opens a stream. `rate` is the number of samples per second, such as 32000.
     pub fn open(rate: u32) -> Stream {
         sys::stream_open(rate);
         Stream { rate }
     }
-    /// How many samples fit now. Push that many in each update, and it never runs dry.
+    /// Returns how many samples fit into the stream now, counted for one speaker.
+    ///
+    /// Push that many in each update, so that the stream does not run empty.
     pub fn free_samples(&self) -> usize {
         sys::stream_free_samples()
     }
-    /// Signed samples, the same for both sides. Says how many it took.
+    /// Adds samples that both speakers play. Returns how many of them fit.
+    ///
+    /// A sample goes from -32768 to 32767, and 0 is silence. Samples that do not fit are left out.
     pub fn push(&mut self, samples: &[i16]) -> usize {
         let samples = &samples[..samples.len().min(self.free_samples())];
         for some in samples.chunks(AT_ONCE) {
@@ -28,37 +43,45 @@ impl Stream {
         }
         samples.len()
     }
-    /// The same, with left and right in pairs.
+    /// Adds pairs of a left and a right sample. Returns how many pairs fit.
+    ///
+    /// A sample goes from -32768 to 32767. Pairs that do not fit are left out.
     pub fn push_stereo(&mut self, pairs: &[[i16; 2]]) -> usize {
         let pairs = &pairs[..pairs.len().min(self.free_samples())];
         sys::stream_push(pairs);
         pairs.len()
     }
-    /// Nothing comes after this: plays what is left to its last sample.
+    /// Plays the samples that are left, to the last one. Call it when no more samples come.
+    ///
+    /// Without this call, a rest of fewer than 1024 samples may not be played.
     pub fn finish(&mut self) {
         sys::stream_finish();
     }
-    /// How many samples were heard since the start or since `clear`. Divided by `rate` that is the time in seconds.
+    /// Returns how many samples were played since the start or since [`Stream::clear`].
+    ///
+    /// Divide it by [`Stream::rate`] for the time in seconds.
     pub fn samples_played(&self) -> u32 {
         sys::stream_samples_played()
     }
-    /// Whether all that was pushed has been heard.
+    /// Returns `true` when every sample was played. Also `true` when nothing was pushed yet.
     pub fn is_finished(&self) -> bool {
         sys::stream_waiting() <= 1
     }
-    /// How many samples a second has.
+    /// Returns the number of samples per second, as given to [`Stream::open`].
     pub fn rate(&self) -> u32 {
         self.rate
     }
-    /// Holds the sound where it is, or goes on.
+    /// Pauses the sound with `true`, and continues it with `false`.
     pub fn pause(&mut self, paused: bool) {
         sys::stream_pause(paused);
     }
-    /// 0 to 1.
+    /// Sets the volume, from 0.0 (silent) to 1.0. Values outside are moved to the nearest end.
     pub fn volume(&mut self, volume: f32) {
         sys::stream_volume((volume.clamp(0.0, 1.0) * super::FULL) as i32);
     }
-    /// Drops what was not heard yet, for example after a jump.
+    /// Drops the samples that were not played yet, for example after a jump in a song.
+    ///
+    /// The stream then runs, also if it was paused or finished, and [`Stream::samples_played`] starts at 0.
     pub fn clear(&mut self) {
         sys::stream_open(self.rate);
     }

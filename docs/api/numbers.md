@@ -1,418 +1,580 @@
 <!-- Made by tool/api_docs.py from the comments in the code. Change those, and not this file. -->
 
-# Numbers, places and chance
-
-Whole numbers and decimals, used alike.
-
-From [`crates/porpoise/src/math/number.rs`](../../crates/porpoise/src/math/number.rs), [`crates/porpoise/src/math/vec2.rs`](../../crates/porpoise/src/math/vec2.rs), [`crates/porpoise/src/math/vec3.rs`](../../crates/porpoise/src/math/vec3.rs), [`crates/porpoise/src/math/matrix.rs`](../../crates/porpoise/src/math/matrix.rs), [`crates/porpoise/src/random.rs`](../../crates/porpoise/src/random.rs), [`crates/porpoise/src/list.rs`](../../crates/porpoise/src/list.rs).
-
-## `FloatExt`
-
-What `core` leaves out: square roots, sines and friends.
-
-```rust,ignore
-trait FloatExt
-```
-
-### `sqrt`
-
-The square root.
-
-```rust,ignore
-fn sqrt(self) -> f32
-```
-
-### `floor`
-
-The whole number at or below this: -0.5 becomes -1.
-
-```rust,ignore
-fn floor(self) -> f32
-```
-
-### `round`
-
-The nearest whole number. A half goes away from 0: -0.5 becomes -1.
-
-```rust,ignore
-fn round(self) -> f32
-```
-
-### `sin_degrees`
-
-The sine of an angle in degrees.
-
-```rust,ignore
-fn sin_degrees(self) -> f32
-```
-
-### `cos_degrees`
-
-The cosine of an angle in degrees.
-
-```rust,ignore
-fn cos_degrees(self) -> f32
-```
-
-### `move_towards`
-
-Moves towards a goal by at most `step`.
-
-```rust,ignore
-fn move_towards(self, goal: impl Number, step: impl Number) -> f32
-```
-
-### `lerp`
-
-A part of the way to a goal: 0.1 is a tenth of what is left.
-
-```rust,ignore
-fn lerp(self, goal: impl Number, part: f32) -> f32
-```
-
-### `follow`
-
-Runs after a goal, fast when it is far away and slowly when it is near. Call it in every update. `speed` 3 takes about a second, and 9 a third of one.
-
-```rust,ignore
-fn follow(self, goal: impl Number, speed: f32) -> f32
-```
-
-## `smoothstep`
-
-Starts and stops gently. `part` goes from 0 to 1, and so does the answer.
-
-```rust,ignore
-fn smoothstep(part: f32) -> f32
-```
-
-## `ease_out_back`
-
-Grows from 0 to 1 and a little past it before it rests: for words and pictures that pop up. `part` goes from 0 to 1.
-
-```rust,ignore
-fn ease_out_back(part: f32) -> f32
-```
-
-## `Vec2`
-
-A place on the screen, 640 across and 480 down, or a distance.
-
-```rust,ignore
-struct Vec2 {
-    x: f32,
-    y: f32,
-}
-```
-
-### `length`
-
-How long it is, when it is a distance or a speed.
-
-```rust,ignore
-fn length(self) -> f32
-```
-
-### `direction`
-
-The same direction, one long. Nothing stays nothing.
-
-```rust,ignore
-fn direction(self) -> Vec2
-```
-
-### `dot`
-
-How far one goes along the other, times how long that is: nothing when they are square to each other.
-
-```rust,ignore
-fn dot(self, other: Vec2) -> f32
-```
-
-### `near`
-
-Whether two places are closer than this, in pixels.
-
-```rust,ignore
-fn near(self, other: impl Into<Vec2>, distance: impl Number) -> bool
-```
-
-### `move_by`
-
-Moves it, by so much each way.
-
-```rust,ignore
-fn move_by(&mut self, x: impl Number, y: impl Number)
-```
-
-### `keep_on_screen`
-
-Keeps the place a little inside the edges.
-
-```rust,ignore
-fn keep_on_screen(&mut self)
-```
-
-### `is_off_screen`
-
-Far enough outside that nobody sees it any more.
-
-```rust,ignore
-fn is_off_screen(self) -> bool
-```
-
-### `is_below_screen`
-
-Fell out at the bottom.
-
-```rust,ignore
-fn is_below_screen(self) -> bool
-```
-
-### `rotated`
-
-Turned clockwise about the top left corner, in degrees. For a direction or a speed.
-
-```rust,ignore
-fn rotated(self, degrees: impl Number) -> Vec2
-```
-
-### `angle`
-
-Which way it points, in degrees clockwise from the right.
-
-```rust,ignore
-fn angle(self) -> f32
-```
-
-### `lerp`
-
-Part of the way to another place: 0 is this one, 1 is the other.
-
-```rust,ignore
-fn lerp(self, other: Vec2, amount: f32) -> Vec2
-```
-
-## `vec2`
-
-A place on the screen, from whole numbers or decimals.
+# Math and random numbers
+
+Vectors, matrices and functions for decimal numbers. All angles are in degrees.
+
+Included in `porpoise::prelude`. New to this? Read [Movement and math](../movement.md) first.
+
+| Work with points on the screen |  |
+| --- | --- |
+| [`vec2`](#vec2) | Makes a [`Vec2`](#vec2-1) from integers or decimals. |
+| [`Vec2`](#vec2-1) | A position, a distance or a speed on the screen, in pixels. |
+| [`Vec2::length`](#vec2length) | Returns the length of the vector, such as the distance `(a - b).length()` in pixels. |
+| [`Vec2::direction`](#vec2direction) | Returns a vector with this direction and the length 1 (normalized). |
+| [`Vec2::dot`](#vec2dot) | Returns the dot product. |
+| [`Vec2::near`](#vec2near) | Returns `true` if the distance to `other` is less than `distance` pixels. |
+| [`Vec2::move_by`](#vec2move_by) | Adds `x` and `y` to the position, in pixels. |
+| [`Vec2::keep_on_screen`](#vec2keep_on_screen) | Moves the position to at least 20 pixels inside the edges of a 640 by 480 screen. |
+| [`Vec2::is_off_screen`](#vec2is_off_screen) | Returns `true` if the position is more than 40 pixels outside a 640 by 480 screen. |
+| [`Vec2::is_below_screen`](#vec2is_below_screen) | Returns `true` if the position is more than 20 pixels below the screen (`y` above 500). |
+| [`Vec2::rotated`](#vec2rotated) | Returns the direction or speed, turned clockwise by an angle in degrees. |
+| [`Vec2::angle`](#vec2angle) | Returns the angle of the vector in degrees, clockwise from the right. |
+| [`Vec2::lerp`](#vec2lerp) | Returns a point between two points. |
+
+| Work with positions in a 3D world |  |
+| --- | --- |
+| [`vec3`](#vec3) | Makes a [`Vec3`](#vec3-1) from integers or decimals. |
+| [`Vec3`](#vec3-1) | A position, a distance or a direction in a 3D world. |
+| [`Vec3::dot`](#vec3dot) | Returns the dot product. |
+| [`Vec3::cross`](#vec3cross) | Returns the cross product: a vector at a right angle to both. |
+| [`Vec3::length`](#vec3length) | Returns the length of the vector, such as the distance `(a - b).length()`. |
+| [`Vec3::direction`](#vec3direction) | Returns a vector with this direction and the length 1 (normalized). |
+| [`Vec3::near`](#vec3near) | Returns `true` if the distance to `other` is less than `distance`, in units of the world. |
+| [`Vec3::move_by`](#vec3move_by) | Adds `x`, `y` and `z` to the position. |
+| [`Vec3::heading`](#vec3heading) | Returns the angle in degrees that turns a model into this direction, around the vertical axis. |
+| [`Vec3::move_towards`](#vec3move_towards) | Returns a position that is closer to `goal` by at most `step`, and never past it. |
+| [`Vec3::lerp`](#vec3lerp) | Returns a point between two points. |
+| [`Matrix`](#matrix) | A rotation and a move in a 3D world: three rows of four numbers. |
+| [`Matrix::after`](#matrixafter) | Returns a matrix that applies `other` first, and then this one. |
+| [`Matrix::transform_point`](#matrixtransform_point) | Returns the position to which the matrix moves the point `p`. |
+| [`Matrix::rotate`](#matrixrotate) | Rotates a direction, without the move. |
+| [`Matrix::inverse_transform_point`](#matrixinverse_transform_point) | Undoes [`transform_point`](#matrixtransform_point). |
+| [`Matrix::inverse_rotate`](#matrixinverse_rotate) | Undoes [`rotate`](#matrixrotate). |
+| [`Matrix::position`](#matrixposition) | Returns the move, which is the position of an object with this matrix. |
+| [`Matrix::from_quaternion`](#matrixfrom_quaternion) | Makes a matrix from a quaternion `[x, y, z, w]` of length 1, and a move to `to`. |
+| [`Matrix::rotated`](#matrixrotated) | Makes a matrix that rotates around the z axis, then x, then y, and then moves to `to`. |
+| [`Matrix::look_at`](#matrixlook_at) | Makes the view matrix of a camera at `from` that looks at `at`. |
+| [`Matrix::scaled`](#matrixscaled) | Returns a matrix that scales along each axis first, and then does what this one does. |
+
+| Get random numbers |  |
+| --- | --- |
+| [`random`](#random) | Returns a random number from `low` to `high`. |
+| [`one_in`](#one_in) | Returns `true` in about one of `times` calls, such as `one_in(60)` for about once a second in `update`. |
+| [`set_random_seed`](#set_random_seed) | Sets the seed of [`random`](#random) and [`one_in`](#one_in). |
+
+| Calculate with decimals |  |
+| --- | --- |
+| [`FloatExt`](#floatext) | Functions for `f32`: movement towards a goal, and the math that Rust has only in its standard library. |
+| [`FloatExt::sqrt`](#floatextsqrt) | Returns the square root. |
+| [`FloatExt::floor`](#floatextfloor) | Rounds down to a whole number: 1.7 becomes 1.0, and -0.5 becomes -1.0. |
+| [`FloatExt::round`](#floatextround) | Rounds to the nearest whole number. |
+| [`FloatExt::sin_degrees`](#floatextsin_degrees) | Returns the sine of an angle in degrees, from -1.0 to 1.0. |
+| [`FloatExt::cos_degrees`](#floatextcos_degrees) | Returns the cosine of an angle in degrees, from -1.0 to 1.0. |
+| [`FloatExt::move_towards`](#floatextmove_towards) | Returns a number that is closer to `goal` by at most `step`, and never past it. |
+| [`FloatExt::lerp`](#floatextlerp) | Returns the number between this one and `goal`. |
+| [`FloatExt::follow`](#floatextfollow) | Returns a number that is closer to `goal`, with smaller steps the nearer it is. |
+| [`smoothstep`](#smoothstep) | Returns a curve from 0.0 to 1.0 that starts and stops gently. |
+| [`ease_out_back`](#ease_out_back) | Returns a curve from 0.0 to 1.0 that first goes a little past 1.0. |
+
+| Change a list |  |
+| --- | --- |
+| [`List`](#list) | An extra method for every `Vec`. |
+| [`List::remove_if`](#listremove_if) | Removes every item for which `question` returns `true`. |
+
+## Work with points on the screen
+
+### `vec2`
 
 ```rust,ignore
 fn vec2(x: impl Number, y: impl Number) -> Vec2
 ```
 
-## `Vec3`
+Makes a [`Vec2`](#vec2-1) from integers or decimals.
 
-A place in the world: x to the right, y up, z towards you.
-
-```rust,ignore
-struct Vec3 {
-    x: f32,
-    y: f32,
-    z: f32,
-}
-```
-
-### `dot`
-
-How far one goes along the other, times how long that is.
+### `Vec2`
 
 ```rust,ignore
-fn dot(self, o: Vec3) -> f32
+struct Vec2
 ```
 
-### `cross`
+A position, a distance or a speed on the screen, in pixels.
 
-The direction that is square to both.
+The screen is 640 pixels wide and 480 high. `x` grows to the right, and `y` grows downwards. You can add and subtract two vectors, and multiply one by a number.
 
-```rust,ignore
-fn cross(self, o: Vec3) -> Vec3
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `x` | `f32` | The horizontal part. It grows to the right. |
+| `y` | `f32` | The vertical part. It grows downwards. |
+
+**Example**
+
+```rust
+let mut ship = vec2(320, 240);
+let speed = vec2(2, 0);
+ship += speed * 3;
 ```
 
-### `length`
-
-How far it is from the middle of the world.
+#### `Vec2::length`
 
 ```rust,ignore
 fn length(self) -> f32
 ```
 
-### `direction`
+Returns the length of the vector, such as the distance `(a - b).length()` in pixels.
 
-The same direction, one long.
-
-```rust,ignore
-fn direction(self) -> Vec3
-```
-
-### `near`
-
-Whether two places are closer than this.
+#### `Vec2::direction`
 
 ```rust,ignore
-fn near(self, other: Vec3, distance: impl Number) -> bool
+fn direction(self) -> Vec2
 ```
 
-### `move_by`
+Returns a vector with this direction and the length 1 (normalized).
 
-Moves it, by so much each way.
+Multiply it by a speed. A vector of length 0 has no direction, and stays as it is.
+
+#### `Vec2::dot`
 
 ```rust,ignore
-fn move_by(&mut self, x: impl Number, y: impl Number, z: impl Number)
+fn dot(self, other: Vec2) -> f32
 ```
 
-### `heading`
+Returns the dot product.
 
-How far to turn a model so that it looks this way. Models look away from you, along -z.
+The result is positive when both point roughly the same way, 0 at a right angle, and negative when they point apart.
+
+#### `Vec2::near`
 
 ```rust,ignore
-fn heading(self) -> f32
+fn near(self, other: impl Into<Vec2>, distance: impl Number) -> bool
 ```
 
-### `move_towards`
+Returns `true` if the distance to `other` is less than `distance` pixels.
 
-Moves towards a goal by at most `step`.
+#### `Vec2::move_by`
 
 ```rust,ignore
-fn move_towards(self, goal: Vec3, step: impl Number) -> Vec3
+fn move_by(&mut self, x: impl Number, y: impl Number)
 ```
 
-### `lerp`
+Adds `x` and `y` to the position, in pixels.
 
-Part of the way to another place: 0 is this one, 1 is the other.
+#### `Vec2::keep_on_screen`
 
 ```rust,ignore
-fn lerp(self, other: Vec3, amount: f32) -> Vec3
+fn keep_on_screen(&mut self)
 ```
 
-## `vec3`
+Moves the position to at least 20 pixels inside the edges of a 640 by 480 screen.
 
-A place in the world, from whole numbers or decimals.
+#### `Vec2::is_off_screen`
+
+```rust,ignore
+fn is_off_screen(self) -> bool
+```
+
+Returns `true` if the position is more than 40 pixels outside a 640 by 480 screen.
+
+#### `Vec2::is_below_screen`
+
+```rust,ignore
+fn is_below_screen(self) -> bool
+```
+
+Returns `true` if the position is more than 20 pixels below the screen (`y` above 500).
+
+#### `Vec2::rotated`
+
+```rust,ignore
+fn rotated(self, degrees: impl Number) -> Vec2
+```
+
+Returns the direction or speed, turned clockwise by an angle in degrees.
+
+#### `Vec2::angle`
+
+```rust,ignore
+fn angle(self) -> f32
+```
+
+Returns the angle of the vector in degrees, clockwise from the right.
+
+0 is right, 90 is down, 180 is left, and -90 is up.
+
+#### `Vec2::lerp`
+
+```rust,ignore
+fn lerp(self, other: Vec2, amount: f32) -> Vec2
+```
+
+Returns a point between two points.
+
+`amount` 0.0 is the point itself, 0.5 is halfway, and 1.0 is `other`.
+
+## Work with positions in a 3D world
+
+### `vec3`
 
 ```rust,ignore
 fn vec3(x: impl Number, y: impl Number, z: impl Number) -> Vec3
 ```
 
-## `Matrix`
+Makes a [`Vec3`](#vec3-1) from integers or decimals.
 
-A turn and a move: three rows of four, as the graphics chip wants them.
+### `Vec3`
 
-### `after`
+```rust,ignore
+struct Vec3
+```
 
-First `other`, then this.
+A position, a distance or a direction in a 3D world.
+
+`x` grows to the right, `y` grows upwards, and `z` grows towards the viewer. You choose what one unit means, for example a meter.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `x` | `f32` | It grows to the right. |
+| `y` | `f32` | It grows upwards. |
+| `z` | `f32` | It grows towards the viewer. |
+
+#### `Vec3::dot`
+
+```rust,ignore
+fn dot(self, o: Vec3) -> f32
+```
+
+Returns the dot product.
+
+The result is positive when both point roughly the same way, 0 at a right angle, and negative when they point apart.
+
+#### `Vec3::cross`
+
+```rust,ignore
+fn cross(self, o: Vec3) -> Vec3
+```
+
+Returns the cross product: a vector at a right angle to both.
+
+#### `Vec3::length`
+
+```rust,ignore
+fn length(self) -> f32
+```
+
+Returns the length of the vector, such as the distance `(a - b).length()`.
+
+#### `Vec3::direction`
+
+```rust,ignore
+fn direction(self) -> Vec3
+```
+
+Returns a vector with this direction and the length 1 (normalized).
+
+A vector of length 0 has no direction, and stays as it is.
+
+#### `Vec3::near`
+
+```rust,ignore
+fn near(self, other: Vec3, distance: impl Number) -> bool
+```
+
+Returns `true` if the distance to `other` is less than `distance`, in units of the world.
+
+#### `Vec3::move_by`
+
+```rust,ignore
+fn move_by(&mut self, x: impl Number, y: impl Number, z: impl Number)
+```
+
+Adds `x`, `y` and `z` to the position.
+
+#### `Vec3::heading`
+
+```rust,ignore
+fn heading(self) -> f32
+```
+
+Returns the angle in degrees that turns a model into this direction, around the vertical axis.
+
+A model with the angle 0 looks away from the viewer, along negative `z`.
+
+#### `Vec3::move_towards`
+
+```rust,ignore
+fn move_towards(self, goal: Vec3, step: impl Number) -> Vec3
+```
+
+Returns a position that is closer to `goal` by at most `step`, and never past it.
+
+#### `Vec3::lerp`
+
+```rust,ignore
+fn lerp(self, other: Vec3, amount: f32) -> Vec3
+```
+
+Returns a point between two points.
+
+`amount` 0.0 is the point itself, 0.5 is halfway, and 1.0 is `other`.
+
+### `Matrix`
+
+```rust,ignore
+struct Matrix
+```
+
+A rotation and a move in a 3D world: three rows of four numbers.
+
+The first three columns are the rotation, and the last one is the move. The graphics chip uses this layout.
+
+#### `Matrix::after`
 
 ```rust,ignore
 fn after(&self, other: &Matrix) -> Matrix
 ```
 
-### `transform_point`
+Returns a matrix that applies `other` first, and then this one.
 
-Where a place comes to.
+#### `Matrix::transform_point`
 
 ```rust,ignore
 fn transform_point(&self, p: Vec3) -> Vec3
 ```
 
-### `rotate`
+Returns the position to which the matrix moves the point `p`.
 
-Only the turn, for directions.
+#### `Matrix::rotate`
 
 ```rust,ignore
 fn rotate(&self, p: Vec3) -> Vec3
 ```
 
-### `inverse_transform_point`
+Rotates a direction, without the move.
 
-The opposite of `apply`, for a matrix that only turns and moves.
+#### `Matrix::inverse_transform_point`
 
 ```rust,ignore
 fn inverse_transform_point(&self, p: Vec3) -> Vec3
 ```
 
-### `inverse_rotate`
+Undoes [`transform_point`](#matrixtransform_point). Works only for a matrix without a scale.
 
-The opposite of `rotate`.
+#### `Matrix::inverse_rotate`
 
 ```rust,ignore
 fn inverse_rotate(&self, p: Vec3) -> Vec3
 ```
 
-### `position`
+Undoes [`rotate`](#matrixrotate). Works only for a matrix without a scale.
 
-Where it moves things to.
+#### `Matrix::position`
 
 ```rust,ignore
 fn position(&self) -> Vec3
 ```
 
-### `from_quaternion`
+Returns the move, which is the position of an object with this matrix.
 
-From a turn as four numbers, as 3D programs write it.
+#### `Matrix::from_quaternion`
 
 ```rust,ignore
 fn from_quaternion([x, y, z, w]: [f32; 4], to: Vec3) -> Matrix
 ```
 
-### `rotated`
+Makes a matrix from a quaternion `[x, y, z, w]` of length 1, and a move to `to`.
 
-Turns about z, then x, then y, in degrees, and then moves.
+#### `Matrix::rotated`
 
 ```rust,ignore
 fn rotated(x: f32, y: f32, z: f32, to: Vec3) -> Matrix
 ```
 
-### `look_at`
+Makes a matrix that rotates around the z axis, then x, then y, and then moves to `to`. The angles are in degrees.
 
-The world as an eye sees it, from a place to another. `up` is what is up for it.
+#### `Matrix::look_at`
 
 ```rust,ignore
 fn look_at(from: Vec3, at: Vec3, up: Vec3) -> Matrix
 ```
 
-### `scaled`
+Makes the view matrix of a camera at `from` that looks at `at`. `up` is the direction that is up in the image.
 
-Makes things larger along each axis before they are turned.
+#### `Matrix::scaled`
 
 ```rust,ignore
 fn scaled(&self, by: Vec3) -> Matrix
 ```
 
-## `set_random_seed`
+Returns a matrix that scales along each axis first, and then does what this one does.
 
-Starts chance again from a number, so that the same game can be played twice.
+## Get random numbers
 
-```rust,ignore
-fn set_random_seed(seed: u32)
-```
-
-## `random`
-
-A number from `low` up to `high`: whole numbers give a whole one and may reach `high`, decimals give a decimal.
+### `random`
 
 ```rust,ignore
 fn random<N: Range>(low: N, high: N) -> N
 ```
 
-## `one_in`
+Returns a random number from `low` to `high`.
 
-True about once in `times` calls.
+With integers, both `low` and `high` can come up. With decimals, the result is any number between them. `low` must not be above `high`.
+
+**Example**
+
+```rust
+let dice = random(1, 6);
+let size = random(0.5, 1.5);
+```
+
+### `one_in`
 
 ```rust,ignore
 fn one_in(times: u32) -> bool
 ```
 
-## `List`
+Returns `true` in about one of `times` calls, such as `one_in(60)` for about once a second in `update`.
 
-What game code often wants from a list.
+With 0 or 1, the result is always `true`.
+
+### `set_random_seed`
+
+```rust,ignore
+fn set_random_seed(seed: u32)
+```
+
+Sets the seed of [`random`](#random) and [`one_in`](#one_in). The same seed gives the same numbers in the same order.
+
+Without this call, each start of the game has another seed. In tests, the seed is always the same.
+
+## Calculate with decimals
+
+### `FloatExt`
+
+```rust,ignore
+trait FloatExt
+```
+
+Functions for `f32`: movement towards a goal, and the math that Rust has only in its standard library.
+
+The GameCube has no standard library. These functions are in the prelude, so `x.sqrt()` works as usual.
+
+**Example**
+
+```rust
+let mut x: f32 = 0.0;
+x = x.move_towards(100, 2); // 2.0
+x = x.follow(100, 5.0);
+```
+
+#### `FloatExt::sqrt`
+
+```rust,ignore
+fn sqrt(self) -> f32
+```
+
+Returns the square root.
+
+#### `FloatExt::floor`
+
+```rust,ignore
+fn floor(self) -> f32
+```
+
+Rounds down to a whole number: 1.7 becomes 1.0, and -0.5 becomes -1.0.
+
+#### `FloatExt::round`
+
+```rust,ignore
+fn round(self) -> f32
+```
+
+Rounds to the nearest whole number. A half is rounded away from 0: 0.5 becomes 1.0, and -0.5 becomes -1.0.
+
+#### `FloatExt::sin_degrees`
+
+```rust,ignore
+fn sin_degrees(self) -> f32
+```
+
+Returns the sine of an angle in degrees, from -1.0 to 1.0.
+
+#### `FloatExt::cos_degrees`
+
+```rust,ignore
+fn cos_degrees(self) -> f32
+```
+
+Returns the cosine of an angle in degrees, from -1.0 to 1.0.
+
+#### `FloatExt::move_towards`
+
+```rust,ignore
+fn move_towards(self, goal: impl Number, step: impl Number) -> f32
+```
+
+Returns a number that is closer to `goal` by at most `step`, and never past it.
+
+Call it in every update for a constant speed: `x = x.move_towards(goal, 2)`.
+
+#### `FloatExt::lerp`
+
+```rust,ignore
+fn lerp(self, goal: impl Number, part: f32) -> f32
+```
+
+Returns the number between this one and `goal`. `part` 0.0 is this number, 0.5 is halfway, and 1.0 is the goal.
+
+A `part` below 0.0 or above 1.0 goes past the ends.
+
+#### `FloatExt::follow`
+
+```rust,ignore
+fn follow(self, goal: impl Number, speed: f32) -> f32
+```
+
+Returns a number that is closer to `goal`, with smaller steps the nearer it is.
+
+Call it in every update: `x = x.follow(goal, 5.0)`. With a `speed` of 3.0, 95% of the way takes a second. With 9.0, it takes a third of a second.
+
+### `smoothstep`
+
+```rust,ignore
+fn smoothstep(part: f32) -> f32
+```
+
+Returns a curve from 0.0 to 1.0 that starts and stops gently.
+
+`part` is how much of the animation is over, from 0.0 to 1.0. Values outside are moved to the nearest end.
+
+### `ease_out_back`
+
+```rust,ignore
+fn ease_out_back(part: f32) -> f32
+```
+
+Returns a curve from 0.0 to 1.0 that first goes a little past 1.0.
+
+Use it for things that pop up. The highest value is about 1.1. `part` is how much of the animation is over, from 0.0 to 1.0. Values outside are moved to the nearest end.
+
+**Example**
+
+```rust
+draw(STAR.scale(ease_out_back(0.5)), vec2(320, 240));
+```
+
+## Change a list
+
+### `List`
 
 ```rust,ignore
 trait List<T>
 ```
 
-### `remove_if`
+An extra method for every `Vec`.
 
-Takes out everything that fits the question, and says how many that were.
+#### `List::remove_if`
 
 ```rust,ignore
 fn remove_if(&mut self, question: impl FnMut(&T) -> bool) -> i32
 ```
+
+Removes every item for which `question` returns `true`. Returns how many it removed.
+
+**Example**
+
+```rust
+let mut stars = vec![vec2(100, 530), vec2(200, 100)];
+let missed = stars.remove_if(|star| star.is_below_screen()); // 1
+```
+
+Made from [`crates/porpoise/src/math/mod.rs`](../../crates/porpoise/src/math/mod.rs), [`crates/porpoise/src/math/number.rs`](../../crates/porpoise/src/math/number.rs), [`crates/porpoise/src/math/vec2.rs`](../../crates/porpoise/src/math/vec2.rs), [`crates/porpoise/src/math/vec3.rs`](../../crates/porpoise/src/math/vec3.rs), [`crates/porpoise/src/math/matrix.rs`](../../crates/porpoise/src/math/matrix.rs), [`crates/porpoise/src/random.rs`](../../crates/porpoise/src/random.rs), [`crates/porpoise/src/list.rs`](../../crates/porpoise/src/list.rs).

@@ -34,7 +34,7 @@ pub fn server_address() -> String {
     unsafe { CStr::from_ptr(eng_server_address()) }.to_str().unwrap_or("").to_string()
 }
 
-/// What a browser asked, once.
+/// Returns the next request of a browser, or `None` if there is none.
 pub fn server_request() -> Option<String> {
     let asked = unsafe { eng_server_request() };
     (!asked.is_null()).then(|| unsafe { CStr::from_ptr(asked) }.to_string_lossy().into_owned())

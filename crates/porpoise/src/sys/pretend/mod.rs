@@ -1,4 +1,4 @@
-//! A pretend console. Every test thread has its own, and it writes down what a player would see and hear.
+//! A simulated console. Each test thread has its own, which records what a player would see and hear.
 
 mod listening;
 mod still;

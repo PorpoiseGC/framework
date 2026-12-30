@@ -1,4 +1,4 @@
-//! What waits to be sent to the graphics chip. Everything with the same picture and blend goes out in one piece.
+//! Collects rectangles for the graphics chip. Neighbors with the same texture and blend go out in one batch.
 use super::color::Color;
 use crate::{
     math::Vec2,
@@ -6,7 +6,7 @@ use crate::{
     sys::{self, Blend, Texture},
 };
 
-/// Rectangles that share a picture and a blend.
+/// Rectangles that share a texture and a blend.
 pub struct Queue {
     corners: [sys::Corner; Queue::MOST],
     used: usize,
@@ -17,6 +17,7 @@ pub struct Queue {
 impl Queue {
     const MOST: usize = 4 * 256;
 
+    /// Returns an empty queue.
     pub fn new() -> Queue {
         Queue {
             corners: [sys::Corner::default(); Queue::MOST],
@@ -26,18 +27,18 @@ impl Queue {
         }
     }
 
-    /// Drops what is waiting.
+    /// Removes what is waiting, without drawing it.
     pub fn clear(&mut self) {
         self.used = 0;
     }
 }
 
-/// Adds a rectangle. Its corners go clockwise from the top left, and `part` is left, top, right and bottom in the picture.
+/// Adds a rectangle. Its corners go clockwise from the top left, and `part` is the left, top, right and bottom on the texture.
 pub(crate) fn push_quad(texture: &'static Texture, blend: Blend, corners: [Vec2; 4], part: [u16; 4], color: Color) {
     push_quad_of(texture, blend, corners, part, [color; 4]);
 }
 
-/// The same with a color for each corner.
+/// Adds a rectangle with a color at each corner.
 pub(crate) fn push_quad_of(
     texture: &'static Texture, blend: Blend, corners: [Vec2; 4], part: [u16; 4], colors: [Color; 4],
 ) {
@@ -58,13 +59,13 @@ pub(crate) fn push_quad_of(
     queue.used += 4;
 }
 
-/// Places on the screen are sent in sixteenths of a pixel, so slow things still move smoothly.
+/// Returns a position on the screen in sixteenths of a pixel, so that slow things move smoothly.
 #[inline]
 fn sixteenths(pixels: f32) -> i16 {
     (pixels * 16.0) as i16
 }
 
-/// Sends what is waiting if it still needs this picture, because the picture is going away.
+/// Sends what is waiting if it uses this texture, because the texture is about to be removed.
 pub(crate) fn forget(texture: *const sys::Texture) {
     let queue = &mut state().queue;
     if core::ptr::eq(queue.texture, texture) {
@@ -73,7 +74,7 @@ pub(crate) fn forget(texture: *const sys::Texture) {
     }
 }
 
-/// Sends what is waiting. Porpoise does this whenever something else is drawn.
+/// Sends what is waiting. Porpoise calls it before it draws anything else.
 pub(crate) fn flush() {
     let state = state();
     if state.queue.used == 0 {
@@ -94,7 +95,7 @@ mod tests {
     static STONE: Texture = Texture::PLAIN;
     static WATER: Texture = Texture { width: 8, ..Texture::PLAIN };
 
-    /// Draws with this, and nothing else.
+    /// Draws one frame with only this function, and returns what the chip was sent.
     fn drawn(with: fn()) -> Vec<(usize, Vec<sys::Corner>)> {
         struct Shown(fn());
         impl Scene for Shown {
@@ -110,7 +111,7 @@ mod tests {
         let corners = [vec2(x, 0), vec2(x + 8, 0), vec2(x + 8, 8), vec2(x, 8)];
         push_quad(texture, Blend::Normal, corners, [1, 2, 3, 4], RED);
     }
-    /// Where the leftmost and the rightmost letter of each line are, in pixels, and how high the line is.
+    /// Returns the left edge, the right edge and the top of each line of text, in pixels.
     fn lines(with: fn()) -> Vec<(i16, i16, i16)> {
         let mut lines: Vec<(i16, i16, i16)> = Vec::new();
         for letter in drawn(with).iter().flat_map(|(_, corners)| corners.chunks(4)) {

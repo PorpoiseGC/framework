@@ -1,4 +1,4 @@
-//! Pretend cards and files. They answer at the third question, so that a game has to wait for them as on the console.
+//! Simulated cards and files. A job is ready the third time that the game asks, so that a game has to wait as on the console.
 use super::console;
 use crate::sys::PretendCard;
 use crate::{
@@ -98,7 +98,7 @@ fn card_in(cards: &mut [Option<PretendCard>; 2], slot: usize) -> Result<&mut Pre
 }
 
 impl PretendCard {
-    /// `file` is the game and the name in one piece.
+    /// `file` is the code of the game followed by the name.
     fn at(&self, file: &str) -> Result<usize, FileError> {
         self.files.iter().position(|line| is_line_of(line, file)).ok_or(FileError::NotFound)
     }
@@ -153,7 +153,7 @@ pub fn file_state(job: &Job) -> Option<Answer> {
     (job.questions.get() == 0).then(|| job.answer.clone())
 }
 
-/// `range` holds two numbers of four bytes: from where, and how much.
+/// `range` holds two numbers of four bytes: the start and the length.
 fn part(all: &[u8], range: &[u8]) -> Vec<u8> {
     let number = |bytes: &[u8]| u32::from_ne_bytes(bytes.try_into().unwrap()) as usize;
     let from = number(&range[..4]).min(all.len());

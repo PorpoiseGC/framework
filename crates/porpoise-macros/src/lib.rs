@@ -1,10 +1,12 @@
-//! `it!`, which turns a sentence into a test, and `view!`, which turns tags into a screen.
+//! The macros `it!` for tests, and `view!` and `view_file!` for screens made of tags.
 mod test;
 mod view;
 
 use proc_macro::TokenStream;
 
-/// A test whose name is a sentence: `it!("adds a point", { … });` With `in_dolphin` before the test it plays the real program: `it!("adds a point", in_dolphin, { … });`
+/// Defines a test with a sentence as its name: `it!("adds a point", { … });`.
+///
+/// Run it with `porpoise test`. To play the real program in Dolphin, write `in_dolphin` after the name: `it!("adds a point", in_dolphin, { … });`. Then run `porpoise test --dolphin`.
 #[proc_macro]
 pub fn it(input: TokenStream) -> TokenStream {
     test::it(input)

@@ -1,8 +1,8 @@
-//! Draws the elements at the places that `layout.rs` gave them.
+//! Draws the elements at the positions from `layout.rs`.
 use super::{Kind, Node, Ui, class::Place};
 use crate::{color::GRAY, graphics::draw, math::vec2, shapes::rectangle, text::write};
 
-const BAR: f32 = 4.0; // the width of a scroll bar
+const BAR: f32 = 4.0; // the width of a scroll bar, in pixels
 
 impl Ui {
     pub(super) fn draw_nodes(&self) {
@@ -72,7 +72,7 @@ fn draw_words(node: &Node, words: &str) {
     }
 }
 
-/// How much of a long list is on the screen, and which part.
+/// Draws a scroll bar, which shows how much of a list is on the screen, and which part.
 fn draw_bar(node: &Node) {
     let (moved, content) = node.scrolled;
     let room = node.room(1);

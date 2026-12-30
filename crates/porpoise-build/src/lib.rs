@@ -1,4 +1,4 @@
-//! Runs on the Mac while a game is built: turns the `assets` folder into data the console reads directly.
+//! Turns the `assets` folder of a game into data that the console reads directly. It runs on your computer, from the `build.rs` of the game.
 mod audio;
 mod environment;
 mod letters;
@@ -7,7 +7,7 @@ mod obj;
 mod own;
 mod pack;
 mod picture;
-#[doc(hidden)] // only for the test in porpoise that the drawing leaves out nothing that shows
+#[doc(hidden)] // for a test in porpoise, which checks that no visible piece is left out
 pub mod pieces;
 mod sheet;
 mod texture;
@@ -29,14 +29,14 @@ use std::{
 
 pub(crate) type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
-const FOR_CHIPS: usize = 32; // the graphics and sound chips read in lines of this many bytes
+const FOR_CHIPS: usize = 32; // bytes in a line, as the graphics and sound chips read memory
 
-/// Everything in `assets/` becomes a name: `ship.png` is `SHIP`, `hit.wav` is `HIT`.
+/// Gives every file in the folder `assets` a name in your game: `ship.png` is `SHIP`, and `hit.wav` is `HIT`. Call it in your `build.rs`. If a file is wrong, stops the build with a message.
 pub fn assets() {
     assets_with(|_| Ok(()));
 }
 
-/// The same, and then what the game makes itself while it is built.
+/// Adds the files in the folder `assets`, and then calls `make` to add what your `build.rs` calculates. If `make` returns an error, stops the build and shows it.
 pub fn assets_with(make: impl FnOnce(&mut Assets) -> std::result::Result<(), Box<dyn std::error::Error>>) {
     println!("cargo::rerun-if-changed=assets");
     let code = convert(Path::new("assets")).and_then(|code| {
@@ -78,7 +78,7 @@ fn convert(folder: &Path) -> Result<String> {
     Ok(code)
 }
 
-/// The files with their names in the game, in the order of those names. A game without the folder has none.
+/// Returns the files with their names in the game, in the order of the names. A game without the folder has none.
 fn named_files(folder: &Path) -> Result<BTreeMap<String, PathBuf>> {
     let mut names: BTreeMap<String, PathBuf> = BTreeMap::new();
     let files = fs::read_dir(folder).into_iter().flatten().filter_map(|entry| Some(entry.ok()?.path()));
@@ -95,7 +95,7 @@ fn named_files(folder: &Path) -> Result<BTreeMap<String, PathBuf>> {
         }
         if let Some(other) = names.get(&name) {
             let other = other.display();
-            return Err(format!("{other} and {shown} would both be called {name}. Rename one of them").into());
+            return Err(format!("{other} and {shown} would both have the name {name}. Rename one of them").into());
         }
         names.insert(name, file);
     }
@@ -105,16 +105,16 @@ fn named_files(folder: &Path) -> Result<BTreeMap<String, PathBuf>> {
 fn write_icon(code: &mut String, file: &Path) -> Result<()> {
     let picture: Picture = picture::read(file)?;
     if (picture.width, picture.height) != (32, 32) {
-        return Err(format!("{} must be 32×32: it is shown on the memory card screen", file.display()).into());
+        return Err(format!("{} must be 32×32. It is the icon of your save file", file.display()).into());
     }
     data(code, "ICON_DATA", &texture::encode(&picture, texture::Format::Rgb5a3))
 }
 
 pub(crate) fn out() -> PathBuf {
-    PathBuf::from(std::env::var("OUT_DIR").expect("this runs from a build.rs"))
+    PathBuf::from(std::env::var("OUT_DIR").expect("call this function from a build.rs"))
 }
 
-/// A constant with bytes from a file, at an address the chips can read.
+/// Writes a constant with these bytes, at an address that the chips can read.
 pub(crate) fn data(code: &mut String, name: &str, bytes: &[u8]) -> Result<()> {
     fs::write(out().join(format!("{name}.bin")), bytes)?;
     let size = bytes.len();
@@ -126,7 +126,7 @@ pub(crate) fn data(code: &mut String, name: &str, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
-/// Fills up with zeros, which the chips skip.
+/// Fills the last line with zeros, which the chips skip.
 pub(crate) fn pad(bytes: &mut Vec<u8>) {
     bytes.resize(bytes.len().next_multiple_of(FOR_CHIPS), 0);
 }

@@ -2,63 +2,89 @@
 
 # Views
 
-Screens that are described and not placed: `view!(ui, <column class="p-4 gap-2">…</column>)`. A scene names its elements after every update, as it does with the rows of a menu. Porpoise finds their places, moves the focus and draws them.
+Build screens with tags and classes, as in HTML with Tailwind. A scene lists its elements after every update. Porpoise then calculates their positions, moves the focus and draws them.
 
-From [`crates/porpoise/src/view/mod.rs`](../../crates/porpoise/src/view/mod.rs), [`crates/porpoise/src/view/focus.rs`](../../crates/porpoise/src/view/focus.rs).
+Included in `porpoise::prelude`. New to this? Read [Views](../views.md) first.
 
-## `view!`
+| Describe a screen |  |
+| --- | --- |
+| [`view!`](#view) | A screen from tags: `view!(ui, <column class="p-4">"Hello"</column>)` |
+| [`view_file!`](#view_file) | A screen from a file in `views`: `view_file!(ui, "browse")` |
+| [`Ui`](#ui) | The elements of a scene, in the order in which `Scene::view` adds them. |
+| [`Ui::focused`](#uifocused) | Returns the number of the element that has the focus, counted from 0. |
+| [`Ui::key`](#uikey) | Moves the focus back to the first element when `key` changes, for example to the number of another tab. |
+| [`Ui::sounds`](#uisounds) | Sets the sounds for moving and for pressing A. |
+
+| Draw inside a view |  |
+| --- | --- |
+| [`Rect`](#rect) | A rectangle on the screen, in pixels. |
+| [`element_rect`](#element_rect) | Returns the position and size of the element with this name, so that `draw` can draw there. |
+
+## Describe a screen
+
+### `view!`
 
 A screen from tags: `view!(ui, <column class="p-4">"Hello"</column>)`
 
-## `view_file!`
+### `view_file!`
 
 A screen from a file in `views`: `view_file!(ui, "browse")`
 
-## `Ui`
+### `Ui`
 
-The elements of a scene, in the order in which `Scene::view` names them.
+```rust,ignore
+struct Ui
+```
 
-### `focused`
+The elements of a scene, in the order in which `Scene::view` adds them.
 
-Which of the elements that can be chosen has the focus, counted from 0. Those that are switched off count too, so a number stays the same when that changes.
+#### `Ui::focused`
 
 ```rust,ignore
 fn focused(&self) -> usize
 ```
 
-### `key`
+Returns the number of the element that has the focus, counted from 0. Disabled elements count too, so a number stays the same when one is disabled.
 
-When this changes, as from one tab to another, the focus starts again at the first element.
+#### `Ui::key`
 
 ```rust,ignore
 fn key(&mut self, key: usize)
 ```
 
-### `sounds`
+Moves the focus back to the first element when `key` changes, for example to the number of another tab. Call it before `view!`.
 
-What moving and choosing sound like.
+#### `Ui::sounds`
 
 ```rust,ignore
 fn sounds(&mut self, step: Sound, choose: Sound)
 ```
 
-## `Rect`
+Sets the sounds for moving and for pressing A. Call it before `view!`.
 
-A part of the page.
+## Draw inside a view
+
+### `Rect`
 
 ```rust,ignore
-struct Rect {
-    x: f32,
-    y: f32,
-    width: f32,
-    height: f32,
-}
+struct Rect
 ```
 
-## `element_rect`
+A rectangle on the screen, in pixels.
 
-Where the element with this name is, so that `draw` can put something of its own there: `<space name="bars" class="h-32" />`, and then `element_rect("bars")`.
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `x` | `f32` | The left side. |
+| `y` | `f32` | The top. |
+| `width` | `f32` | The width. |
+| `height` | `f32` | The height. |
+
+### `element_rect`
 
 ```rust,ignore
 fn element_rect(name: &str) -> Rect
 ```
+
+Returns the position and size of the element with this name, so that `draw` can draw there. Write `<space name="bars" class="h-32" />`, and then `element_rect("bars")`. If no element has the name, all numbers are 0.
+
+Made from [`crates/porpoise/src/view/mod.rs`](../../crates/porpoise/src/view/mod.rs), [`crates/porpoise/src/view/focus.rs`](../../crates/porpoise/src/view/focus.rs).

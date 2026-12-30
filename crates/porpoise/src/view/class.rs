@@ -1,10 +1,10 @@
-//! What the words in `class="…"` mean once they are in the program. `view!` reads them while the program is built, so the console never sees a word.
+//! What the classes in `class="…"` mean. `view!` reads them while the game is built, so the console never sees their names.
 use crate::{
     color::Color,
     text::{Font, SMALL},
 };
 
-/// One word of `class="…"`.
+/// One class of `class="…"`.
 #[derive(Clone, Copy)]
 pub enum Class {
     Along(Along),
@@ -31,13 +31,13 @@ pub enum Class {
     Words(Place),
     Truncate,
     Scroll,
-    /// Only while the controller is on it.
+    /// Applies only while the element has the focus.
     Focus(&'static Class),
-    /// Only while it is switched off.
+    /// Applies only while the element is disabled.
     Off(&'static Class),
 }
 
-/// How the parts of a box lie.
+/// How a box places its children.
 #[derive(Clone, Copy, PartialEq)]
 pub enum Along {
     Row = 0,
@@ -58,7 +58,7 @@ pub enum Side {
 pub enum Size {
     Fit,
     Dots(f32),
-    /// Of the box around it: 1 is all of it.
+    /// A share of the box around it: 1 is all of it.
     Share(f32),
 }
 
@@ -78,7 +78,7 @@ pub enum Spread {
     Between,
 }
 
-/// Everything that the classes of one element said. The pairs are across and down.
+/// The result of all classes of one element. Pairs are horizontal and vertical.
 #[derive(Clone, Copy)]
 pub(super) struct Style {
     pub along: Along,
@@ -91,12 +91,12 @@ pub(super) struct Style {
     pub items: Place,
     pub justify: Spread,
     pub back: Option<Color>,
-    /// At the left, top, right and bottom.
+    /// Borders at the left, top, right and bottom, in pixels.
     pub lines: [f32; 4],
     pub line_color: Color,
     pub truncate: bool,
     pub scroll: bool,
-    // What is inside takes these three over.
+    // The children take over these three.
     pub ink: Color,
     pub letters: &'static Font,
     pub words: Place,

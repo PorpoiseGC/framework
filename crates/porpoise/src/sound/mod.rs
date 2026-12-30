@@ -1,4 +1,4 @@
-//! Sounds and music.
+//! Play sounds and music.
 mod looping_sound;
 pub mod stream;
 
@@ -6,36 +6,40 @@ pub use looping_sound::LoopingSound;
 
 use crate::{state::state, sys};
 
-const MUSIC: i32 = 0; // the voice of the mixer that plays it
+const MUSIC: i32 = 0; // the voice of the mixer for music
 const OTHERS: core::ops::Range<i32> = 1..16;
-const FULL: f32 = 32768.0; // the mixer's number for as loud as in the file
-const PLAIN_PITCH: f32 = 65536.0; // and for `MIXER_RATE` samples a second
-const MIXER_RATE: f32 = 48000.0;
+const FULL: f32 = 32768.0; // the mixer's number for volume 1.0
+const PLAIN_PITCH: f32 = 65536.0; // the mixer's number for a sound with `MIXER_RATE`
+const MIXER_RATE: f32 = 48000.0; // samples per second
 
-/// A sound from the `assets` folder.
+/// A sound from the folder `assets`: `coin.wav` is `COIN`.
+///
+/// Use it with [`play`], [`play_music`] or [`LoopingSound`].
 #[derive(Clone, Copy, Debug)]
 pub struct Sound {
-    /// One, or two for left and right.
+    /// The packed data: one channel, or two for left and right.
     pub channels: &'static [Channel],
-    /// How many samples, and how many of them are played in a second.
+    /// The length in samples of one channel.
     pub length: u32,
+    /// The number of samples per second.
     pub rate: u32,
-    /// Where it goes on after its end, when it repeats. Otherwise from the start.
+    /// The sample where each repeat starts, or `None` for the beginning. It comes from the loop point of the WAV file.
     pub loop_start: Option<u32>,
+    /// The name of the file in lower case, without its ending.
     pub name: &'static str,
 }
 
-/// One channel, packed to about a quarter of its size: 14 samples in 8 bytes.
+/// One channel as ADPCM: 14 samples in 8 bytes, about a quarter of the original size.
 #[derive(Debug)]
 pub struct Channel {
     pub packed: &'static [u8],
-    /// Eight pairs of factors, with which a sample is guessed from the two before it.
+    /// Eight pairs of ADPCM coefficients. They predict a sample from the two before it.
     pub guesses: [i16; 16],
-    /// Those two at `loop_start`.
+    /// The two samples before `loop_start`.
     pub before: [i16; 2],
 }
 
-/// What the mixer has to know to begin.
+/// What the mixer needs to start a sound.
 pub struct Start {
     pub voice: i32,
     pub sound: Sound,
@@ -75,7 +79,7 @@ pub struct Voices {
 
 impl Default for Voices {
     fn default() -> Voices {
-        // Not at full strength, so that many sounds together are not cut off.
+        // Below 1.0, so that many sounds together do not clip.
         Voices { sound: 0.8, music: 0.5, playing: None, held: 0, late: 0 }
     }
 }
@@ -86,12 +90,21 @@ impl Voices {
     }
 }
 
-/// Plays a sound once. Up to fifteen at a time; one more is left out.
+/// Plays a sound once.
+///
+/// Up to 15 sounds play at the same time. If all 15 are in use, this does nothing. To change the volume or the pitch, use [`play_with`].
 pub fn play(sound: Sound) {
     play_with(sound, 1.0, 1.0)
 }
 
-/// The same, quieter or louder, and higher or lower: 2.0 is twice as high.
+/// Plays a sound once, with a volume and a pitch.
+///
+/// `volume` goes from 0.0 (silent) to 1.0 (as loud as the file). It is multiplied by the volume from [`sound_volume`], and the result is at most 1.0. `pitch` is a factor above 0: 2.0 is one octave higher and takes half the time, and 0.5 is one octave lower.
+///
+/// # Examples
+/// ```ignore
+/// play_with(COIN, 0.8, random(0.9, 1.1)); // a little different each time
+/// ```
 pub fn play_with(sound: Sound, volume: f32, pitch: f32) {
     let volume = state().voices.sound * volume;
     #[cfg(watched)]
@@ -104,7 +117,9 @@ pub fn play_with(sound: Sound, volume: f32, pitch: f32) {
     }
 }
 
-/// Plays again each time it ends. The same music goes on undisturbed.
+/// Plays music, and repeats it until [`stop_music`].
+///
+/// The music goes on when the scene changes. Other music replaces it. If this music already plays, nothing happens, so you can call this in `enter` of every scene.
 pub fn play_music(sound: Sound) {
     let voices = &mut state().voices;
     if voices.playing == Some(sound.name) {
@@ -114,30 +129,34 @@ pub fn play_music(sound: Sound) {
     sys::play([Start::new(MUSIC, sound, voices.music).repeats()]);
 }
 
-/// Ends the music at once.
+/// Stops the music at once.
 pub fn stop_music() {
     state().voices.playing = None;
     sys::silence(MUSIC);
 }
 
-/// How loud everything is from now on: 0 is silent, and 1 as loud as in the file.
+/// Sets the volume of all sounds that [`play`] and [`play_with`] start after this call.
+///
+/// `volume` goes from 0.0 (silent) to 1.0 (as loud as the file). At the start it is 0.8. Music, a [`LoopingSound`] and sounds that already play do not change.
 pub fn sound_volume(volume: f32) {
     state().voices.sound = volume;
 }
 
-/// The same for the music.
+/// Sets the volume of the music, also of music that already plays.
+///
+/// `volume` goes from 0.0 (silent) to 1.0 (as loud as the file), and values outside are moved to the nearest end. At the start it is 0.5.
 pub fn music_volume(volume: f32) {
     state().voices.music = volume;
     sys::volume(MUSIC, both(volume));
 }
 
-/// How often the mixer came too late since the last time.
+/// Returns how many blocks the mixer delivered too late since the last call.
 pub(crate) fn newly_late() -> u32 {
     let (late, before) = (sys::sound_late(), &mut state().voices.late);
     late - core::mem::replace(before, late)
 }
 
-/// Everything falls silent, because the samples may be about to go away.
+/// Stops every sound, because new code can replace the memory with the samples.
 pub(crate) fn hush() {
     OTHERS.for_each(sys::silence);
     stop_music();
@@ -152,7 +171,7 @@ mod tests {
         testing::*,
     };
 
-    /// A quarter of a second.
+    /// A sound of a quarter of a second.
     const fn beep(name: &'static str) -> Sound {
         Sound { channels: &[], length: 6000, rate: 24000, loop_start: None, name }
     }
@@ -184,7 +203,7 @@ mod tests {
         play_with(SHOT, 0.5, 2.0);
         let voice = voice(SHOT);
         expect((voice.volume, voice.pitch, voice.repeats)).to_be(((13107, 13107), 65536, false));
-        wait(7); // twice as high is twice as short
+        wait(7); // at double pitch, a sound lasts half as long
         expect(playing()).to_be(vec!["SHOT"]);
         wait(1);
         expect(playing()).to_be(NONE);
@@ -214,7 +233,7 @@ mod tests {
         wait(20);
         expect(playing()).to_be(NONE);
         (0..15).for_each(|_| play(SHOT));
-        expect(playing().len()).to_be(15); // its voice is free again
+        expect(playing().len()).to_be(15); // the voice is free again
     });
 
     it!("starts all layers of a tune, or none when there are too few voices", {
@@ -225,7 +244,7 @@ mod tests {
         (0..14).for_each(|_| play(SHOT));
         let layers = LoopingSound::start_together([ENGINE, WIND], 1.0);
         expect(playing()).to_be(vec!["SHOT"; 14]);
-        layers[0].volume(0.5); // and nothing happens
+        layers[0].volume(0.5); // does nothing, because there is no voice
         drop(layers);
         play(WIND);
         expect(playing().len()).to_be(15);

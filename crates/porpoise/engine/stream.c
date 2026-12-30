@@ -1,13 +1,13 @@
-/* Samples that are made while they are heard. They wait in a ring until the mixer takes them. */
+/* Samples that the game makes while they play. They wait in a ring until the mixer takes them. */
 #include "mixer.h"
 #include <string.h>
 
-#define ROOM 8192 /* pairs of samples, a power of two */
-#define ENOUGH 1024 /* it begins, also after it ran dry, when this many wait */
+#define RING_SIZE 8192 /* pairs of samples, a power of two */
+#define PAIRS_TO_START 1024 /* must wait before the stream plays, also after an underrun */
 
-static int16_t ring[ROOM][2];
+static int16_t ring[RING_SIZE][2];
 static volatile uint32_t pushed, heard; /* since the start */
-static uint32_t part, pitch; /* where between two samples, and how far each step goes, of 65536 */
+static uint32_t part, pitch; /* the position between two samples, and the step to the next position, of 65536 */
 static int level, wanted = 32768;
 static bool running, paused, ending;
 
@@ -27,27 +27,27 @@ void stream_close(void)
 
 int stream_free_samples(void)
 {
-	return (int)(ROOM - (pushed - heard));
+	return (int)(RING_SIZE - (pushed - heard));
 }
 
 /* Pairs of samples, left and right in turn. */
 void stream_push(const int16_t *samples, int count)
 {
-	uint32_t at = pushed % ROOM;
-	uint32_t first = ROOM - at < (uint32_t)count ? ROOM - at : (uint32_t)count;
+	uint32_t at = pushed % RING_SIZE;
+	uint32_t first = RING_SIZE - at < (uint32_t)count ? RING_SIZE - at : (uint32_t)count;
 	memcpy(ring[at], samples, first * sizeof ring[0]);
 	memcpy(ring[0], samples + first * 2, ((uint32_t)count - first) * sizeof ring[0]);
 	pushed += (uint32_t)count;
 }
 
-/* Nothing comes after what is in the ring, so play it to the end, however little it is. */
+/* Plays the rest of the ring to its end, also when it is shorter than PAIRS_TO_START. */
 void stream_finish(void)
 {
 	static const int16_t silence[2];
 	if (ending)
 		return;
 	ending = true;
-	stream_push(silence, 1); /* the last sample goes over into this one */
+	stream_push(silence, 1); /* the last sample needs one after it, to play towards */
 }
 
 uint32_t stream_samples_played(void)
@@ -72,15 +72,15 @@ void stream_volume(int volume)
 
 void stream_add(int32_t *sum, int count)
 {
-	if (paused || (!running && !ending && pushed - heard < ENOUGH))
+	if (paused || (!running && !ending && pushed - heard < PAIRS_TO_START))
 		return;
 	running = true;
 	for (int i = 0; i < count; i++) {
 		if (pushed - heard < 2) {
-			running = false; /* it ran dry */
+			running = false; /* an underrun */
 			break;
 		}
-		const int16_t *last = ring[heard % ROOM], *next = ring[(heard + 1) % ROOM];
+		const int16_t *last = ring[heard % RING_SIZE], *next = ring[(heard + 1) % RING_SIZE];
 		int now = level + (wanted - level) * i / count;
 		for (int side = 0; side < 2; side++) {
 			int sample = last[side] + (((next[side] - last[side]) * (int)(part >> 1)) >> 15);

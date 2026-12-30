@@ -1,4 +1,4 @@
-//! Reads a template that stands in a Rust file: tags, words in quotes, and `if`, `for` and `match` as in Rust.
+//! Reads a template in a Rust file: tags, text in quotes, and `if`, `for` and `match` as in Rust.
 use super::*;
 use proc_macro::token_stream::IntoIter;
 use std::iter::Peekable;
@@ -13,7 +13,7 @@ pub fn read(input: TokenStream) -> Result<Vec<Node>> {
     let nodes = reader.nodes()?;
     match reader.next() {
         None => Ok(nodes),
-        Some(more) => problem(more.span(), "nothing was opened that this could close"),
+        Some(more) => problem(more.span(), "this closing tag has no opening tag"),
     }
 }
 
@@ -39,7 +39,7 @@ impl Reader {
         Some(group.stream())
     }
 
-    /// A name with dashes, such as `list-row`.
+    /// Reads a name with dashes, such as `list-row`.
     fn name(&mut self) -> Result<String> {
         let mut name = String::new();
         loop {
@@ -55,7 +55,7 @@ impl Reader {
         }
     }
 
-    /// Up to a closing tag or the end.
+    /// Reads up to a closing tag or the end.
     fn nodes(&mut self) -> Result<Vec<Node>> {
         let mut nodes = Vec::new();
         while let Some(token) = self.tokens.peek() {
@@ -73,21 +73,23 @@ impl Reader {
     }
 
     fn node(&mut self) -> Result<Node> {
-        let Some(token) = self.next() else { return problem(self.last, "something is missing here") };
+        let Some(token) = self.next() else {
+            return problem(self.last, "the template ends too early. A tag or text was expected");
+        };
         match &token {
             TokenTree::Punct(punct) if punct.as_char() == '<' => self.element().map(Node::Element),
             TokenTree::Literal(literal) => match unquote(&literal.to_string()) {
                 Some(words) => Ok(Node::Words(pieces(&words, "{", "}", |_| literal.span().into())?)),
-                None => problem(literal.span(), "write numbers in quotes too"),
+                None => problem(literal.span(), "put numbers in quotes, such as \"3\""),
             },
             TokenTree::Group(group) if group.delimiter() == Delimiter::Brace => Ok(Node::Code(group.stream())),
             TokenTree::Ident(word) => match word.to_string().as_str() {
                 "if" => self.choice(),
                 "for" => self.repeat(),
                 "match" => self.cases(),
-                other => problem(word.span(), format!("words go in quotes: \"{other} …\"")),
+                other => problem(word.span(), format!("put text in quotes: \"{other} …\"")),
             },
-            other => problem(other.span(), "here a tag, words in quotes, `if`, `for`, `match` or { code } can stand"),
+            other => problem(other.span(), "expected a tag, text in quotes, `if`, `for`, `match` or { code }"),
         }
     }
 
@@ -111,7 +113,7 @@ impl Reader {
         self.next();
         let closed = self.name()?;
         if closed != tag {
-            return problem(self.last, format!("</{closed}> closes <{tag}>"));
+            return problem(self.last, format!("</{closed}> cannot close <{tag}>"));
         }
         self.expect('>', "the end of the tag")?;
         Ok(Element { tag, place, attributes, inside })
@@ -120,13 +122,13 @@ impl Reader {
     fn attribute(&mut self, tag: &str) -> Result<Attribute> {
         let event = if self.take('@') { "@" } else { "" };
         if self.tokens.peek().is_none() {
-            return problem(self.last, format!("the tag <{tag}> has no end"));
+            return problem(self.last, format!("the tag <{tag}> is missing its `>`"));
         }
         let name = format!("{event}{}", self.name()?);
         let place = Place::from(self.last);
         if name == "@class" {
             let Some(TokenTree::Group(list)) = self.next() else {
-                return problem(place, "write it like this: @class([\"text-gold\" => is_chosen])");
+                return problem(place, "write it as @class([\"text-gold\" => is_chosen])");
             };
             return Ok(Attribute { name, place, value: Value::Code(list.stream()) });
         }
@@ -141,11 +143,11 @@ impl Reader {
                 let value = Value::Words(unquote(&words.to_string()).unwrap_or_default());
                 Ok(Attribute { name, place: words.span().into(), value })
             }
-            _ => problem(place, format!("after `{name}=` comes \"words\" or {{ code }}")),
+            _ => problem(place, format!("write the value of `{name}` as \"text\" or {{ code }}")),
         }
     }
 
-    /// Everything up to the braces, such as the condition of an `if`.
+    /// Takes everything up to the braces, such as the condition of an `if`.
     fn until_braces(&mut self) -> Result<TokenStream> {
         let mut code = Vec::new();
         loop {
@@ -186,7 +188,7 @@ impl Reader {
             match self.next() {
                 Some(TokenTree::Ident(word)) if word.to_string() == "in" => break,
                 Some(token) => one.push(token),
-                None => return problem(self.last, "write it like this: for file in &files { … }"),
+                None => return problem(self.last, "write the loop as: for file in &files { … }"),
             }
         }
         Ok(Node::For { one: one.into_iter().collect(), from: self.until_braces()?, body: self.block()?, empty: None })

@@ -1,6 +1,6 @@
-"""What the other tools share: where things are, which games there are, and how to run another program.
+"""What the other tools share: folders, the list of games, and how to run another program.
 
-A *project* is what Cargo calls a workspace: one game with a Cargo.toml of its own, or a folder that holds several. It is the one around the current folder. Every game in it keeps what was made from it in its own folder `out`.
+A *project* is a Cargo workspace: one game with a Cargo.toml of its own, or a folder with several. The tools use the project around the current folder. Each game has a folder `out` for everything that is made from it.
 
 Import this before anything from gcdev, because it tells Python where gcdev is."""
 import functools
@@ -17,7 +17,7 @@ TEMPLATE = ROOT / 'template'
 DOLPHIN = '/Applications/Dolphin.app/Contents/MacOS/Dolphin'
 CARGO_SETTINGS = ROOT / 'tool/cargo.toml'
 LIBRARY = 'porpoise'
-DOLPHINS = int(os.environ.get('PORPOISE_DOLPHINS', 3))      # how many of them one command starts at once
+DOLPHINS = int(os.environ.get('PORPOISE_DOLPHINS', 3))      # how many one command starts at once
 
 IN_COLOR = sys.stdout.isatty()
 GREEN, RED, YELLOW, BLUE, DIM, BOLD, END = (
@@ -26,7 +26,7 @@ GREEN, RED, YELLOW, BLUE, DIM, BOLD, END = (
 
 
 def find_gcdev():
-    """Where you say, or beside Porpoise, or where the command `gcdev` leads to."""
+    """Returns gcdev's folder: from GCDEV, beside Porpoise, or from the command `gcdev` on the PATH."""
     beside, command = ROOT.parent / 'gcdev', shutil.which('gcdev')
     if 'GCDEV' in os.environ:
         return Path(os.environ['GCDEV'])
@@ -39,11 +39,11 @@ sys.path.insert(0, str(GCDEV))
 
 
 def capture(command, **options):
-    """Runs a program and keeps what it prints. The caller looks at `returncode`."""
+    """Runs a program and returns the result with its output. The caller checks `returncode`."""
     try:
         return subprocess.run([str(part) for part in command], text=True, capture_output=True, **options)
     except FileNotFoundError:
-        raise SystemExit(f'{command[0]} is not installed. This says what is missing: porpoise doctor') from None
+        raise SystemExit(f'{command[0]} is not installed. See what to do with: porpoise doctor') from None
 
 
 def cargo(what, *arguments, **options):
@@ -53,13 +53,13 @@ def cargo(what, *arguments, **options):
 
 @functools.cache
 def project():
-    """The folder of the project we are in. Outside of any, it is Porpoise's own, with its samples."""
+    """Returns the folder of the project around the current folder, or Porpoise's own folder when there is none."""
     found = capture(['cargo', 'locate-project', '--workspace', '--message-format', 'plain'])
     return Path(found.stdout.strip()).parent if found.returncode == 0 else ROOT
 
 
 def use_project(folder):
-    """For the checks: go on in another project, for example one that they made themselves."""
+    """Switches to another project. The checks use it for projects that they made."""
     project.cache_clear()
     read_project.cache_clear()
     library_folder.cache_clear()
@@ -68,7 +68,7 @@ def use_project(folder):
 
 @functools.cache
 def read_project():
-    """What Cargo knows about the packages of the project."""
+    """Returns what Cargo says about the packages of the project."""
     read = capture(['cargo', 'metadata', '--no-deps', '--format-version', '1'], cwd=project())
     if read.returncode:
         raise SystemExit(read.stderr)
@@ -81,7 +81,7 @@ def target_folder():
 
 @functools.cache
 def library_folder():
-    """The folder of the package `porpoise` that the games use. It has the C code too, and may be one that Cargo downloaded."""
+    """Returns the folder of the package `porpoise` that the games use, with the C code in it. Cargo may have downloaded it."""
     packages = read_project()['packages']
     if not any(package['name'] == LIBRARY for package in packages):
         read = capture(['cargo', 'metadata', '--format-version', '1'], cwd=project())
@@ -92,7 +92,7 @@ def library_folder():
 
 
 def games():
-    """The packages that use Porpoise, by name."""
+    """Returns the packages that use Porpoise, by name."""
     return sorted(package['name'] for package in read_project()['packages'] if uses_porpoise(package))
 
 
@@ -101,17 +101,17 @@ def uses_porpoise(package):
 
 
 def home(game):
-    """The folder of a game."""
+    """Returns the folder of a game."""
     return next(Path(package['manifest_path']).parent for package in read_project()['packages'] if package['name'] == game)
 
 
 def output(game):
-    """Where everything goes that is made from a game."""
+    """Returns the folder for everything that is made from a game."""
     return home(game) / 'out'
 
 
 def short(path):
-    """A path as a person in this project would write it."""
+    """Returns a path as a person in this project would write it."""
     path = Path(path)
     return path.relative_to(project()) if path.is_relative_to(project()) else path
 
@@ -121,7 +121,7 @@ def is_in_project():
 
 
 def choose_game(name):
-    """The game that was named, also as a path, or else the one whose folder we are in, or the only one."""
+    """Returns the game with this name or path. Without a name, it is the game of the current folder, or the only one."""
     known = games() if is_in_project() else []
     if not known:
         raise SystemExit('There is no game here. Go to the folder of your game, or make one: porpoise new moon-lander')

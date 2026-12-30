@@ -1,4 +1,4 @@
-/* Threads for slow work, so that the picture never waits for a card or a network. */
+/* Background threads for slow work, so that a frame never waits for a card or the network. */
 #include "internal.h"
 #include <malloc.h>
 #include <stdio.h>
@@ -14,7 +14,7 @@ struct Job {
 	Work work;
 	bool writes;
 	volatile int state;
-	bool dropped; /* nobody wants the answer any more, so the thread cleans up */
+	bool dropped; /* the game does not want the result, so the thread cleans up */
 };
 
 static volatile int busy_jobs, writing_jobs;
@@ -90,7 +90,7 @@ Job *job_start(Worker *worker, bool writes, int kind, const char *what, const vo
 		job->work.input = copy;
 		job->work.input_bytes = bytes;
 	}
-	if (LWP_CreateThread(&job->thread, run, job, NULL, STACK, BESIDE_THE_GAME) != 0) {
+	if (LWP_CreateThread(&job->thread, run, job, NULL, STACK, BACKGROUND_PRIORITY) != 0) {
 		job->thread = LWP_THREAD_NULL;
 		run(job);
 	}

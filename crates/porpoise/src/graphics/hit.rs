@@ -1,15 +1,15 @@
-//! Finds out what a ray hits, by walking the same lists that the graphics chip draws.
+//! Finds what a ray hits. Reads the same lists of triangles that the graphics chip draws.
 use super::{camera::Ray, model::Model};
 use crate::{
     math::*,
     sys::{Part, Piece, part},
 };
 
-const STRIP: u8 = 0x98; // any other command here is single triangles
-const ONE: f32 = 16384.0; // places are sent as numbers between -2 and 2, in steps of this
+const STRIP: u8 = 0x98; // the command for a strip. Any other command here has single triangles
+const ONE: f32 = 16384.0; // positions are sent as numbers between -2 and 2, in steps of 1/16384
 
 impl Model {
-    /// The same as `raycast`, for a model that is part of something else.
+    /// Returns the distance along a ray to a model that is part of something else. Returns `None` if the ray misses. `whole` is what you give to [`Model::draw_on`].
     pub fn hit_on(self, whole: &Matrix, ray: Ray) -> Option<f32> {
         let middle = whole.position() - ray.origin;
         let along = middle.dot(ray.direction);
@@ -17,7 +17,7 @@ impl Model {
         if middle.dot(middle) - along * along > reach * reach || along + reach < 0.0 {
             return None;
         }
-        // Into the model's own units. The way is not made one long again, so distances stay those of the world.
+        // Into the model's own units. The direction keeps its changed length, so distances stay those of the world.
         let rotated = self.rotated_in(whole);
         let shrink = |p: Vec3| vec3(p.x / self.scale.x, p.y / self.scale.y, p.z / self.scale.z);
         let inside = Ray {
@@ -42,6 +42,7 @@ struct List<'a> {
 
 impl List<'_> {
     fn hit(&self, aim: &Aim, nearest: &mut f32) {
+        // SAFETY: the list of a part is `bytes` long, and stays in memory as long as the model.
         let list = unsafe { core::slice::from_raw_parts(self.part.list, self.part.bytes as usize) };
         if self.part.pieces.is_empty() {
             return self.hit_commands(list, aim, nearest);
@@ -85,6 +86,7 @@ impl List<'_> {
             core::array::from_fn(|i| corner[i])
         } else {
             let number = u16::from_be_bytes([corner[0], corner[1]]) as usize;
+            // SAFETY: the build only writes numbers of positions that the table has.
             unsafe { *(self.places.add(number * 6) as *const [u8; 6]) }
         };
         let number = |i: usize| i16::from_be_bytes([bytes[i], bytes[i + 1]]) as f32 * self.unit;
@@ -92,7 +94,7 @@ impl List<'_> {
     }
 }
 
-/// Whether the ray goes through the ball around a piece.
+/// Returns whether the ray goes through the ball around a piece.
 fn could_hit(piece: &Piece, ray: &Ray) -> bool {
     let [x, y, z] = piece.middle;
     let to = vec3(x, y, z) - ray.origin;
@@ -100,7 +102,7 @@ fn could_hit(piece: &Piece, ray: &Ray) -> bool {
     to.dot(to) * long - along * along <= piece.radius * piece.radius * long
 }
 
-/// A ray, and what turns the world so that it starts at 0 and looks along one axis. Every triangle is then flat, and a hit when 0 is inside of it. After Woop, Benthin and Wald, "Watertight Ray/Triangle Intersection", 2013.
+/// A ray, and what turns the world so that the ray starts at 0 and looks along one axis. Every triangle is then flat, and the ray hits it if 0 is inside. After Woop, Benthin and Wald, "Watertight Ray/Triangle Intersection", 2013.
 struct Aim {
     ray: Ray,
     longest: Axis,
@@ -116,7 +118,7 @@ enum Axis {
 }
 
 impl Axis {
-    /// The other two, and this one last.
+    /// Returns the coordinates in the order of the ray: the two short axes, and then the longest.
     #[inline(always)]
     fn last(self, p: Vec3) -> (f32, f32, f32) {
         match self {
@@ -141,9 +143,9 @@ impl Aim {
         Aim { ray, longest, lean: (right / along, up / along) }
     }
 
-    /// From the front or from behind.
+    /// Returns the distance to a triangle, from the front or from behind.
     fn hit_triangle(&self, a: Vec3, b: Vec3, c: Vec3) -> Option<f32> {
-        // A corner comes out the same in every triangle that has it.
+        // A corner gives the same result in every triangle that has it.
         let flat = |corner: Vec3| {
             let (right, up, along) = self.longest.last(corner - self.ray.origin);
             (right - self.lean.0 * along, up - self.lean.1 * along, along)
@@ -158,7 +160,7 @@ impl Aim {
         }
         let whole = u + v + w;
         if whole == 0.0 {
-            return None; // seen from the side
+            return None; // seen exactly from the side
         }
         let along = (u * a.2 as f64 + v * b.2 as f64 + w * c.2 as f64) / whole;
         let distance = along as f32 / self.longest.last(self.ray.direction).2;
@@ -167,12 +169,12 @@ impl Aim {
 }
 
 impl Ray {
-    /// The same line as seen by something that was turned and moved.
+    /// Returns this ray as seen from something that is rotated and moved by `thing`.
     pub fn seen_from(self, thing: &Matrix) -> Ray {
         Ray { origin: thing.inverse_transform_point(self.origin), direction: thing.inverse_rotate(self.direction) }
     }
 
-    /// How far along it enters a box, given by its middle and half its size. 0 from inside, and `None` for a miss.
+    /// Returns the distance at which the ray enters a box, or `None` if it misses. `middle` is the middle of the box, and `half` is half its size. From inside, returns 0.
     pub fn enters(self, middle: Vec3, half: Vec3) -> Option<f32> {
         let from = self.origin - middle;
         let sides = [
@@ -204,7 +206,7 @@ mod tests {
 
     const TRIANGLES: u8 = 0x90;
 
-    /// A model of single triangles, three corners for each, with places between -2 and 2.
+    /// Makes a model of single triangles, three corners for each, with positions between -2 and 2.
     fn model(corners: &[Vec3]) -> Model {
         let mut list = alloc::vec![TRIANGLES, 0, corners.len() as u8];
         for v in corners.iter().flat_map(|c| [c.x, c.y, c.z]) {
@@ -229,7 +231,7 @@ mod tests {
         vec3(random(-reach, reach), random(-reach, reach), random(-reach, reach))
     }
 
-    /// The nearest place that a model can have, and an even one, so that half of it is one too.
+    /// Returns the nearest position that a model can store, in even steps, so that half of it can be stored too.
     fn on_a_step(p: Vec3) -> Vec3 {
         let step = |v: f32| (v * ONE / 2.0) as i32 as f32 * 2.0 / ONE;
         vec3(step(p.x), step(p.y), step(p.z))
@@ -253,7 +255,7 @@ mod tests {
             let from = anywhere(10.0);
             let way = (a.lerp(b, random(0.1, 0.9)) - from).direction();
             if flat.dot(way).abs() < 0.05 {
-                continue; // from the side there is nothing to hit
+                continue; // seen from the side, there is nothing to hit
             }
             let halves = model(&[a, b, half + side, b, a, half - side]);
             missed += halves.raycast(Vec3::default(), Ray { origin: from, direction: way }).is_none() as i32;

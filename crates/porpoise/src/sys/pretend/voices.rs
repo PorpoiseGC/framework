@@ -1,10 +1,10 @@
-//! The voices of a pretend console. Each plays for as long as on a real one, so all of them can be taken.
+//! The voices of the simulated console. Each plays for as long as on a real one, so all of them can be in use.
 use super::console;
 use crate::sound::Start;
 
 const RATE: f32 = 48000.0 / 65536.0 / 60.0; // samples in an update, for each step of the pitch
 
-/// What a voice plays.
+/// The sound that a voice plays.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Voice {
     pub name: &'static str,
@@ -18,7 +18,7 @@ pub struct Voice {
 pub struct Voices(pub [Option<Voice>; 16]);
 
 impl Voices {
-    /// One update long.
+    /// Plays all voices for one update.
     pub fn go_on(&mut self) {
         for place in &mut self.0 {
             *place = place.and_then(|voice| {

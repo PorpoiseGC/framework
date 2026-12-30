@@ -1,11 +1,11 @@
-"""Checks the rules for tests that a script can check. docs/how-it-is-made.md says what the rules are for.
+"""Checks the rules for tests that a script can check. docs/contributing/testing.md has all the rules.
 
 - A test is written with `it!`. Only porpoise-build and porpoise-macros use `#[test]`, because they cannot depend on porpoise.
-- A test looks at something: with `see`, `hear`, `expect`, a screenshot or an assertion.
+- A test checks something: with `see`, `hear`, `expect`, a screenshot or an assertion.
 - A test never reads the Mac's clock, and never sleeps.
 - A script that compares screenshots sets `pause_after`, and `seed` when the game uses chance, so the game does the same each time.
 
-`--since main` lists what a person should look at instead: tests that are gone, assertions that are gone or changed, tests that are switched off, and approved images that changed. It cannot know the reasons."""
+`--since main` lists what a reviewer should look at: tests that are gone, assertions that are gone or changed, tests that are switched off, and approved images that changed. The script does not know the reasons."""
 import argparse
 import ast
 import re
@@ -17,7 +17,7 @@ from workspace import BOLD, DIM, END, ROOT, capture
 
 # These cannot depend on porpoise, where `it!` is.
 WITH_TEST_ATTRIBUTE = ('crates/porpoise-build/', 'crates/porpoise-macros/')
-# These pass when nothing breaks, or their helper does the looking.
+# These pass when nothing crashes, or a function that they call does the check.
 WITHOUT_A_LOOK = {
     'runs any bytes without breaking',
     'counts a caught drop',
@@ -34,8 +34,8 @@ SKIPPED = ('target', 'out', '.gcdev', 'node_modules')
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--samples', type=Path, help='also the sample programs in this folder')
-    parser.add_argument('--since', metavar='COMMIT', help='list what changed in the tests since then, for a person to look at')
+    parser.add_argument('--samples', type=Path, help='also check the samples in this folder')
+    parser.add_argument('--since', metavar='COMMIT', help='list what changed in the tests since this commit, for a reviewer')
     arguments = parser.parse_args()
     folders = [ROOT] + ([arguments.samples.resolve()] if arguments.samples else [])
     if arguments.since:
@@ -65,10 +65,10 @@ def problems_of_rust(name, text):
     if not name.startswith(WITH_TEST_ATTRIBUTE):
         for found in ATTRIBUTE.finditer(text):
             if 'should_panic' not in found[1]:     # `it!` has no way to say that
-                yield f':{line_of(text, found.start())}: write "{found[2]}" with it!, as the other tests'
+                yield f':{line_of(text, found.start())}: write "{found[2]}" with it!, as in the other tests'
     for sentence, start, body in tests_in(text):
         if not LOOKS.search(body) and sentence not in WITHOUT_A_LOOK and not should_panic(text, start):
-            yield f':{line_of(text, start)}: "{sentence}" looks at nothing, so it can only fail by breaking'
+            yield f':{line_of(text, start)}: "{sentence}" checks nothing, so it fails only when the code panics. Add see, hear or expect'
         if clock := CLOCK.search(body):
             yield f':{line_of(text, start)}: "{sentence}" uses {clock[0]}. Count updates with wait(n)'
 
@@ -88,11 +88,11 @@ def problems_of_flow(text, uses_chance):
     names = {key.value for key in settings.keys} if isinstance(settings, ast.Dict) else set()
     for needed in ('pause_after', 'seed') if uses_chance else ('pause_after',):
         if needed not in names:
-            yield f'compares screenshots without {needed!r} in ARGS, so they can differ by chance'
+            yield f'compares screenshots without {needed!r} in ARGS, so they can differ in each run'
 
 
 def tests_in(text):
-    """The sentence of each test, where it starts, and its code."""
+    """Yields the sentence of each test, its position and its code."""
     text = re.sub(r'(?m)^ *//.*$', lambda remark: ' ' * len(remark[0]), text)
     for found in IT.finditer(text):
         yield found[1], found.start(), block(text, text.index('{', found.end()))
@@ -104,7 +104,7 @@ PARTS = re.compile(r'''//[^\n]*|(?s:r(#+)".*?"\1)|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\
 
 
 def block(text, start):
-    """From one brace to the one that closes it. Those in words and remarks do not count, and their words are left out."""
+    """Returns the code from one brace to the one that closes it, without texts and comments. Braces in those do not count."""
     depth, code, at = 0, [], start
     for part in PARTS.finditer(text, start):
         code.append(text[at:part.start()])

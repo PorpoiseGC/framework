@@ -1,17 +1,25 @@
 # Upgrade a game from 0.1.0
 
-Many names changed after 0.1.0, to the words that other engines and Rust use. What they do is the same. Only the names below changed.
+Many names changed after 0.1.0, to the words that other engines and Rust use. The tables on this page have every old name and its new one.
 
-Let the new version into your `Cargo.toml` and build. The compiler stops at each old name in your Rust code and your views, and this page says what it is called now. Four things need your own eyes, because nothing stops there:
+Change the version in your `Cargo.toml`, and build. The compiler stops at each old name in your Rust code and your views. These five changes need more care, because a name has a new meaning or the compiler does not see it:
 
-- **`WHITE` still compiles, but is another color.** It was a soft white, and is now the brightest one. Rename every `WHITE` to `OFF_WHITE` first, and only then every `PLAIN` to `WHITE`. In a view, `text-white` and `bg-white` keep the soft white they had.
-- **Scripts and `gcdev.toml` are not compiled.** Rename in them by hand. A script that still says `'still'` never holds, and its screenshots fail.
-- **`pressed` may be a name of your own too.** The compiler finds every use of Porpoise's `pressed(A)`, but not in comments, in text or where your own function has that name. For "is it down", there is still `held(A)`.
-- **A scene with its own `fn resume(&self)`** now calls Porpoise's empty `resume` instead, because every scene has that one. The compiler only warns that yours is never used. Give yours another name.
+- **`WHITE` is another color.** The soft white is now `OFF_WHITE`, and `WHITE` is the brightest white, which was `PLAIN`. First rename every `WHITE` to `OFF_WHITE`, and then every `PLAIN` to `WHITE`. In a view, `text-white` and `bg-white` still mean the soft white.
+- **`Mesh` is another type.** It was the thing that you add faces to, which is now `MeshBuilder`. The finished one was `Solid`, and is now `Mesh`. First rename `Mesh`, and then `Solid`.
+- **Scripts and `gcdev.toml` are not compiled.** Change the names in them by hand. For example, a script with the old setting `'still'` does not pause the game, and its screenshots fail.
+- **Your own function may be called `pressed`.** Rename only the `pressed(A)` of Porpoise to `just_pressed(A)`.
+- **Your scene may have a function `resume`.** Every scene now has one, which Porpoise calls when the scene on top closes. If yours has the form `fn resume(&self)`, a call reaches Porpoise's empty one. The compiler only warns that yours is never used. Give yours another name.
 
-`Mesh` also has a new meaning: it was the thing that you build, and is now the finished one, which was `Solid`. The compiler finds these.
+Approved screenshots stay as they are.
 
-What a game saved with 0.1.0 still loads, and approved screenshots stay right. New saves also have the [type of each value](saving.md#when-a-value-changes-its-type), so a game that still uses 0.1.0 cannot read them. And Porpoise now [asks the player](saving.md#when-the-player-changes-the-card) before it writes over a save that the game has not read.
+The Reset button now [ends the game](console.md#leave-the-game). Porpoise 0.1.0 does not listen to it.
+
+## Saves from 0.1.0
+
+- **The new version loads saves from 0.1.0.** You do not have to change anything.
+- **Porpoise 0.1.0 cannot read saves from the new version.** It shows "The save is damaged", and its next `save` replaces that save. So do not give players a build with 0.1.0 again after they used the new one.
+- **New saves have [the type of each value](saving.md#change-what-you-save).** `load` returns the default when the type is different. A value from 0.1.0 has no type until your game saves it again, so `load` does not check it.
+- **Porpoise asks before it replaces a save that the game has not read.** That happens when [the player changes the card](saving.md#when-the-player-changes-the-card). If your game calls `hide_card_messages`, it has to ask this itself.
 
 ## In a game
 

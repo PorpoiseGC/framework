@@ -2,183 +2,224 @@
 
 # Camera and light
 
-The eye: where it is, what it looks at, and what can be seen from there.
+Set where the camera is, what it looks at and what lights the world.
 
-From [`crates/porpoise/src/graphics/camera.rs`](../../crates/porpoise/src/graphics/camera.rs), [`crates/porpoise/src/graphics/antialias.rs`](../../crates/porpoise/src/graphics/antialias.rs).
+Included in `porpoise::prelude`. New to this? Read [3D](../3d.md) first.
 
-## `Camera`
+| Set the camera and the lights |  |
+| --- | --- |
+| [`camera`](#camera) | Sets the camera for the models that you draw after this call. |
+| [`Camera`](#camera-1) | A camera: its position, what it looks at, and the light. |
+| [`Camera::new`](#cameranew) | Returns a camera at one position that looks at another, with one white sun. |
+| [`Camera::fov`](#camerafov) | Sets the angle that the camera sees from top to bottom, in degrees. |
+| [`Camera::range`](#camerarange) | Sets the nearest and the farthest distance that is drawn. |
+| [`Camera::screen_center`](#camerascreen_center) | Sets the point on the screen where the position that the camera looks at appears. |
+| [`Camera::fog`](#camerafog) | Adds fog, which starts at the distance `from` and hides everything from the distance `to`. |
+| [`Camera::light`](#cameralight) | Replaces all lights with one sun. |
+| [`Camera::ambient`](#cameraambient) | Removes all lights and sets the color of the shade. |
+| [`Camera::sun`](#camerasun) | Adds a light that comes from one direction everywhere. |
+| [`Camera::lamp`](#cameralamp) | Adds a light at a position in the world. |
+| [`Camera::headlight`](#cameraheadlight) | Adds a light at the position of the camera. |
+| [`Camera::ray_through`](#cameraray_through) | Returns the ray from this camera through a point on the screen. |
+| [`Camera::world_to_screen`](#cameraworld_to_screen) | Returns the point on the screen where this camera shows a position, or `None` if it is behind the camera. |
 
-Where the eye is, what it looks at, and the light.
+| Find what is at a point on the screen |  |
+| --- | --- |
+| [`ray_through`](#ray_through) | Returns the ray from the camera through a point on the screen, to find what is under a pointer. |
+| [`world_to_screen`](#world_to_screen) | Returns the point on the screen for a position in the world, or `None` if it is behind the camera. |
+| [`Ray`](#ray) | A straight line from a position into the world, such as the path of a shot. |
+| [`Ray::seen_from`](#rayseen_from) | Returns this ray as seen from something that is rotated and moved by `thing`. |
+| [`Ray::enters`](#rayenters) | Returns the distance at which the ray enters a box, or `None` if it misses. |
 
-```rust,ignore
-struct Camera {
-    eye: Vec3,
-    at: Vec3,
-    up: Vec3,
-    fov: f32,
-    near: f32,
-    far: f32,
-    shade: Color,
-    fog: Option<(f32, f32, Color)>,
-    screen_center: Vec2,
-}
-```
+| Smooth the edges |  |
+| --- | --- |
+| [`antialias`](#antialias) | Draws a 3D scene with smooth edges. |
 
-### `new`
+## Set the camera and the lights
 
-An eye at one place that looks at another.
-
-```rust,ignore
-fn new(eye: Vec3, at: Vec3) -> Camera
-```
-
-### `fov`
-
-How much it sees from top to bottom, in degrees. Less brings things nearer, like a zoom.
-
-```rust,ignore
-fn fov(mut self, degrees: f32) -> Camera
-```
-
-### `range`
-
-How near and how far things are still drawn.
-
-```rust,ignore
-fn range(mut self, near: f32, far: f32) -> Camera
-```
-
-### `screen_center`
-
-Where on the screen the place it looks at is, for a picture that leaves room for words.
-
-```rust,ignore
-fn screen_center(mut self, at: Vec2) -> Camera
-```
-
-### `fog`
-
-Far things turn into this color.
-
-```rust,ignore
-fn fog(mut self, from: f32, to: f32, color: Color) -> Camera
-```
-
-### `light`
-
-Which way the light comes from, its color, and the color of the shade.
-
-```rust,ignore
-fn light(self, from: Vec3, sun: Color, shade: Color) -> Camera
-```
-
-### `ambient`
-
-No light yet, only the color of the shade. Then up to three of the lights below.
-
-```rust,ignore
-fn ambient(mut self, shade: Color) -> Camera
-```
-
-### `sun`
-
-A light from far away, which comes from this direction everywhere.
-
-```rust,ignore
-fn sun(self, from: Vec3, color: Color) -> Camera
-```
-
-### `lamp`
-
-A light at a place in the world. Across a large face it falls off.
-
-```rust,ignore
-fn lamp(self, at: Vec3, color: Color) -> Camera
-```
-
-### `headlight`
-
-A light that comes from the eye.
-
-```rust,ignore
-fn headlight(self, color: Color) -> Camera
-```
-
-### `ray_through`
-
-The line from the eye through a point on the screen. `ray_through` does this for the camera that is in use.
-
-```rust,ignore
-fn ray_through(&self, at: Vec2) -> Ray
-```
-
-### `world_to_screen`
-
-Where this camera shows a place in the world. `world_to_screen` does this for the camera that is in use.
-
-```rust,ignore
-fn world_to_screen(&self, at: Vec3) -> Option<Vec2>
-```
-
-## `camera`
-
-Looks into the world. Models drawn after this are seen from here.
+### `camera`
 
 ```rust,ignore
 fn camera(camera: Camera)
 ```
 
-## `world_to_screen`
+Sets the camera for the models that you draw after this call.
 
-Where a place in the world is on the screen, or `None` when it is behind the eye.
-
-```rust,ignore
-fn world_to_screen(at: Vec3) -> Option<Vec2>
-```
-
-## `Ray`
-
-A straight line from somewhere into the world: what a shot or a pointer goes along. `direction` is one long.
+### `Camera`
 
 ```rust,ignore
-struct Ray {
-    origin: Vec3,
-    direction: Vec3,
-}
+struct Camera
 ```
 
-### `seen_from`
+A camera: its position, what it looks at, and the light.
 
-The same line as seen by something that was turned and moved.
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `eye` | `Vec3` | The position of the camera. |
+| `at` | `Vec3` | The position that it looks at. |
+| `up` | `Vec3` | The direction that is up on the screen. The default is (0, 1, 0). |
+| `fov` | `f32` | The angle that it sees from top to bottom, in degrees. |
+| `near` | `f32` | The nearest distance that is drawn. |
+| `far` | `f32` | The farthest distance that is drawn. |
+| `shade` | `Color` | The color of what no light reaches. |
+| `fog` | `Option<(f32, f32, Color)>` | The distance where the fog starts, the distance where it hides everything, and its color. |
+| `screen_center` | `Vec2` | The point on the screen where the position that it looks at appears. |
+
+#### `Camera::new`
 
 ```rust,ignore
-fn seen_from(self, thing: &Matrix) -> Ray
+fn new(eye: Vec3, at: Vec3) -> Camera
 ```
 
-### `enters`
+Returns a camera at one position that looks at another, with one white sun.
 
-How far along it enters a box, given by its middle and half its size. 0 from inside, and `None` for a miss.
+#### `Camera::fov`
 
 ```rust,ignore
-fn enters(self, middle: Vec3, half: Vec3) -> Option<f32>
+fn fov(mut self, degrees: f32) -> Camera
 ```
 
-## `ray_through`
+Sets the angle that the camera sees from top to bottom, in degrees. A smaller angle zooms in. The default is 45.
 
-The line from the eye through a point on the screen, to find out what is under a pointer.
+#### `Camera::range`
+
+```rust,ignore
+fn range(mut self, near: f32, far: f32) -> Camera
+```
+
+Sets the nearest and the farthest distance that is drawn. The defaults are 0.5 and 200.
+
+#### `Camera::screen_center`
+
+```rust,ignore
+fn screen_center(mut self, at: Vec2) -> Camera
+```
+
+Sets the point on the screen where the position that the camera looks at appears. The default is the middle. Use it to leave space for text.
+
+#### `Camera::fog`
+
+```rust,ignore
+fn fog(mut self, from: f32, to: f32, color: Color) -> Camera
+```
+
+Adds fog, which starts at the distance `from` and hides everything from the distance `to`.
+
+#### `Camera::light`
+
+```rust,ignore
+fn light(self, from: Vec3, sun: Color, shade: Color) -> Camera
+```
+
+Replaces all lights with one sun. `from` is the direction that its light comes from, and `shade` the color of what it does not reach.
+
+#### `Camera::ambient`
+
+```rust,ignore
+fn ambient(mut self, shade: Color) -> Camera
+```
+
+Removes all lights and sets the color of the shade. Add up to three lights after it.
+
+#### `Camera::sun`
+
+```rust,ignore
+fn sun(self, from: Vec3, color: Color) -> Camera
+```
+
+Adds a light that comes from one direction everywhere. A camera has at most three lights, and more are ignored.
+
+#### `Camera::lamp`
+
+```rust,ignore
+fn lamp(self, at: Vec3, color: Color) -> Camera
+```
+
+Adds a light at a position in the world. It does not get weaker with distance. Porpoise calculates light at each vertex, so divide large faces near a lamp. A camera has at most three lights, and more are ignored.
+
+#### `Camera::headlight`
+
+```rust,ignore
+fn headlight(self, color: Color) -> Camera
+```
+
+Adds a light at the position of the camera. A camera has at most three lights, and more are ignored.
+
+#### `Camera::ray_through`
+
+```rust,ignore
+fn ray_through(&self, at: Vec2) -> Ray
+```
+
+Returns the ray from this camera through a point on the screen. The function `ray_through` does this for the camera in use.
+
+#### `Camera::world_to_screen`
+
+```rust,ignore
+fn world_to_screen(&self, at: Vec3) -> Option<Vec2>
+```
+
+Returns the point on the screen where this camera shows a position, or `None` if it is behind the camera. The function `world_to_screen` does this for the camera in use.
+
+## Find what is at a point on the screen
+
+### `ray_through`
 
 ```rust,ignore
 fn ray_through(at: Vec2) -> Ray
 ```
 
-## `antialias`
+Returns the ray from the camera through a point on the screen, to find what is under a pointer.
 
-Draws the part of the picture with depth, with smooth edges. What `draw` draws must not depend on anything that is not in the other three, or it will not be seen:
+### `world_to_screen`
 
-- `eye`: the camera. `draw` needs no other.
-- `moved`: everything that moves by itself, each as a number of pixels. The faster it goes, the less of the past is kept, or it would leave a trail.
-- `state`: everything else, such as what is chosen. When it changes, the past is dropped.
+```rust,ignore
+fn world_to_screen(at: Vec3) -> Option<Vec2>
+```
+
+Returns the point on the screen for a position in the world, or `None` if it is behind the camera. The point can be outside the screen.
+
+### `Ray`
+
+```rust,ignore
+struct Ray
+```
+
+A straight line from a position into the world, such as the path of a shot.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `origin` | `Vec3` | The position where it starts. |
+| `direction` | `Vec3` | The direction, with a length of 1. |
+
+#### `Ray::seen_from`
+
+```rust,ignore
+fn seen_from(self, thing: &Matrix) -> Ray
+```
+
+Returns this ray as seen from something that is rotated and moved by `thing`.
+
+#### `Ray::enters`
+
+```rust,ignore
+fn enters(self, middle: Vec3, half: Vec3) -> Option<f32>
+```
+
+Returns the distance at which the ray enters a box, or `None` if it misses. `middle` is the middle of the box, and `half` is half its size. From inside, returns 0.
+
+## Smooth the edges
+
+### `antialias`
 
 ```rust,ignore
 fn antialias(eye: Camera, moved: &[f32], state: &[i32], draw: impl FnOnce())
 ```
+
+Draws a 3D scene with smooth edges. Everything that changes what `draw` shows must be in the other arguments, or the screen will not show the change:
+
+- `eye`: the camera. Do not call `camera` in `draw`.
+- `moved`: everything that moves, each as a number of pixels. The faster it moves, the less Porpoise blends, or it would leave a trail.
+- `state`: everything else, such as what is chosen. When it changes, blending starts again.
+
+Made from [`crates/porpoise/src/graphics/camera.rs`](../../crates/porpoise/src/graphics/camera.rs), [`crates/porpoise/src/graphics/antialias.rs`](../../crates/porpoise/src/graphics/antialias.rs).

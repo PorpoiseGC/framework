@@ -1,4 +1,4 @@
-/* The only owner of the graphics chip's settings. Each setter compares with what the chip has, and sends only what changed. */
+/* Owns the settings of the graphics chip. Each setter compares with what the chip has, and sends only what changed. No other file may change them without calling gfx_forget. */
 #include "internal.h"
 #include <string.h>
 
@@ -14,7 +14,7 @@
 
 enum { NOTHING, FLAT_SPACE, DEEP_SPACE };
 
-/* What the chip has been told. */
+/* The settings that the chip has. */
 static struct {
 	int space, blend, kind, depth, cull;
 	const Texture *texture, *environment, *dull;
@@ -37,7 +37,7 @@ static struct {
 
 void gfx_forget(void)
 {
-	memset(&now, 0xFF, sizeof now); /* -1 is no setting at all, so everything is sent again */
+	memset(&now, 0xFF, sizeof now); /* -1 is no valid setting, so everything is sent again */
 	now.texture = now.environment = now.dull = NULL;
 	now.places = now.normals = now.palette = NULL;
 	now.space = NOTHING;
@@ -50,7 +50,7 @@ void gfx_forget(void)
 
 void gfx_start(void)
 {
-	/* One layout for flat drawing and one for models. They never change, so tools can write lists for them. */
+	/* One vertex format for flat drawing and one for models. They never change, because the build tools write display lists in them. */
 	GX_SetVtxAttrFmt(FLAT, GX_VA_POS, GX_POS_XY, GX_S16, 4);
 	GX_SetVtxAttrFmt(FLAT, GX_VA_CLR0, GX_CLR_RGBA, GX_RGBA8, 0);
 	GX_SetVtxAttrFmt(FLAT, GX_VA_TEX0, GX_TEX_ST, GX_U16, 15);
@@ -64,7 +64,7 @@ void gfx_start(void)
 	gfx_forget();
 }
 
-/* Things that one can see through only look at the depth: they hide nothing. */
+/* Transparent models test the depth and do not write it, so they hide nothing. */
 static void set_depth(int depth)
 {
 	if (now.depth == depth)
@@ -114,7 +114,7 @@ static void set_texture(const Texture *t)
 	load_texture(t, GX_TEXMAP0);
 }
 
-/* Which data each corner carries, and where its color comes from. */
+/* Which data each vertex has, and where its color comes from. */
 static void set_corners(int kind)
 {
 	bool normals = kind & PART_NORMALS, colors = kind & PART_COLORS, numbered = kind & PART_NUMBERED;
@@ -127,30 +127,30 @@ static void set_corners(int kind)
 	if (kind & PART_TEXTURE)
 		GX_SetVtxDesc(GX_VA_TEX0, GX_DIRECT);
 	u8 source = colors ? GX_SRC_VTX : GX_SRC_REG;
-	u8 lit = (u8)((GX_LIGHT0 << lamp_count) - GX_LIGHT0); /* the bits of the first ones */
+	u8 lit = (u8)((GX_LIGHT0 << lamp_count) - GX_LIGHT0); /* one bit for each lamp */
 	GX_SetChanCtrl(GX_COLOR0, normals, GX_SRC_REG, source, lit, GX_DF_CLAMP, GX_AF_NONE);
 	GX_SetChanCtrl(GX_ALPHA0, GX_DISABLE, GX_SRC_REG, source, GX_LIGHTNULL, GX_DF_NONE, GX_AF_NONE);
 }
 
-/* The first step of a dot: its color, from the light, the corners and the picture. */
+/* TEV stage 0: the color of a pixel, from the light, the vertex color and the texture. */
 static void mix_surface(int kind)
 {
 	bool texture = kind & PART_TEXTURE;
 	GX_SetTevOrder(
 	    GX_TEVSTAGE0, texture ? GX_TEXCOORD0 : GX_TEXCOORDNULL, texture ? GX_TEXMAP0 : GX_TEXMAP_NULL, GX_COLOR0A0);
-	GX_SetTevOp(GX_TEVSTAGE0, GX_MODULATE); /* sets the usual ends as well: no bias, clamped, to the picture */
+	GX_SetTevOp(GX_TEVSTAGE0, GX_MODULATE); /* also sets no bias, clamping, and the output register */
 	if (!texture) {
-		/* corner colors times the tint, which waits in a register */
+		/* vertex color times the tint, which is in a TEV register */
 		GX_SetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_RASC, GX_CC_C0, GX_CC_ZERO);
 		GX_SetTevAlphaIn(GX_TEVSTAGE0, GX_CA_ZERO, GX_CA_RASA, GX_CA_A0, GX_CA_ZERO);
 	}
 	if (kind & KIND_LETTERS) {
-		/* letters only say how solid each dot is, so their edges do not go dark */
+		/* A font texture has only opacity, and the color comes from the vertices. With colors in the texture, filtering would darken the edges. */
 		GX_SetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO, GX_CC_RASC);
 	}
 }
 
-/* A later step, which changes the color and leaves alone how solid it is. */
+/* A later TEV stage, which changes the color and keeps the alpha. */
 static void mix_more(u8 stage, u8 coordinate, u8 picture, u8 a, u8 b, u8 c, u8 d)
 {
 	GX_SetTevOrder(stage, coordinate, picture, GX_COLORNULL);
@@ -159,7 +159,7 @@ static void mix_more(u8 stage, u8 coordinate, u8 picture, u8 a, u8 b, u8 c, u8 d
 	GX_SetTevAlphaIn(stage, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_APREV);
 }
 
-/* Each color says how glossy it is, where others say how solid. The room is mixed from out of focus to sharp by that, and added as strongly as that. */
+/* The alpha of each color is its gloss. It blends from the blurred to the sharp environment map, and scales the reflection. */
 static u8 mix_gloss(void)
 {
 	GX_SetTexCoordGen(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_NRM, GX_TEXMTX0);
@@ -190,7 +190,7 @@ static void set_kind(int kind)
 		GX_SetTevAlphaIn(stages++, GX_CA_ZERO, GX_CA_APREV, GX_CA_A0, GX_CA_ZERO);
 	}
 	if (kind & KIND_SHINE) {
-		/* what the room looks like in the direction this dot faces, times how much it shines */
+		/* the environment map in the direction that this pixel faces, times the strength of the reflection */
 		GX_SetTexCoordGen(GX_TEXCOORD0 + coordinates, GX_TG_MTX2x4, GX_TG_NRM, GX_TEXMTX0);
 		GX_SetTevKColorSel(stages, GX_TEV_KCSEL_K0);
 		mix_more(stages++, GX_TEXCOORD0 + coordinates++, GX_TEXMAP1, GX_CC_ZERO, GX_CC_TEXC, GX_CC_KONST, GX_CC_CPREV);
@@ -203,7 +203,7 @@ static void set_kind(int kind)
 	GX_SetNumTevStages(stages);
 }
 
-/* A color for the whole model: the register that stands in for corner colors. */
+/* One color for the whole model, in the register that is used without vertex colors. */
 static void set_material(uint32_t color)
 {
 	if (now.material == color)
@@ -212,7 +212,7 @@ static void set_material(uint32_t color)
 	GX_SetChanMatColor(GX_COLOR0A0, color_of(color));
 }
 
-/* What mix_surface multiplies colors with when there is no picture. */
+/* What mix_surface multiplies colors with when there is no texture. */
 static void set_tint(uint32_t color)
 {
 	if (now.tint == color)
@@ -274,7 +274,7 @@ static void enter_flat(void)
 	GX_LoadProjectionMtx(projection, GX_ORTHOGRAPHIC);
 	guMtxIdentity(still);
 	if (behind)
-		still[2][3] = -.99999f; /* as far away as it goes */
+		still[2][3] = -.99999f; /* the greatest depth */
 	GX_LoadPosMtxImm(still, GX_PNMTX0);
 	if (fog.on)
 		GX_SetFog(GX_FOG_NONE, 0, 0, 0, 0, (GXColor){0, 0, 0, 0});
@@ -295,7 +295,7 @@ void eng_draw_behind(int on)
 	now.space = NOTHING;
 }
 
-/* Textures that only say how solid each dot is. */
+/* Font textures have only opacity. */
 static int letters(const Texture *texture)
 {
 	return texture && (texture->format == GX_TF_I4 || texture->format == GX_TF_I8) ? KIND_LETTERS : 0;
@@ -317,7 +317,7 @@ void eng_flat(const Texture *texture, const Corner *corners, int count, int blen
 	GX_End();
 }
 
-/* ---- the world with depth ---- */
+/* ---- the 3D world ---- */
 
 void eng_space(const float projection[4][4], const Lamp *with, int count, uint32_t shade)
 {
@@ -327,7 +327,7 @@ void eng_space(const float projection[4][4], const Lamp *with, int count, uint32
 	ambient = shade;
 	fog.on = false;
 	now.space = NOTHING;
-	now.kind = -1; /* it knows how many lamps there are */
+	now.kind = -1; /* it includes the number of lamps */
 }
 
 void eng_fog(float start, float end, float near, float far, uint32_t color)
@@ -359,10 +359,11 @@ static void enter_deep(void)
 	set_lamps();
 	if (fog.on)
 		GX_SetFog(GX_FOG_PERSP_LIN, fog.start, fog.end, fog.near, fog.far, color_of(fog.color));
-	GX_SetAlphaCompare(GX_GREATER, 3, GX_AOP_AND, GX_ALWAYS, 0); /* holes in textures do not hide what is behind them */
+	/* transparent pixels of a texture write no depth, so they hide nothing */
+	GX_SetAlphaCompare(GX_GREATER, 3, GX_AOP_AND, GX_ALWAYS, 0);
 }
 
-/* One color times another, where 255 is one. */
+/* Multiplies two colors, where 255 is 1.0. */
 static uint32_t multiply(uint32_t a, uint32_t b)
 {
 	if (b == 0xFFFFFFFFu)
@@ -377,7 +378,7 @@ static uint32_t multiply(uint32_t a, uint32_t b)
 
 static Look look;
 
-/* Turns the way a surface faces into a place in the picture of the room, whose middle is straight ahead. */
+/* Turns a normal into a position in the environment map. Its middle is straight ahead. */
 static void load_room_matrix(const float normals[3][4])
 {
 	Mtx room;
@@ -442,7 +443,7 @@ void eng_board(const float corners[4][3], const uint16_t part[4], const Texture 
 	set_cull(GX_CULL_NONE);
 	set_kind(PART_COLORS | PART_TEXTURE | letters(texture));
 	set_texture(texture);
-	guMtxScale(still, 256, 256, 256); /* corners are seen from the camera already, and fit in 512 to each side */
+	guMtxScale(still, 256, 256, 256); /* corners are in camera coordinates, from -512 to 512 */
 	GX_LoadPosMtxImm(still, GX_PNMTX0);
 	const u16 across[4] = {part[0], part[2], part[2], part[0]}, down[4] = {part[1], part[1], part[3], part[3]};
 	GX_Begin(GX_QUADS, SOLID, 4);
@@ -454,7 +455,7 @@ void eng_board(const float corners[4][3], const uint16_t part[4], const Texture 
 	GX_End();
 }
 
-/* ---- the picture so far, for smooth edges ---- */
+/* ---- the frame so far, for smooth edges ---- */
 
 uint32_t eng_picture_bytes(void)
 {
@@ -466,7 +467,7 @@ void eng_keep_picture(void *pixels)
 	set_depth(DEPTH_LOOK_ONLY);
 	GX_SetTexCopySrc(0, 0, 640, 480);
 	GX_SetTexCopyDst(640, 480, GX_TF_RGBA8, GX_FALSE);
-	video_filter(false); /* dot by dot, or it would get softer each time */
+	video_filter(false); /* with the filter on, each copy would blur the frame again */
 	GX_CopyTex(pixels, GX_FALSE);
 	GX_PixModeSync();
 	GX_InvalidateTexAll();
@@ -503,7 +504,8 @@ void eng_show_picture(const void *pixels, int share)
 
 void gfx_before_copy(void)
 {
-	set_depth(DEPTH_ON); /* the clear that comes with the copy obeys the write switches */
+	/* the clear during the copy only reaches what may be written. Without this, the next frame keeps old depths */
+	set_depth(DEPTH_ON);
 	GX_SetColorUpdate(GX_TRUE);
 }
 

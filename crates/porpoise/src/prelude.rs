@@ -1,4 +1,4 @@
-//! The words that almost every game needs.
+//! The names that almost every game needs, brought in with `use porpoise::prelude::*;`.
 pub use crate::antialias::antialias;
 pub use crate::camera::{Camera, Ray, camera, ray_through, world_to_screen};
 pub use crate::canvas::Canvas;
