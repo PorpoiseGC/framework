@@ -1,11 +1,11 @@
 //! Positions, distances and speeds on the screen.
 use super::{FloatExt, Number, RADIANS, arithmetic};
-use crate::sys;
+use crate::{shapes::page_width, sys};
 use core::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
 
 /// A position, a distance or a speed on the screen, in pixels.
 ///
-/// The screen is 640 pixels wide and 480 high. `x` grows to the right, and `y` grows downwards. You can add and subtract two vectors, and multiply one by a number.
+/// The screen is 640 pixels wide, or 853 after `wide_screen(true)`, and 480 high. `x` grows to the right, and `y` grows downwards. You can add and subtract two vectors, and multiply one by a number.
 ///
 /// # Examples
 /// ```ignore
@@ -56,14 +56,18 @@ impl Vec2 {
         self.x += x.float();
         self.y += y.float();
     }
-    /// Moves the position to at least 20 pixels inside the edges of a 640 by 480 screen.
+    /// Moves the position to at least 20 pixels inside the edges of the screen.
+    ///
+    /// The screen is [`page_width`] pixels wide, so more after `wide_screen(true)`, and 480 high.
     pub fn keep_on_screen(&mut self) {
-        self.x = self.x.clamp(20.0, 620.0);
+        self.x = self.x.clamp(20.0, page_width() - 20.0);
         self.y = self.y.clamp(20.0, 460.0);
     }
-    /// Returns `true` if the position is more than 40 pixels outside a 640 by 480 screen.
+    /// Returns `true` if the position is more than 40 pixels outside the screen.
+    ///
+    /// The screen is [`page_width`] pixels wide, so more after `wide_screen(true)`, and 480 high.
     pub fn is_off_screen(self) -> bool {
-        self.x < -40.0 || self.x > 680.0 || self.y < -40.0 || self.y > 520.0
+        self.x < -40.0 || self.x > page_width() + 40.0 || self.y < -40.0 || self.y > 520.0
     }
     /// Returns `true` if the position is more than 20 pixels below the screen (`y` above 500).
     pub fn is_below_screen(self) -> bool {
@@ -106,4 +110,26 @@ impl<X: Number, Y: Number> From<(X, Y)> for Vec2 {
     fn from((x, y): (X, Y)) -> Vec2 {
         vec2(x, y)
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{prelude::*, testing::*};
+
+    it!("keeps a position on the page, also on a wide TV", {
+        for (wide, right) in [(false, 620.0), (true, 833.0)] {
+            wide_screen(wide);
+            let mut ship = vec2(2000, 2000);
+            ship.keep_on_screen();
+            expect(ship.x.floor()).to_be(right);
+            expect(ship.y).to_be(460.0);
+        }
+    });
+    it!("counts a position as off the screen 40 pixels past the edge of the page, also on a wide TV", {
+        expect(vec2(679, 100).is_off_screen()).to_be(false);
+        expect(vec2(681, 100).is_off_screen()).to_be(true);
+        wide_screen(true);
+        expect(vec2(893, 100).is_off_screen()).to_be(false);
+        expect(vec2(894, 100).is_off_screen()).to_be(true);
+    });
 }

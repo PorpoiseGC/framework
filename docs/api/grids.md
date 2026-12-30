@@ -19,7 +19,7 @@ Included in `porpoise::prelude`, except for the entries that show a `use` line. 
 | [`Grid::iter`](#griditer) | Returns every square with its column and row: `for (x, y, cell) in board.iter()`. |
 | [`Grid::row`](#gridrow) | Returns the values of one row, from left to right. |
 | [`Grid::touching`](#gridtouching) | Returns the squares that a box covers, each with its column and row. |
-| [`Grid::cells_on_screen`](#gridcells_on_screen) | Returns the squares in an area of 640 by 480 pixels, each with its column and row. |
+| [`Grid::cells_on_screen`](#gridcells_on_screen) | Returns the squares that are on the screen, each with its column and row. |
 | [`Grid::raycast`](#gridraycast) | Follows a line to the first solid square. |
 | [`Grid::move_and_slide`](#gridmove_and_slide) | Moves a box by its speed and stops it at solid squares. |
 
@@ -137,9 +137,9 @@ Returns the squares that a box covers, each with its column and row.
 fn cells_on_screen(&self, view: Vec2, size: impl Number) -> impl Iterator<Item = (i32, i32, &T)>
 ```
 
-Returns the squares in an area of 640 by 480 pixels, each with its column and row.
+Returns the squares that are on the screen, each with its column and row.
 
-`view` is the position in the level of the top left corner of the screen, in pixels. The area does not grow with `wide_screen`, so squares at the right edge are missing there.
+`view` is the position in the level of the top left corner of the screen, in pixels. The screen is [`page_width`](shapes.md#page_width) pixels wide, so more after `wide_screen(true)`, and 480 high.
 
 #### `Grid::raycast`
 

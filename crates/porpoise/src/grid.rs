@@ -1,5 +1,5 @@
 //! Levels and boards made of equal squares.
-use crate::math::*;
+use crate::{math::*, shapes::page_width};
 use alloc::vec::Vec;
 use core::ops::RangeInclusive;
 
@@ -85,15 +85,15 @@ impl<T> Grid<T> {
         let (columns, rows) = covered(at, half, size.float());
         rows.flat_map(move |y| columns.clone().filter_map(move |x| Some((x, y, self.get(x, y)?))))
     }
-    /// Returns the squares in an area of 640 by 480 pixels, each with its column and row.
+    /// Returns the squares that are on the screen, each with its column and row.
     ///
-    /// `view` is the position in the level of the top left corner of the screen, in pixels. The area does not grow with `wide_screen`, so squares at the right edge are missing there.
+    /// `view` is the position in the level of the top left corner of the screen, in pixels. The screen is [`page_width`] pixels wide, so more after `wide_screen(true)`, and 480 high.
     pub fn cells_on_screen(&self, view: Vec2, size: impl Number) -> impl Iterator<Item = (i32, i32, &T)> {
-        let size = size.float();
+        let (size, right) = (size.float(), view.x + page_width());
         let first = move |v: f32| (v / size) as i32;
         let last = move |v: f32, most: i32| ((v / size) as i32 + 1).min(most);
         (first(view.y).max(0)..last(view.y + 480.0, self.height)).flat_map(move |y| {
-            (first(view.x).max(0)..last(view.x + 640.0, self.width))
+            (first(view.x).max(0)..last(right, self.width))
                 .map(move |x| (x, y, &self.cells[(y * self.width + x) as usize]))
         })
     }
@@ -301,6 +301,11 @@ mod tests {
         expect(ends(vec2(16, 48))).to_be(((0, 1), (20, 16), 21 * 16));
         expect(ends(vec2(96 * 32, 97 * 32))).to_be(((96, 97), (99, 99), 4 * 3));
         expect(ends(vec2(-600, -440))).to_be(((0, 0), (1, 1), 4));
+    });
+    it!("names the squares up to the right edge of a wide TV", {
+        crate::shapes::wide_screen(true);
+        let last = Grid::new(100, 100, 0).cells_on_screen(vec2(0, 0), 32).map(|(x, ..)| x).max();
+        expect(last).to_be(Some(26)); // from 832 to 864, and the page ends at 853
     });
     it!("finds the squares that a box touches", {
         let room = Grid::from_text("ab\ncd");

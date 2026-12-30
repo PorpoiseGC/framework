@@ -102,7 +102,7 @@ Reference: [`Vec2::keep_on_screen`](api/numbers.md#vec2keep_on_screen), [`List::
 
 `remove_if` works on every `Vec`. It removes the items for which the condition is true, and returns how many it removed.
 
-These functions expect a screen of 640 by 480 pixels, also after `wide_screen(true)`.
+The right edge is at 640 pixels, or at 853 after [`wide_screen(true)`](drawing.md#support-wide-tvs).
 
 ## Chance
 

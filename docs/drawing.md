@@ -179,7 +179,7 @@ For a level made of squares, see [tile maps](tile-maps.md).
 
 ## Support wide TVs
 
-Call `wide_screen(true)` when the player has a 16:9 TV, for example from an option in a menu. The screen is then 853 pixels wide, and nothing looks stretched on such a TV. `page_width()` returns the width that is in use.
+Call `wide_screen(true)` when the player has a 16:9 TV, for example from an option in a menu. The screen is then 853 pixels wide, and nothing looks stretched on such a TV. `page_width()` returns the width that is in use. Write it in place of 640 in your own code, such as `rectangle(0, 0, page_width(), 480, NIGHT)`.
 
 ## Draw faster
 

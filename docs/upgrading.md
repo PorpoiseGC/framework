@@ -21,6 +21,10 @@ The Reset button now [ends the game](console.md#leave-the-game). Porpoise 0.1.0 
 - **New saves have [the type of each value](saving.md#change-what-you-save).** `load` returns the default when the type is different. A value from 0.1.0 has no type until your game saves it again, so `load` does not check it.
 - **Porpoise asks before it replaces a save that the game has not read.** That happens when [the player changes the card](saving.md#when-the-player-changes-the-card). If your game calls `hide_card_messages`, it has to ask this itself.
 
+## Changes on the screen
+
+- **`keep_on_screen`, `is_off_screen` and `cells_on_screen` use the whole page after `wide_screen(true)`.** The right edge is then at 853 pixels. In 0.1.0 it stayed at 640. If your game corrects for that itself, remove the correction.
+
 ## In a game
 
 | 0.1.0 | Now |
