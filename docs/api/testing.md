@@ -9,7 +9,7 @@ Start your test file with `use porpoise::testing::*;`. New to this? Read [Tests]
 | Write a test |  |
 | --- | --- |
 | [`it!`](#it) | Defines a test with a sentence as its name: `it!("adds a point", { … });`. |
-| [`start`](#start) | Starts the test: opens a scene on a console without saves, and draws it. |
+| [`start`](#start) | Starts the test: opens a scene, and draws it. |
 | [`wait`](#wait) | Runs the game for a number of updates, and then draws a frame. |
 | [`restart`](#restart) | Switches the console off and on again, and opens a scene: `restart(Title::default)`. |
 | [`updates_per_frame`](#updates_per_frame) | Makes the game slow: from now on, it runs this many updates for each frame. |
@@ -79,7 +79,7 @@ Start your test file with `use porpoise::testing::*;`. New to this? Read [Tests]
 | Set up the network |  |
 | --- | --- |
 | [`with_page`](#with_page) | Sets what `fetch` gets from an address. |
-| [`without_network`](#without_network) | Removes the network. |
+| [`without_network`](#without_network) | Removes the network, so `fetch` answers `FileError::NoNetwork`. |
 | [`visit`](#visit) | Opens a page of the program's `WebServer`, as a browser does: `visit("/")`. |
 | [`send_form`](#send_form) | Sends a form to the program's `WebServer`: `send_form("/message", "text=Hello")`. |
 | [`page`](#page) | Returns the last answer of the program's `WebServer`, or an empty text if there was none. |
@@ -103,9 +103,9 @@ Run it with `porpoise test`. To play the real program in Dolphin, write `in_dolp
 fn start(first: impl Scene)
 ```
 
-Starts the test: opens a scene on a console without saves, and draws it.
+Starts the test: opens a scene, and draws it. The memory card has only what the test saved before this call.
 
-Set up cards, files and the network before this call. Give the scene the state that the test needs.
+Set up cards, files and the network before this call. In a test that calls `start` again, the console and its card are new. Give the scene the state that the test needs.
 
 **Example**
 
@@ -608,7 +608,7 @@ Sets what `fetch` gets from an address. Every other address answers `FileError::
 fn without_network()
 ```
 
-Removes the network. `fetch` still answers from [`with_page`](#with_page). Does not work in Dolphin.
+Removes the network, so `fetch` answers `FileError::NoNetwork`. Does not work in Dolphin.
 
 ### `visit`
 

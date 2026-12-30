@@ -12,6 +12,8 @@ Change the version in your `Cargo.toml`, and build. The compiler stops at each o
 
 Approved screenshots stay as they are.
 
+`fetch` without a network now returns `FileError::NoNetwork`, and not `NoCard`. If you `match` on a `FileError`, the compiler asks for this case. `player(5)` used to read the controller in port 1, and now stops the game with a message.
+
 The Reset button now [ends the game](console.md#leave-the-game). Porpoise 0.1.0 does not listen to it.
 
 ## Saves from 0.1.0
