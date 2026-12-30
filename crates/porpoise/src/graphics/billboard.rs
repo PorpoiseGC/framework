@@ -50,7 +50,7 @@ impl Drawable for Billboard {
         state.counts.triangles += 2;
         let (top, side) = (foot + up, vec3(half_wide, 0, 0));
         let corners = [top - side, top + side, foot + side, foot - side].map(|corner| [corner.x, corner.y, corner.z]);
-        sys::board(&corners, &sprite.image.part, sprite.image.texture, sprite.tint.0, sprite.blend);
+        sys::board(&corners, &sprite.image.part, sprite.image.texture, sprite.color().0, sprite.blend);
     }
 }
 

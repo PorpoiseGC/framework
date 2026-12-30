@@ -54,6 +54,7 @@ pub struct Model {
     pub(super) scale: Vec3,
     rotation: Vec3,
     tint: Color,
+    fade: f32,
     highlight: Color,
     environment: &'static EnvironmentMap,
     reflection: f32,
@@ -71,6 +72,7 @@ impl Model {
             scale: Vec3 { x: 1.0, y: 1.0, z: 1.0 },
             rotation: Vec3 { x: 0.0, y: 0.0, z: 0.0 },
             tint: WHITE,
+            fade: 1.0,
             highlight: Color(0),
             environment: &ENVIRONMENT,
             reflection: 0.0,
@@ -105,7 +107,7 @@ impl Model {
         self.rotation.z += degrees;
         self
     }
-    /// Multiplies the colors by this color, so the model only gets darker. Replaces an earlier `tint` or `fade`, so call `fade` after it.
+    /// Multiplies the colors by this color, so the model only gets darker. Replaces an earlier `tint`, and keeps a `fade`.
     pub fn tint(mut self, color: Color) -> Model {
         self.tint = color;
         self
@@ -137,30 +139,40 @@ impl Model {
     }
     /// Multiplies the opacity: 0 is invisible, and 1 changes nothing. You also see the other side of the model through it. Draw transparent models last.
     pub fn fade(mut self, amount: f32) -> Model {
-        self.tint = self.tint.fade(amount);
+        self.fade *= amount.clamp(0.0, 1.0);
         if amount < 1.0 { self.transparent() } else { self }
     }
     /// Uses the opacity of the model's own colors and textures. Draw transparent models last.
-    pub fn transparent(mut self) -> Model {
-        self.blend = Blend::Normal;
-        self.depth = Depth::SeeThrough;
-        self
+    pub fn transparent(self) -> Model {
+        self.blended().tests_depth()
     }
     /// Multiplies the opacity of the model as a whole, so that its own inside stays hidden. For something that disappears. Draw it last.
     pub fn fade_whole(mut self, amount: f32) -> Model {
-        self.tint = self.tint.fade(amount);
-        self.blend = Blend::Normal;
-        self
+        self.fade *= amount.clamp(0.0, 1.0);
+        self.blended()
     }
     /// Adds the colors to what is behind the model. Draw it last.
     pub fn glow(mut self) -> Model {
         self.blend = Blend::Glow;
-        self.depth = Depth::SeeThrough;
-        self
+        self.tests_depth()
     }
     /// Draws the model only where something else hides it, to show where it is. Draw it after what is in front.
     pub fn only_where_hidden(mut self) -> Model {
         self.depth = Depth::Hidden;
+        self
+    }
+    /// Mixes the model with what is behind it. A model that glows does so already.
+    fn blended(mut self) -> Model {
+        if self.blend == Blend::Solid {
+            self.blend = Blend::Normal;
+        }
+        self
+    }
+    /// Stops the model from hiding what is behind it. `only_where_hidden` stays.
+    fn tests_depth(mut self) -> Model {
+        if self.depth == Depth::Solid {
+            self.depth = Depth::SeeThrough;
+        }
         self
     }
 
@@ -222,7 +234,7 @@ impl Model {
     fn look(&self) -> sys::Look {
         let reflection = (WHITE.0 & 255) | (((self.reflection * 255.0) as u32).min(255) * 0x0101_0100);
         sys::Look {
-            tint: self.tint.0,
+            tint: self.tint.fade(self.fade).0,
             highlight: self.highlight.0,
             environment: if self.reflection_from_alpha || self.reflection > 0.0 {
                 self.environment.sharp
@@ -280,5 +292,35 @@ mod tests {
         expect(model.colors_of(&part(core::ptr::null())).1).to_be(0x3c96_46ff);
         expect(model.colors(WINTER).colors_of(&part(core::ptr::null())).1).to_be(0xe6f0_ffff);
         expect(model.colors(WINTER).colors_of(&part(own.as_ptr())).0).to_be(WINTER.0.as_ptr());
+    });
+
+    fn plain() -> Model {
+        static SHAPE: Shape =
+            Shape { parts: &[], places: core::ptr::null(), normals: core::ptr::null(), reach: 1.0, scale: 1.0 };
+        Model::new(&SHAPE)
+    }
+    /// Returns what the graphics chip gets: the tint, how it blends, and how it uses the depth.
+    fn look(model: Model) -> (Color, Blend, Depth) {
+        let look = model.look();
+        (Color(look.tint), look.blend, look.depth)
+    }
+
+    it!("fades a tinted model, whether the tint or the fade comes first", {
+        let red = Color(0xFF00_00FF);
+        let faded = (Color(0xFF00_007F), Blend::Normal, Depth::SeeThrough);
+        expect(look(plain().tint(red).fade(0.5))).to_be(faded);
+        expect(look(plain().fade(0.5).tint(red))).to_be(faded);
+    });
+    it!("keeps the glow of a model that fades, in either order", {
+        let glowing = (Color(0xFFFF_FF7F), Blend::Glow, Depth::SeeThrough);
+        expect(look(plain().fade(0.5).glow())).to_be(glowing);
+        expect(look(plain().glow().fade(0.5))).to_be(glowing);
+        expect(look(plain().glow().fade_whole(0.5))).to_be(glowing);
+    });
+    it!("shows a transparent model only where it is hidden, in either order", {
+        let hidden = (Color(0xFFFF_FF7F), Blend::Normal, Depth::Hidden);
+        expect(look(plain().fade(0.5).only_where_hidden())).to_be(hidden);
+        expect(look(plain().only_where_hidden().fade(0.5))).to_be(hidden);
+        expect(look(plain().only_where_hidden().glow()).2).to_be(Depth::Hidden);
     });
 }

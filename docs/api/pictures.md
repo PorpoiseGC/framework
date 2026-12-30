@@ -132,7 +132,7 @@ Rotates clockwise, in degrees. Several rotations add up.
 fn tint(self, color: Color) -> Sprite
 ```
 
-Multiplies the colors by this color. `WHITE` changes nothing. Replaces an earlier `tint` or `fade`, so call `fade` after it.
+Multiplies the colors by this color. `WHITE` changes nothing. Replaces an earlier `tint`, and keeps a `fade`.
 
 #### `Image::fade`
 
@@ -140,7 +140,7 @@ Multiplies the colors by this color. `WHITE` changes nothing. Replaces an earlie
 fn fade(self, amount: f32) -> Sprite
 ```
 
-Multiplies the opacity: 0 is invisible, and 1 changes nothing.
+Multiplies the opacity: 0 is invisible, and 1 changes nothing. Several fades multiply.
 
 #### `Image::glow`
 

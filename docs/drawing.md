@@ -49,7 +49,7 @@ Reference: [`draw`](api/pictures.md#draw), [`Image::scale`](api/pictures.md#imag
 | `.glow()` | adds its colors to what is behind it, for fire and light |
 | `.anchor_top_left()` | puts its top left corner at the position |
 
-To draw one image in many colors, paint the file in white and gray, and tint it. Write `tint` before `fade`: a tint after it makes the image opaque again.
+To draw one image in many colors, paint the file in white and gray, and tint it. The order of these methods does not matter, except that `size` replaces an earlier `scale` or `mirror`.
 
 <a id="a-picture-that-moves"></a>
 

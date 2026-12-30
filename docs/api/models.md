@@ -104,7 +104,7 @@ Rotates the model about its z axis, in degrees. A positive number leans it to it
 fn tint(mut self, color: Color) -> Model
 ```
 
-Multiplies the colors by this color, so the model only gets darker. Replaces an earlier `tint` or `fade`, so call `fade` after it.
+Multiplies the colors by this color, so the model only gets darker. Replaces an earlier `tint`, and keeps a `fade`.
 
 #### `Model::highlight`
 
@@ -157,7 +157,7 @@ Multiplies the opacity: 0 is invisible, and 1 changes nothing. You also see the 
 #### `Model::transparent`
 
 ```rust,ignore
-fn transparent(mut self) -> Model
+fn transparent(self) -> Model
 ```
 
 Uses the opacity of the model's own colors and textures. Draw transparent models last.
