@@ -10,6 +10,7 @@ Run a command in the folder of your game. In a folder with several games, add th
 |---|---|
 | `porpoise doctor` | Checks what is installed, and says how to install what is missing |
 | `porpoise new moon-lander` | Makes a new game in the folder `moon-lander`, with two tests and a script |
+| `porpoise docs` | Prints the folder with these docs, for the version that you have |
 | `porpoise dev` | Plays the game in a window, and [updates it when you save](#change-the-game-while-it-runs) |
 | `porpoise dev --keyboard` | Makes the keyboard [player 1](controllers.md#play-with-the-keyboard). Works with `play` too |
 | `porpoise samples` | Plays all [sample programs](samples.md), in the folder of the samples. Add `--only-disc` to make the disc image and not play it |
@@ -85,6 +86,8 @@ moon-lander/
 ├── Cargo.toml     # The packages, and the version of Porpoise
 ├── build.rs       # Turns the files in assets into code
 ├── gcdev.toml     # The budget for porpoise perf
+├── AGENTS.md      # How to work on the game, for you and for AI tools
+├── CLAUDE.md      # Sends Claude Code to AGENTS.md
 ├── assets/        # Images, sounds, models and text
 ├── flows/play.py  # A script that plays the game in Dolphin
 └── src/

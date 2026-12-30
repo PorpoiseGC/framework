@@ -9,7 +9,7 @@ from builder import DEV, RELEASE, build
 from doctor import doctor_command
 from new import new_command
 from unit_tests import run_tests
-from workspace import LIBRARY, choose_game, games, library_folder, project, short
+from workspace import LIBRARY, ROOT, choose_game, games, library_folder, project, short
 
 MEMORY_CARD_BLOCK = 8192
 
@@ -26,6 +26,10 @@ def test_command(arguments):
         good = test_in_dolphin([game for game in packages if game != LIBRARY], arguments.only) and good
     if not good:
         raise SystemExit(1)
+
+
+def docs_command(arguments):
+    print(ROOT / 'docs')
 
 
 def build_command(arguments):
@@ -71,6 +75,8 @@ def add_mac_commands(commands):
     new.set_defaults(action=new_command)
 
     commands.add_parser('doctor', help='check what Porpoise needs, and how to install it').set_defaults(action=doctor_command)
+
+    commands.add_parser('docs', help='print the folder of the docs for this version').set_defaults(action=docs_command)
 
     test = add_command(commands, 'test', test_command, 'run the tests')
     test.add_argument('--only', help='run only tests with this text in their sentence')

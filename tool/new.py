@@ -11,6 +11,7 @@ from workspace import CRATES, LIBRARY, ROOT, TEMPLATE, capture, games, home, is_
 TAKEN = ('porpoise', 'porpoise-macros', 'porpoise-build', 'core', 'alloc', 'std', 'test')
 OWN_PACKAGE = re.compile(r'(\S+) = \{ path = "PORPOISE\S*" \}')
 ADDRESS = 'https://github.com/PorpoiseGC/framework'
+INSTRUCTIONS = ('AGENTS.md', 'CLAUDE.md')     # for AI tools, and for people
 IGNORED = 'target/\nout/\n.gcdev/\n__pycache__/\n'
 
 
@@ -31,6 +32,8 @@ def new_command(arguments):
 {go_there}
   porpoise dev{which}     play it, and change src/lib.rs while it runs
   porpoise test{which}    run its tests
+
+To build a game step by step, read {ROOT / 'docs/first-game.md'}
 ''')
 
 
@@ -60,7 +63,7 @@ def make(folder, is_alone=True, source=None):
     name = folder.name
     title = name.replace('-', ' ').title()
     for file in folder.rglob('*'):
-        if file.suffix in ('.toml', '.rs', '.py'):
+        if file.suffix in ('.toml', '.rs', '.py', '.md'):
             file.write_text(file.read_text().replace('NAME', name).replace('TITLE', title))
     cargo = folder / 'Cargo.toml'
     if is_alone:
@@ -72,4 +75,6 @@ def make(folder, is_alone=True, source=None):
     else:
         text = OWN_PACKAGE.sub(r'\1.workspace = true', cargo.read_text())
         shares_lints = 'lints' in tomllib.loads((project() / 'Cargo.toml').read_text())['workspace']
+        for file in INSTRUCTIONS:
+            (folder / file).unlink()        # the project has its own
         cargo.write_text(text + '\n[lints]\nworkspace = true\n' if shares_lints else text)
