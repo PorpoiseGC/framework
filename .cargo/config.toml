@@ -1,0 +1,4 @@
+# Keeps the compiled files of the checks small. They need no debugger, and each check compiles into a folder of its own.
+[profile.dev]
+debug = "line-tables-only"
+incremental = false

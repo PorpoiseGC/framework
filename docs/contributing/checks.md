@@ -12,7 +12,7 @@ One command runs all checks that do not need Dolphin, at the same time:
 python3 tool/check_all.py
 ```
 
-It prints PASS or FAIL for each check, and the whole output of a check that fails. Then it names the checks in Dolphin that your changed files need. The first run is slower, because it compiles everything.
+It prints PASS or FAIL for each check, and the whole output of a check that fails. Then it names the checks in Dolphin that your changed files need. The first run is slower, because it compiles everything. The compiled files take about 1 GB in `target`. When the files of one check pass 1 GB, they are deleted, and the next run compiles them again.
 
 Two of the checks use the samples. Get [porpoise-samples](https://github.com/PorpoiseGC/porpoise-samples) first, in a folder beside your copy of Porpoise. If the samples are somewhere else, add `--samples FOLDER`. The checks use a copy of the samples that names your Porpoise, so you do not have to change their `Cargo.toml`.
 
