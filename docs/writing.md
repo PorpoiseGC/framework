@@ -12,7 +12,7 @@ Follow these rules when you change a page, a comment or a message of Porpoise. A
 | Tutorial | learn by making something | numbered steps, and each ends with something to see | [First game](first-game.md) |
 | How-to | do one task | a heading for each task, a sentence, code | [Controllers](controllers.md) |
 | Reference | look up a fact | the same parts in the same order, no teaching | [API reference](api/README.md) |
-| Explanation | understand a choice | the answer first, then the reason, then what to do | [How Porpoise is made](how-it-is-made.md) |
+| Explanation | understand a choice | the answer first, then the reason, then what to do | [How the code is organized](contributing/architecture.md) |
 | Troubleshooting | fix something | what you see, cause, fix | [Fix problems](troubleshooting.md) |
 
 3. Read the code for every claim. Do not write from memory or from another page.

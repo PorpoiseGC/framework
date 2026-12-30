@@ -95,7 +95,7 @@ These pages are also [on gamecube.guide](https://gamecube.guide/porpoise/docs/),
 | Finish | [Tests](docs/testing.md), [scripts and performance](docs/scripts.md), [on the console](docs/console.md) |
 | Look up | [API reference](docs/api/README.md), [glossary](docs/glossary.md), [problems](docs/troubleshooting.md), [new names since 0.1.0](docs/upgrading.md) |
 
-To change Porpoise itself, read [Helping with Porpoise](CONTRIBUTING.md) and [how it is made](docs/how-it-is-made.md).
+To change Porpoise itself, read [Helping with Porpoise](CONTRIBUTING.md).
 
 ## License
 
