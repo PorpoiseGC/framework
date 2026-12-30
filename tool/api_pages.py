@@ -75,7 +75,7 @@ PAGES = [
     }),
     Page('performance', 'Performance', ('Performance', 'performance.md'), ['performance.rs', 'task.rs'], 'Performance', {
         'See how long a frame takes': 'show_frame_stats frame_stats FrameStats Limit last_frame FrameTimes',
-        'Find what is slow': 'zone zones Zone count_pixels log_slow_frames',
+        'Find what is slow': 'zone zones Zone count_pixels log_slow_frames slow_frames',
         'Do more in a frame': 'overlap_frames spawn Task',
     }),
     Page('sound', 'Sound', ('Sound and music', 'sound.md'), ['sound/mod.rs', 'sound/looping_sound.rs', 'sound/song.rs', 'sound/stream.rs'], 'Channel Start Voices late silence', {
