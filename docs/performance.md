@@ -21,7 +21,7 @@ Reference: [`show_frame_stats`](api/performance.md#show_frame_stats)
 | `58 fps, longest 33.3 ms` | The player saw 58 frames, and one of them stayed for two frames of the TV |
 | `CPU 3.1 + 9.8` | The longest update and the longest drawing, in milliseconds |
 | `GPU 17.2` | The longest time that the graphics chip needed |
-| `missed 2, limit GPU` | Two frames came too late since the start, and the graphics chip is the slower side |
+| `missed 2, limit GPU` | Two frames came too late since the start, and the graphics chip is probably the slower side |
 
 If the limit is the graphics chip, draw fewer triangles, or fewer transparent layers. If it is the processor, calculate less.
 
@@ -72,7 +72,7 @@ impl Scene for Flight {
 
 Reference: [`log_slow_frames`](api/performance.md#log_slow_frames), [`draw`](api/pictures.md#draw), [`zone`](api/performance.md#zone)
 
-The line has the missed frames, the longest times, the three slowest zones and your text. The log appears in the terminal while you develop. It stops after 3000 lines.
+The line has the number of missed frames. Its times, its three slowest zones and your text are about one frame: the one that the player waited for longest. The log appears in the terminal while you develop. It stops after 3000 lines.
 
 A console has no terminal. `slow_frames()` returns the last 60 lines, so write them to the SD card when the player pauses the game:
 
