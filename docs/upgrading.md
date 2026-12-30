@@ -23,9 +23,8 @@ The Reset button now [ends the game](console.md#leave-the-game). Porpoise 0.1.0 
 
 ## Changes on the screen
 
-- **`keep_on_screen`, `is_off_screen` and `cells_on_screen` use the whole page after `wide_screen(true)`.** The right edge is then at 853 pixels. In 0.1.0 it stayed at 640. If your game corrects for that itself, remove the correction.
-
-- **`all_vertices` in `gcdev.toml` also counts the meshes that your game builds, and billboards.** If `porpoise perf` now fails, raise the limit to a little above what it shows.
+- **After `wide_screen(true)`, these three use the whole page:** `keep_on_screen`, `is_off_screen` and `cells_on_screen`. The right edge is then at 853 pixels. In 0.1.0 it stayed at 640. If your game corrects for that itself, remove the correction.
+- **`all_vertices` in `gcdev.toml` also counts the meshes that your game builds, and billboards.** When `porpoise perf` fails for that reason, raise the limit to a little above the number that it shows.
 
 ## In a game
 

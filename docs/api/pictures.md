@@ -266,7 +266,9 @@ Returns a transparent canvas. In memory, both sides are rounded up to a multiple
 fn from_blocks(width: u16, height: u16, bytes: &[u8]) -> Option<Canvas>
 ```
 
-Returns a canvas from bytes that are already in the order of the graphics chip. That is RGB565 in tiles of 4 by 4 pixels, high byte first. Returns `None` if there are too few bytes. Do not paint on it.
+Returns a canvas from bytes that are already in the order of the graphics chip. That is RGB565 in tiles of 4 by 4 pixels, high byte first. Returns `None` if there are too few bytes.
+
+RGB565 has no transparency, so every color that you paint on this canvas is opaque.
 
 #### `Canvas::sharp`
 

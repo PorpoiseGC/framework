@@ -43,7 +43,9 @@ impl Canvas {
             changed: core::cell::Cell::new(true),
         }
     }
-    /// Returns a canvas from bytes that are already in the order of the graphics chip. That is RGB565 in tiles of 4 by 4 pixels, high byte first. Returns `None` if there are too few bytes. Do not paint on it.
+    /// Returns a canvas from bytes that are already in the order of the graphics chip. That is RGB565 in tiles of 4 by 4 pixels, high byte first. Returns `None` if there are too few bytes.
+    ///
+    /// RGB565 has no transparency, so every color that you paint on this canvas is opaque.
     pub fn from_blocks(width: u16, height: u16, bytes: &[u8]) -> Option<Canvas> {
         let mut new = Canvas::new(width, height);
         if bytes.len() < new.dots.len() * 32 {
@@ -73,7 +75,7 @@ impl Canvas {
     /// Paints one pixel. Outside the canvas, it does nothing.
     #[inline]
     pub fn set(&mut self, x: impl Number, y: impl Number, color: Color) {
-        self.set_dot(x.float() as i32, y.float() as i32, dot(color));
+        self.set_dot(x.float() as i32, y.float() as i32, self.dot(color));
     }
     #[inline]
     fn set_dot(&mut self, x: i32, y: i32, dot: u16) {
@@ -83,9 +85,13 @@ impl Canvas {
             self.changed.set(true);
         }
     }
+    /// Returns a pixel in the format of this canvas.
+    fn dot(&self, color: Color) -> u16 {
+        if self.texture.format == format::RGB565 { rgb565(color) } else { rgb5a3(color) }
+    }
     /// Paints the whole canvas in one color.
     pub fn fill(&mut self, color: Color) {
-        let dot = dot(color);
+        let dot = self.dot(color);
         self.dots.fill(Block([dot; 16]));
         self.changed.set(true);
     }
@@ -93,7 +99,7 @@ impl Canvas {
     pub fn paint(&mut self, mut color: impl FnMut(i32, i32) -> Color) {
         for y in 0..self.size.1 as i32 {
             for x in 0..self.size.0 as i32 {
-                self.set_dot(x, y, dot(color(x, y)));
+                self.set_dot(x, y, self.dot(color(x, y)));
             }
         }
     }
@@ -114,8 +120,14 @@ impl Canvas {
     }
 }
 
-/// Returns a pixel as the graphics chip reads it. That is 5 bits for each color if it is opaque, or else 4 bits for each and 3 for the opacity.
-fn dot(color: Color) -> u16 {
+/// Returns a pixel with 5 bits of red, 6 of green and 5 of blue. It is always opaque.
+fn rgb565(color: Color) -> u16 {
+    let [r, g, b, _] = color.0.to_be_bytes().map(|v| v as u16);
+    (r >> 3) << 11 | (g >> 2) << 5 | b >> 3
+}
+
+/// Returns a pixel in RGB5A3. That is 5 bits for each color if it is opaque, or else 4 bits for each and 3 for the opacity.
+fn rgb5a3(color: Color) -> u16 {
     let [r, g, b, a] = color.0.to_be_bytes().map(|v| v as u16);
     if a >= 0xE0 {
         0x8000 | (r >> 3) << 10 | (g >> 3) << 5 | b >> 3
@@ -136,4 +148,34 @@ impl Drawable for &Canvas {
     fn draw_at(self, at: Vec2) {
         Sprite::from(self.image()).draw_at(at)
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{color::rgb, testing::*};
+
+    const RED_565: u16 = 0xF800; // RGB565: 5 bits of red, 6 of green, 5 of blue
+    const GREEN_565: u16 = 0x07E0;
+
+    /// Returns a canvas of 4 by 4 pixels in RGB565, all green.
+    fn from_a_file() -> Canvas {
+        Canvas::from_blocks(4, 4, &[0x07, 0xE0].repeat(16)).unwrap()
+    }
+
+    it!("paints the right color on a canvas that was made from bytes, and keeps the other pixels", {
+        let mut canvas = from_a_file();
+        canvas.set(1, 0, rgb(255, 0, 0));
+        expect(canvas.dots[0].0[..3].to_vec()).to_be([GREEN_565, RED_565, GREEN_565]);
+        canvas.fill(rgb(255, 0, 0));
+        expect(canvas.dots[0].0).to_be([RED_565; 16]);
+        canvas.paint(|_, _| rgb(0, 255, 0));
+        expect(canvas.dots[0].0).to_be([GREEN_565; 16]);
+    });
+    it!("paints a new canvas with opaque and transparent colors", {
+        let mut canvas = Canvas::new(4, 4);
+        canvas.set(0, 0, rgb(255, 0, 0));
+        canvas.set(1, 0, rgb(255, 0, 0).fade(0.0));
+        expect(canvas.dots[0].0[..2].to_vec()).to_be([0xFC00, 0x0F00]); // RGB5A3
+    });
 }
