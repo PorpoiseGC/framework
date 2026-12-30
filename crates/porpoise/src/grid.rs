@@ -4,6 +4,7 @@ use alloc::vec::Vec;
 use core::ops::RangeInclusive;
 
 const NOT_QUITE: f32 = 0.01; // pixels
+const MOST_STEPS: f32 = 4096.0; // of half a square, in one update. A box that is faster would stop the game for seconds
 
 /// A level or a board made of equal squares (a tile map), with one value in each square.
 ///
@@ -135,7 +136,7 @@ impl<T> Grid<T> {
     }
     /// Moves a box by its speed and stops it at solid squares. Returns which sides of the box hit one.
     ///
-    /// `at` is the center of the box in pixels, and `half` is half its width and half its height. `speed` is in pixels per update. When a side hits a solid square, the speed in that direction becomes 0. `solid` returns `true` for a square that stops the box. There are no walls outside the grid.
+    /// `at` is the center of the box in pixels, and `half` is half its width and half its height. `speed` is in pixels per update. In one update, the box moves by at most 2048 squares, even if its speed is higher. When a side hits a solid square, the speed in that direction becomes 0. `solid` returns `true` for a square that stops the box. There are no walls outside the grid.
     ///
     /// # Panics
     /// In a development build, panics if a position, speed or size is infinite or not a number. In a release build, the box then does not move.
@@ -161,8 +162,10 @@ impl<T> Grid<T> {
         let cell = |v: f32| square_at(v, size);
         let hits = |at: Vec2| self.touching(at, half, size).any(|(_, _, square)| solid(square));
         // In steps of at most half a square, so that a fast box does not pass through a wall.
-        let steps = (speed.x.abs().max(speed.y.abs()) / (size * 0.5)) as i32 + 1;
-        let part = *speed * (1.0 / steps as f32);
+        let wanted = speed.x.abs().max(speed.y.abs()) / (size * 0.5);
+        let way = if wanted > MOST_STEPS { *speed * (MOST_STEPS / wanted) } else { *speed };
+        let steps = wanted.min(MOST_STEPS) as i32 + 1;
+        let part = way * (1.0 / steps as f32);
         for _ in 0..steps {
             if !touch.left && !touch.right && part.x != 0.0 {
                 let next = vec2(at.x + part.x, at.y);
@@ -361,6 +364,24 @@ mod tests {
         for ((x, y), place, sides) in sides {
             expect(slide(x, y)).to_be((place, vec2(0, 0), sides));
         }
+    });
+
+    it!("stops at a wall at any speed, and does not run for long", {
+        for speed in [1e4, 1e7, 1e10, f32::MAX] {
+            expect(slide_in_room(vec2(64, 64), vec2(speed, 0))).to_be(vec2(86, 64));
+            expect(slide_in_room(vec2(64, 64), vec2(0, -speed))).to_be(vec2(64, 42));
+        }
+    });
+    it!("moves a box by at most 2048 squares, however fast it is", {
+        let looked = core::cell::Cell::new(0);
+        let open = Grid::new(10_000, 1, ' ');
+        let (mut at, mut speed) = (vec2(16, 16), vec2(1e10, 0));
+        open.move_and_slide(&mut at, &mut speed, vec2(10, 10), 32, |_| {
+            looked.set(looked.get() + 1);
+            looked.get() > 10_000 // a wall, so that a loop without a limit ends too
+        });
+        expect(looked.get()).to_be_less_than(10_000);
+        expect(at.x).to_be_close_to(16 + 2048 * 32);
     });
 
     #[test]

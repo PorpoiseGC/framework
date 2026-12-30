@@ -173,7 +173,7 @@ fn move_and_slide(
 
 Moves a box by its speed and stops it at solid squares. Returns which sides of the box hit one.
 
-`at` is the center of the box in pixels, and `half` is half its width and half its height. `speed` is in pixels per update. When a side hits a solid square, the speed in that direction becomes 0. `solid` returns `true` for a square that stops the box. There are no walls outside the grid.
+`at` is the center of the box in pixels, and `half` is half its width and half its height. `speed` is in pixels per update. In one update, the box moves by at most 2048 squares, even if its speed is higher. When a side hits a solid square, the speed in that direction becomes 0. `solid` returns `true` for a square that stops the box. There are no walls outside the grid.
 
 **Panics**
 
