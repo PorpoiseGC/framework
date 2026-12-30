@@ -19,33 +19,33 @@ The repository has these folders. The list below the tree names files that are h
 ```text
 framework/
 ├── porpoise                  # The command
-├── tool/                     # The Python scripts behind the command
-│   └── container/            # Compiles the C engine and links the program, in Docker
+├── tool/                     # The scripts behind the command
+│   └── container/            # Compiles the C engine, in Docker
 ├── crates/
 │   ├── porpoise/             # The package that a game uses
 │   │   ├── src/              # The Rust code
-│   │   │   ├── graphics/     # Images, text, shapes, models and the camera
-│   │   │   ├── math/         # Vectors, matrices and functions for numbers
+│   │   │   ├── graphics/     # Images, text, shapes, models
+│   │   │   ├── math/         # Vectors, matrices, numbers
 │   │   │   ├── net/          # The web server, and fetching a page
 │   │   │   ├── scene/        # Scenes, and the main loop in run.rs
 │   │   │   ├── sound/        # Sounds, music and streams
-│   │   │   ├── storage/      # Saves, SD card files and whole memory cards
+│   │   │   ├── storage/      # Saves, SD cards, memory cards
 │   │   │   ├── sys/          # The border with C
 │   │   │   │   ├── console/  # Calls the engine
-│   │   │   │   └── pretend/  # A simulated console, for tests on the Mac
-│   │   │   ├── testing/      # What tests use, such as press, see and expect
-│   │   │   └── view/         # Layout, focus and drawing of views
+│   │   │   │   └── pretend/  # A simulated console for tests
+│   │   │   ├── testing/      # press, see, expect and more
+│   │   │   └── view/         # Views: layout, focus, drawing
 │   │   ├── engine/           # The C code
 │   │   │   ├── engine.h      # Everything that Rust can call
-│   │   │   └── loader/       # Starts other programs from the disc
+│   │   │   └── loader/       # Starts other programs
 │   │   └── fonts/            # The built-in font
 │   ├── porpoise-build/       # Converts the assets of a game
 │   └── porpoise-macros/      # it!, view! and view_file!
-├── checks/                   # Two programs that test the engine in Dolphin
+├── checks/                   # Programs that test the engine
 ├── template/                 # The game that porpoise new copies
 └── docs/                     # These pages
-    ├── api/                  # The API reference, made from the comments in the code
-    └── contributing/         # Pages for people who change Porpoise
+    ├── api/                  # Made from the code comments
+    └── contributing/         # Pages for contributors
 ```
 
 - `sys/console` and `sys/pretend` have the same functions.

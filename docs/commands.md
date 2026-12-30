@@ -82,7 +82,7 @@ To play without your old saves, see [Start again while you develop](saving.md#st
 
 ```text
 moon-lander/
-├── Cargo.toml     # The packages that the game uses, and the version of Porpoise
+├── Cargo.toml     # The packages, and the version of Porpoise
 ├── build.rs       # Turns the files in assets into code
 ├── gcdev.toml     # The budget for porpoise perf
 ├── assets/        # Images, sounds, models and text

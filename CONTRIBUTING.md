@@ -26,7 +26,7 @@ A film or two screenshots let a reviewer see your change at once. Porpoise makes
 porpoise film star-catcher "best score" --before main
 ```
 
-When you change Porpoise itself, film a test of your trial game twice. Commit your change first. Then, in the folder of the trial game:
+When you change Porpoise itself, write a test in your trial game that shows the change, such as `it!("shows the ship moving", in_dolphin, { … })`. Film it with the old and the new code. Commit your change first. Then, in the folder of the trial game:
 
 1. Check out `main` in your copy of Porpoise, and run `porpoise film trial "ship moving" --to before`.
 2. Check out your branch, and run `porpoise film trial "ship moving" --to after`.
