@@ -9,6 +9,7 @@ use porpoise::{
     programs::{last_program, start_program, start_program_with_back_buttons},
     save::{CardStatus, card_status},
     sys::argument,
+    task::spawn,
 };
 
 assets!();
@@ -130,6 +131,7 @@ impl Scene for Check {
                 let stats = frame_stats();
                 log!("{} frames in a second, missed {}", stats.fps, stats.missed);
             }
+            "failed_work" if self.updates == 60 => drop(spawn(|| -> u32 { panic!("no result") })),
             "model" => self.is_behind |= just_pressed(A),
             "quit" if self.updates == 60 => {
                 save("kept", 1u32);
