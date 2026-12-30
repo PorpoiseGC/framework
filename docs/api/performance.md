@@ -200,7 +200,7 @@ fn log_slow_frames(on: bool)
 
 Writes a line to the log for each second in which the TV had to show a frame twice.
 
-The line has the number of missed frames. The rest is about one frame, the one that the player waited for longest: its times, its three slowest zones, and what [`Scene::describe`](scenes.md#scenedescribe) returned after it. The log stops after 3000 lines. It is off until you call it.
+The line has the number of missed frames. The rest is about one frame, the one that the player waited for longest: its times, its three slowest zones, and what [`Scene::describe`](scenes.md#scenedescribe) returned one update after it. If the scene changed in that update, the text is left out. The log stops after 3000 lines. It is off until you call it.
 
 ### `slow_frames`
 
@@ -247,6 +247,8 @@ fn spawn<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Task<T
 Starts work that takes longer than a frame, such as making a level. It runs while the game waits for the TV and for the graphics chip, so it does not slow the game down.
 
 The work can only calculate. It must not draw, play sounds, read the controllers, or call anything else of Porpoise except its math. Give it a copy of what it needs, and `move` it in.
+
+A thread needs 64 KB. If they are not free, the log says so, and [`take`](#tasktake) tries again each time, so keep the task until you have its result.
 
 **Panics**
 
