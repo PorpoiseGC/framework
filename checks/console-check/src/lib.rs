@@ -50,7 +50,9 @@ static RESET_AT: AtomicU32 = AtomicU32::new(0);
 
 /// Runs each time the console has read the controllers, also while the game is frozen.
 extern "C" fn look_at_reset() {
-    if RESET_AT.load(Relaxed) == 0 && unsafe { SYS_ResetButtonDown() } != 0 {
+    static WAS_DOWN: AtomicU32 = AtomicU32::new(0);
+    let down = (unsafe { SYS_ResetButtonDown() } != 0) as u32;
+    if down > WAS_DOWN.swap(down, Relaxed) && check_reset_presses.fetch_add(1, Relaxed) == 0 {
         RESET_AT.store(milliseconds(), Relaxed);
     }
 }
@@ -63,7 +65,7 @@ fn milliseconds() -> u32 {
 macro_rules! numbers {
     ($($name:ident)*) => { $(#[unsafe(no_mangle)] #[allow(non_upper_case_globals)] static $name: AtomicU32 = AtomicU32::new(0);)* };
 }
-numbers!(check_updates check_real_presses check_presses check_files check_bytes check_save check_kept check_later check_frozen);
+numbers!(check_updates check_real_presses check_presses check_files check_bytes check_save check_kept check_later check_frozen check_reset_presses);
 
 const MOTOR: *const u32 = 0xCC00_6400 as *const u32; // the command for controller 1. Its last two bits are the motor
 const CONTROLLER: *const u32 = 0xCC00_6404 as *const u32; // the last answer of controller 1. The top bit is an error

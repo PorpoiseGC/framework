@@ -26,7 +26,7 @@ PRESSES = 8
 FROZEN_LIMIT = 40       # seconds of the Mac for three seconds of holding, two of waiting, and a save
 SLOWER_THAN_A_PRESS = 1500   # Dolphin holds Reset down for half a second
 DOLPHINS_AT_ONCE = 6    # without --jobs
-NUMBERS = ['check_updates', 'check_real_presses', 'check_presses', 'check_files', 'check_bytes', 'check_save', 'check_kept', 'check_later', 'check_frozen']
+NUMBERS = ['check_updates', 'check_real_presses', 'check_presses', 'check_files', 'check_bytes', 'check_save', 'check_kept', 'check_later', 'check_frozen', 'check_reset_presses']
 
 
 class ConsoleCheck:
@@ -129,11 +129,13 @@ class ConsoleCheck:
         gc.wait_log('check begins')
         for number in (1, 2):
             self.press_reset(gc)
-            gc.wait_log(f'the scene hears of Reset {number}', 60)
-            for button in ('B', 'X', 'START'):
+            gc.wait_value('check_reset_presses', number, timeout=60)
+            for button in ('B', 'X', 'START'):  # at once, because Dolphin presses Reset again after three more seconds
                 gc.release(button)
+            gc.wait_log(f'the scene hears of Reset {number}', 60)
             gc.wait_log('still runs 5 seconds after Reset', 60)
-        gc.expect(len(re.findall(r'^the scene hears of Reset', gc.text, re.M)) == 2, 'the scene heard of each press once')
+        heard = len(re.findall(r'^the scene hears of Reset', gc.text, re.M))
+        gc.expect(heard == gc.value('check_reset_presses') == 2, f'the scene heard {heard} times of {gc.value("check_reset_presses")} presses, and 2 were right')
 
     def frozen(self, gc):
         """The game is in an endless loop. Porpoise must end it two seconds after the press. Dolphin has code where homebrew loaders leave theirs, so this end is also a return to a loader."""
