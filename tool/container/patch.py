@@ -1,8 +1,10 @@
 """Runs in the build container: patch.py ENGINE OBJECTS LIBRARIES OUTPUT GAME ADDRESS NUMBER. The first four are folders. It links only the game's own code, at ADDRESS, against the running program, and prints the size.
 
 The running program keeps its variables, so the new code must use those and bring none of its own. This script finds the address of everything that is already in the console's memory, and gives it to the linker."""
+import os
 import shutil
 import sys
+import time
 from pathlib import Path
 
 from elf_symbols import ElfSymbols
@@ -18,9 +20,10 @@ def main():
     engine, engine_objects, libraries, output = map(Path, sys.argv[1:5])
     game, address, number = sys.argv[5], int(sys.argv[6], 16), sys.argv[7]
     work = output / 'live'
+    work.mkdir(parents=True, exist_ok=True)
     library = libraries / f'debug/lib{library_name(game)}.a'
 
-    objects = extract_game_code(library, library_name(game), work / 'objects')
+    objects = extract_game_code(library, library_name(game), Path('/tmp/porpoise-live') / game)
     ledger = Ledger(work / 'ledger')
     running = RunningProgram(output / f'{game}.elf', ledger.addresses)
     for object_file in objects:
@@ -38,8 +41,17 @@ def main():
     print(binary.stat().st_size)
 
 
+def wait_for(file):
+    """Waits for a file that the Mac has just replaced. For a moment, the container can still miss it."""
+    for _ in range(50):
+        if file.name in os.listdir(file.parent) and file.exists():
+            return
+        time.sleep(.1)
+
+
 def extract_game_code(library, crate, folder):
-    """Takes the game's own object files out of the library, which also has Porpoise and Rust's core."""
+    """Takes the game's own object files out of the library, which also has Porpoise and Rust's core. `folder` must be inside the container: `ar` writes in small pieces, which takes minutes in a folder of the Mac."""
+    wait_for(library)
     names = run(PROGRAMS + 'ar', 't', library).splitlines()
     own_names = [name for name in names if name.startswith((f'{crate}-', f'{crate}.'))]
     shutil.rmtree(folder, ignore_errors=True)
