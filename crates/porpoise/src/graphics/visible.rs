@@ -1,4 +1,5 @@
 //! Decides which pieces of a model to send to the graphics chip: not those that face away, and not those outside the view.
+use super::camera::View;
 use crate::{
     math::*,
     state::state,
@@ -11,23 +12,29 @@ const AT_ONCE: usize = 16;
 pub struct Eye {
     at: Vec3,
     sides: [Vec3; 4],
+    ahead: Vec3,
+    /// The farthest distance that is drawn.
+    far: f32,
     /// Whether the model is not stretched. A stretched one is drawn whole, because the stored angles of its faces are wrong then.
     knows: bool,
 }
 
 impl Eye {
-    /// Returns the camera for a model. `rotated` goes from the model to the camera without the scale, and `sides` are the sides of the view.
-    pub fn new(rotated: &Matrix, scale: Vec3, sides: &[Vec3; 4]) -> Eye {
+    /// Returns the camera for a model. `rotated` goes from the model to the camera without the scale.
+    pub fn new(rotated: &Matrix, scale: Vec3, view: &View) -> Eye {
         Eye {
             at: rotated.inverse_transform_point(vec3(0, 0, 0)) / scale.x,
-            sides: sides.map(|side| rotated.inverse_rotate(side)),
+            sides: view.sides.map(|side| rotated.inverse_rotate(side)),
+            ahead: rotated.inverse_rotate(vec3(0, 0, -1)),
+            far: view.far / scale.x,
             knows: scale.x > 0.0 && scale.x == scale.y && scale.x == scale.z,
         }
     }
 
     fn sees(&self, piece: &Piece) -> bool {
         let to = place_of(piece.middle) - self.at;
-        if self.sides.iter().any(|side| to.dot(*side) > piece.radius) {
+        let is_beyond = to.dot(self.ahead) - piece.radius > self.far;
+        if is_beyond || self.sides.iter().any(|side| to.dot(*side) > piece.radius) {
             return false;
         }
         // The camera is behind the deepest corner. Faces that lean away from the axis need it to be further behind.
@@ -74,7 +81,7 @@ pub fn each_run(part: &Part, eye: &Eye, mut draw: impl FnMut(&[Run])) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::*;
+    use crate::{graphics::camera::Camera, testing::*};
     use porpoise_build::pieces::{self, Corner, Face, Normal};
 
     const AROUND: usize = 32;
@@ -128,7 +135,7 @@ mod tests {
         let pieces = pieces::cut(&faces, &places);
         let (mut hidden, mut left_out) = (0, 0);
         for at in places_around() {
-            let eye = Eye { at, sides: EVERYTHING, knows: true };
+            let eye = Eye { at, sides: EVERYTHING, ahead: vec3(0, 0, 0), far: 1.0, knows: true };
             for piece in &pieces {
                 let is_sent = eye.sees(&on_the_console(piece));
                 if shows(piece, &places, at) {
@@ -140,5 +147,22 @@ mod tests {
             }
         }
         expect(left_out * 100 / hidden).to_be_greater_than(60);
+    });
+    it!("leaves out a piece only when all of it is farther than the camera draws", {
+        let ball = |ahead: f32| Piece {
+            start: 0,
+            bytes: 0,
+            corners: 0,
+            triangles: 0,
+            axis: [0.0; 3],
+            near: 0.0,
+            lean: 2.0, // its faces look everywhere
+            middle: [0.0, 0.0, -ahead],
+            radius: 2.0,
+        };
+        let view = View::of(&Camera::new(vec3(0, 0, 0), vec3(0, 0, -1)).range(0.5, 40.0));
+        let sees = |scale: f32, ahead: f32| Eye::new(&view.matrix, vec3(scale, scale, scale), &view).sees(&ball(ahead));
+        expect([10.0, 41.0, 43.0].map(|ahead| sees(1.0, ahead))).to_be([true, true, false]);
+        expect([19.0, 23.0].map(|ahead| sees(2.0, ahead))).to_be([true, false]); // twice as large, so twice as far away
     });
 }

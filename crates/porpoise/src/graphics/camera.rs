@@ -6,6 +6,8 @@ use super::{
 };
 use crate::{math::*, state::state, sys};
 
+const CHIP_FAR: f32 = 4.0; // times the far distance of the camera. The depth buffer stays as exact, because almost only `near` counts there
+
 #[derive(Clone, Copy)]
 enum From {
     /// The direction that the light comes from everywhere, as from the sun.
@@ -83,6 +85,8 @@ impl Camera {
         self
     }
     /// Sets the nearest and the farthest distance that is drawn. The defaults are 0.5 and 200.
+    ///
+    /// Porpoise draws a model or a mesh whole when some of it is nearer than `far`, so it can reach further than that. Triangles that cross `near` are slow: choose a `near` that no detailed model reaches.
     pub fn range(mut self, near: f32, far: f32) -> Camera {
         self.near = near;
         self.far = far;
@@ -152,7 +156,7 @@ pub struct View {
     /// The four sides of the view, as directions that point outwards. The camera is at 0.
     pub(super) sides: [Vec3; 4],
     near: f32,
-    far: f32,
+    pub(super) far: f32,
     pub(super) ready: bool,
 }
 
@@ -174,19 +178,10 @@ impl Default for View {
 pub fn camera(camera: Camera) {
     flush();
     let view = View::of(&camera);
-    let View { near, far, .. } = view;
-    let (zoom, middle) = view.in_halves();
-    let depth = far - near;
-    let projection = [
-        [zoom.x, 0.0, -middle.x, 0.0],
-        [0.0, zoom.y, -middle.y, 0.0],
-        [0.0, 0.0, -near / depth, -far * near / depth],
-        [0.0, 0.0, -1.0, 0.0],
-    ];
     let lamps = camera.lamps.map(|lamp| lamp.seen(&view.matrix));
-    sys::space(&projection, &lamps[..camera.lamp_count], camera.shade.0);
+    sys::space(&view.projection(), &lamps[..camera.lamp_count], camera.shade.0);
     if let Some((from, to, color)) = camera.fog {
-        sys::fog(from, to, near, far, color.0);
+        sys::fog(from, to, view.near, view.chip_far(), color.0);
     }
     state().view = view;
 }
@@ -214,6 +209,24 @@ impl View {
         ]
         .map(Vec3::direction);
         view
+    }
+
+    /// Returns the far distance for the graphics chip. A small triangle that crosses it takes about 80 times as long as another one, so it is behind everything that Porpoise sends: models and pieces that start beyond `far` are left out.
+    fn chip_far(&self) -> f32 {
+        self.far * CHIP_FAR
+    }
+
+    /// Returns the projection for the graphics chip. There, the depth goes from -1 at `near` to 0 at the far distance.
+    fn projection(&self) -> [[f32; 4]; 4] {
+        let (near, far) = (self.near, self.chip_far());
+        let (zoom, middle) = self.in_halves();
+        let depth = far - near;
+        [
+            [zoom.x, 0.0, -middle.x, 0.0],
+            [0.0, zoom.y, -middle.y, 0.0],
+            [0.0, 0.0, -near / depth, -far * near / depth],
+            [0.0, 0.0, -1.0, 0.0],
+        ]
     }
 
     /// Returns the zoom and the middle in the units of the graphics chip. There, -1 and 1 are the edges of the screen, and up is positive.
@@ -307,6 +320,16 @@ mod tests {
             expect((found - place).length()).to_be_close_to(0);
         }
         expect(camera.world_to_screen(vec3(5, 10, 26)).is_none()).to_be(true);
+    });
+
+    it!("keeps the slow far edge of the graphics chip behind a model that reaches past the far distance", {
+        let view = View::of(&Camera::new(vec3(0, 0, 0), vec3(0, 0, -1)).range(0.5, 48.0));
+        let depth_at = |ahead: f32| {
+            let [.., [_, _, by, plus], _] = view.projection();
+            (by * -ahead + plus) / ahead
+        };
+        expect(depth_at(0.5)).to_be_close_to(-1);
+        expect(depth_at(48.0 + 2.0 * 14.0)).to_be_less_than(0.0); // a chunk of 16 blocks that starts just before 48
     });
 
     /// Draws in a scene that never calls `camera`.
