@@ -120,6 +120,7 @@ fn play(steps: i32, hz: i32) {
     if let Err(problem) = result {
         let state = state();
         state.queue.clear();
+        crate::gx::reset(); // the crash may have been inside of `gx::draw`
         state.stage.changes.clear();
         state.stage.reset = false;
         state.stage.trouble = Some(problem);

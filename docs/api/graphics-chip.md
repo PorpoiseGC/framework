@@ -4,7 +4,7 @@
 
 Draw with the graphics chip's own settings: several textures at once, your own lights, water that bends what is behind it, copies of the screen.
 
-Porpoise's `draw`, `text!` and shapes are enough for most games. Use `gx` for a look that they cannot make. The names are those of GX, the library that most guides for the GameCube describe: `GX_SetTevColorIn` is [`Gx::tev_color_in`](#gxtev_color_in).
+Porpoise's `draw`, `text!` and shapes are enough for most games. Use `gx` for a look that they cannot make. The names are close to those of GX, the library that most guides for the GameCube describe: `GX_SetTevColorIn` is [`Gx::tev_color_in`](#gxtev_color_in). Each function here says what it is in C.
 
 # Examples
 ```rust
@@ -54,7 +54,7 @@ Not included in `porpoise::prelude`: each entry shows the `use` line that it nee
 | [`Gx::count`](#gxcount) | Adds to the numbers of `porpoise perf` and the performance overlay. |
 | [`Gx::record`](#gxrecord) | Records everything that `work` sends, and draws nothing. |
 | [`Gx::call`](#gxcall) | Draws a display list. |
-| [`Gx::channels`](#gxchannels) | Sets how many colors the vertices give to the stages, 0 to 2. |
+| [`Gx::num_chans`](#gxnum_chans) | Sets how many colors the vertices give to the stages, 0 to 2. |
 | [`Gx::unlit`](#gxunlit) | Uses the first vertex color as it is, or the material color with `From::Register`. |
 | [`Gx::channel`](#gxchannel) | Sets how a channel is lit. |
 | [`Gx::ambient`](#gxambient) | Sets the light that a channel gets from everywhere, for `From::Register`. |
@@ -62,11 +62,12 @@ Not included in `porpoise::prelude`: each entry shows the `use` line that it nee
 | [`Gx::light`](#gxlight) | Loads light 0 to 7. |
 | [`Gx::texture`](#gxtexture) | Puts a texture on map 0 to 7. |
 | [`Gx::forget_textures`](#gxforget_textures) | Makes the chip read all textures from memory again. |
-| [`Gx::tex_coords`](#gxtex_coords) | Sets how many texture coordinates each vertex gets, 0 to 8. |
+| [`Gx::num_tex_gens`](#gxnum_tex_gens) | Sets how many texture coordinates each vertex gets, 0 to 8. |
 | [`Gx::tex_coord`](#gxtex_coord) | Makes coordinate 0 to 7 from a part of the vertex, times a matrix with two rows. |
 | [`Gx::tex_coord_3x4`](#gxtex_coord_3x4) | Makes coordinate 0 to 7 with a matrix of three rows. |
+| [`Gx::tex_coord_scale`](#gxtex_coord_scale) | Sets the size in pixels that coordinate 0 to 7 is multiplied by, whatever its textures have. |
 | [`Gx::after_matrix`](#gxafter_matrix) | Loads matrix 0 to 19 for `after` in [`tex_coord_3x4`](#gxtex_coord_3x4). |
-| [`Gx::stages`](#gxstages) | Sets how many stages each pixel goes through, 1 to 16. |
+| [`Gx::num_tev_stages`](#gxnum_tev_stages) | Sets how many stages each pixel goes through, 1 to 16. |
 | [`Gx::plain_colors`](#gxplain_colors) | Shows the vertex colors and nothing else. |
 | [`Gx::tev_mode`](#gxtev_mode) | Sets a stage to one of the ready-made ways to join a texture and a color. |
 | [`Gx::tev_order`](#gxtev_order) | Sets the coordinate, the texture and the vertex color that a stage reads. |
@@ -76,16 +77,17 @@ Not included in `porpoise::prelude`: each entry shows the `use` line that it nee
 | [`Gx::tev_alpha_op`](#gxtev_alpha_op) | Sets how a stage joins its four alphas, and where the result goes. |
 | [`Gx::tev_register`](#gxtev_register) | Sets a register that stages read as `C0` to `C2` and `A0` to `A2`. |
 | [`Gx::tev_register_wide`](#gxtev_register_wide) | Sets a register to values from -1024 to 1023, where 255 is full. |
-| [`Gx::konst`](#gxkonst) | Sets constant 0 to 3, which a stage reads as `Konst`. |
-| [`Gx::konst_color`](#gxkonst_color) | Chooses the constant that `ColorIn::Konst` is in this stage. |
-| [`Gx::konst_alpha`](#gxkonst_alpha) | Chooses the constant that `AlphaIn::Konst` is in this stage. |
+| [`Gx::tev_k_color`](#gxtev_k_color) | Sets constant 0 to 3, which a stage reads as `Konst`. |
+| [`Gx::tev_k_color_sel`](#gxtev_k_color_sel) | Chooses the constant that `ColorIn::Konst` is in this stage. |
+| [`Gx::tev_k_alpha_sel`](#gxtev_k_alpha_sel) | Chooses the constant that `AlphaIn::Konst` is in this stage. |
 | [`Gx::tev_swap`](#gxtev_swap) | Chooses the swap tables of a stage, for the vertex color and for the texture. |
 | [`Gx::swap_table`](#gxswap_table) | Sets which parts of a color swap table 0 to 3 gives. |
-| [`Gx::bends`](#gxbends) | Sets how many textures bend the coordinates of others, 0 to 4. |
-| [`Gx::bend_order`](#gxbend_order) | Sets the coordinate and the texture of bend 0 to 3. |
-| [`Gx::bend_matrix`](#gxbend_matrix) | Sets matrix 0 to 2 for bends. |
-| [`Gx::tev_indirect`](#gxtev_indirect) | Bends the texture coordinate of a stage by the color of another texture. |
-| [`Gx::tev_direct`](#gxtev_direct) | Turns the bend of a stage off. |
+| [`Gx::num_ind_stages`](#gxnum_ind_stages) | Sets how many indirect stages there are, 0 to 4. |
+| [`Gx::ind_tex_order`](#gxind_tex_order) | Sets the coordinate and the texture that indirect stage 0 to 3 reads. |
+| [`Gx::ind_tex_coord_scale`](#gxind_tex_coord_scale) | Makes the coordinate of indirect stage 0 to 3 smaller. |
+| [`Gx::ind_tex_matrix`](#gxind_tex_matrix) | Sets `M0`, `M1` or `M2`, which turns the color of an indirect texture into a distance. |
+| [`Gx::tev_indirect`](#gxtev_indirect) | Moves the texture coordinate of a stage by the color of another texture. |
+| [`Gx::tev_direct`](#gxtev_direct) | Lets a stage read its texture without an indirect one. |
 | [`Gx::alpha_test`](#gxalpha_test) | Draws only pixels whose alpha passes both tests, or one of them. |
 | [`Gx::no_alpha_test`](#gxno_alpha_test) | Draws every pixel, whatever its alpha. |
 | [`Gx::depth`](#gxdepth) | Sets which pixels are hidden by what is already there, and whether new pixels write their depth. |
@@ -105,7 +107,7 @@ Not included in `porpoise::prelude`: each entry shows the `use` line that it nee
 
 | Send vertices |  |
 | --- | --- |
-| [`Vertices`](#vertices) | A vertex goes to the chip in this order: matrices, position, normal, colors, texture coordinates. [`Gx::begin`](#gxbegin) says how many follow. |
+| [`Vertices`](#vertices) | Sends the vertices that [`Gx::begin`](#gxbegin) announced. |
 | [`Vertices::matrix`](#verticesmatrix) | Chooses the matrix for this vertex. |
 | [`Vertices::position`](#verticesposition) | Sends a position of three `F32` numbers. |
 | [`Vertices::xyz`](#verticesxyz) | Sends three `F32` numbers, for a position or a normal. |
@@ -172,13 +174,13 @@ Not included in `porpoise::prelude`: each entry shows the `use` line that it nee
 | [`Konst`](#konst) | The constant that `ColorIn::Konst` or `AlphaIn::Konst` stands for in a stage. |
 | [`Part`](#part) | A part of a color, for a swap table. |
 
-| Bend a texture with another |  |
+| Move a texture with another |  |
 | --- | --- |
-| [`Bend`](#bend) | How a texture bends the coordinate of a stage, for [`Gx::tev_indirect`](#gxtev_indirect). |
-| [`BendFormat`](#bendformat) | How many bits of a texture bend a coordinate. |
-| [`BendBias`](#bendbias) | Which parts of the bend are signed. |
-| [`BendMatrix`](#bendmatrix) | The matrix that turns a color into a bend. |
-| [`BendWrap`](#bendwrap) | Where the coordinate of a bent stage starts again. |
+| [`Indirect`](#indirect) | How the color of one texture moves the coordinate of a stage, for [`Gx::tev_indirect`](#gxtev_indirect). |
+| [`IndirectFormat`](#indirectformat) | How many bits of a color move a coordinate, for [`Indirect`](#indirect). |
+| [`IndirectBias`](#indirectbias) | Which parts of the color can move a coordinate both ways. |
+| [`IndirectMatrix`](#indirectmatrix) | The matrix that turns a color into a distance. |
+| [`IndirectWrap`](#indirectwrap) | After how many pixels a moved coordinate starts again. |
 | [`Source`](#source) | What a texture coordinate is made from. |
 
 | Finish a pixel |  |
@@ -206,7 +208,9 @@ fn draw<R>(work: impl FnOnce(&mut Gx) -> R) -> R
 
 Runs your drawing code with full access to the graphics chip.
 
-Everything that was drawn before is below. Afterwards Porpoise sets the chip up for its own drawing again. Your code starts with the settings that Porpoise left, so set everything that it needs.
+Everything that was drawn before is below. Set every setting that your drawing needs: it starts with those that Porpoise used last, and they differ from frame to frame.
+
+Afterwards Porpoise sets the chip up for its own drawing again. These keep your values until the next `draw`: the registers and constants of the stages, position matrices 1 to 9, texture matrices, lights, and [`Gx::clear_values`](#gxclear_values) until the end of the frame.
 
 In `enter` or `update`, use it only to make display lists and textures. What you draw there can end up in the frame before.
 
@@ -230,6 +234,8 @@ Sets the part of the screen that is drawn to, and the range of depths from 0.0 t
 
 0.0 is near and 1.0 is far. Two worlds in two halves of the range never cut each other. Set the fog again after this.
 
+In C: `GX_SetViewport`.
+
 #### `Gx::scissor`
 
 ```rust,ignore
@@ -237,6 +243,8 @@ fn scissor(&mut self, x: u32, y: u32, width: u32, height: u32)
 ```
 
 Draws only inside this rectangle, in pixels.
+
+In C: `GX_SetScissor`.
 
 #### `Gx::perspective`
 
@@ -246,6 +254,8 @@ fn perspective(&mut self, fov: f32, aspect: f32, near: f32, far: f32) -> [[f32; 
 
 Loads a projection for a camera. `fov` is the height of the view in degrees. Returns the matrix.
 
+In C: `guPerspective`, `GX_LoadProjectionMtx`.
+
 #### `Gx::orthographic`
 
 ```rust,ignore
@@ -253,6 +263,8 @@ fn orthographic(&mut self, top: f32, bottom: f32, left: f32, right: f32, near: f
 ```
 
 Loads a projection without perspective. The edges are in your own units, and depth goes from `near` to `far`.
+
+In C: `guOrtho`, `GX_LoadProjectionMtx`.
 
 #### `Gx::projection`
 
@@ -262,6 +274,8 @@ fn projection(&mut self, matrix: &[[f32; 4]; 4], is_perspective: bool)
 
 Loads a projection matrix that you made.
 
+In C: `GX_LoadProjectionMtx`.
+
 #### `Gx::position_matrix`
 
 ```rust,ignore
@@ -269,6 +283,8 @@ fn position_matrix(&mut self, number: u8, matrix: &Rows)
 ```
 
 Loads position matrix 0 to 9, from your units to the camera's.
+
+In C: `GX_LoadPosMtxImm`.
 
 #### `Gx::normal_matrix`
 
@@ -278,6 +294,8 @@ fn normal_matrix(&mut self, number: u8, matrix: &Rows)
 
 Loads the matrix that turns normals, for the position matrix with the same number.
 
+In C: `GX_LoadNrmMtxImm`.
+
 #### `Gx::texture_matrix`
 
 ```rust,ignore
@@ -286,6 +304,8 @@ fn texture_matrix(&mut self, number: u8, matrix: &Rows)
 
 Loads texture matrix 0 to 9 with three rows, for a coordinate that is divided by its third part.
 
+In C: `GX_LoadTexMtxImm`.
+
 #### `Gx::texture_matrix_2x4`
 
 ```rust,ignore
@@ -293,6 +313,8 @@ fn texture_matrix_2x4(&mut self, number: u8, matrix: &[[f32; 4]; 2])
 ```
 
 Loads texture matrix 0 to 9 with two rows.
+
+In C: `GX_LoadTexMtxImm`.
 
 #### `Gx::matrix_rows`
 
@@ -320,6 +342,8 @@ fn current_matrix(&mut self, number: u8)
 
 Chooses the position matrix for vertices that name none.
 
+In C: `GX_SetCurrentMtx`.
+
 #### `Gx::vertex_inputs`
 
 ```rust,ignore
@@ -327,6 +351,8 @@ fn vertex_inputs(&mut self, inputs: &[(Attribute, Input)])
 ```
 
 Sets what each vertex has, and turns everything else off.
+
+In C: `GX_ClearVtxDesc`, `GX_SetVtxDesc`.
 
 #### `Gx::vertex_format`
 
@@ -336,6 +362,8 @@ fn vertex_format(&mut self, format: u8, attribute: Attribute, numbers: u8, size:
 
 Sets how format 0 to 7 stores positions, normals or texture coordinates. A position has 2 or 3 numbers, a normal 3, and a coordinate 1 or 2. `fraction` is how many bits of a whole number are behind the point.
 
+In C: `GX_SetVtxAttrFmt`.
+
 #### `Gx::vertex_color_format`
 
 ```rust,ignore
@@ -343,6 +371,8 @@ fn vertex_color_format(&mut self, format: u8, attribute: Attribute, has_alpha: b
 ```
 
 Sets how format 0 to 7 stores vertex colors, for `Color0` or `Color1`.
+
+In C: `GX_SetVtxAttrFmt`.
 
 #### `Gx::vertex_array`
 
@@ -352,6 +382,8 @@ fn vertex_array<T: Plain>(&mut self, attribute: Attribute, values: &Buffer<T>)
 
 Sets the array that indices of this attribute point into. The chip reads it while it draws, so keep the buffer and [`flush`](#bufferflush) it after a change.
 
+In C: `GX_SetArray`.
+
 #### `Gx::vertex_array_raw`
 
 ```rust,ignore
@@ -360,6 +392,8 @@ unsafe fn vertex_array_raw(&mut self, attribute: Attribute, start: *const u8, st
 
 Sets an array that starts anywhere in memory, with `stride` bytes from one entry to the next.
 
+In C: `GX_SetArray`.
+
 **Safety**
 
 The memory must stay for as long as the chip may draw with it.
@@ -367,18 +401,28 @@ The memory must stay for as long as the chip may draw with it.
 #### `Gx::begin`
 
 ```rust,ignore
-fn begin(&mut self, primitive: Primitive, format: u8, count: usize) -> Vertices
+fn begin(&mut self, primitive: Primitive, format: u8, count: usize) -> Vertices<'_>
 ```
 
 Starts `count` vertices. Write exactly that many, with everything that [`vertex_inputs`](#gxvertex_inputs) named. Otherwise the chip hangs.
 
+In C: `GX_Begin`.
+
+**Panics**
+
+Panics if `count` is above 65,535. In a debug build, also if two stages share a coordinate for textures of different sizes, see [`tev_order`](#gxtev_order).
+
 #### `Gx::begin_inline`
 
 ```rust,ignore
-fn begin_inline(&mut self, primitive: Primitive, format: u8, count: usize) -> Vertices
+fn begin_inline(&mut self, primitive: Primitive, format: u8, count: usize) -> Vertices<'_>
 ```
 
 Writes the command for `count` vertices without sending settings first. Use it for the second and later strips in [`record`](#gxrecord), and where every byte counts.
+
+**Panics**
+
+Panics if `count` is above 65,535.
 
 #### `Gx::count`
 
@@ -396,6 +440,8 @@ fn record(&mut self, most_bytes: usize, work: impl FnOnce(&mut Gx)) -> DisplayLi
 
 Records everything that `work` sends, and draws nothing. `most_bytes` is the room for it: a strip takes 3 bytes, and each vertex what its inputs take.
 
+In C: `GX_BeginDispList`, `GX_EndDispList`.
+
 **Panics**
 
 Panics if the commands do not fit in `most_bytes`.
@@ -408,13 +454,17 @@ fn call(&mut self, list: &DisplayList)
 
 Draws a display list.
 
-#### `Gx::channels`
+In C: `GX_CallDispList`.
+
+#### `Gx::num_chans`
 
 ```rust,ignore
-fn channels(&mut self, count: u8)
+fn num_chans(&mut self, count: u8)
 ```
 
 Sets how many colors the vertices give to the stages, 0 to 2.
+
+In C: `GX_SetNumChans`.
 
 #### `Gx::unlit`
 
@@ -423,6 +473,8 @@ fn unlit(&mut self, channel: Channel, from: From)
 ```
 
 Uses the first vertex color as it is, or the material color with `From::Register`.
+
+In C: `GX_SetChanCtrl`.
 
 #### `Gx::channel`
 
@@ -435,6 +487,8 @@ fn channel(
 
 Sets how a channel is lit. `lights` has one bit for each light, and `None` turns the light off.
 
+In C: `GX_SetChanCtrl`.
+
 #### `Gx::ambient`
 
 ```rust,ignore
@@ -442,6 +496,8 @@ fn ambient(&mut self, channel: Channel, color: Color)
 ```
 
 Sets the light that a channel gets from everywhere, for `From::Register`.
+
+In C: `GX_SetChanAmbColor`.
 
 #### `Gx::material`
 
@@ -451,6 +507,8 @@ fn material(&mut self, channel: Channel, color: Color)
 
 Sets the color that a channel multiplies the light by, for `From::Register`.
 
+In C: `GX_SetChanMatColor`.
+
 #### `Gx::light`
 
 ```rust,ignore
@@ -458,6 +516,8 @@ fn light(&mut self, number: u8, light: &Light)
 ```
 
 Loads light 0 to 7.
+
+In C: `GX_InitLightPos`, `GX_InitLightDir`, `GX_InitLightColor`, `GX_InitLightAttn`, `GX_LoadLightObj`.
 
 #### `Gx::texture`
 
@@ -467,6 +527,8 @@ fn texture(&mut self, map: u8, texture: &Texture)
 
 Puts a texture on map 0 to 7.
 
+In C: `GX_LoadTexObj`.
+
 #### `Gx::forget_textures`
 
 ```rust,ignore
@@ -475,13 +537,17 @@ fn forget_textures(&mut self)
 
 Makes the chip read all textures from memory again. Call it after it copied to one, or after you changed one.
 
-#### `Gx::tex_coords`
+In C: `GX_InvalidateTexAll`.
+
+#### `Gx::num_tex_gens`
 
 ```rust,ignore
-fn tex_coords(&mut self, count: u8)
+fn num_tex_gens(&mut self, count: u8)
 ```
 
 Sets how many texture coordinates each vertex gets, 0 to 8.
+
+In C: `GX_SetNumTexGens`.
 
 #### `Gx::tex_coord`
 
@@ -491,6 +557,8 @@ fn tex_coord(&mut self, coordinate: u8, source: Source, matrix: Slot)
 
 Makes coordinate 0 to 7 from a part of the vertex, times a matrix with two rows.
 
+In C: `GX_SetTexCoordGen2`.
+
 #### `Gx::tex_coord_3x4`
 
 ```rust,ignore
@@ -498,6 +566,24 @@ fn tex_coord_3x4(&mut self, coordinate: u8, source: Source, matrix: Slot, normal
 ```
 
 Makes coordinate 0 to 7 with a matrix of three rows. With `normalize`, the result gets length 1 before the matrix `after`, 0 to 19.
+
+In C: `GX_SetTexCoordGen2`.
+
+#### `Gx::tex_coord_scale`
+
+```rust,ignore
+fn tex_coord_scale(&mut self, coordinate: u8, size: Option<(u16, u16)>)
+```
+
+Sets the size in pixels that coordinate 0 to 7 is multiplied by, whatever its textures have. Without it, the chip takes the size of a texture that the coordinate reads.
+
+Use it when stages must share a coordinate for textures of different sizes, because all 8 are in use. Each side has 1 to 1024 pixels. `None` takes the size from the texture again, from the next [`tev_order`](#gxtev_order) on. Each [`draw`](#draw) starts with `None`.
+
+In C: `GX_SetTexCoordScaleManually`, `GX_SetTexCoordBias`.
+
+**Panics**
+
+Panics if a side is 0 or above 1024.
 
 #### `Gx::after_matrix`
 
@@ -507,13 +593,17 @@ fn after_matrix(&mut self, number: u8, matrix: &Rows)
 
 Loads matrix 0 to 19 for `after` in [`tex_coord_3x4`](#gxtex_coord_3x4).
 
-#### `Gx::stages`
+In C: `GX_LoadTexMtxImm`.
+
+#### `Gx::num_tev_stages`
 
 ```rust,ignore
-fn stages(&mut self, count: u8)
+fn num_tev_stages(&mut self, count: u8)
 ```
 
 Sets how many stages each pixel goes through, 1 to 16. Each one costs time for every pixel.
+
+In C: `GX_SetNumTevStages`.
 
 #### `Gx::plain_colors`
 
@@ -531,6 +621,8 @@ fn tev_mode(&mut self, stage: u8, mode: Mode)
 
 Sets a stage to one of the ready-made ways to join a texture and a color.
 
+In C: `GX_SetTevOp`.
+
 #### `Gx::tev_order`
 
 ```rust,ignore
@@ -538,6 +630,10 @@ fn tev_order(&mut self, stage: u8, coordinate: Option<u8>, map: Option<u8>, colo
 ```
 
 Sets the coordinate, the texture and the vertex color that a stage reads.
+
+Two stages can share a coordinate only if their textures have the same size, because the chip multiplies the coordinate by the size of one of them. Give each size a coordinate of its own, or set the size with [`tex_coord_scale`](#gxtex_coord_scale). A debug build stops with a message in [`begin`](#gxbegin) or [`call`](#gxcall), if this drawing set both stages and both textures.
+
+In C: `GX_SetTevOrder`.
 
 #### `Gx::tev_color_in`
 
@@ -547,6 +643,8 @@ fn tev_color_in(&mut self, stage: u8, a: ColorIn, b: ColorIn, c: ColorIn, d: Col
 
 Sets the four colors that go into a stage. [`ColorIn`](#colorin) has the formula.
 
+In C: `GX_SetTevColorIn`.
+
 #### `Gx::tev_alpha_in`
 
 ```rust,ignore
@@ -554,6 +652,8 @@ fn tev_alpha_in(&mut self, stage: u8, a: AlphaIn, b: AlphaIn, c: AlphaIn, d: Alp
 ```
 
 Sets the four alphas that go into a stage. The formula is the one of [`ColorIn`](#colorin).
+
+In C: `GX_SetTevAlphaIn`.
 
 #### `Gx::tev_color_op`
 
@@ -563,6 +663,8 @@ fn tev_color_op(&mut self, stage: u8, how: Combine)
 
 Sets how a stage joins its four colors, and where the result goes.
 
+In C: `GX_SetTevColorOp`.
+
 #### `Gx::tev_alpha_op`
 
 ```rust,ignore
@@ -570,6 +672,8 @@ fn tev_alpha_op(&mut self, stage: u8, how: Combine)
 ```
 
 Sets how a stage joins its four alphas, and where the result goes.
+
+In C: `GX_SetTevAlphaOp`.
 
 #### `Gx::tev_register`
 
@@ -579,6 +683,8 @@ fn tev_register(&mut self, register: Register, color: Color)
 
 Sets a register that stages read as `C0` to `C2` and `A0` to `A2`.
 
+In C: `GX_SetTevColor`.
+
 #### `Gx::tev_register_wide`
 
 ```rust,ignore
@@ -587,29 +693,41 @@ fn tev_register_wide(&mut self, register: Register, color: [i16; 4])
 
 Sets a register to values from -1024 to 1023, where 255 is full.
 
-#### `Gx::konst`
+In C: `GX_SetTevColorS10`.
+
+#### `Gx::tev_k_color`
 
 ```rust,ignore
-fn konst(&mut self, number: u8, color: Color)
+fn tev_k_color(&mut self, number: u8, color: Color)
 ```
 
 Sets constant 0 to 3, which a stage reads as `Konst`.
 
-#### `Gx::konst_color`
+In C: `GX_SetTevKColor`.
+
+#### `Gx::tev_k_color_sel`
 
 ```rust,ignore
-fn konst_color(&mut self, stage: u8, from: Konst)
+fn tev_k_color_sel(&mut self, stage: u8, from: Konst)
 ```
 
 Chooses the constant that `ColorIn::Konst` is in this stage.
 
-#### `Gx::konst_alpha`
+In C: `GX_SetTevKColorSel`.
+
+#### `Gx::tev_k_alpha_sel`
 
 ```rust,ignore
-fn konst_alpha(&mut self, stage: u8, from: Konst)
+fn tev_k_alpha_sel(&mut self, stage: u8, from: Konst)
 ```
 
-Chooses the constant that `AlphaIn::Konst` is in this stage. `K0` to `K3` do not work here.
+Chooses the constant that `AlphaIn::Konst` is in this stage.
+
+In C: `GX_SetTevKAlphaSel`.
+
+**Panics**
+
+Panics for `K0` to `K3`, which are colors. Use `K0Alpha` to `K3Alpha`.
 
 #### `Gx::tev_swap`
 
@@ -619,6 +737,8 @@ fn tev_swap(&mut self, stage: u8, color: u8, texture: u8)
 
 Chooses the swap tables of a stage, for the vertex color and for the texture.
 
+In C: `GX_SetTevSwapMode`.
+
 #### `Gx::swap_table`
 
 ```rust,ignore
@@ -627,37 +747,57 @@ fn swap_table(&mut self, table: u8, [r, g, b, a]: [Part; 4])
 
 Sets which parts of a color swap table 0 to 3 gives. Porpoise sets all four back after `draw`.
 
-#### `Gx::bends`
+In C: `GX_SetTevSwapModeTable`.
+
+#### `Gx::num_ind_stages`
 
 ```rust,ignore
-fn bends(&mut self, count: u8)
+fn num_ind_stages(&mut self, count: u8)
 ```
 
-Sets how many textures bend the coordinates of others, 0 to 4.
+Sets how many indirect stages there are, 0 to 4. Each one reads a texture that moves the coordinates of others.
 
-#### `Gx::bend_order`
+In C: `GX_SetNumIndStages`.
+
+#### `Gx::ind_tex_order`
 
 ```rust,ignore
-fn bend_order(&mut self, bend: u8, coordinate: u8, map: u8, smaller: (u8, u8))
+fn ind_tex_order(&mut self, indirect: u8, coordinate: u8, map: u8)
 ```
 
-Sets the coordinate and the texture of bend 0 to 3. The coordinate is divided by 2 to the power of `smaller`.
+Sets the coordinate and the texture that indirect stage 0 to 3 reads.
 
-#### `Gx::bend_matrix`
+In C: `GX_SetIndTexOrder`.
+
+#### `Gx::ind_tex_coord_scale`
 
 ```rust,ignore
-fn bend_matrix(&mut self, matrix: BendMatrix, values: &[[f32; 3]; 2], exponent: i8)
+fn ind_tex_coord_scale(&mut self, indirect: u8, s: u8, t: u8)
 ```
 
-Sets matrix 0 to 2 for bends. Every number is below 1.0, and all are multiplied by 2 to the power of `exponent`.
+Makes the coordinate of indirect stage 0 to 3 smaller. It is divided by 2 to the power of `s` and `t`, 0 to 8. Use it when the stage shares its coordinate with a larger texture. Each [`draw`](#draw) starts with 0.
+
+In C: `GX_SetIndTexCoordScale`.
+
+#### `Gx::ind_tex_matrix`
+
+```rust,ignore
+fn ind_tex_matrix(&mut self, matrix: IndirectMatrix, values: &[[f32; 3]; 2], exponent: i8)
+```
+
+Sets `M0`, `M1` or `M2`, which turns the color of an indirect texture into a distance. Every number is from -1.0 to below 1.0, and all are multiplied by 2 to the power of `exponent`.
+
+In C: `GX_SetIndTexMatrix`.
 
 #### `Gx::tev_indirect`
 
 ```rust,ignore
-fn tev_indirect(&mut self, stage: u8, bend: Bend)
+fn tev_indirect(&mut self, stage: u8, how: Indirect)
 ```
 
-Bends the texture coordinate of a stage by the color of another texture.
+Moves the texture coordinate of a stage by the color of another texture.
+
+In C: `GX_SetTevIndirect`.
 
 #### `Gx::tev_direct`
 
@@ -665,7 +805,9 @@ Bends the texture coordinate of a stage by the color of another texture.
 fn tev_direct(&mut self, stage: u8)
 ```
 
-Turns the bend of a stage off.
+Lets a stage read its texture without an indirect one.
+
+In C: `GX_SetTevDirect`.
 
 #### `Gx::alpha_test`
 
@@ -675,6 +817,8 @@ fn alpha_test(&mut self, test: Test, value: u8, join: Join, test2: Test, value2:
 
 Draws only pixels whose alpha passes both tests, or one of them. An alpha is 0 to 255.
 
+In C: `GX_SetAlphaCompare`.
+
 #### `Gx::no_alpha_test`
 
 ```rust,ignore
@@ -682,6 +826,8 @@ fn no_alpha_test(&mut self)
 ```
 
 Draws every pixel, whatever its alpha.
+
+In C: `GX_SetAlphaCompare`.
 
 #### `Gx::depth`
 
@@ -691,6 +837,8 @@ fn depth(&mut self, on: bool, test: Test, write: bool)
 
 Sets which pixels are hidden by what is already there, and whether new pixels write their depth.
 
+In C: `GX_SetZMode`.
+
 #### `Gx::early_depth`
 
 ```rust,ignore
@@ -698,6 +846,8 @@ fn early_depth(&mut self, on: bool)
 ```
 
 Tests the depth before the texture is read, which is faster. It must be off for a texture with holes that writes its depth.
+
+In C: `GX_SetZCompLoc`.
 
 #### `Gx::blend`
 
@@ -707,6 +857,8 @@ fn blend(&mut self, source: Factor, screen: Factor)
 
 Mixes a pixel with the screen: `source * source_factor + screen * screen_factor`.
 
+In C: `GX_SetBlendMode`.
+
 #### `Gx::no_blend`
 
 ```rust,ignore
@@ -714,6 +866,8 @@ fn no_blend(&mut self)
 ```
 
 Replaces what is on the screen.
+
+In C: `GX_SetBlendMode`.
 
 #### `Gx::cull`
 
@@ -723,6 +877,8 @@ fn cull(&mut self, side: Cull)
 
 Skips the triangles that show this side.
 
+In C: `GX_SetCullMode`.
+
 #### `Gx::write_color`
 
 ```rust,ignore
@@ -730,6 +886,8 @@ fn write_color(&mut self, on: bool)
 ```
 
 Turns the color of new pixels on or off. Their depth is still written.
+
+In C: `GX_SetColorUpdate`.
 
 #### `Gx::point_size`
 
@@ -739,6 +897,8 @@ fn point_size(&mut self, sixths: u8, texture: PointTexture)
 
 Sets the size of points, in sixths of a pixel.
 
+In C: `GX_SetPointSize`.
+
 #### `Gx::fog`
 
 ```rust,ignore
@@ -746,6 +906,8 @@ fn fog(&mut self, kind: Fog, start: f32, end: f32, near: f32, far: f32, color: C
 ```
 
 Sets the fog of a perspective view. `near` and `far` are those of [`perspective`](#gxperspective). It is also right when the [`viewport`](#gxviewport) has only a part of the depth range.
+
+In C: `GX_SetFog`.
 
 #### `Gx::no_fog`
 
@@ -758,10 +920,14 @@ Turns the fog off.
 #### `Gx::raw_register`
 
 ```rust,ignore
-fn raw_register(&mut self, value: u32)
+unsafe fn raw_register(&mut self, value: u32)
 ```
 
 Writes a register of the pixel pipeline as the chip has it, for what GX has no function for. The top 8 bits are its number.
+
+**Safety**
+
+Some registers start a copy to memory. The value must not make the chip write to memory that something else uses.
 
 #### `Gx::copy_screen`
 
@@ -769,9 +935,15 @@ Writes a register of the pixel pipeline as the chip has it, for what GX has no f
 fn copy_screen(&mut self, to: &Texture, [x, y, width, height]: [u16; 4], half: bool, clear: bool)
 ```
 
-Copies a rectangle of the screen to a texture, and keeps drawing on the screen. With `half`, the copy has half the width and height, softened. The texture must have the size of the copy.
+Copies a rectangle of the screen to a texture, and keeps drawing on the screen. With `half`, the copy has half the width and height, softened. The texture must have the size of the copy, because the chip writes all of it.
 
 The next use of the texture waits for the copy. Vertices that read an array which the chip wrote need [`wait`](#wait) instead.
+
+In C: `GX_SetTexCopySrc`, `GX_SetTexCopyDst`, `GX_CopyTex`, `GX_PixModeSync`, `GX_InvalidateTexAll`.
+
+**Panics**
+
+Panics if the texture has another size than the copy, or the format `Cmpr`, which the chip cannot write.
 
 #### `Gx::clear_values`
 
@@ -781,13 +953,17 @@ fn clear_values(&mut self, color: Color, depth: u32)
 
 Sets the color and the depth that a copy with `clear` leaves. The greatest depth is `0xFFFFFF`.
 
+In C: `GX_SetCopyClear`.
+
 #### `Gx::count_pixels`
 
 ```rust,ignore
 fn count_pixels(&mut self)
 ```
 
-Starts to count pixels from 0. Read the count with [`pixels`](#pixels).
+Starts to count pixels from 0. Read the count with [`pixels`](#pixels). A [`zone`](performance.md#zone) inside also starts from 0, if it counts pixels.
+
+In C: `GX_ClearPixMetric`.
 
 ### `wait`
 
@@ -799,6 +975,8 @@ fn wait()
 
 Waits until the graphics chip has drawn everything. Call it before you read or free what the chip may still use.
 
+In C: `GX_DrawDone`.
+
 ## Send vertices
 
 ### `Vertices`
@@ -806,10 +984,12 @@ Waits until the graphics chip has drawn everything. Call it before you read or f
 ```rust,ignore
 use porpoise::gx::Vertices;
 
-struct Vertices(())
+struct Vertices<'a>(PhantomData<&'a mut Gx>)
 ```
 
-A vertex goes to the chip in this order: matrices, position, normal, colors, texture coordinates. [`Gx::begin`](#gxbegin) says how many follow.
+Sends the vertices that [`Gx::begin`](#gxbegin) announced. No other call is possible until you are done with it.
+
+Send the parts of each vertex in this order: matrices, position, normal, colors, texture coordinates. Porpoise does not check them: the chip takes every number as the next part of the format.
 
 #### `Vertices::matrix`
 
@@ -818,6 +998,8 @@ fn matrix(self, slot: Slot)
 ```
 
 Chooses the matrix for this vertex.
+
+In C: `GX_MatrixIndex1x8`.
 
 #### `Vertices::position`
 
@@ -835,6 +1017,8 @@ fn xyz(self, x: f32, y: f32, z: f32)
 
 Sends three `F32` numbers, for a position or a normal.
 
+In C: `GX_Position3f32`, `GX_Normal3f32`.
+
 #### `Vertices::color`
 
 ```rust,ignore
@@ -842,6 +1026,8 @@ fn color(self, color: Color)
 ```
 
 Sends a color as `ColorSize::Rgba8`.
+
+In C: `GX_Color1u32`.
 
 #### `Vertices::uv`
 
@@ -851,6 +1037,8 @@ fn uv(self, u: f32, v: f32)
 
 Sends a texture coordinate of two `F32` numbers.
 
+In C: `GX_TexCoord2f32`.
+
 #### `Vertices::index8`
 
 ```rust,ignore
@@ -859,6 +1047,8 @@ fn index8(self, index: u8)
 
 Names an entry of an array, for an attribute with `Input::Index8`.
 
+In C: `GX_Position1x8`, `GX_Normal1x8`, `GX_Color1x8`, `GX_TexCoord1x8`.
+
 #### `Vertices::index16`
 
 ```rust,ignore
@@ -866,6 +1056,8 @@ fn index16(self, index: u16)
 ```
 
 Names an entry of an array, for an attribute with `Input::Index16`.
+
+In C: `GX_Position1x16`, `GX_Normal1x16`, `GX_Color1x16`, `GX_TexCoord1x16`.
 
 #### `Vertices::u8`
 
@@ -1594,36 +1786,36 @@ A part of a color, for a swap table.
 | `Blue` | `GX_CH_BLUE` |
 | `Alpha` | `GX_CH_ALPHA` |
 
-## Bend a texture with another
+## Move a texture with another
 
-### `Bend`
+### `Indirect`
 
 ```rust,ignore
-use porpoise::gx::Bend;
+use porpoise::gx::Indirect;
 
-struct Bend
+struct Indirect
 ```
 
-How a texture bends the coordinate of a stage, for [`Gx::tev_indirect`](#gxtev_indirect).
+How the color of one texture moves the coordinate of a stage, for [`Gx::tev_indirect`](#gxtev_indirect).
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `from` | `u8` | The stage of [`Gx::bend_order`](#gxbend_order) that reads the texture. |
-| `format` | `BendFormat` | How many bits of the texture count. |
-| `bias` | `BendBias` | Which parts can bend both ways. |
-| `matrix` | `BendMatrix` | Set it with [`Gx::bend_matrix`](#gxbend_matrix). |
-| `wrap` | `(BendWrap, BendWrap)` | For the two parts of the coordinate. |
-| `add_previous` | `bool` | Adds the bent coordinate of the stage before. |
+| `from` | `u8` | The indirect stage that reads the texture, 0 to 3. Set it with [`Gx::ind_tex_order`](#gxind_tex_order). |
+| `format` | `IndirectFormat` | How many bits of the texture count. |
+| `bias` | `IndirectBias` | Which parts of the color can move the coordinate both ways. |
+| `matrix` | `IndirectMatrix` | Set it with [`Gx::ind_tex_matrix`](#gxind_tex_matrix). |
+| `wrap` | `(IndirectWrap, IndirectWrap)` | For the two parts of the coordinate. |
+| `add_previous` | `bool` | Adds the coordinate that the stage before made. |
 
-### `BendFormat`
+### `IndirectFormat`
 
 ```rust,ignore
-use porpoise::gx::BendFormat;
+use porpoise::gx::IndirectFormat;
 
 names!
 ```
 
-How many bits of a texture bend a coordinate.
+How many bits of a color move a coordinate, for [`Indirect`](#indirect).
 
 | Value | Meaning |
 | --- | --- |
@@ -1632,15 +1824,15 @@ How many bits of a texture bend a coordinate.
 | `Four` | `GX_ITF_4` |
 | `Three` | `GX_ITF_3` |
 
-### `BendBias`
+### `IndirectBias`
 
 ```rust,ignore
-use porpoise::gx::BendBias;
+use porpoise::gx::IndirectBias;
 
 names!
 ```
 
-Which parts of the bend are signed.
+Which parts of the color can move a coordinate both ways.
 
 | Value | Meaning |
 | --- | --- |
@@ -1653,15 +1845,15 @@ Which parts of the bend are signed.
 | `Tu` | `GX_ITB_TU` |
 | `Stu` | `GX_ITB_STU` |
 
-### `BendMatrix`
+### `IndirectMatrix`
 
 ```rust,ignore
-use porpoise::gx::BendMatrix;
+use porpoise::gx::IndirectMatrix;
 
 names!
 ```
 
-The matrix that turns a color into a bend.
+The matrix that turns a color into a distance.
 
 | Value | Meaning |
 | --- | --- |
@@ -1676,15 +1868,15 @@ The matrix that turns a color into a bend.
 | `T1` | `GX_ITM_T1` |
 | `T2` | `GX_ITM_T2` |
 
-### `BendWrap`
+### `IndirectWrap`
 
 ```rust,ignore
-use porpoise::gx::BendWrap;
+use porpoise::gx::IndirectWrap;
 
 names!
 ```
 
-Where the coordinate of a bent stage starts again. `Zero` leaves only the bend.
+After how many pixels a moved coordinate starts again. `Zero` leaves only the distance.
 
 | Value | Meaning |
 | --- | --- |
@@ -1848,5 +2040,93 @@ fn pixels() -> u32
 ```
 
 Returns the number of pixels that passed the depth test since [`Gx::count_pixels`](#gxcount_pixels). It waits for the chip, so use it only to measure.
+
+In C: `GX_ReadPixMetric`.
+
+## Find a function of GX
+
+| In C | In Rust |
+| --- | --- |
+| `GX_Begin` | [`Gx::begin`](#gxbegin) |
+| `GX_BeginDispList` | [`Gx::record`](#gxrecord) |
+| `GX_CallDispList` | [`Gx::call`](#gxcall) |
+| `GX_ClearPixMetric` | [`Gx::count_pixels`](#gxcount_pixels) |
+| `GX_ClearVtxDesc` | [`Gx::vertex_inputs`](#gxvertex_inputs) |
+| `GX_Color1u32` | [`Vertices::color`](#verticescolor) |
+| `GX_Color1x16` | [`Vertices::index16`](#verticesindex16) |
+| `GX_Color1x8` | [`Vertices::index8`](#verticesindex8) |
+| `GX_CopyTex` | [`Gx::copy_screen`](#gxcopy_screen) |
+| `GX_DrawDone` | [`wait`](#wait) |
+| `GX_EndDispList` | [`Gx::record`](#gxrecord) |
+| `GX_InitLightAttn` | [`Gx::light`](#gxlight) |
+| `GX_InitLightColor` | [`Gx::light`](#gxlight) |
+| `GX_InitLightDir` | [`Gx::light`](#gxlight) |
+| `GX_InitLightPos` | [`Gx::light`](#gxlight) |
+| `GX_InvalidateTexAll` | [`Gx::forget_textures`](#gxforget_textures), [`Gx::copy_screen`](#gxcopy_screen) |
+| `GX_LoadLightObj` | [`Gx::light`](#gxlight) |
+| `GX_LoadNrmMtxImm` | [`Gx::normal_matrix`](#gxnormal_matrix) |
+| `GX_LoadPosMtxImm` | [`Gx::position_matrix`](#gxposition_matrix) |
+| `GX_LoadProjectionMtx` | [`Gx::perspective`](#gxperspective), [`Gx::orthographic`](#gxorthographic), [`Gx::projection`](#gxprojection) |
+| `GX_LoadTexMtxImm` | [`Gx::texture_matrix`](#gxtexture_matrix), [`Gx::texture_matrix_2x4`](#gxtexture_matrix_2x4), [`Gx::after_matrix`](#gxafter_matrix) |
+| `GX_LoadTexObj` | [`Gx::texture`](#gxtexture) |
+| `GX_MatrixIndex1x8` | [`Vertices::matrix`](#verticesmatrix) |
+| `GX_Normal1x16` | [`Vertices::index16`](#verticesindex16) |
+| `GX_Normal1x8` | [`Vertices::index8`](#verticesindex8) |
+| `GX_Normal3f32` | [`Vertices::xyz`](#verticesxyz) |
+| `GX_PixModeSync` | [`Gx::copy_screen`](#gxcopy_screen) |
+| `GX_Position1x16` | [`Vertices::index16`](#verticesindex16) |
+| `GX_Position1x8` | [`Vertices::index8`](#verticesindex8) |
+| `GX_Position3f32` | [`Vertices::xyz`](#verticesxyz) |
+| `GX_ReadPixMetric` | [`pixels`](#pixels) |
+| `GX_SetAlphaCompare` | [`Gx::alpha_test`](#gxalpha_test), [`Gx::no_alpha_test`](#gxno_alpha_test) |
+| `GX_SetArray` | [`Gx::vertex_array`](#gxvertex_array), [`Gx::vertex_array_raw`](#gxvertex_array_raw) |
+| `GX_SetBlendMode` | [`Gx::blend`](#gxblend), [`Gx::no_blend`](#gxno_blend) |
+| `GX_SetChanAmbColor` | [`Gx::ambient`](#gxambient) |
+| `GX_SetChanCtrl` | [`Gx::unlit`](#gxunlit), [`Gx::channel`](#gxchannel) |
+| `GX_SetChanMatColor` | [`Gx::material`](#gxmaterial) |
+| `GX_SetColorUpdate` | [`Gx::write_color`](#gxwrite_color) |
+| `GX_SetCopyClear` | [`Gx::clear_values`](#gxclear_values) |
+| `GX_SetCullMode` | [`Gx::cull`](#gxcull) |
+| `GX_SetCurrentMtx` | [`Gx::current_matrix`](#gxcurrent_matrix) |
+| `GX_SetFog` | [`Gx::fog`](#gxfog) |
+| `GX_SetIndTexCoordScale` | [`Gx::ind_tex_coord_scale`](#gxind_tex_coord_scale) |
+| `GX_SetIndTexMatrix` | [`Gx::ind_tex_matrix`](#gxind_tex_matrix) |
+| `GX_SetIndTexOrder` | [`Gx::ind_tex_order`](#gxind_tex_order) |
+| `GX_SetNumChans` | [`Gx::num_chans`](#gxnum_chans) |
+| `GX_SetNumIndStages` | [`Gx::num_ind_stages`](#gxnum_ind_stages) |
+| `GX_SetNumTevStages` | [`Gx::num_tev_stages`](#gxnum_tev_stages) |
+| `GX_SetNumTexGens` | [`Gx::num_tex_gens`](#gxnum_tex_gens) |
+| `GX_SetPointSize` | [`Gx::point_size`](#gxpoint_size) |
+| `GX_SetScissor` | [`Gx::scissor`](#gxscissor) |
+| `GX_SetTevAlphaIn` | [`Gx::tev_alpha_in`](#gxtev_alpha_in) |
+| `GX_SetTevAlphaOp` | [`Gx::tev_alpha_op`](#gxtev_alpha_op) |
+| `GX_SetTevColor` | [`Gx::tev_register`](#gxtev_register) |
+| `GX_SetTevColorIn` | [`Gx::tev_color_in`](#gxtev_color_in) |
+| `GX_SetTevColorOp` | [`Gx::tev_color_op`](#gxtev_color_op) |
+| `GX_SetTevColorS10` | [`Gx::tev_register_wide`](#gxtev_register_wide) |
+| `GX_SetTevDirect` | [`Gx::tev_direct`](#gxtev_direct) |
+| `GX_SetTevIndirect` | [`Gx::tev_indirect`](#gxtev_indirect) |
+| `GX_SetTevKAlphaSel` | [`Gx::tev_k_alpha_sel`](#gxtev_k_alpha_sel) |
+| `GX_SetTevKColor` | [`Gx::tev_k_color`](#gxtev_k_color) |
+| `GX_SetTevKColorSel` | [`Gx::tev_k_color_sel`](#gxtev_k_color_sel) |
+| `GX_SetTevOp` | [`Gx::tev_mode`](#gxtev_mode) |
+| `GX_SetTevOrder` | [`Gx::tev_order`](#gxtev_order) |
+| `GX_SetTevSwapMode` | [`Gx::tev_swap`](#gxtev_swap) |
+| `GX_SetTevSwapModeTable` | [`Gx::swap_table`](#gxswap_table) |
+| `GX_SetTexCoordBias` | [`Gx::tex_coord_scale`](#gxtex_coord_scale) |
+| `GX_SetTexCoordGen2` | [`Gx::tex_coord`](#gxtex_coord), [`Gx::tex_coord_3x4`](#gxtex_coord_3x4) |
+| `GX_SetTexCoordScaleManually` | [`Gx::tex_coord_scale`](#gxtex_coord_scale) |
+| `GX_SetTexCopyDst` | [`Gx::copy_screen`](#gxcopy_screen) |
+| `GX_SetTexCopySrc` | [`Gx::copy_screen`](#gxcopy_screen) |
+| `GX_SetViewport` | [`Gx::viewport`](#gxviewport) |
+| `GX_SetVtxAttrFmt` | [`Gx::vertex_format`](#gxvertex_format), [`Gx::vertex_color_format`](#gxvertex_color_format) |
+| `GX_SetVtxDesc` | [`Gx::vertex_inputs`](#gxvertex_inputs) |
+| `GX_SetZCompLoc` | [`Gx::early_depth`](#gxearly_depth) |
+| `GX_SetZMode` | [`Gx::depth`](#gxdepth) |
+| `GX_TexCoord1x16` | [`Vertices::index16`](#verticesindex16) |
+| `GX_TexCoord1x8` | [`Vertices::index8`](#verticesindex8) |
+| `GX_TexCoord2f32` | [`Vertices::uv`](#verticesuv) |
+| `guOrtho` | [`Gx::orthographic`](#gxorthographic) |
+| `guPerspective` | [`Gx::perspective`](#gxperspective) |
 
 Made from [`crates/porpoise/src/graphics/gx/mod.rs`](../../crates/porpoise/src/graphics/gx/mod.rs), [`crates/porpoise/src/graphics/gx/names.rs`](../../crates/porpoise/src/graphics/gx/names.rs), [`crates/porpoise/src/graphics/gx/memory.rs`](../../crates/porpoise/src/graphics/gx/memory.rs).

@@ -537,6 +537,10 @@ void eng_gx_end(void)
 	GX_SetCurrentMtx(GX_PNMTX0);
 	GX_SetNumChans(1);
 	GX_SetNumIndStages(0);
+	for (u8 coordinate = 0; coordinate < GX_MAX_TEXCOORD; coordinate++)
+		GX_SetTexCoordScaleManually(coordinate, GX_FALSE, 0, 0);
+	for (u8 indirect = 0; indirect < GX_MAX_INDTEXSTAGE; indirect++)
+		GX_SetIndTexCoordScale(indirect, GX_ITS_1, GX_ITS_1);
 	for (u8 stage = 0; stage < GX_MAX_TEVSTAGE; stage++) {
 		GX_SetTevDirect(stage);
 		GX_SetTevSwapMode(stage, GX_TEV_SWAP0, GX_TEV_SWAP0);

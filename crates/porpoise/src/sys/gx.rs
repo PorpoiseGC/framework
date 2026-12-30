@@ -52,6 +52,8 @@ calls! {
     fn GX_LoadLightObj(light: *const c_void, slot: u8);
     fn GX_SetNumTexGens(count: u32);
     fn GX_SetTexCoordGen2(coordinate: u16, kind: u32, source: u32, matrix: u32, normalize: u32, after: u32);
+    fn GX_SetTexCoordScaleManually(coordinate: u8, on: u8, width: u16, height: u16);
+    fn GX_SetTexCoordBias(coordinate: u8, s: u8, t: u8);
     fn GX_InitTexObj(texture: *mut c_void, pixels: *mut c_void, width: u16, height: u16, format: u8, wrap_s: u8, wrap_t: u8, mipmap: u8);
     fn GX_InitTexObjLOD(texture: *mut c_void, smaller: u8, larger: u8, first: f32, last: f32, bias: f32, clamp: u8, edge: u8, anisotropy: u8);
     fn GX_LoadTexObj(texture: *const c_void, map: u8);
