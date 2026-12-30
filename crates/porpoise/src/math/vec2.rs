@@ -29,6 +29,7 @@ pub fn vec2(x: impl Number, y: impl Number) -> Vec2 {
 
 impl Vec2 {
     /// Returns the length of the vector, such as the distance `(a - b).length()` in pixels.
+    #[inline]
     pub fn length(self) -> f32 {
         FloatExt::sqrt(self.x * self.x + self.y * self.y)
     }
@@ -43,6 +44,7 @@ impl Vec2 {
     /// Returns the dot product.
     ///
     /// The result is positive when both point roughly the same way, 0 at a right angle, and negative when they point apart.
+    #[inline]
     pub fn dot(self, other: Vec2) -> f32 {
         self.x * other.x + self.y * other.y
     }
@@ -87,6 +89,7 @@ impl Vec2 {
     /// Returns a point between two points.
     ///
     /// `amount` 0.0 is the point itself, 0.5 is halfway, and 1.0 is `other`.
+    #[inline]
     pub fn lerp(self, other: Vec2, amount: f32) -> Vec2 {
         self + (other - self) * amount
     }

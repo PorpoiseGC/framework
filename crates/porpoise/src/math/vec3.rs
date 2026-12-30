@@ -26,14 +26,17 @@ impl Vec3 {
     /// Returns the dot product.
     ///
     /// The result is positive when both point roughly the same way, 0 at a right angle, and negative when they point apart.
+    #[inline]
     pub fn dot(self, o: Vec3) -> f32 {
         self.x * o.x + self.y * o.y + self.z * o.z
     }
     /// Returns the cross product: a vector at a right angle to both.
+    #[inline]
     pub fn cross(self, o: Vec3) -> Vec3 {
         vec3(self.y * o.z - self.z * o.y, self.z * o.x - self.x * o.z, self.x * o.y - self.y * o.x)
     }
     /// Returns the length of the vector, such as the distance `(a - b).length()`.
+    #[inline]
     pub fn length(self) -> f32 {
         FloatExt::sqrt(self.dot(self))
     }
@@ -69,6 +72,7 @@ impl Vec3 {
     /// Returns a point between two points.
     ///
     /// `amount` 0.0 is the point itself, 0.5 is halfway, and 1.0 is `other`.
+    #[inline]
     pub fn lerp(self, other: Vec3, amount: f32) -> Vec3 {
         self + (other - self) * amount
     }
