@@ -24,11 +24,16 @@ pub trait Drawable {
     /// The type of the position: [`Vec2`](crate::math::Vec2) in 2D, [`Vec3`](crate::math::Vec3) in 3D.
     type At;
     /// Draws this thing at a position. Call [`draw`] instead.
+    #[cfg_attr(debug_assertions, track_caller)]
     fn draw_at(self, at: Self::At);
 }
 
 /// Draws an image or a model at a position. An image has its middle there. The position is on the screen for an image, and in the world for a model.
+///
+/// # Panics
+/// Panics for a model, a mesh or a billboard if `camera` was not called before.
 #[inline]
+#[cfg_attr(debug_assertions, track_caller)]
 pub fn draw<D: Drawable>(what: D, at: impl Into<D::At>) {
     what.draw_at(at.into())
 }

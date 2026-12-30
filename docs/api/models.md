@@ -194,6 +194,10 @@ fn draw_on(self, whole: &Matrix)
 
 Draws the model as a part of something else: `WHEEL.draw_on(&car)`, where `car` holds the rotation and position of the car.
 
+**Panics**
+
+Panics if `camera` was not called before.
+
 #### `Model::raycast`
 
 ```rust,ignore

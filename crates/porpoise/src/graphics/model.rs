@@ -1,7 +1,7 @@
 //! Draw 3D models, and rotate, scale and tint them. The build turns a model into a list of commands, so the console only sets its position and leaves out the parts that are out of view.
 use super::{
     Drawable,
-    camera::Ray,
+    camera::{Ray, need_camera},
     color::{Color, WHITE},
     queue::flush,
     visible,
@@ -177,13 +177,15 @@ impl Model {
     }
 
     /// Draws the model as a part of something else: `WHEEL.draw_on(&car)`, where `car` holds the rotation and position of the car.
+    ///
+    /// # Panics
+    /// Panics if `camera` was not called before.
+    #[cfg_attr(debug_assertions, track_caller)]
     pub fn draw_on(self, whole: &Matrix) {
         #[cfg(watched)]
         sys::note_model(self.shape as *const Shape as usize, whole.position());
+        need_camera();
         let state = state();
-        if !state.view.ready {
-            sys::stop("There is no camera yet. Call camera(…) before drawing models", file!(), line!());
-        }
         let Vec3 { x, y, z } = self.scale;
         let reach = self.shape.reach * x.abs().max(y.abs()).max(z.abs());
         if !state.view.sees(state.view.matrix.transform_point(whole.position()), reach) {

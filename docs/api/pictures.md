@@ -64,6 +64,10 @@ fn draw<D: Drawable>(what: D, at: impl Into<D::At>)
 
 Draws an image or a model at a position. An image has its middle there. The position is on the screen for an image, and in the world for a model.
 
+**Panics**
+
+Panics for a model, a mesh or a billboard if `camera` was not called before.
+
 ### `Image`
 
 ```rust,ignore

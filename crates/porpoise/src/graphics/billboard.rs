@@ -1,6 +1,7 @@
 //! Draw images that stand in a 3D world and face the camera, such as trees and signs.
 use super::{
     Drawable,
+    camera::need_camera,
     image::{Image, Sprite},
     queue::flush,
 };
@@ -30,6 +31,7 @@ impl Sprite {
 impl Drawable for Billboard {
     type At = Vec3;
     fn draw_at(self, foot: Vec3) {
+        need_camera();
         let sprite = self.sprite;
         #[cfg(watched)]
         sys::note_model(sprite.image.texture as *const sys::Texture as usize, foot);
