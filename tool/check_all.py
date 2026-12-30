@@ -3,6 +3,7 @@
 The checks run at the same time. Each compiles into a folder of its own, because Cargo lets only one command at a time use a folder. The output of a check is shown only when it fails."""
 import argparse
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -15,6 +16,9 @@ from workspace import BOLD, DIM, END, GREEN, RED, ROOT, capture
 LONGEST_TESTS = 2   # seconds, for the tests of one package without compiling
 LONGEST = 60        # seconds, for all checks when everything is compiled and the Mac is not busy
 PYTHON = sys.executable
+# The folders in `target` that the checks here compile into, and the most that each may hold. Cargo never removes an old build.
+COMPILED = ('api-docs', 'docs-check-out', 'docs-links', 'lints', 'mixer', 'samples-check', 'test-command-check-out', 'tutorial-out', 'views-check')
+LARGEST = 1 << 30   # bytes
 LINTS = ['cargo', 'clippy', '-q', '--all-targets', '--workspace', '--target-dir', 'target/lints', '--', '-D', 'warnings']
 # The checks in Dolphin, and the files that each is for.
 IN_DOLPHIN = {
@@ -70,6 +74,16 @@ def run_all(wanted):
     return failed
 
 
+def remove_old_builds(target=ROOT / 'target', largest=LARGEST):
+    """Deletes each folder of a check that has become too large. The next run compiles it again."""
+    for name in COMPILED:
+        folder = target / name
+        size = sum(file.lstat().st_blocks * 512 for file in folder.rglob('*') if file.is_file())
+        if size > largest:
+            shutil.rmtree(folder, ignore_errors=True)
+            print(f'  Deleted target/{name}, which had grown to {size / (1 << 30):.1f} GB. The next run compiles it again.')
+
+
 def changed_files():
     """Returns the files that differ from main, committed or not."""
     git = ['git', '-C', ROOT]
@@ -88,6 +102,7 @@ def main():
     add_samples_option(parser)
     samples: Path = parser.parse_args().samples.resolve()
     failed = run_all(checks(samples))
+    remove_old_builds()
     if needed := dolphin_checks(changed_files()):
         print('\n  Your changes also need these checks in Dolphin:')
         for check in needed:
