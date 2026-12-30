@@ -14,7 +14,7 @@ Included in `porpoise::prelude`. New to this? Read [Menus](../menus.md) first.
 | [`Menu::button_if`](#menubutton_if) | Adds a button that is gray and cannot be chosen while `possible` is `false`. |
 | [`Menu::toggle`](#menutoggle) | Adds a row that switches between on and off. |
 | [`Menu::slider`](#menuslider) | Adds a number that left and right change by 1, from `low` to `high`. |
-| [`Menu::select`](#menuselect) | Adds a choice from a list, which must not be empty. |
+| [`Menu::select`](#menuselect) | Adds a choice from a list. |
 | [`Menu::text`](#menutext) | Adds text that cannot be chosen. |
 | [`Menu::start_at`](#menustart_at) | Sets the row that is chosen when the menu opens, counted from 0. |
 | [`Menu::top`](#menutop) | Sets the `y` of the first row, in pixels. |
@@ -79,11 +79,9 @@ Adds a number that left and right change by 1, from `low` to `high`. Returns `tr
 fn select(&mut self, label: impl Display, mut value: impl Setting<usize>, from: &[&str]) -> bool
 ```
 
-Adds a choice from a list, which must not be empty. `value` is the number of the choice, from 0. Returns `true` in the update in which it changes.
+Adds a choice from a list. `value` is the number of the choice, from 0. Returns `true` in the update in which it changes.
 
-**Panics**
-
-Panics if the list is empty.
+While the list is empty, the row is gray and cannot be chosen, and `value` stays as it is.
 
 #### `Menu::text`
 
