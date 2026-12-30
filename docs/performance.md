@@ -72,7 +72,7 @@ impl Scene for Flight {
 
 Reference: [`log_slow_frames`](api/performance.md#log_slow_frames), [`draw`](api/pictures.md#draw), [`zone`](api/performance.md#zone)
 
-The line has the number of missed frames. Its times, its three slowest zones and your text are about one frame: the one that the player waited for longest. The log appears in the terminal while you develop. It stops after 3000 lines.
+The line has the number of [missed frames](glossary.md#missed-frame). Its times, its three slowest zones and your text are about one frame: the one that the player waited for longest. The log appears in the terminal while you develop. It stops after 3000 lines.
 
 A console has no terminal. `slow_frames()` returns the last 60 lines, so write them to the SD card when the player pauses the game:
 
