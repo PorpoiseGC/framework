@@ -22,14 +22,6 @@ pub fn console<R>(with: impl FnOnce(&mut Pretend) -> R) -> R {
     CONSOLE.with(|c| with(&mut c.borrow_mut()))
 }
 
-pub fn sin(x: f32) -> f32 {
-    x.sin()
-}
-
-pub fn cos(x: f32) -> f32 {
-    x.cos()
-}
-
 pub fn atan2(y: f32, x: f32) -> f32 {
     y.atan2(x)
 }
@@ -38,8 +30,13 @@ pub fn exp(x: f32) -> f32 {
     x.exp()
 }
 
-pub fn sqrt(x: f32) -> f32 {
-    x.sqrt()
+pub fn pow(base: f32, x: f32) -> f32 {
+    base.powf(x)
+}
+
+/// Does the work at once, so that a test gets the same result each time.
+pub fn background(work: std::boxed::Box<dyn FnOnce() + Send>) {
+    work()
 }
 
 pub fn pads() -> [Pad; 4] {

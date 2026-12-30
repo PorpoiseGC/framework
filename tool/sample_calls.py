@@ -25,6 +25,7 @@ VIEW = re.compile(r'\bview!\((.*?)\);', re.S)
 TEXT_MACRO = re.compile(r'\b(?:text|center|title|right|log)!\(((?:"(?:[^"\\]|\\.)*"|[^"()]|\((?:"(?:[^"\\]|\\.)*"|[^"()]|\((?:[^()]|\([^()]*\))*\))*\))*)\)')
 SAMPLE = re.compile(rf'^(```rust[^\n]*)\n(.*?)^```\n(?:\n{START}[^\n]*\n)?', re.M | re.S)
 SAME_AS = {'Sprite': 'Image'}       # as in tool/api_docs.py
+GX_DRAW = 'gx::draw'               # and not `draw`, which draws an image or a model
 IN_EVERY_SAMPLE = ('vec2', 'vec3')  # linked once on a page
 
 
@@ -38,7 +39,8 @@ def known_entries():
         for level, heading in re.findall(r'^(#{1,6}) (.+)$', re.sub(r'^```.*?^```$', '', page.read_text(), flags=re.M | re.S), re.M):
             anchor = anchors.add(heading)
             if len(level) > 2 and heading.startswith('`'):
-                entries[heading.strip('`')] = f'api/{page.name}#{anchor}'
+                name = heading.strip('`')
+                entries[GX_DRAW if name == 'draw' and page.name == 'graphics-chip.md' else name] = f'api/{page.name}#{anchor}'
     return entries
 
 
@@ -91,6 +93,8 @@ def entry_of(address):
     kind, name, method = meaning.groups()
     if method:
         return f'{SAME_AS.get(name, name)}::{method}'
+    if address.endswith('/gx/fn.draw.html'):
+        return GX_DRAW
     return {'fn': name, 'macro': f'{name}!'}.get(kind)
 
 

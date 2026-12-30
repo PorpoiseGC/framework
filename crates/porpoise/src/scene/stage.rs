@@ -97,6 +97,9 @@ impl Stage {
     pub fn name(&self) -> &'static str {
         self.layers.last().map_or("", |layer| layer.name)
     }
+    pub(crate) fn describe(&self) -> String {
+        self.layers.last().map_or_else(String::new, |layer| layer.scene.describe())
+    }
     pub(crate) fn uis(&self) -> impl DoubleEndedIterator<Item = &Ui> {
         self.layers.iter().map(|layer| &layer.ui)
     }

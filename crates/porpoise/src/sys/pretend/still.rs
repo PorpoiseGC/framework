@@ -2,7 +2,7 @@
 use crate::{
     color::Color,
     scene::Scenes,
-    sys::{Blend, Corner, Lamp, Look, Network, Run, Surface, Texture},
+    sys::{Blend, Corner, FrameTimes, Lamp, Look, Network, Run, Surface, Texture},
 };
 use core::ffi::CStr;
 use std::string::String;
@@ -37,6 +37,10 @@ pub fn part(_: &Surface, _: &[Run]) {}
 pub fn board(_: &[[f32; 3]; 4], _: &[u16; 4], _: *const Texture, _: u32, _: Blend) {}
 pub fn flush_memory(_: *const u8, _: usize) {}
 pub fn wait_graphics() {}
+/// A test on the Mac draws no pixels.
+pub fn pixels() -> u32 {
+    0
+}
 
 pub fn sound_late() -> u32 {
     0
@@ -71,6 +75,14 @@ pub fn argument(_: &str) -> String {
 pub fn mark(_: &'static CStr) {}
 pub fn count(_: &'static CStr, _: u32) {}
 pub fn zone(_: &'static CStr, _: bool) {}
+pub fn game_zone(_: &str, _: bool) {}
+pub fn frame_update(_: bool) {}
+pub fn frame_draw() {}
+pub fn frame_show() {}
+/// The times that a test wrote.
+pub fn frame_times() -> FrameTimes {
+    super::console(|c| c.times)
+}
 pub fn quit() {
     std::panic!("`quit()` was called, which ends the game. A test cannot go on after that")
 }

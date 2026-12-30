@@ -90,9 +90,9 @@ These pages are also [on gamecube.guide](https://gamecube.guide/porpoise/docs/),
 | Start | [First game](docs/first-game.md), [commands](docs/commands.md), [sample programs](docs/samples.md), [Rust on the GameCube](docs/rust.md) |
 | Make screens | [Scenes](docs/scenes.md), [drawing](docs/drawing.md), [text](docs/text.md), [menus](docs/menus.md), [views](docs/views.md) with tags and classes as in HTML and Tailwind |
 | Play and remember | [Controllers](docs/controllers.md), [sound](docs/sound.md), [saving](docs/saving.md) |
-| Build a world | [Movement and math](docs/movement.md), [tile maps](docs/tile-maps.md), [3D](docs/3d.md), [assets](docs/assets.md), [assets made by code](docs/making-assets.md) |
-| Connect | [SD cards, memory cards and the network](docs/files-and-network.md) |
-| Finish | [Tests](docs/testing.md), [scripts and performance](docs/scripts.md), [on the console](docs/console.md) |
+| Build a world | [Movement and math](docs/movement.md), [tile maps](docs/tile-maps.md), [3D](docs/3d.md), [assets](docs/assets.md), [assets made by code](docs/making-assets.md), [custom graphics](docs/graphics-chip.md) |
+| Connect | [SD cards, memory cards and the network](docs/files-and-network.md), [C code](docs/c-code.md) |
+| Finish | [Tests](docs/testing.md), [scripts](docs/scripts.md), [performance](docs/performance.md), [on the console](docs/console.md) |
 | Look up | [API reference](docs/api/README.md), [glossary](docs/glossary.md), [problems](docs/troubleshooting.md), [new names since 0.1.0](docs/upgrading.md) |
 
 To change Porpoise itself, read [Helping with Porpoise](CONTRIBUTING.md).

@@ -63,9 +63,25 @@ PAGES = [
         'Find what is at a point on the screen': 'ray_through world_to_screen Ray',
         'Smooth the edges': 'antialias',
     }),
-    Page('sound', 'Sound', ('Sound and music', 'sound.md'), ['sound/mod.rs', 'sound/looping_sound.rs', 'sound/stream.rs'], 'Channel Start Voices late silence', {
+    Page('graphics-chip', 'The graphics chip', ('Custom graphics', 'graphics-chip.md'), ['graphics/gx/mod.rs', 'graphics/gx/names.rs', 'graphics/gx/memory.rs'], '', {
+        'Draw with your own settings': 'draw Gx wait',
+        'Send vertices': 'Vertices Primitive Attribute Input Size ColorSize Slot',
+        'Keep data for the chip': 'Buffer Plain Texture texture_bytes TextureFormat Wrap Filter DisplayList',
+        'Set the light': 'Light Channel From Diffuse Attenuation',
+        'Make the color of a pixel': 'Raster ColorIn AlphaIn Combine Op Bias Scale Register Mode Konst Part',
+        'Bend a texture with another': 'Bend BendFormat BendBias BendMatrix BendWrap Source',
+        'Finish a pixel': 'Test Join Factor Cull Fog PointTexture',
+        'Count pixels': 'pixels',
+    }),
+    Page('performance', 'Performance', ('Performance', 'performance.md'), ['performance.rs', 'task.rs'], 'Performance', {
+        'See how long a frame takes': 'show_frame_stats frame_stats FrameStats Limit last_frame FrameTimes',
+        'Find what is slow': 'zone zones Zone count_pixels log_slow_frames',
+        'Do more in a frame': 'overlap_frames spawn Task',
+    }),
+    Page('sound', 'Sound', ('Sound and music', 'sound.md'), ['sound/mod.rs', 'sound/looping_sound.rs', 'sound/song.rs', 'sound/stream.rs'], 'Channel Start Voices late silence', {
         'Play sounds and music': 'play play_with play_music stop_music sound_volume music_volume Sound',
         'Keep a sound playing and change it': 'LoopingSound',
+        'Read long music from a file': 'Song',
         'Make sound while the game runs': 'Stream',
     }),
     Page('saving', 'Saving', ('Save progress', 'saving.md'), ['storage/save.rs', 'storage/saveable.rs'], 'Store Label Setting read match_screenshot tell write', {
@@ -81,11 +97,12 @@ PAGES = [
     Page('network', 'Network', ('Files and network', 'files-and-network.md'), ['net/mod.rs'], '', {'Fetch a page': 'fetch', 'Serve a website': 'WebServer Request escape_html'}),
     Page('programs', 'Other programs', ('Files and network', 'files-and-network.md'), ['storage/programs.rs'], '', {'Start another program': 'start_program start_program_with_back_buttons last_program'}),
     Page('grids', 'Grids', ('Tile maps', 'tile-maps.md'), ['grid.rs'], '', {'Make and read a grid': 'Grid', 'Read the result of a collision': 'Contacts RayHit'}),
-    Page('numbers', 'Math and random numbers', ('Movement and math', 'movement.md'), ['math/mod.rs', 'math/number.rs', 'math/vec2.rs', 'math/vec3.rs', 'math/matrix.rs', 'random.rs', 'list.rs'], 'Range Number', {
+    Page('numbers', 'Math and random numbers', ('Movement and math', 'movement.md'), ['math/mod.rs', 'math/exact.rs', 'math/number.rs', 'math/vec2.rs', 'math/vec3.rs', 'math/matrix.rs', 'random.rs', 'list.rs'], 'Range Number', {
         'Work with points on the screen': 'vec2 Vec2',
         'Work with positions in a 3D world': 'vec3 Vec3 Matrix',
         'Get random numbers': 'random one_in set_random_seed',
         'Calculate with decimals': 'FloatExt smoothstep ease_out_back',
+        'Calculate with radians': 'sin cos atan2 exp pow',
         'Change a list': 'List',
     }),
     Page('testing', 'Testing', ('Tests', 'testing.md'), ['testing/mod.rs', 'testing/on_the_mac.rs', 'testing/world.rs', 'testing/hands.rs', 'testing/look.rs', 'testing/expect.rs'], '', {

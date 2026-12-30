@@ -13,6 +13,7 @@ pub mod list;
 pub mod math;
 pub mod menu;
 pub mod net;
+pub mod performance;
 pub mod prelude;
 pub mod random;
 pub mod scene;
@@ -20,12 +21,15 @@ pub mod sound;
 mod state;
 mod storage;
 pub mod sys;
+pub mod task;
 #[cfg(watched)]
 pub mod testing;
 pub mod view;
 
 pub(crate) use graphics::queue;
-pub use graphics::{antialias, billboard, camera, canvas, color, image, mesh, model, morph, particles, shapes, text};
+pub use graphics::{
+    antialias, billboard, camera, canvas, color, gx, image, mesh, model, morph, particles, shapes, text,
+};
 pub use sound::stream;
 pub use storage::{cards, files, programs, save};
 

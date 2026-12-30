@@ -17,6 +17,7 @@ Included in `porpoise::prelude`, except for the entries that show a `use` line. 
 | [`Scene::draw`](#scenedraw) | Draws the scene, once for each frame. |
 | [`Scene::view`](#sceneview) | Describes the screen with tags and classes: `view!(ui, <column>…</column>)`. |
 | [`Scene::menu`](#scenemenu) | Adds the rows of a menu: `if menu.button("Play") { … }`. |
+| [`Scene::describe`](#scenedescribe) | Returns text about the scene for the log of slow frames. |
 | [`Scene::reset`](#scenereset) | Decides what the Reset button does. |
 | [`Scene::is_overlay`](#sceneis_overlay) | Returns `true` to keep the scene below visible, as for a pause menu. |
 | [`scenes!`](#scenes-1) | Lists the scenes of the game, first the one that it starts with: `scenes!(Title, Play);`. |
@@ -132,6 +133,18 @@ fn menu(&mut self, menu: &mut Menu)
 Adds the rows of a menu: `if menu.button("Play") { … }`.
 
 Porpoise calls it after each `update`, and draws the menu on top of what `draw` draws.
+
+This function is optional.
+
+#### `Scene::describe`
+
+```rust,ignore
+fn describe(&self) -> String
+```
+
+Returns text about the scene for the log of slow frames.
+
+Give what helps to repeat the situation, such as the position of the hero and the number of enemies. Porpoise calls it only when it writes a line. See [`log_slow_frames`](performance.md#log_slow_frames).
 
 This function is optional.
 

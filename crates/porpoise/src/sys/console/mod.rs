@@ -17,7 +17,10 @@ use super::Pad;
 #[cfg(watched)]
 use super::Pretend;
 use crate::scene::Scenes;
-use core::{ffi::c_char, fmt::Write};
+use core::{
+    ffi::{c_char, c_void},
+    fmt::Write,
+};
 
 unsafe extern "C" {
     fn eng_microseconds() -> u64;
@@ -26,19 +29,10 @@ unsafe extern "C" {
     fn eng_quit();
     fn eng_reset_was_pressed() -> i32;
     fn eng_free(memory: *mut u8);
-    fn sinf(x: f32) -> f32;
+    fn eng_background(work: extern "C" fn(*mut c_void), with: *mut c_void);
     fn atan2f(y: f32, x: f32) -> f32;
-    fn cosf(x: f32) -> f32;
-    fn sqrtf(x: f32) -> f32;
     fn expf(x: f32) -> f32;
-}
-
-pub fn sin(x: f32) -> f32 {
-    unsafe { sinf(x) }
-}
-
-pub fn cos(x: f32) -> f32 {
-    unsafe { cosf(x) }
+    fn powf(base: f32, x: f32) -> f32;
 }
 
 pub fn atan2(y: f32, x: f32) -> f32 {
@@ -58,8 +52,8 @@ pub fn exp(x: f32) -> f32 {
     unsafe { expf(x) }
 }
 
-pub fn sqrt(x: f32) -> f32 {
-    unsafe { sqrtf(x) }
+pub fn pow(base: f32, x: f32) -> f32 {
+    unsafe { powf(base, x) }
 }
 
 pub fn microseconds() -> u64 {
@@ -76,6 +70,16 @@ pub fn motor(port: usize, on: bool) {
     #[cfg(watched)]
     console(|c| c.motor[port] = on);
     unsafe { eng_motor(port as i32, on as i32) }
+}
+
+/// Runs `work` in a thread that gets the processor while the game waits for the TV.
+pub fn background(work: alloc::boxed::Box<dyn FnOnce() + Send>) {
+    extern "C" fn run(with: *mut c_void) {
+        let work = unsafe { alloc::boxed::Box::from_raw(with as *mut alloc::boxed::Box<dyn FnOnce() + Send>) };
+        work()
+    }
+    let with = alloc::boxed::Box::into_raw(alloc::boxed::Box::new(work));
+    unsafe { eng_background(run, with as *mut c_void) }
 }
 
 /// A text for C on the stack, with a 0 at its end. A text longer than 255 bytes is cut.
