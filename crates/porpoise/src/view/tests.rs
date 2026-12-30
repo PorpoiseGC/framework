@@ -256,3 +256,59 @@ it!("keeps a list where it is when the focus leaves it", {
     see("row 9.");
     dont_see("row 4.");
 });
+
+/// Asks for an element in every frame. A press of A shows it.
+#[derive(Default)]
+struct Meter {
+    is_open: bool,
+}
+impl Scene for Meter {
+    fn view(&mut self, ui: &mut Ui) {
+        view!(ui, <column>
+            <space name="score" class="h-8" />
+            if self.is_open {
+                <space name="meter" class="h-8" />
+            }
+            <button @press={self.is_open = !self.is_open}>"Open"</button>
+        </column>);
+    }
+    fn draw(&self) {
+        if self.is_open {
+            element_rect("meter");
+        }
+    }
+}
+
+fn logged() -> Vec<String> {
+    crate::sys::console(|c| c.log.clone())
+}
+
+#[cfg(debug_assertions)]
+it!("logs once that an element is not there, with the names that are", {
+    struct Wrong;
+    impl Scene for Wrong {
+        fn view(&mut self, ui: &mut Ui) {
+            view!(ui, <column><space name="bars" class="h-8" /><space /><space name="score" class="h-8" /></column>);
+        }
+        fn draw(&self) {
+            element_rect("bar");
+        }
+    }
+    start(Wrong);
+    (0..5).for_each(|_| wait(1));
+    expect(logged()).to_be(vec![
+        "element_rect found no element with the name \"bar\". The names on the screen are: \"bars\", \"score\""
+            .to_string(),
+    ]);
+});
+it!("logs nothing in the one frame between a press and the view that it changes", {
+    start(Meter::default());
+    for _ in 0..3 {
+        hold(A); // opens or closes it
+        (0..5).for_each(|_| wait(1)); // `wait` draws once, at its end
+        release(A);
+        (0..5).for_each(|_| wait(1));
+    }
+    expect(found("meter").3).to_be(32);
+    expect(logged()).to_be(Vec::<String>::new());
+});

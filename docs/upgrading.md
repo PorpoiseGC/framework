@@ -23,6 +23,14 @@ The Reset button now [ends the game](console.md#leave-the-game), unless the scen
 - **New saves have [the type of each value](saving.md#change-what-you-save).** `load` returns the default when the type is different. A value from 0.1.0 has no type until your game saves it again, so `load` does not check it.
 - **Porpoise asks before it replaces a save that the game has not read.** That happens when [the player changes the card](saving.md#when-the-player-changes-the-card). If your game calls `hide_card_messages`, it has to ask this itself.
 
+## Changes on the screen
+
+- **After `wide_screen(true)`, these three use the whole page:** `keep_on_screen`, `is_off_screen` and `cells_on_screen`. The right edge is then at 853 pixels. In 0.1.0 it stayed at 640. If your game corrects for that itself, remove the correction.
+- **`tint` keeps an earlier `fade`.** In 0.1.0 it made the image or model opaque again. If your game relies on that, remove the `fade`.
+- **`fade` keeps an earlier `glow` or `only_where_hidden` of a model.** In 0.1.0 the last call won.
+- **A billboard needs a `camera` call before it, as a model does.** Without one, the game stops with a message. In 0.1.0 the billboard did not show.
+- **`all_vertices` also counts billboards, and meshes that your game builds.** If `porpoise perf` fails, raise this limit in `gcdev.toml` to a little above the number that it shows.
+
 ## In a game
 
 | 0.1.0 | Now |

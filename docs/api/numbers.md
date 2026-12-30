@@ -15,8 +15,8 @@ Included in `porpoise::prelude`. New to this? Read [Movement and math](../moveme
 | [`Vec2::dot`](#vec2dot) | Returns the dot product. |
 | [`Vec2::near`](#vec2near) | Returns `true` if the distance to `other` is less than `distance` pixels. |
 | [`Vec2::move_by`](#vec2move_by) | Adds `x` and `y` to the position, in pixels. |
-| [`Vec2::keep_on_screen`](#vec2keep_on_screen) | Moves the position to at least 20 pixels inside the edges of a 640 by 480 screen. |
-| [`Vec2::is_off_screen`](#vec2is_off_screen) | Returns `true` if the position is more than 40 pixels outside a 640 by 480 screen. |
+| [`Vec2::keep_on_screen`](#vec2keep_on_screen) | Moves the position to at least 20 pixels inside the edges of the screen. |
+| [`Vec2::is_off_screen`](#vec2is_off_screen) | Returns `true` if the position is more than 40 pixels outside the screen. |
 | [`Vec2::is_below_screen`](#vec2is_below_screen) | Returns `true` if the position is more than 20 pixels below the screen (`y` above 500). |
 | [`Vec2::rotated`](#vec2rotated) | Returns the direction or speed, turned clockwise by an angle in degrees. |
 | [`Vec2::angle`](#vec2angle) | Returns the angle of the vector in degrees, clockwise from the right. |
@@ -90,7 +90,7 @@ struct Vec2
 
 A position, a distance or a speed on the screen, in pixels.
 
-The screen is 640 pixels wide and 480 high. `x` grows to the right, and `y` grows downwards. You can add and subtract two vectors, and multiply one by a number.
+The screen is 640 pixels wide, or 853 after `wide_screen(true)`, and 480 high. `x` grows to the right, and `y` grows downwards. You can add and subtract two vectors, and multiply one by a number.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -155,7 +155,9 @@ Adds `x` and `y` to the position, in pixels.
 fn keep_on_screen(&mut self)
 ```
 
-Moves the position to at least 20 pixels inside the edges of a 640 by 480 screen.
+Moves the position to at least 20 pixels inside the edges of the screen.
+
+The screen is [`page_width`](shapes.md#page_width) pixels wide, so more after `wide_screen(true)`, and 480 high.
 
 #### `Vec2::is_off_screen`
 
@@ -163,7 +165,9 @@ Moves the position to at least 20 pixels inside the edges of a 640 by 480 screen
 fn is_off_screen(self) -> bool
 ```
 
-Returns `true` if the position is more than 40 pixels outside a 640 by 480 screen.
+Returns `true` if the position is more than 40 pixels outside the screen.
+
+The screen is [`page_width`](shapes.md#page_width) pixels wide, so more after `wide_screen(true)`, and 480 high.
 
 #### `Vec2::is_below_screen`
 

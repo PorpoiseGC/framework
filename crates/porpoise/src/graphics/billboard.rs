@@ -1,6 +1,7 @@
 //! Draw images that stand in a 3D world and face the camera, such as trees and signs.
 use super::{
     Drawable,
+    camera::need_camera,
     image::{Image, Sprite},
     queue::flush,
 };
@@ -30,6 +31,7 @@ impl Sprite {
 impl Drawable for Billboard {
     type At = Vec3;
     fn draw_at(self, foot: Vec3) {
+        need_camera();
         let sprite = self.sprite;
         #[cfg(watched)]
         sys::note_model(sprite.image.texture as *const sys::Texture as usize, foot);
@@ -46,8 +48,36 @@ impl Drawable for Billboard {
         }
         flush();
         state.counts.batches += 1;
+        state.counts.corners += 4;
+        state.counts.triangles += 2;
         let (top, side) = (foot + up, vec3(half_wide, 0, 0));
         let corners = [top - side, top + side, foot + side, foot - side].map(|corner| [corner.x, corner.y, corner.z]);
-        sys::board(&corners, &sprite.image.part, sprite.image.texture, sprite.tint.0, sprite.blend);
+        sys::board(&corners, &sprite.image.part, sprite.image.texture, sprite.color().0, sprite.blend);
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{prelude::*, testing::*};
+
+    fn tree() -> Image {
+        static TREE: sys::Texture = sys::Texture::PLAIN;
+        Image { texture: &TREE, size: (8, 8), part: [0; 4] }
+    }
+
+    it!("counts the vertices and triangles of a billboard in what a frame costs", {
+        struct Forest;
+        impl Scene for Forest {
+            fn draw(&self) {
+                camera(Camera::new(vec3(0, 2, 6), vec3(0, 0, 0)));
+                draw(tree().billboard(1.0), vec3(0, 0, 0));
+                draw(tree().billboard(1.0), vec3(1, 0, 0));
+            }
+        }
+        start(Forest);
+
+        let counts = state().counts;
+        expect((counts.corners, counts.triangles)).to_be((8, 4));
+    });
 }

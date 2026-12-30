@@ -124,6 +124,8 @@ fn build(self) -> Mesh
 
 Turns the faces into a list that the graphics chip can read. This takes time, so do not call it in every update.
 
+Rounds each position, by up to 0.001 in a mesh whose coordinates are at most 60, and by more in a larger one. When two meshes of different size share an edge, a thin gap can show there. Multiples of 1/16 are kept exactly up to 2000, so use them for a shared edge.
+
 ## Draw a mesh
 
 ### `Mesh`

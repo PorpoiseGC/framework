@@ -49,7 +49,7 @@ Reference: [`draw`](api/pictures.md#draw), [`Image::scale`](api/pictures.md#imag
 | `.glow()` | adds its colors to what is behind it, for fire and light |
 | `.anchor_top_left()` | puts its top left corner at the position |
 
-To draw one image in many colors, paint the file in white and gray, and tint it. Write `tint` before `fade`: a tint after it makes the image opaque again.
+To draw one image in many colors, paint the file in white and gray, and tint it. The order of these methods does not matter, except that `size` replaces an earlier `scale` or `mirror`.
 
 <a id="a-picture-that-moves"></a>
 
@@ -179,7 +179,7 @@ For a level made of squares, see [tile maps](tile-maps.md).
 
 ## Support wide TVs
 
-Call `wide_screen(true)` when the player has a 16:9 TV, for example from an option in a menu. The screen is then 853 pixels wide, and nothing looks stretched on such a TV. `page_width()` returns the width that is in use.
+Call `wide_screen(true)` when the player has a 16:9 TV, for example from an option in a menu. The screen is then 853 pixels wide, and nothing looks stretched on such a TV. `page_width()` returns the width that is in use. Write it in place of 640 in your own code, such as `rectangle(0, 0, page_width(), 480, NIGHT)`.
 
 ## Draw faster
 

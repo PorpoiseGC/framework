@@ -11,8 +11,9 @@ use crate::{
     sound::Voices,
     sys::Piece,
     text::Pen,
+    view::Missing,
 };
-use alloc::boxed::Box;
+use alloc::{boxed::Box, vec::Vec};
 
 /// The random seed of a test. A game on the console sets another one when it starts.
 pub const DICE: u32 = 0x2F6E_2B17;
@@ -34,14 +35,16 @@ pub struct State {
     pub voices: Voices,
     pub dice: u32,
     pub counts: Counts,
+    pub missing_elements: Vec<Missing>,
 }
 
 /// What a frame costs, for `porpoise perf`. The counts are exact in Dolphin, and its times are not.
 #[derive(Default, Clone, Copy)]
 pub struct Counts {
     pub batches: u32,
-    /// Vertices of images, text and models together.
+    /// Vertices of everything that is drawn.
     pub corners: u32,
+    /// Triangles in the world, and not those of flat images and text.
     pub triangles: u32,
     pub models: u32,
     pub hidden: u32,
@@ -73,6 +76,7 @@ impl State {
             voices: Voices::default(),
             dice: DICE,
             counts: Counts::default(),
+            missing_elements: Vec::new(),
         }
     }
 }

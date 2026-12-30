@@ -8,7 +8,7 @@ mod layout;
 mod tests;
 
 use crate::{image::Image, sound::Sound, state::state};
-use alloc::{string::String, vec::Vec};
+use alloc::{format, string::String, vec::Vec};
 use class::{Class, Style};
 use core::{
     fmt::{Arguments, Write},
@@ -16,6 +16,8 @@ use core::{
 };
 
 pub use porpoise_macros::{view, view_file};
+
+const LONGEST_FRAME: u32 = 6; // updates
 
 enum Kind {
     Box,
@@ -227,13 +229,45 @@ pub struct Rect {
     pub height: f32,
 }
 
-/// Returns the position and size of the element with this name, so that `draw` can draw there. Write `<space name="bars" class="h-32" />`, and then `element_rect("bars")`. If no element has the name, all numbers are 0.
+/// Returns the position and size of the element with this name, so that `draw` can draw there. Write `<space name="bars" class="h-32" />`, and then `element_rect("bars")`.
+///
+/// If no element has the name, all numbers are 0. A debug build then logs the names that exist, once for each wrong name.
 pub fn element_rect(name: &str) -> Rect {
     let found = state().stage.uis().rev().find_map(|ui| ui.nodes.iter().find(|node| node.name == name));
+    if cfg!(debug_assertions) && found.is_none() {
+        note_missing(name);
+    }
     found.map_or(Rect::default(), |node| Rect {
         x: node.start[0],
         y: node.start[1],
         width: node.size[0],
         height: node.size[1],
     })
+}
+
+/// A name that `element_rect` did not find.
+#[doc(hidden)]
+pub struct Missing {
+    name: String,
+    /// The update in which it was missing last.
+    update: u32,
+    is_logged: bool,
+}
+
+/// Logs that no element has this name, when that is so in two frames that follow each other. A single frame is no mistake: after a press, `draw` runs before the scene lists its elements again.
+fn note_missing(name: &str) {
+    let state = state();
+    let now = state.stage.updates;
+    let Some(missing) = state.missing_elements.iter_mut().find(|missing| missing.name == name) else {
+        return state.missing_elements.push(Missing { name: name.into(), update: now, is_logged: false });
+    };
+    let since = now.wrapping_sub(core::mem::replace(&mut missing.update, now));
+    if missing.is_logged || since == 0 || since > LONGEST_FRAME {
+        return;
+    }
+    missing.is_logged = true;
+    let names = state.stage.uis().rev().flat_map(|ui| &ui.nodes).map(|node| node.name).filter(|name| !name.is_empty());
+    let names: Vec<String> = names.map(|name| format!("\"{name}\"")).collect();
+    let names = if names.is_empty() { "none".into() } else { names.join(", ") };
+    crate::log!("element_rect found no element with the name \"{name}\". The names on the screen are: {names}");
 }

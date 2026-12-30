@@ -35,6 +35,7 @@ pub struct MeshBuilder {
 pub struct Mesh {
     shape: Box<Shape>,
     _list: Vec<Line>,
+    _whole: Box<[sys::Piece]>,
     parts: Box<[sys::Part]>,
 }
 
@@ -137,12 +138,28 @@ impl MeshBuilder {
     }
 
     /// Turns the faces into a list that the graphics chip can read. This takes time, so do not call it in every update.
+    ///
+    /// Rounds each position, by up to 0.001 in a mesh whose coordinates are at most 60, and by more in a larger one. When two meshes of different size share an edge, a thin gap can show there. Multiples of 1/16 are kept exactly up to 2000, so use them for a shared edge.
     pub fn build(self) -> Mesh {
         let largest = |most: f32, c: &Corner| most.max(c.at.x.abs()).max(c.at.y.abs()).max(c.at.z.abs());
         let scale = scale_for(self.corners.iter().fold(0.0, largest));
         let reach = self.corners.iter().map(|c| c.at.length()).fold(0.0, f32::max);
         let list = in_lines(&self.commands(scale));
         sys::flush_memory(list.as_ptr() as *const u8, size_of_val(&*list));
+
+        let corners = self.corners.len() as u32;
+        // One piece with everything, so that `porpoise perf` counts it.
+        let whole: Box<[sys::Piece]> = Box::new([sys::Piece {
+            start: 0,
+            bytes: size_of_val(&*list) as u32,
+            corners,
+            triangles: corners / 3,
+            axis: [0.0; 3],
+            near: 0.0,
+            lean: 2.0, // more than 1: always drawn, whichever way its faces look
+            middle: [0.0; 3],
+            radius: reach,
+        }]);
 
         let texture = self.image.map(|image| image.texture);
         let kind =
@@ -154,7 +171,8 @@ impl MeshBuilder {
             palette: core::ptr::null(),
             color: WHITE.0,
             kind,
-            pieces: &[],
+            // SAFETY: this `Mesh` holds the box, which never moves.
+            pieces: unsafe { &*(&*whole as *const [sys::Piece]) },
         };
         let parts: Box<[sys::Part]> = if self.is_empty() { Box::new([]) } else { Box::new([part]) };
         // SAFETY: the shape points to the parts, and the parts to the list. This `Mesh` holds all three in boxes that never move.
@@ -165,7 +183,7 @@ impl MeshBuilder {
             reach,
             scale,
         });
-        Mesh { shape, _list: list, parts }
+        Mesh { shape, _list: list, _whole: whole, parts }
     }
 
     fn commands(&self, scale: f32) -> Vec<u8> {
@@ -191,7 +209,7 @@ impl MeshBuilder {
     }
 }
 
-/// Returns the number to divide positions by, because they are sent as numbers between -2 and 2. It is always a power of two. Meshes of about the same size that touch then round their corners to the same position, and no gap shows between them. When one mesh is more than twice as large as the other, that is certain only for positions that need no rounding, such as 3 or 0.25.
+/// Returns the number to divide positions by, because they are sent as numbers between -2 and 2. It is always a power of two. Meshes of about the same size that touch then round their corners to the same position, and no gap shows between them. When one mesh is more than twice as large as the other, that is certain only for positions that need no rounding. A larger step for all meshes would close that gap, and would bend small meshes.
 fn scale_for(largest: f32) -> f32 {
     let mut scale = 1.0 / 1024.0;
     while scale * MOST_SENT < largest {
@@ -252,7 +270,7 @@ impl Drawable for &Mesh {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::*;
+    use crate::{prelude::*, state::state, testing::*};
 
     /// Returns the corners as the chip gets them: read from the finished list and multiplied by the scale.
     fn sent(mesh: &Mesh) -> Vec<Vec3> {
@@ -279,6 +297,31 @@ mod tests {
             for v in [corner.x, corner.y, corner.z] {
                 expect((v + 7.1).abs().min((v - 3.0).abs())).to_be_less_than(0.001);
             }
+        }
+    });
+    it!("counts the vertices and triangles of a mesh in what a frame costs", {
+        struct World(Mesh);
+        impl Scene for World {
+            fn draw(&self) {
+                camera(Camera::new(vec3(0, 2, 6), vec3(0, 0, 0)));
+                draw(&self.0, vec3(0, 0, 0));
+            }
+        }
+        start(World(block(-1.0, 1.0)));
+
+        let counts = state().counts;
+        expect((counts.corners, counts.triangles)).to_be((36, 12)); // six sides of two triangles
+    });
+    it!("keeps a multiple of a sixteenth exactly, in a small mesh and in one of 2000 units", {
+        let edge = 3.0 + 1.0 / 16.0;
+        for far in [4.0, 100.0, 2000.0] {
+            expect(sent(&block(edge, far)).contains(&vec3(edge, edge, edge))).to_be(true);
+        }
+    });
+    it!("moves any other corner by less than 0.001 in a mesh of up to 60 units", {
+        for edge in [0.1, 3.3, 7.77, 41.239] {
+            let nearest = sent(&block(edge, 60.0)).into_iter().map(|c| (c - vec3(edge, edge, edge)).length());
+            expect(nearest.fold(f32::MAX, f32::min)).to_be_less_than(0.0017); // 0.001 on each of the three axes
         }
     });
     it!("sends the shared corner of two meshes to the same spot", {

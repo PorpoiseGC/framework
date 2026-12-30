@@ -106,7 +106,7 @@ Reference: [`Grid::from_text`](api/grids.md#gridfrom_text), [`stick`](api/contro
 - **The edge of the level:** there are no walls outside the grid. Put solid squares around the level, or the player falls out.
 - **The coins:** `touching` returns the squares under the box. The example collects them in a list first, because Rust does not let you change the grid while you read from it.
 
-`cells_on_screen` returns only the squares in an area of 640 by 480 pixels, so a large level costs no more than a small one. After `wide_screen(true)`, it leaves out the squares at the right edge. Use `iter()` there.
+`cells_on_screen` returns only the squares that are on the screen, so a large level costs no more than a small one.
 
 ## Find what a shot hits
 
