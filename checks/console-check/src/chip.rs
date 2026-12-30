@@ -1,5 +1,4 @@
-//! A drawing that uses the graphics chip directly: a lit ring with a texture from a display list, and a small copy of the screen beside it. The numbers below come from the program's own C code and from work in the background.
-use core::ffi::c_void;
+//! A drawing that uses the graphics chip directly: a lit ring with a texture from a display list, and a small copy of the screen beside it. The number below comes from work in the background.
 use porpoise::{
     gx::{self, *},
     math::{cos, sin},
@@ -17,21 +16,12 @@ const TILES_ACROSS: usize = 4;
 const TURN: f32 = core::f32::consts::TAU / SIDE as f32;
 const IDENTITY: Rows = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]];
 
-unsafe extern "C" {
-    fn check_squares(count: i32, tell: extern "C" fn(i32, *mut c_void), with: *mut c_void);
-}
-
-extern "C" fn add(square: i32, sum: *mut c_void) {
-    unsafe { *(sum as *mut i32) += square }
-}
-
 pub struct Chip {
     points: Buffer<[f32; 3]>,
     normals: Buffer<[i8; 3]>,
     ring: DisplayList,
     checks: Texture,
     copy: Texture,
-    from_c: i32,
     work: Task<u32>,
     from_work: u32,
 }
@@ -48,15 +38,12 @@ impl Chip {
         }
         points.flush();
         normals.flush();
-        let mut from_c = 0;
-        unsafe { check_squares(5, add, &raw mut from_c as *mut c_void) };
         Chip {
             points,
             normals,
             ring: gx::draw(|gx| gx.record(20_000, ring)),
             checks: checks(),
             copy: Texture::new(160, 120, TextureFormat::Rgb565, Wrap::Clamp, 1),
-            from_c,
             work: spawn(|| (1..=100_000).fold(0, |sum: u32, n| sum.wrapping_mul(31) ^ n)),
             from_work: 0,
         }
@@ -77,7 +64,7 @@ impl Chip {
                 self.draw_copy(gx);
             })
         });
-        text!(120, 440, "{} from C, {:08X} from the background", self.from_c, self.from_work);
+        text!(120, 440, "{:08X} from the background", self.from_work);
     }
 
     fn draw_ring(&self, gx: &mut Gx) {
@@ -99,15 +86,15 @@ impl Chip {
         gx.vertex_array(Attribute::Position, &self.points);
         gx.vertex_array(Attribute::Normal, &self.normals);
         gx.vertex_array(Attribute::Tex0, &self.points);
-        gx.channels(1);
+        gx.num_chans(1);
         gx.channel(Channel::Both0, Some(1), From::Register, From::Register, Diffuse::Clamp, Attenuation::None);
         gx.ambient(Channel::Both0, rgb(60, 60, 90));
         gx.material(Channel::Both0, rgb(255, 220, 160));
         gx.light(0, &Light { position: vec3(3, 5, 2), ..Default::default() });
-        gx.tex_coords(1);
+        gx.num_tex_gens(1);
         gx.tex_coord(0, Source::Tex0, Slot::IDENTITY);
         gx.texture(0, &self.checks);
-        gx.stages(1);
+        gx.num_tev_stages(1);
         gx.tev_order(0, Some(0), Some(0), Raster::Color0);
         gx.tev_mode(0, Mode::Modulate);
         gx.depth(true, Test::LessEqual, true);
@@ -124,7 +111,7 @@ impl Chip {
         gx.orthographic(0.0, 480.0, 0.0, 640.0, 0.0, 1.0);
         gx.position_matrix(0, &IDENTITY);
         gx.vertex_inputs(&[(Attribute::Position, Input::Direct), (Attribute::Tex0, Input::Direct)]);
-        gx.channels(0);
+        gx.num_chans(0);
         gx.texture(0, &self.copy);
         gx.tev_order(0, Some(0), Some(0), Raster::None);
         gx.tev_mode(0, Mode::Replace);
