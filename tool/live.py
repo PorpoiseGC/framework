@@ -85,7 +85,7 @@ class Live:
 
         self.patch_count += 1
         address = self.next_address
-        linked = run_container_script('patch.py', *folders(self.game), self.game, hex(address), self.patch_count)
+        linked = run_container_script('patch.py', *folders(self.game)[:4], self.game, hex(address), self.patch_count)
         if linked.returncode:
             raise PatchFailed(linked.stderr)
 

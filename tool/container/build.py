@@ -1,9 +1,10 @@
-"""Runs in the build container: build.py ENGINE OBJECTS LIBRARIES OUTPUT GAME KIND. The first four are folders, and KIND is dev, release or tests. It compiles the engine when it changed, and links it with the game's library. It prints the path of the ELF file and the size of the DOL file."""
+"""Runs in the build container: build.py ENGINE OBJECTS LIBRARIES OUTPUT OWN GAME KIND. The first five are folders, of which OWN may be missing: it has the C code of the game, and KIND is dev, release or tests. It compiles the engine when it changed, and links it with the game's library. It prints the path of the ELF file and the size of the DOL file."""
 import fcntl
 import os
 import re
 import sys
 import time
+import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -22,11 +23,12 @@ LIBRARIES = [f'-L{LIBOGC}/lib', '-lfat', '-lbba', '-logc', '-lm']
 
 
 def main():
-    engine, objects, libraries, output = map(Path, sys.argv[1:5])
-    game, kind = sys.argv[5:]
+    engine, objects, libraries, output, own = map(Path, sys.argv[1:6])
+    game, kind = sys.argv[6:]
     is_dev = kind != 'release'
 
     objects = make_engine(engine, objects / ('dev' if is_dev else 'release'), is_dev)
+    objects += compile_folder(own, output / 'c' / ('dev' if is_dev else 'release'), is_dev)
     library = libraries / ('debug' if is_dev else 'release') / f'lib{library_name(game)}.a'
     wait_for(library)
     elf = output / (f'{game}.elf' if kind == 'dev' else f'{game}-{kind}.elf')
@@ -35,7 +37,7 @@ def main():
     hooks = gcdev_hooks(engine) if is_dev else []
     if is_dev:
         link(elf, objects, library, hooks, is_dev, '-Wl,--defsym=gcdev_arena=0,--defsym=gcdev_arena_end=0')
-        objects.append(space_for_new_code(elf, output))
+        objects.append(space_for_new_code(elf, output, own.parent / 'gcdev.toml'))
     link(elf, objects, library, hooks, is_dev)
     for left_over in output.glob('space.*'):
         left_over.unlink()
@@ -59,12 +61,13 @@ def make_engine(engine, folder, is_dev):
     folder.mkdir(parents=True, exist_ok=True)
     with open(folder / 'building.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        return [*compile_engine(engine, folder, is_dev), make_loader(engine / 'loader', folder)]
+        return [*compile_folder(engine, folder, is_dev), make_loader(engine / 'loader', folder)]
 
 
-def compile_engine(engine, folder, is_dev):
-    """Compiles the C files that changed, and returns the object files of all of them."""
-    newest_header = max(header.stat().st_mtime for header in engine.rglob('*.h'))
+def compile_folder(code, folder, is_dev):
+    """Compiles the C files that changed, and returns the object files of all of them. A folder that does not exist has none."""
+    newest_header = max((header.stat().st_mtime for header in code.rglob('*.h')), default=0)
+    folder.mkdir(parents=True, exist_ok=True)
 
     def compile_when_changed(source):
         target = folder / f'{source.stem}.o'
@@ -73,7 +76,7 @@ def compile_engine(engine, folder, is_dev):
         return target
 
     with ThreadPoolExecutor(FILES_AT_ONCE) as pool:
-        return list(pool.map(compile_when_changed, sorted(engine.glob('*.c'))))
+        return list(pool.map(compile_when_changed, sorted(code.glob('*.c'))))
 
 
 def make_loader(loader, folder):
@@ -102,10 +105,13 @@ def compile_file(source, target, is_dev):
     run(PROGRAMS + 'gcc', *options, '-c', source, '-o', target)
 
 
-def space_for_new_code(elf, folder):
-    """Returns the size of the memory for live changes. A large program gets less."""
+def space_for_new_code(elf, folder, settings):
+    """Reserves the memory for live changes. A large program gets less. A game that needs much memory while it runs sets `new_code_kb` in its gcdev.toml, and 0 leaves no room for live changes."""
     program = sum(section.size for section in ElfSymbols(elf).sections if section.is_in_memory)
     size = next((size for size in SPACES_FOR_NEW_CODE if program + size <= MOST_IN_USE), SPACES_FOR_NEW_CODE[-1])
+    wanted = tomllib.loads(settings.read_text()).get('new_code_kb')
+    if wanted is not None:
+        size = max(wanted << 10, 32)
     source, target = folder / 'space.s', folder / 'space.o'
     source.write_text(
         '.section .bss.space, "aw", @nobits\n.balign 32\n.globl gcdev_arena, gcdev_arena_end\n'

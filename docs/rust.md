@@ -74,6 +74,8 @@ Reference: [`log!`](api/scenes.md#log)
 
 Create long lists and images in `enter`, not in every `update`. Large music and other files can stay on an [SD card](files-and-network.md), where you read them in parts.
 
+A debug build also keeps up to 4 MB free for new code while the game runs. If your game needs that memory, write `new_code_kb = 1024` at the top of `gcdev.toml`. With 0, `porpoise dev` cannot change the running game any more. A release has no such room.
+
 ## Know what stops the game
 
 A list index that is too large and `unwrap()` on `None` stop the game. Use `list.get(3)` and `if let Some(value) = …`, which let you decide what happens.
