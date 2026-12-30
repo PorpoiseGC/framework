@@ -8,11 +8,11 @@ Change the version in your `Cargo.toml`, and build. The compiler stops at each o
 - **`Mesh` is another type.** It was the thing that you add faces to, which is now `MeshBuilder`. The finished one was `Solid`, and is now `Mesh`. First rename `Mesh`, and then `Solid`.
 - **Scripts and `gcdev.toml` are not compiled.** Change the names in them by hand. For example, a script with the old setting `'still'` does not pause the game, and its screenshots fail.
 - **Your own function may be called `pressed`.** Rename only the `pressed(A)` of Porpoise to `just_pressed(A)`.
-- **Your scene may have a function `resume`.** Every scene now has one, which Porpoise calls when the scene on top closes. If yours has the form `fn resume(&self)`, a call reaches Porpoise's empty one. The compiler only warns that yours is never used. Give yours another name.
+- **Your scene may have a function `resume` or `reset`.** Every scene now has both. Porpoise calls `resume` when the scene on top closes, and `reset` when the player presses Reset. If yours has the form `fn reset(&self)`, a call reaches Porpoise's own one, which ends the game. The compiler only warns that yours is never used. Give yours another name.
 
 Approved screenshots stay as they are.
 
-The Reset button now [ends the game](console.md#leave-the-game). Porpoise 0.1.0 does not listen to it.
+The Reset button now [ends the game](console.md#leave-the-game), unless the scene has [its own `reset`](scenes.md#go-to-the-title-when-the-player-presses-reset). Porpoise 0.1.0 does not listen to it.
 
 ## Saves from 0.1.0
 

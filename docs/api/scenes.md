@@ -17,6 +17,7 @@ Included in `porpoise::prelude`, except for the entries that show a `use` line. 
 | [`Scene::draw`](#scenedraw) | Draws the scene, once for each frame. |
 | [`Scene::view`](#sceneview) | Describes the screen with tags and classes: `view!(ui, <column>…</column>)`. |
 | [`Scene::menu`](#scenemenu) | Adds the rows of a menu: `if menu.button("Play") { … }`. |
+| [`Scene::reset`](#scenereset) | Decides what the Reset button does. |
 | [`Scene::is_overlay`](#sceneis_overlay) | Returns `true` to keep the scene below visible, as for a pause menu. |
 | [`scenes!`](#scenes-1) | Lists the scenes of the game, first the one that it starts with: `scenes!(Title, Play);`. |
 
@@ -134,6 +135,34 @@ Porpoise calls it after each `update`, and draws the menu on top of what `draw` 
 
 This function is optional.
 
+#### `Scene::reset`
+
+```rust,ignore
+fn reset(&mut self)
+```
+
+Decides what the Reset button does. Without this function, Reset ends the program with [`quit`](#quit).
+
+Porpoise calls it once for each press, on the scene on top, before `update`. In a program that a launcher made with Porpoise started, holding START and Z for 0.75 seconds does the same. During a fade, the call waits for the new scene. If this function changes the scene, `update` does not run on the old one again.
+
+If the game does not come to its next frame within two seconds, Porpoise does not call this function and ends the program. After a crash, Reset always ends the program.
+
+This function is optional.
+
+**Example**
+
+```rust
+struct Title;
+impl Scene for Title {}
+
+struct Play;
+impl Scene for Play {
+    fn reset(&mut self) {
+        go(Title);
+    }
+}
+```
+
 #### `Scene::is_overlay`
 
 ```rust,ignore
@@ -202,7 +231,7 @@ fn quit()
 
 Ends the program, after everything that was saved is on the memory card.
 
-A program that a launcher made with Porpoise started goes back to that launcher. The Reset button does the same. In a test, `quit` fails the test.
+A program that a launcher made with Porpoise started goes back to that launcher. The Reset button does the same, unless the scene has its own [`Scene::reset`](#scenereset). In a test, `quit` fails the test.
 
 ## Measure time
 

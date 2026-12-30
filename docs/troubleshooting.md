@@ -165,9 +165,9 @@ ffmpeg -i assets/coin.mp3 assets/coin.wav
 
 ### `quit()` was called, which ends the game
 
-**Cause:** the code called `quit()`, which ends the game. A test cannot go on after that.
+**Cause:** the code called `quit()`, or `press_reset()` reached a scene without its own `reset`. Both end the game. A test cannot go on after that.
 
-**Fix:** end the test before the press that calls `quit()`.
+**Fix:** end the test before the press that calls `quit()`, or give the scene a [`reset`](scenes.md#go-to-the-title-when-the-player-presses-reset).
 
 ### `A test did not end within 120 seconds`
 

@@ -48,6 +48,7 @@ A scene can have these functions. Write only the ones that you need:
 | `menu` | After `update`, for the rows of a [menu](menus.md) |
 | `draw` | Once for each [frame](glossary.md#frame). It cannot change the scene |
 | `resume` | When the scene on top of this one closes |
+| `reset` | When the player presses the Reset button of the console, on the scene on top |
 | `is_overlay` | When it draws. Return `true` to keep the scene below visible |
 
 Three of them put something on the screen:
@@ -232,6 +233,43 @@ it!("goes from the pause menu to the title", {
 ```
 
 Reference: [`just_pressed`](api/controllers.md#just_pressed), [`open`](api/scenes.md#open), [`go`](api/scenes.md#go), [`it!`](api/testing.md#it), [`start`](api/testing.md#start), [`press`](api/testing.md#press), [`see`](api/testing.md#see), [`dont_see`](api/testing.md#dont_see), [`expect`](api/testing.md#expect), [`scene_name`](api/testing.md#scene_name), [`Expect::to_be`](api/testing.md#expectto_be)
+
+## Go to the title when the player presses Reset
+
+Without a `reset` in the scene, the Reset button ends the game. Write one to do something else. This game goes back to its title:
+
+```rust,tests
+#[derive(Default)]
+struct Title;
+
+impl Scene for Title {
+    fn draw(&self) {
+        title!(150, "Star Fall");
+    }
+}
+
+#[derive(Default)]
+struct Play;
+
+impl Scene for Play {
+    fn reset(&mut self) {
+        go(Title);
+    }
+}
+
+it!("goes to the title on Reset", {
+    start(Play);
+
+    press_reset();
+    see("Star Fall");
+});
+```
+
+Reference: [`title!`](api/words.md#title), [`go`](api/scenes.md#go), [`it!`](api/testing.md#it), [`start`](api/testing.md#start), [`press_reset`](api/testing.md#press_reset), [`see`](api/testing.md#see)
+
+Porpoise calls `reset` once for each press, and only on the scene on top. So a pause menu over the game needs its own `reset`, or Reset ends the game there. `Title` has none, so a second press ends the game.
+
+Two presses never reach your scene: one [while the game is frozen](console.md#when-the-game-is-frozen), and one after a crash. Both end the program.
 
 <a id="time"></a>
 

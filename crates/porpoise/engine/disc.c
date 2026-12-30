@@ -163,7 +163,6 @@ int eng_start_program(const char *path)
 	loader->next = file->start;
 	snprintf(loader->last, sizeof loader->last, "%s", path);
 	eng_quit();
-	return 1;
 }
 
 const char *eng_last_program(void)

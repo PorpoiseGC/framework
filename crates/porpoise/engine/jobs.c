@@ -97,6 +97,11 @@ Job *job_start(Worker *worker, bool writes, int kind, const char *what, const vo
 	return job;
 }
 
+bool jobs_are_writing(void)
+{
+	return writing_jobs > 0;
+}
+
 void jobs_finish_writing(void)
 {
 	while (writing_jobs)

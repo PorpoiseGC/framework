@@ -322,7 +322,12 @@ pub(crate) fn look(label: &'static Label) {
     if saved.card == CardStatus::Busy {
         saved.card = sys::card_state();
         match saved.card {
-            CardStatus::Busy => return,
+            CardStatus::Busy => {
+                if saved.changed && !saved.read_again {
+                    write(saved, label); // waits in the engine, so it reaches the card even if the game freezes now
+                }
+                return;
+            }
             CardStatus::Unread if !saved.quiet && !saved.is_answered => {
                 saved.question = Some(Question::default());
                 return;
@@ -336,20 +341,24 @@ pub(crate) fn look(label: &'static Label) {
     }
     if core::mem::take(&mut saved.read_again) {
         read(label);
-    } else if core::mem::take(&mut saved.changed) {
-        sys::card_write(label, &pack(&saved.values), core::mem::take(&mut saved.replace));
-        saved.card = CardStatus::Busy;
+    } else if saved.changed {
+        write(saved, label);
     }
 }
 
-/// Writes the last values before the program ends. It tries three times, because one write can be running, one can wait after it, and the card may still have to be read.
+fn write(saved: &mut Store, label: &Label) {
+    saved.changed = false;
+    sys::card_write(label, &pack(&saved.values), core::mem::take(&mut saved.replace));
+    saved.card = CardStatus::Busy;
+}
+
+/// Writes the last values before the program ends. It tries three times: a write can be running, then the card may have to be read, and then values can wait.
 pub(crate) fn finish() {
     let Some(label) = state().saved.label else { return };
     for _ in 0..3 {
-        sys::card_finish();
         look(label);
+        sys::card_finish();
     }
-    sys::card_finish();
 }
 
 /// Draws the question about another save, or a problem with the card as a line at the bottom.

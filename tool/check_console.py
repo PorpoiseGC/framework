@@ -23,8 +23,10 @@ GAME = 'console-check'
 SLOW = 25               # milliseconds for each frame, so the TV shows two in that time
 VERY_SLOW = 200
 PRESSES = 8
+FROZEN_LIMIT = 40       # seconds of the Mac for three seconds of holding, two of waiting, and a save
+SLOWER_THAN_A_PRESS = 1500   # Dolphin holds Reset down for half a second
 DOLPHINS_AT_ONCE = 6    # without --jobs
-NUMBERS = ['check_updates', 'check_real_presses', 'check_presses', 'check_files', 'check_bytes', 'check_save', 'check_kept']
+NUMBERS = ['check_updates', 'check_real_presses', 'check_presses', 'check_files', 'check_bytes', 'check_save', 'check_kept', 'check_later', 'check_frozen']
 
 
 class ConsoleCheck:
@@ -44,6 +46,11 @@ class ConsoleCheck:
             ('repeat, slow', self.repeat, SLOW, False),
             ('presses', self.presses, VERY_SLOW, False),
             ('reset', self.reset, 0, False),
+            ('own_reset', self.own_reset, 0, False),
+            ('own_reset, slow', self.own_reset, SLOWER_THAN_A_PRESS, False),
+            ('frozen', self.frozen, 0, False),
+            ('frozen_save', self.frozen_save, 0, False),
+            ('launcher', self.launcher, 0, True),
             ('quit', self.quit, 0, False),
             ('model', self.model, 0, False),
             ('lid', self.lid, 0, True),
@@ -51,11 +58,22 @@ class ConsoleCheck:
         ]
 
     def run(self, check):
-        """Runs one check: one start of the program, with a memory card of its own."""
+        """Runs one check, with a memory card of its own."""
         name, flow, slow, from_disc = check
         what = re.match(r'\w+', name)[0]
         label = re.sub(r'\W+', '-', name)
         card = Path(tempfile.mkdtemp(prefix='card', dir='/tmp'))
+        self.cards[label] = card
+        try:
+            report = self.start(label, what, flow, slow, from_disc, card)
+            if flow == self.frozen_save and report['pass']:
+                report = self.start(f'{label}-again', 'load', self.has_both_saves, 0, False, card)
+        finally:
+            shutil.rmtree(card)
+        return name, report['pass'], report['error'] or ''
+
+    def start(self, label, what, flow, slow, from_disc, card):
+        """Starts the program once, and runs `flow` with it."""
         dolphin = GameDolphin(
             Project(home(GAME)), self.elf, label=label, args={'what': what, 'slow': slow}, watch=NUMBERS, video=False, quiet=True,
             settings={'SlotA': '8', 'GCIFolderAPath': card, 'GCIFolderAPathOverride': card, 'AutoDiscChange': 'True'},
@@ -63,12 +81,7 @@ class ConsoleCheck:
         dolphin.approved = home(GAME) / 'approved'
         if from_disc:
             dolphin.program = self.disc(label, f'what={what}', twice=flow == self.lid_closes)
-        self.cards[label] = card
-        try:
-            report = dolphin.run(flow)
-        finally:
-            shutil.rmtree(card)
-        return name, report['pass'], report['error'] or ''
+        return dolphin.run(flow)
 
     # ---- the checks ----
 
@@ -101,12 +114,54 @@ class ConsoleCheck:
         gc.expect(real >= PRESSES - 1, f'only {real} of {PRESSES} presses reached the console, so this says nothing')
         gc.expect(seen == real, f'the game saw {seen} of {real} short presses')
 
-    def reset(self, gc):
-        """Dolphin presses the Reset button when B, X and START are held for three seconds."""
-        gc.wait_log('check begins')
+    def press_reset(self, gc):
+        """Dolphin presses the Reset button when B, X and START are held for three seconds. The program measures its times from the moment when the button is down."""
         for button in ('B', 'X', 'START'):
             gc.hold(button)
+
+    def reset(self, gc):
+        gc.wait_log('check begins')
+        self.press_reset(gc)
         self.wait_for_the_end(gc, 'Reset')
+
+    def own_reset(self, gc):
+        """The scene has a `reset` that does not end the program. It must run once for each press, also when one frame takes longer than the press, and nothing may end the program later."""
+        gc.wait_log('check begins')
+        for number in (1, 2):
+            self.press_reset(gc)
+            gc.wait_log(f'the scene hears of Reset {number}', 60)
+            for button in ('B', 'X', 'START'):
+                gc.release(button)
+            gc.wait_log('still runs 5 seconds after Reset', 60)
+        gc.expect(len(re.findall(r'^the scene hears of Reset', gc.text, re.M)) == 2, 'the scene heard of each press once')
+
+    def frozen(self, gc):
+        """The game is in an endless loop. Porpoise must end it two seconds after the press. Dolphin has code where homebrew loaders leave theirs, so this end is also a return to a loader."""
+        self.freeze(gc)
+        waited = self.wait_for_the_end(gc, 'Reset in an endless loop', FROZEN_LIMIT)
+        gc.expect(1900 <= waited <= 2500, f'the frozen program ended {waited} ms after Reset, and 2000 were right')
+
+    def frozen_save(self, gc):
+        """The game freezes while one save is being written and another one waits. Both must reach the card, and `has_both_saves` looks for them."""
+        self.freeze(gc)
+        self.wait_for_the_end(gc, 'Reset during a save', FROZEN_LIMIT)
+
+    def has_both_saves(self, gc):
+        gc.wait_log('check begins')
+        kept, later = gc.value('check_kept'), gc.value('check_later')
+        gc.expect((kept, later) == (1, 2), f'the card has {kept} and {later} from the frozen game, and not 1 and 2')
+
+    def launcher(self, gc):
+        """A launcher on a disc starts a program that freezes. START and Z must lead back to the launcher, and must not count there while they are still down."""
+        gc.wait_log('check freezes', 60)
+        gc.hold('START')
+        gc.hold('Z')
+        gc.wait_log('back from frozen.dol', FROZEN_LIMIT)
+        gc.wait_log('still runs after 300 updates', FROZEN_LIMIT)
+
+    def freeze(self, gc):
+        gc.wait_value('check_frozen', 1, timeout=60)
+        self.press_reset(gc)
 
     def quit(self, gc):
         """The program saves and ends in the same update. The save must be on the card, which is a folder on the Mac."""
@@ -115,14 +170,16 @@ class ConsoleCheck:
         files = [file.name for file in self.cards[gc.label].rglob('*.gci')]
         gc.expect(files, 'the save reached the memory card before the program ended')
 
-    def wait_for_the_end(self, gc, reason):
-        """Waits until Dolphin closes. It does that when a program ends that no launcher started, and also after a crash. So the program logs that it ended in good order."""
-        end = time.time() + 8
+    def wait_for_the_end(self, gc, reason, limit=8):
+        """Waits until Dolphin closes, and returns the milliseconds from Reset to the end. Dolphin closes when a program ends that no launcher started, and also after a crash. So the program logs that it ended in good order."""
+        end = time.time() + limit
         while gc.alive() and time.time() < end:
             time.sleep(.05)
         gc.expect(not gc.alive(), f'the program ended after {reason}')
         gc.pump()
-        gc.expect('check ends' in gc.text, f'after {reason} the program must end normally. It crashed, or did not log its end')
+        ended = re.search(r'check ends, (\d+) ms after Reset', gc.text)
+        gc.expect(ended, f'after {reason} the program must end normally. It crashed, or did not log its end')
+        return int(ended[1])
 
     def model(self, gc):
         """Compares screenshots of a model with many faces. Porpoise cuts it into pieces and leaves out those that face away. A piece that is missing by mistake leaves a hole."""
@@ -153,13 +210,17 @@ class ConsoleCheck:
         pack.make_picture(picture, 'Check', 96, 32)
         return pack.banner(picture, 'Console check', 'Porpoise', 'A check')
 
-    def disc(self, label, args, twice):
-        """Makes a disc with this program and two files. Dolphin gives no settings to a disc, so they are written into the program."""
+    def program_with(self, args):
+        """Returns the program with settings written into it, because Dolphin gives none to a disc."""
         program = bytearray(self.elf.with_suffix('.dol').read_bytes())
         at = program.index(ARGS_MARK)
         program[at:at + 256] = f'{args};see=1'.encode().ljust(256, b'\0')
-        image = Disc(pack.disc(Project(home(GAME)), bytes(program), self.banner, 'Console check', 'NTSC-U', 'ZPC'))
-        image.add({'one.bin': bytes(1000), 'two.bin': bytes(2000)})
+        return bytes(program)
+
+    def disc(self, label, args, twice):
+        """Makes a disc with this program, two files, and the same program once more as one that freezes."""
+        image = Disc(pack.disc(Project(home(GAME)), self.program_with(args), self.banner, 'Console check', 'NTSC-U', 'ZPC'))
+        image.add({'one.bin': bytes(1000), 'two.bin': bytes(2000), 'frozen.dol': self.program_with('what=frozen')})
         file = output(GAME) / f'{label}.iso'
         file.write_bytes(image.finish())
         if not twice:

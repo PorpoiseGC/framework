@@ -3,6 +3,7 @@ use super::wait;
 use crate::{
     input::Button,
     math::Number,
+    scene,
     sys::{Pad, console},
 };
 
@@ -124,6 +125,36 @@ pub fn push_c_stick(x: impl Number, y: impl Number) {
 /// For the click at the end of a trigger, press `L` or `R`.
 pub fn pull_triggers(left: impl Number, right: impl Number) {
     controller(1).pull_triggers(left, right);
+}
+
+/// Presses the Reset button of the console, which calls [`Scene::reset`](crate::scene::Scene::reset) of the scene on top. Takes 1 update.
+///
+/// A scene without its own `reset` then calls `quit`, which fails the test. During a fade, `reset` runs when the new scene is open, so call [`wait`] after it.
+///
+/// # Examples
+/// ```ignore
+/// struct Title;
+/// impl Scene for Title {}
+///
+/// struct Play;
+/// impl Scene for Play {
+///     fn reset(&mut self) {
+///         go(Title);
+///     }
+/// }
+///
+/// fn goes_to_the_title() {
+///     use porpoise::testing::*;
+///
+///     start(Play);
+///     press_reset();
+///     expect(scene_name()).to_be("Title");
+/// }
+/// ```
+#[track_caller]
+pub fn press_reset() {
+    scene::press_reset();
+    wait(1);
 }
 
 /// Unplugs controller 1.

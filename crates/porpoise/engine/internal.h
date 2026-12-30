@@ -57,8 +57,11 @@ extern void (*end_network)(void);
 
 /* Set `writes` for work that must finish before the program ends. */
 Job *job_start(Worker *worker, bool writes, int kind, const char *what, const void *input, u32 bytes);
+bool jobs_are_writing(void);
 void jobs_finish_writing(void);
 
-/* Starts reading the controllers and the Reset button. */
 void pads_start(void);
+extern volatile u32 pads_seen; /* the controllers that have answered since the start, one bit for each */
+/* Starts the thread that watches the Reset button. Call it from the game's thread. */
+void reset_start(void);
 #endif

@@ -4,39 +4,10 @@
 #include <stdlib.h>
 
 #define CHIP_ALIGN 32 /* the graphics and sound chips only read from addresses that are a multiple of this */
-#define BACK_BUTTONS (PAD_BUTTON_START | PAD_TRIGGER_Z)
-#define FRAMES_TO_HOLD 45
 #define SMALLEST_FOR_CHIPS 1024 /* data of this many bytes may be meant for a chip */
 
-static volatile bool leaving;
-
-/* Holding START and Z goes back to the launcher, in every program that a launcher started. */
-static void look_for_the_way_back(void)
-{
-	static int held = FRAMES_TO_HOLD; /* buttons that are down when the program starts do not count */
-	bool both = false;
-	for (int port = 0; port < 4; port++)
-		both |= (PAD_ButtonsHeld(port) & BACK_BUTTONS) == BACK_BUTTONS;
-	held = both ? held + 1 : 0;
-	if (held == FRAMES_TO_HOLD && is_loader_there())
-		leaving = true;
-}
-
-static void on_reset(void)
-{
-	leaving = true;
-}
-
-/* On a console, the interrupt is enough. Dolphin only shows the button as down. The button must have been up once, because the player may still hold it from the program before. After some loaders, Dolphin shows it as down for ever. */
-int eng_wants_to_leave(void)
-{
-	static bool was_up;
-	bool down = SYS_ResetButtonDown();
-	was_up |= !down;
-	return leaving || (down && was_up);
-}
-
 static u32 answered_since_last_frame; /* one bit for each controller */
+volatile u32 pads_seen;
 static u32 pressed[4]; /* buttons that went down since the last frame */
 
 /* Runs in an interrupt after each frame of the TV. A press can be shorter than a slow frame of the game, and would be lost otherwise. */
@@ -44,18 +15,19 @@ static void look_at_controllers(u32 retrace)
 {
 	static u32 before[4];
 	(void)retrace;
-	answered_since_last_frame |= PAD_ScanPads();
+	u32 answered = PAD_ScanPads();
+	answered_since_last_frame |= answered;
 	for (int port = 0; port < 4; port++) {
 		u32 now = PAD_ButtonsHeld(port);
 		pressed[port] |= now & ~before[port];
 		before[port] = now;
 	}
+	pads_seen |= answered;
 }
 
 void pads_start(void)
 {
 	PAD_Init();
-	SYS_SetResetCallback(on_reset);
 }
 
 void eng_pads(Pad pads[4])
@@ -87,23 +59,11 @@ void eng_pads(Pad pads[4])
 	}
 	answered_since_last_frame = 0;
 	IRQ_Restore(level);
-	look_for_the_way_back();
 }
 
 void eng_motor(int port, int on)
 {
 	PAD_ControlMotor(port, on ? PAD_MOTOR_RUMBLE : PAD_MOTOR_STOP);
-}
-
-void eng_quit(void)
-{
-	for (int port = 0; port < 4; port++)
-		PAD_ControlMotor(port, PAD_MOTOR_STOP_HARD);
-	sound_stop();
-	jobs_finish_writing();
-	if (is_loader_there())
-		jump_to_loader();
-	exit(0);
 }
 
 /* Memory that was never used, and memory that was freed. */

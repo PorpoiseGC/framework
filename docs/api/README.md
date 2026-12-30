@@ -27,5 +27,5 @@ Most names are ready after `use porpoise::prelude::*;`. An entry that needs anot
 | [Other programs](programs.md) | start another program |
 | [Grids](grids.md) | make and read a grid, read the result of a collision |
 | [Math and random numbers](numbers.md) | work with points on the screen, work with positions in a 3D world, get random numbers, calculate with decimals, change a list |
-| [Testing](testing.md) | write a test, use the first controller, use any controller, check the screen, check the sound, check values and scenes, set up cards and files, set up the network, test a launcher |
+| [Testing](testing.md) | write a test, use the first controller, use any controller, press the Reset button, check the screen, check the sound, check values and scenes, set up cards and files, set up the network, test a launcher |
 | [Script functions](scripts.md) | play the game from a script |

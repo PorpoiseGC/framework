@@ -128,6 +128,7 @@ Reference: [`stick`](api/controllers.md#stick), [`Vec2::near`](api/numbers.md#ve
 | `push_stick(1, 0)`, `push_c_stick(0, -1)` | Holds a stick: `x`, then `y`, from -1 to 1. Up is negative. `(0, 0)` lets it go |
 | `pull_triggers(1, 0)` | Holds the left and the right trigger, from 0 to 1. For the click at the end, press `L` or `R` |
 | `controller(2).press(B)` | Does the same with controller 2, 3 or 4, and plugs it in |
+| `press_reset()` | Presses the Reset button of the console, which calls [`reset`](scenes.md#go-to-the-title-when-the-player-presses-reset) of the scene on top |
 | `wait(60)` | Runs 60 updates, which is one second of the game |
 
 <a id="eyes-and-ears"></a>
