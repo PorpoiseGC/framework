@@ -1,4 +1,4 @@
-//! Elements that change a value: `<toggle>`, `<slider>` and `<pick>`. The words inside say what it is, and the value stands after them.
+//! Elements that change a value: `<toggle>`, `<slider>` and `<select>`. The words inside say what it is, and the value stands after them.
 use super::{
     Choice, Kind, Ui,
     class::{Along, Class, Place, Size},
@@ -16,7 +16,7 @@ pub(super) enum Control {
         full: f32,
     },
     /// Where its words are in `Ui::words`.
-    Pick(Range<usize>),
+    Select(Range<usize>),
 }
 
 impl Ui {
@@ -50,7 +50,7 @@ impl Ui {
     }
 
     #[doc(hidden)]
-    pub fn open_pick(
+    pub fn open_select(
         &mut self, classes: &[Class], choice: Choice, mut value: impl Setting<usize>, options: &[&str],
     ) -> bool {
         let (pressed, side) = self.open_control(classes, choice);
@@ -64,7 +64,7 @@ impl Ui {
         }
         let start = self.words.len();
         let _ = write!(self.words, "<  {}  >", options.get(now).unwrap_or(&""));
-        self.control = Some(Control::Pick(start..self.words.len()));
+        self.control = Some(Control::Select(start..self.words.len()));
         now != old
     }
 
@@ -91,7 +91,7 @@ impl Ui {
                 self.add(Kind::Bar(full), &[]);
                 self.words(RIGHT, format_args!("{now}"));
             }
-            Some(Control::Pick(range)) => self.add(Kind::Words(range), &[]),
+            Some(Control::Select(range)) => self.add(Kind::Words(range), &[]),
             None => {}
         }
         self.close();

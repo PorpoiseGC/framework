@@ -5,7 +5,7 @@
 #include "engine.h"
 #include "gcdev.h"
 
-GXColor colour_of(uint32_t rgba);
+GXColor color_of(uint32_t rgba);
 
 void gfx_start(void);
 /* Sends every setting again, for example after somebody else drew. */

@@ -16,8 +16,8 @@ pub struct Packed {
     pub before: [i16; 2],
 }
 
-/// `repeat_from` is the sample where it goes on after its end.
-pub fn pack(samples: &[i16], repeat_from: usize) -> Packed {
+/// `loop_start` is the sample where it goes on after its end.
+pub fn pack_samples(samples: &[i16], loop_start: usize) -> Packed {
     let mut samples = samples.to_vec();
     samples.resize(samples.len().next_multiple_of(SAMPLES), 0);
     let ways = find_ways(&samples);
@@ -28,7 +28,7 @@ pub fn pack(samples: &[i16], repeat_from: usize) -> Packed {
     };
     let mut before = [0, 0];
     for (number, pack) in samples.chunks_exact(SAMPLES).enumerate() {
-        if number == repeat_from / SAMPLES {
+        if number == loop_start / SAMPLES {
             packed.before = before.map(|sample| sample as i16);
         }
         let best = best_pack(pack, &ways, before);
@@ -164,7 +164,7 @@ mod tests {
     fn a_packed_sound_is_almost_the_same() {
         let wave = |i: usize| ((i as f32 * 0.05).sin() * 9000.0 + (i as f32 * 0.31).sin() * 3000.0) as i16;
         let samples: Vec<i16> = (0..5000).map(wave).collect();
-        let packed = pack(&samples, 2800);
+        let packed = pack_samples(&samples, 2800);
         assert_eq!(packed.bytes.len(), 5000usize.div_ceil(SAMPLES) * BYTES);
 
         let heard = unpack(&packed);
@@ -176,6 +176,6 @@ mod tests {
 
     #[test]
     fn silence_stays_silent() {
-        assert!(unpack(&pack(&[0; 100], 0)).iter().all(|sample| *sample == 0));
+        assert!(unpack(&pack_samples(&[0; 100], 0)).iter().all(|sample| *sample == 0));
     }
 }

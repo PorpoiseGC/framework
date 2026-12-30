@@ -22,7 +22,7 @@ Everything here works after `use porpoise::prelude::*;`. There is nothing to set
 |---|---|
 | [Pictures](pictures.md) | Turn, tint, fade, mirror and glow. Sheets with frames, sparks, and pictures that the game paints |
 | [Levels from text](levels.md) | Each letter of a text file is a square. A box slides along the walls, and you hear which side it touched |
-| [Movement that feels right](motion.md) | Follow, ease, glide and pop. All are one word |
+| [Movement that feels right](motion.md) | `follow`, `lerp`, `smoothstep` and `ease_out_back`. All are one word |
 | [Worlds with depth](worlds.md) | Models, lamps, fog, metal, see-through parts, things made of parts, smooth edges, and shapes that the game builds |
 | [Assets from your own code](making-assets.md) | Shapes, flags that wave, letters and sounds that the build calculates |
 

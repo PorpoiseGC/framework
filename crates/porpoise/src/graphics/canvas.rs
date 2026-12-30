@@ -2,19 +2,19 @@
 
 use super::{
     Drawable,
-    colour::Colour,
+    color::Color,
     image::{Image, Sprite},
     queue::{flush, forget},
 };
 use crate::{
-    math::{Number, Point},
+    math::{Number, Vec2},
     sys::{self, format},
 };
 
 use alloc::{boxed::Box, vec::Vec};
 
 /// A picture of its own. It can be painted, and drawn like one from `assets`.
-pub struct Picture {
+pub struct Canvas {
     texture: Box<sys::Texture>,
     dots: Vec<Block>,
     size: (u16, u16),
@@ -25,12 +25,12 @@ pub struct Picture {
 #[derive(Clone, Copy)]
 struct Block([u16; 16]); // 4 by 4 dots, as the chip reads them
 
-impl Picture {
+impl Canvas {
     /// Clear all over. The sides are rounded up to a multiple of 4.
-    pub fn new(width: u16, height: u16) -> Picture {
+    pub fn new(width: u16, height: u16) -> Canvas {
         let (across, down) = (width.div_ceil(4), height.div_ceil(4));
         let dots = alloc::vec![Block([0; 16]); across as usize * down as usize];
-        Picture {
+        Canvas {
             texture: Box::new(sys::Texture {
                 pixels: dots.as_ptr() as *const u8,
                 width: across * 4,
@@ -44,8 +44,8 @@ impl Picture {
         }
     }
     /// From bytes that a tool already put in the chip's order: RGB565, in blocks of 4 by 4.
-    pub fn from_blocks(width: u16, height: u16, bytes: &[u8]) -> Option<Picture> {
-        let mut new = Picture::new(width, height);
+    pub fn from_blocks(width: u16, height: u16, bytes: &[u8]) -> Option<Canvas> {
+        let mut new = Canvas::new(width, height);
         if bytes.len() < new.dots.len() * 32 {
             return None;
         }
@@ -58,7 +58,7 @@ impl Picture {
         Some(new)
     }
     /// Keeps the dots sharp when it is drawn larger.
-    pub fn sharp(mut self) -> Picture {
+    pub fn sharp(mut self) -> Canvas {
         self.texture.smooth = 0;
         self
     }
@@ -72,8 +72,8 @@ impl Picture {
     }
     /// Paints one dot. Outside the picture nothing happens.
     #[inline]
-    pub fn set(&mut self, x: impl Number, y: impl Number, colour: Colour) {
-        self.set_dot(x.float() as i32, y.float() as i32, dot(colour));
+    pub fn set(&mut self, x: impl Number, y: impl Number, color: Color) {
+        self.set_dot(x.float() as i32, y.float() as i32, dot(color));
     }
     #[inline]
     fn set_dot(&mut self, x: i32, y: i32, dot: u16) {
@@ -83,17 +83,17 @@ impl Picture {
             self.changed.set(true);
         }
     }
-    /// Paints all of it in one colour.
-    pub fn fill(&mut self, colour: Colour) {
-        let dot = dot(colour);
+    /// Paints all of it in one color.
+    pub fn fill(&mut self, color: Color) {
+        let dot = dot(color);
         self.dots.fill(Block([dot; 16]));
         self.changed.set(true);
     }
-    /// Paints many dots with a question for each: `picture.paint(|x, y| if on(x, y) { WHITE } else { BLACK })`.
-    pub fn paint(&mut self, mut colour: impl FnMut(i32, i32) -> Colour) {
+    /// Paints many dots with a question for each: `picture.paint(|x, y| if on(x, y) { OFF_WHITE } else { BLACK })`.
+    pub fn paint(&mut self, mut color: impl FnMut(i32, i32) -> Color) {
         for y in 0..self.size.1 as i32 {
             for x in 0..self.size.0 as i32 {
-                self.set_dot(x, y, dot(colour(x, y)));
+                self.set_dot(x, y, dot(color(x, y)));
             }
         }
     }
@@ -114,9 +114,9 @@ impl Picture {
     }
 }
 
-/// 5 bits for each colour when it is solid; 4 for each and 3 for how solid it is otherwise.
-fn dot(colour: Colour) -> u16 {
-    let [r, g, b, a] = colour.0.to_be_bytes().map(|v| v as u16);
+/// 5 bits for each color when it is solid; 4 for each and 3 for how solid it is otherwise.
+fn dot(color: Color) -> u16 {
+    let [r, g, b, a] = color.0.to_be_bytes().map(|v| v as u16);
     if a >= 0xE0 {
         0x8000 | (r >> 3) << 10 | (g >> 3) << 5 | b >> 3
     } else {
@@ -124,16 +124,16 @@ fn dot(colour: Colour) -> u16 {
     }
 }
 
-impl Drop for Picture {
+impl Drop for Canvas {
     fn drop(&mut self) {
         forget(&*self.texture);
         sys::wait_graphics();
     }
 }
 
-impl Drawable for &Picture {
-    type At = Point;
-    fn draw_at(self, at: Point) {
+impl Drawable for &Canvas {
+    type At = Vec2;
+    fn draw_at(self, at: Vec2) {
         Sprite::from(self.image()).draw_at(at)
     }
 }

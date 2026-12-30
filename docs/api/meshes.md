@@ -6,16 +6,16 @@ Shapes built while the game runs: mazes, hills, worlds of blocks. Build them onc
 
 From [`crates/porpoise/src/graphics/mesh.rs`](../../crates/porpoise/src/graphics/mesh.rs).
 
-## `Mesh`
+## `MeshBuilder`
 
-Collects faces. `Mesh::new()` has plain colours, `Mesh::with(BRICKS)` a picture.
+Collects faces. `MeshBuilder::new()` has plain colors, `MeshBuilder::with(BRICKS)` a picture.
 
 ### `new`
 
-An empty mesh with plain colours.
+An empty mesh with plain colors.
 
 ```rust,ignore
-fn new() -> Mesh
+fn new() -> MeshBuilder
 ```
 
 ### `with`
@@ -23,15 +23,15 @@ fn new() -> Mesh
 Faces show a picture, or a part of one.
 
 ```rust,ignore
-fn with(image: Image) -> Mesh
+fn with(image: Image) -> MeshBuilder
 ```
 
 ### `unlit`
 
-Shows colours as they are, without light and shade.
+Shows colors as they are, without light and shade.
 
 ```rust,ignore
-fn unlit(mut self) -> Mesh
+fn unlit(mut self) -> MeshBuilder
 ```
 
 ### `face`
@@ -39,31 +39,31 @@ fn unlit(mut self) -> Mesh
 A face with four corners, counter-clockwise as seen from its front. The picture stands upright when they start at the bottom left.
 
 ```rust,ignore
-fn face(&mut self, corners: [Place; 4], colour: Colour)
+fn face(&mut self, corners: [Vec3; 4], color: Color)
 ```
 
-### `face_with`
+### `face_with_image`
 
-The same with another part of the same sheet: `mesh.face_with(…, WHITE, Some(TILES.frame(3, 4, 4)))`.
+The same with another part of the same sheet: `mesh.face_with_image(…, OFF_WHITE, Some(TILES.frame(3, 4, 4)))`.
 
 ```rust,ignore
-fn face_with(&mut self, corners: [Place; 4], colour: Colour, image: Option<Image>)
+fn face_with_image(&mut self, corners: [Vec3; 4], color: Color, image: Option<Image>)
 ```
 
-### `face_shaded`
+### `face_with_colors`
 
-A face with a colour at each corner, which flow into each other: for soft shadows where walls meet.
+A face with a color at each corner, which flow into each other: for soft shadows where walls meet.
 
 ```rust,ignore
-fn face_shaded(&mut self, corners: [Place; 4], colours: [Colour; 4], image: Option<Image>)
+fn face_with_colors(&mut self, corners: [Vec3; 4], colors: [Color; 4], image: Option<Image>)
 ```
 
-### `free_face`
+### `face_with_uvs`
 
-A face whose corners each have a colour and a spot on the picture, where 1 is its whole width. More than 1 repeats it, if its sides are 2, 4, 8, 16 and so on.
+A face whose corners each have a color and a spot on the picture, where 1 is its whole width. More than 1 repeats it, if its sides are 2, 4, 8, 16 and so on.
 
 ```rust,ignore
-fn free_face(&mut self, corners: [(Place, Colour, Point); 4])
+fn face_with_uvs(&mut self, corners: [(Vec3, Color, Vec2); 4])
 ```
 
 ### `block`
@@ -71,7 +71,7 @@ fn free_face(&mut self, corners: [(Place, Colour, Point); 4])
 A box between two opposite corners.
 
 ```rust,ignore
-fn block(&mut self, low: Place, high: Place, colour: Colour)
+fn block(&mut self, low: Vec3, high: Vec3, color: Color)
 ```
 
 ### `is_empty`
@@ -87,12 +87,12 @@ fn is_empty(&self) -> bool
 Turns the faces into a list that the graphics chip reads by itself. This costs some time, so not in every update.
 
 ```rust,ignore
-fn build(self) -> Solid
+fn build(self) -> Mesh
 ```
 
-## `Solid`
+## `Mesh`
 
-A finished shape. It is drawn with `draw(&self.maze, place)`, or as `self.maze.model().turn(20)`.
+A finished shape. It is drawn with `draw(&self.maze, place)`, or as `self.maze.model().rotate(20)`.
 
 ### `model`
 

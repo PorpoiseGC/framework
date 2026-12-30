@@ -1,5 +1,6 @@
 //! Runs on the Mac while a game is built: turns the `assets` folder into data the console reads directly.
 mod audio;
+mod environment;
 mod letters;
 mod model;
 mod obj;
@@ -8,15 +9,14 @@ mod pack;
 mod picture;
 mod pieces;
 mod sheet;
-mod shine;
 mod texture;
 
 pub use audio::Sound;
+pub use environment::environment;
 pub use letters::fonts;
 pub use model::{Geometry, Triangle};
 pub use own::{Assets, Format, Letter, Texture};
-pub use pack::{Packed, pack};
-pub use shine::shine;
+pub use pack::{Packed, pack_samples};
 
 use picture::Picture;
 use std::{
@@ -32,11 +32,11 @@ const FOR_CHIPS: usize = 32; // the graphics and sound chips read in lines of th
 
 /// Everything in `assets/` becomes a name: `ship.png` is `SHIP`, `hit.wav` is `HIT`.
 pub fn assets() {
-    assets_and(|_| Ok(()));
+    assets_with(|_| Ok(()));
 }
 
 /// The same, and then what the game makes itself while it is built.
-pub fn assets_and(make: impl FnOnce(&mut Assets) -> std::result::Result<(), Box<dyn std::error::Error>>) {
+pub fn assets_with(make: impl FnOnce(&mut Assets) -> std::result::Result<(), Box<dyn std::error::Error>>) {
     println!("cargo::rerun-if-changed=assets");
     let code = convert(Path::new("assets")).and_then(|code| {
         let mut assets = Assets { code };

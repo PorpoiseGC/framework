@@ -34,28 +34,28 @@ Switches the console off and on again: `restart(Title::default)`. What was saved
 fn restart<S: Scene>(first: impl FnOnce() -> S)
 ```
 
-## `looks_like`
+## `matches_screenshot`
 
 The screen must look like the approved picture with this name. Only a test in Dolphin has a screen, so here it does nothing.
 
 ```rust,ignore
-fn looks_like(_: &str)
+fn matches_screenshot(_: &str)
 ```
 
-## `step`
+## `caption`
 
 What happens next, as a line under a film. Only a test in Dolphin is filmed.
 
 ```rust,ignore
-fn step(_: impl Display)
+fn caption(_: impl Display)
 ```
 
 ## `with_card`
 
-The memory card is not there, or full, or damaged: `with_card(Card::Full)`.
+The memory card is not there, or full, or damaged: `with_card(CardStatus::Full)`.
 
 ```rust,ignore
-fn with_card(card: Card)
+fn with_card(card: CardStatus)
 ```
 
 ## `with_file`
@@ -79,15 +79,15 @@ fn with_card_files(slot: Slot, blocks: u32, free: u32, files: &[(&str, &str, u32
 From now on copies and deletes on memory cards fail.
 
 ```rust,ignore
-fn with_card_work_failing(why: NoFile)
+fn with_card_work_failing(why: FileError)
 ```
 
-## `card_work`
+## `card_operations`
 
 What the program asked the cards to do, such as `Copy ADKITHBkites`: the slot, the game and the name.
 
 ```rust,ignore
-fn card_work() -> Vec<String>
+fn card_operations() -> Vec<String>
 ```
 
 ## `visit`
@@ -130,12 +130,12 @@ What an address on the network answers.
 fn with_page(address: &str, bytes: &[u8])
 ```
 
-## `came_back_from`
+## `with_last_program`
 
 Another program ran before this one, for launchers.
 
 ```rust,ignore
-fn came_back_from(path: &str)
+fn with_last_program(path: &str)
 ```
 
 ## `started_program`
@@ -198,12 +198,12 @@ Squeezes the shoulder buttons, each from 0 to 1.
 fn pull_triggers(&self, left: impl Number, right: impl Number)
 ```
 
-### `shakes`
+### `is_rumbling`
 
 Whether its motor runs now.
 
 ```rust,ignore
-fn shakes(&self) -> bool
+fn is_rumbling(&self) -> bool
 ```
 
 ### `plug_in`
@@ -350,28 +350,28 @@ Every sample that ever went into a stream.
 fn streamed() -> Vec<i16>
 ```
 
-## `scene`
+## `scene_name`
 
 The name of the scene on top.
 
 ```rust,ignore
-fn scene() -> &'static str
+fn scene_name() -> &'static str
 ```
 
-## `the`
+## `current_scene`
 
-The scene on top, to look inside: `the::<Play>().lives`.
+The scene on top, to look inside: `current_scene::<Play>().lives`.
 
 ```rust,ignore
-fn the<S: Scene>() -> &'static S
+fn current_scene<S: Scene>() -> &'static S
 ```
 
-## `the_mut`
+## `current_scene_mut`
 
-The scene on top, to change something in the middle of a test: `the_mut::<Play>().lives = 1`.
+The scene on top, to change something in the middle of a test: `current_scene_mut::<Play>().lives = 1`.
 
 ```rust,ignore
-fn the_mut<S: Scene>() -> &'static mut S
+fn current_scene_mut<S: Scene>() -> &'static mut S
 ```
 
 ## `expect`
@@ -404,26 +404,26 @@ where
     T: PartialEq<U>,
 ```
 
-### `to_be_above`
+### `to_be_greater_than`
 
 It is more than this.
 
 ```rust,ignore
-fn to_be_above(self, low: impl Number) -> Self
+fn to_be_greater_than(self, low: impl Number) -> Self
 ```
 
-### `to_be_below`
+### `to_be_less_than`
 
 It is less than this.
 
 ```rust,ignore
-fn to_be_below(self, high: impl Number) -> Self
+fn to_be_less_than(self, high: impl Number) -> Self
 ```
 
-### `to_be_near`
+### `to_be_close_to`
 
 It is about this, for decimals.
 
 ```rust,ignore
-fn to_be_near(self, wanted: impl Number) -> Self
+fn to_be_close_to(self, wanted: impl Number) -> Self
 ```

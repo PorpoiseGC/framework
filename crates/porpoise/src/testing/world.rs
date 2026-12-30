@@ -2,8 +2,8 @@
 use super::only_on_the_mac;
 use crate::{
     cards::Slot,
-    files::NoFile,
-    save::Card,
+    files::FileError,
+    save::CardStatus,
     sys::{PretendCard, console},
 };
 use alloc::{
@@ -12,9 +12,9 @@ use alloc::{
     vec::Vec,
 };
 
-/// The memory card is not there, or full, or damaged: `with_card(Card::Full)`.
+/// The memory card is not there, or full, or damaged: `with_card(CardStatus::Full)`.
 #[track_caller]
-pub fn with_card(card: Card) {
+pub fn with_card(card: CardStatus) {
     console(|c| (c.card_state, c.card_is_pretended) = (card, true));
 }
 
@@ -38,30 +38,30 @@ pub fn with_card_files(slot: Slot, blocks: u32, free: u32, files: &[(&str, &str,
 
 /// From now on copies and deletes on memory cards fail.
 #[track_caller]
-pub fn with_card_work_failing(why: NoFile) {
+pub fn with_card_work_failing(why: FileError) {
     only_on_the_mac("with_card_work_failing");
     console(|c| c.card_work_fails = Some(why));
 }
 
 /// What the program asked the cards to do, such as `Copy ADKITHBkites`: the slot, the game and the name.
 #[track_caller]
-pub fn card_work() -> Vec<String> {
-    only_on_the_mac("card_work");
-    console(|c| c.card_work.clone())
+pub fn card_operations() -> Vec<String> {
+    only_on_the_mac("card_operations");
+    console(|c| c.card_operations.clone())
 }
 
 /// Somebody opens a page of the console's own site. Look at the answer with `page()`.
 #[track_caller]
 pub fn visit(path: &str) {
     only_on_the_mac("visit");
-    console(|c| c.visits.push(format!("GET {path} HTTP/1.1\r\n\r\n")));
+    console(|c| c.requests.push(format!("GET {path} HTTP/1.1\r\n\r\n")));
 }
 
 /// Somebody sends a form on a page: `send_form("/message", "words=Hello")`.
 #[track_caller]
 pub fn send_form(path: &str, form: &str) {
     only_on_the_mac("send_form");
-    console(|c| c.visits.push(format!("POST {path} HTTP/1.1\r\nContent-Length: {}\r\n\r\n{form}", form.len())));
+    console(|c| c.requests.push(format!("POST {path} HTTP/1.1\r\nContent-Length: {}\r\n\r\n{form}", form.len())));
 }
 
 /// No network is found.
@@ -89,8 +89,8 @@ pub fn with_page(address: &str, bytes: &[u8]) {
 
 /// Another program ran before this one, for launchers.
 #[track_caller]
-pub fn came_back_from(path: &str) {
-    only_on_the_mac("came_back_from");
+pub fn with_last_program(path: &str) {
+    only_on_the_mac("with_last_program");
     console(|c| c.last_program = path.to_string());
 }
 /// The program that was started with `start_program`.

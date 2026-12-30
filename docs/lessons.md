@@ -12,7 +12,7 @@ We thought every game had to start with `#![no_std]`. The build adds it for the 
 
 ## Letters with dark edges
 
-Letters were stored with colour and how solid they are, and smoothing mixed in the black around them. Now a letter only says how solid each dot is, and the colour comes from the drawing.
+Letters were stored with color and how solid they are, and smoothing mixed in the black around them. Now a letter only says how solid each dot is, and the color comes from the drawing.
 
 ## A picture can be cleared wrongly by the last thing drawn
 
@@ -88,7 +88,7 @@ C's `snprintf` can write decimal numbers, so every program carried that code, al
 
 ## The TV shows memory, also when that is overwritten
 
-The picture on the TV is read from memory all the time. When one program is written over another, it is also written over the old program's pictures, and the TV showed that as coloured noise for the eight seconds that the console explorer takes to load. Now the last picture is copied near the end of the memory, where no program reaches, and the loader draws in it.
+The picture on the TV is read from memory all the time. When one program is written over another, it is also written over the old program's pictures, and the TV showed that as colored noise for the eight seconds that the console explorer takes to load. Now the last picture is copied near the end of the memory, where no program reaches, and the loader draws in it.
 
 No recording of Dolphin showed this, because it saves no pictures while a program only writes to memory. Photographs of its window did. So when somebody sees something that the scripts do not, look at the window.
 

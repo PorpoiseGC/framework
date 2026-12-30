@@ -18,9 +18,9 @@ DOLPHIN = '/Applications/Dolphin.app/Contents/MacOS/Dolphin'
 CARGO_SETTINGS = ROOT / 'tool/cargo.toml'
 LIBRARY = 'porpoise'
 
-IN_COLOUR = sys.stdout.isatty()
+IN_COLOR = sys.stdout.isatty()
 GREEN, RED, YELLOW, BLUE, DIM, BOLD, END = (
-    ('\033[32m', '\033[31m', '\033[33m', '\033[34m', '\033[2m', '\033[1m', '\033[0m') if IN_COLOUR else ('',) * 7
+    ('\033[32m', '\033[31m', '\033[33m', '\033[34m', '\033[2m', '\033[1m', '\033[0m') if IN_COLOR else ('',) * 7
 )
 
 

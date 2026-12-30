@@ -4,22 +4,22 @@
 
 Whole numbers and decimals, used alike.
 
-From [`crates/porpoise/src/math/number.rs`](../../crates/porpoise/src/math/number.rs), [`crates/porpoise/src/math/point.rs`](../../crates/porpoise/src/math/point.rs), [`crates/porpoise/src/math/place.rs`](../../crates/porpoise/src/math/place.rs), [`crates/porpoise/src/math/matrix.rs`](../../crates/porpoise/src/math/matrix.rs), [`crates/porpoise/src/random.rs`](../../crates/porpoise/src/random.rs), [`crates/porpoise/src/list.rs`](../../crates/porpoise/src/list.rs).
+From [`crates/porpoise/src/math/number.rs`](../../crates/porpoise/src/math/number.rs), [`crates/porpoise/src/math/vec2.rs`](../../crates/porpoise/src/math/vec2.rs), [`crates/porpoise/src/math/vec3.rs`](../../crates/porpoise/src/math/vec3.rs), [`crates/porpoise/src/math/matrix.rs`](../../crates/porpoise/src/math/matrix.rs), [`crates/porpoise/src/random.rs`](../../crates/porpoise/src/random.rs), [`crates/porpoise/src/list.rs`](../../crates/porpoise/src/list.rs).
 
-## `Decimal`
+## `FloatExt`
 
 What `core` leaves out: square roots, sines and friends.
 
 ```rust,ignore
-trait Decimal
+trait FloatExt
 ```
 
-### `root`
+### `sqrt`
 
 The square root.
 
 ```rust,ignore
-fn root(self) -> f32
+fn sqrt(self) -> f32
 ```
 
 ### `floor`
@@ -38,36 +38,36 @@ The nearest whole number. A half goes away from 0: -0.5 becomes -1.
 fn round(self) -> f32
 ```
 
-### `sine`
+### `sin_degrees`
 
 The sine of an angle in degrees.
 
 ```rust,ignore
-fn sine(self) -> f32
+fn sin_degrees(self) -> f32
 ```
 
-### `cosine`
+### `cos_degrees`
 
 The cosine of an angle in degrees.
 
 ```rust,ignore
-fn cosine(self) -> f32
+fn cos_degrees(self) -> f32
 ```
 
-### `towards`
+### `move_towards`
 
 Moves towards a goal by at most `step`.
 
 ```rust,ignore
-fn towards(self, goal: impl Number, step: impl Number) -> f32
+fn move_towards(self, goal: impl Number, step: impl Number) -> f32
 ```
 
-### `ease`
+### `lerp`
 
 A part of the way to a goal: 0.1 is a tenth of what is left.
 
 ```rust,ignore
-fn ease(self, goal: impl Number, part: f32) -> f32
+fn lerp(self, goal: impl Number, part: f32) -> f32
 ```
 
 ### `follow`
@@ -78,36 +78,28 @@ Runs after a goal, fast when it is far away and slowly when it is near. Call it 
 fn follow(self, goal: impl Number, speed: f32) -> f32
 ```
 
-### `growth`
-
-e to the power of this: for things that grow or fade by the same share all the time.
-
-```rust,ignore
-fn growth(self) -> f32
-```
-
-## `glide`
+## `smoothstep`
 
 Starts and stops gently. `part` goes from 0 to 1, and so does the answer.
 
 ```rust,ignore
-fn glide(part: f32) -> f32
+fn smoothstep(part: f32) -> f32
 ```
 
-## `pop`
+## `ease_out_back`
 
 Grows from 0 to 1 and a little past it before it rests: for words and pictures that pop up. `part` goes from 0 to 1.
 
 ```rust,ignore
-fn pop(part: f32) -> f32
+fn ease_out_back(part: f32) -> f32
 ```
 
-## `Point`
+## `Vec2`
 
 A place on the screen, 640 across and 480 down, or a distance.
 
 ```rust,ignore
-struct Point {
+struct Vec2 {
     x: f32,
     y: f32,
 }
@@ -126,7 +118,7 @@ fn length(self) -> f32
 The same direction, one long. Nothing stays nothing.
 
 ```rust,ignore
-fn direction(self) -> Point
+fn direction(self) -> Vec2
 ```
 
 ### `dot`
@@ -134,7 +126,7 @@ fn direction(self) -> Point
 How far one goes along the other, times how long that is: nothing when they are square to each other.
 
 ```rust,ignore
-fn dot(self, other: Point) -> f32
+fn dot(self, other: Vec2) -> f32
 ```
 
 ### `near`
@@ -142,7 +134,7 @@ fn dot(self, other: Point) -> f32
 Whether two places are closer than this, in pixels.
 
 ```rust,ignore
-fn near(self, other: impl Into<Point>, distance: impl Number) -> bool
+fn near(self, other: impl Into<Vec2>, distance: impl Number) -> bool
 ```
 
 ### `move_by`
@@ -177,12 +169,12 @@ Fell out at the bottom.
 fn is_below_screen(self) -> bool
 ```
 
-### `turned`
+### `rotated`
 
 Turned clockwise about the top left corner, in degrees. For a direction or a speed.
 
 ```rust,ignore
-fn turned(self, degrees: impl Number) -> Point
+fn rotated(self, degrees: impl Number) -> Vec2
 ```
 
 ### `angle`
@@ -193,28 +185,28 @@ Which way it points, in degrees clockwise from the right.
 fn angle(self) -> f32
 ```
 
-### `mix`
+### `lerp`
 
 Part of the way to another place: 0 is this one, 1 is the other.
 
 ```rust,ignore
-fn mix(self, other: Point, amount: f32) -> Point
+fn lerp(self, other: Vec2, amount: f32) -> Vec2
 ```
 
-## `point`
+## `vec2`
 
 A place on the screen, from whole numbers or decimals.
 
 ```rust,ignore
-fn point(x: impl Number, y: impl Number) -> Point
+fn vec2(x: impl Number, y: impl Number) -> Vec2
 ```
 
-## `Place`
+## `Vec3`
 
 A place in the world: x to the right, y up, z towards you.
 
 ```rust,ignore
-struct Place {
+struct Vec3 {
     x: f32,
     y: f32,
     z: f32,
@@ -226,7 +218,7 @@ struct Place {
 How far one goes along the other, times how long that is.
 
 ```rust,ignore
-fn dot(self, o: Place) -> f32
+fn dot(self, o: Vec3) -> f32
 ```
 
 ### `cross`
@@ -234,7 +226,7 @@ fn dot(self, o: Place) -> f32
 The direction that is square to both.
 
 ```rust,ignore
-fn cross(self, o: Place) -> Place
+fn cross(self, o: Vec3) -> Vec3
 ```
 
 ### `length`
@@ -250,7 +242,7 @@ fn length(self) -> f32
 The same direction, one long.
 
 ```rust,ignore
-fn direction(self) -> Place
+fn direction(self) -> Vec3
 ```
 
 ### `near`
@@ -258,7 +250,7 @@ fn direction(self) -> Place
 Whether two places are closer than this.
 
 ```rust,ignore
-fn near(self, other: Place, distance: impl Number) -> bool
+fn near(self, other: Vec3, distance: impl Number) -> bool
 ```
 
 ### `move_by`
@@ -277,28 +269,28 @@ How far to turn a model so that it looks this way. Models look away from you, al
 fn heading(self) -> f32
 ```
 
-### `towards`
+### `move_towards`
 
 Moves towards a goal by at most `step`.
 
 ```rust,ignore
-fn towards(self, goal: Place, step: impl Number) -> Place
+fn move_towards(self, goal: Vec3, step: impl Number) -> Vec3
 ```
 
-### `mix`
+### `lerp`
 
 Part of the way to another place: 0 is this one, 1 is the other.
 
 ```rust,ignore
-fn mix(self, other: Place, amount: f32) -> Place
+fn lerp(self, other: Vec3, amount: f32) -> Vec3
 ```
 
-## `place`
+## `vec3`
 
 A place in the world, from whole numbers or decimals.
 
 ```rust,ignore
-fn place(x: impl Number, y: impl Number, z: impl Number) -> Place
+fn vec3(x: impl Number, y: impl Number, z: impl Number) -> Vec3
 ```
 
 ## `Matrix`
@@ -313,44 +305,44 @@ First `other`, then this.
 fn after(&self, other: &Matrix) -> Matrix
 ```
 
-### `apply`
+### `transform_point`
 
 Where a place comes to.
 
 ```rust,ignore
-fn apply(&self, p: Place) -> Place
+fn transform_point(&self, p: Vec3) -> Vec3
 ```
 
-### `turn`
+### `rotate`
 
 Only the turn, for directions.
 
 ```rust,ignore
-fn turn(&self, p: Place) -> Place
+fn rotate(&self, p: Vec3) -> Vec3
 ```
 
-### `undo`
+### `inverse_transform_point`
 
 The opposite of `apply`, for a matrix that only turns and moves.
 
 ```rust,ignore
-fn undo(&self, p: Place) -> Place
+fn inverse_transform_point(&self, p: Vec3) -> Vec3
 ```
 
-### `turn_back`
+### `inverse_rotate`
 
-The opposite of `turn`.
+The opposite of `rotate`.
 
 ```rust,ignore
-fn turn_back(&self, p: Place) -> Place
+fn inverse_rotate(&self, p: Vec3) -> Vec3
 ```
 
-### `place`
+### `position`
 
 Where it moves things to.
 
 ```rust,ignore
-fn place(&self) -> Place
+fn position(&self) -> Vec3
 ```
 
 ### `from_quaternion`
@@ -358,39 +350,39 @@ fn place(&self) -> Place
 From a turn as four numbers, as 3D programs write it.
 
 ```rust,ignore
-fn from_quaternion([x, y, z, w]: [f32; 4], to: Place) -> Matrix
+fn from_quaternion([x, y, z, w]: [f32; 4], to: Vec3) -> Matrix
 ```
 
-### `turned`
+### `rotated`
 
 Turns about z, then x, then y, in degrees, and then moves.
 
 ```rust,ignore
-fn turned(x: f32, y: f32, z: f32, to: Place) -> Matrix
+fn rotated(x: f32, y: f32, z: f32, to: Vec3) -> Matrix
 ```
 
-### `looking`
+### `look_at`
 
 The world as an eye sees it, from a place to another. `up` is what is up for it.
 
 ```rust,ignore
-fn looking(from: Place, at: Place, up: Place) -> Matrix
+fn look_at(from: Vec3, at: Vec3, up: Vec3) -> Matrix
 ```
 
-### `stretched`
+### `scaled`
 
 Makes things larger along each axis before they are turned.
 
 ```rust,ignore
-fn stretched(&self, by: Place) -> Matrix
+fn scaled(&self, by: Vec3) -> Matrix
 ```
 
-## `random_seed`
+## `set_random_seed`
 
 Starts chance again from a number, so that the same game can be played twice.
 
 ```rust,ignore
-fn random_seed(seed: u32)
+fn set_random_seed(seed: u32)
 ```
 
 ## `random`
@@ -401,12 +393,12 @@ A number from `low` up to `high`: whole numbers give a whole one and may reach `
 fn random<N: Range>(low: N, high: N) -> N
 ```
 
-## `chance`
+## `one_in`
 
 True about once in `times` calls.
 
 ```rust,ignore
-fn chance(times: u32) -> bool
+fn one_in(times: u32) -> bool
 ```
 
 ## `List`

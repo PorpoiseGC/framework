@@ -74,10 +74,10 @@ pub fn restart<S: Scene>(first: impl FnOnce() -> S) {
 }
 
 /// The screen must look like the approved picture with this name. Only a test in Dolphin has a screen, so here it does nothing.
-pub fn looks_like(_: &str) {}
+pub fn matches_screenshot(_: &str) {}
 
 /// What happens next, as a line under a film. Only a test in Dolphin is filmed.
-pub fn step(_: impl Display) {}
+pub fn caption(_: impl Display) {}
 
 /// What the pretend console can do and a real one cannot.
 pub(super) fn only_on_the_mac(_: &str) {}

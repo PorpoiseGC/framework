@@ -1,7 +1,7 @@
 //! Controllers. Buttons have the names printed on them.
 use crate::{
-    colour::rgb,
-    math::{Point, point},
+    color::rgb,
+    math::{Vec2, vec2},
     shapes::{page_width, rectangle},
     state::state,
     sys,
@@ -41,8 +41,8 @@ pub struct Port {
     pub was: u16,
     /// Went down since the last picture, even if it is up again.
     tapped: u16,
-    pub stick: Point,
-    pub c_stick: Point,
+    pub stick: Vec2,
+    pub c_stick: Vec2,
     pub left: f32,
     pub right: f32,
     /// Exactly what the controller says, for a game with a feel of its own. Here up is positive, and triggers go to 255.
@@ -73,7 +73,7 @@ pub struct Inputs {
     quiet: bool,
 }
 /// Leaves it to the game to say that no controller is there.
-pub fn controller_trouble_is_mine() {
+pub fn hide_controller_message() {
     state().inputs.quiet = true;
 }
 /// Porpoise says it by itself, on top of everything.
@@ -101,11 +101,11 @@ impl Repeat {
     }
 }
 /// A round dead zone, and full speed on a worn stick. Up is negative, as on the screen.
-fn even(x: i8, y: i8) -> Point {
-    let raw = point(x as f32, -(y as f32));
+fn even(x: i8, y: i8) -> Vec2 {
+    let raw = vec2(x as f32, -(y as f32));
     let length = raw.length();
     if length < DEAD {
-        return point(0, 0);
+        return vec2(0, 0);
     }
     raw * (((length - DEAD) / (FULL - DEAD)).min(1.0) / length)
 }
@@ -180,7 +180,7 @@ impl Port {
         (self.held(high) || stick > MENU) as i8 - (self.held(low) || stick < -MENU) as i8
     }
     /// Went down just now.
-    pub fn pressed(&self, button: Button) -> bool {
+    pub fn just_pressed(&self, button: Button) -> bool {
         (self.held & !self.was | self.tapped) & button as u16 != 0
     }
     /// Is down.
@@ -202,19 +202,19 @@ pub fn player(number: usize) -> &'static Port {
     &state().inputs.ports[(number - 1) & 3]
 }
 /// Went down just now.
-pub fn pressed(button: Button) -> bool {
-    player(1).pressed(button)
+pub fn just_pressed(button: Button) -> bool {
+    player(1).just_pressed(button)
 }
 /// Is down.
 pub fn held(button: Button) -> bool {
     player(1).held(button)
 }
 /// Where the stick is: x and y from -1 to 1, up is negative.
-pub fn stick() -> Point {
+pub fn stick() -> Vec2 {
     player(1).stick
 }
 /// The same for the yellow C-stick.
-pub fn c_stick() -> Point {
+pub fn c_stick() -> Vec2 {
     player(1).c_stick
 }
 /// How far the shoulder button is pushed, 0 to 1.
@@ -310,7 +310,7 @@ mod tests {
     fn a_press_between_two_pictures_counts_once() {
         let mut inputs = Inputs::default();
         let tap = sys::Pad { connected: 1, pressed: Button::A as i32, ..Default::default() };
-        assert_eq!(play(&mut inputs, tap, 1, 2, |port| port.pressed(Button::A) && !port.held(Button::A)), [0]);
-        assert!(play(&mut inputs, right(), 1, 2, |port| port.pressed(Button::A)).is_empty());
+        assert_eq!(play(&mut inputs, tap, 1, 2, |port| port.just_pressed(Button::A) && !port.held(Button::A)), [0]);
+        assert!(play(&mut inputs, right(), 1, 2, |port| port.just_pressed(Button::A)).is_empty());
     }
 }

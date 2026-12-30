@@ -1,6 +1,6 @@
 //! Draws the elements at the places that `layout.rs` gave them.
 use super::{Kind, Node, Ui, class::Place};
-use crate::{colour::GREY, graphics::draw, math::point, shapes::rectangle, text::write};
+use crate::{color::GRAY, graphics::draw, math::vec2, shapes::rectangle, text::write};
 
 const BAR: f32 = 4.0; // the width of a scroll bar
 
@@ -21,8 +21,8 @@ impl Ui {
 
     fn draw_node(&self, node: &Node) {
         let ([x, y], [width, height], style) = (node.start, node.size, &node.style);
-        if let Some(colour) = style.back {
-            rectangle(x, y, width, height, colour);
+        if let Some(color) = style.back {
+            rectangle(x, y, width, height, color);
         }
         let [left, top, right, bottom] = style.lines;
         for (x, y, width, height) in [
@@ -32,12 +32,12 @@ impl Ui {
             (x, y + height - bottom, width, bottom),
         ] {
             if width > 0.0 && height > 0.0 {
-                rectangle(x, y, width, height, style.line_colour);
+                rectangle(x, y, width, height, style.line_color);
             }
         }
         match &node.kind {
             Kind::Words(range) => draw_words(node, &self.words[range.clone()]),
-            Kind::Picture(image) => draw(image.tint(style.ink).corner().size(width, height), point(x, y)),
+            Kind::Picture(image) => draw(image.tint(style.ink).anchor_top_left().size(width, height), vec2(x, y)),
             Kind::Lamp(on) => {
                 let half = width / 2.0;
                 rectangle(x, y, width, height, style.ink.fade(if *on { 0.4 } else { 0.15 }));
@@ -80,6 +80,6 @@ fn draw_bar(node: &Node) {
         return;
     }
     let (x, y) = (node.start[0] + node.size[0] - BAR, node.start[1] + node.style.before[1]);
-    rectangle(x, y, BAR, room, GREY.fade(0.2));
-    rectangle(x, y + room * moved / content, BAR, room * room / content, GREY);
+    rectangle(x, y, BAR, room, GRAY.fade(0.2));
+    rectangle(x, y + room * moved / content, BAR, room * room / content, GRAY);
 }

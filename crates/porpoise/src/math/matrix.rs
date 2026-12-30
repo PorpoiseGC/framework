@@ -1,5 +1,5 @@
 //! Turning and moving in one.
-use super::{Decimal, Place};
+use super::{FloatExt, Vec3};
 
 /// A turn and a move: three rows of four, as the graphics chip wants them.
 #[repr(C)]
@@ -18,31 +18,31 @@ impl Matrix {
         }))
     }
     /// Where a place comes to.
-    pub fn apply(&self, p: Place) -> Place {
+    pub fn transform_point(&self, p: Vec3) -> Vec3 {
         let row = |r: &[f32; 4]| r[0] * p.x + r[1] * p.y + r[2] * p.z + r[3];
-        Place { x: row(&self.0[0]), y: row(&self.0[1]), z: row(&self.0[2]) }
+        Vec3 { x: row(&self.0[0]), y: row(&self.0[1]), z: row(&self.0[2]) }
     }
     /// Only the turn, for directions.
-    pub fn turn(&self, p: Place) -> Place {
+    pub fn rotate(&self, p: Vec3) -> Vec3 {
         let row = |r: &[f32; 4]| r[0] * p.x + r[1] * p.y + r[2] * p.z;
-        Place { x: row(&self.0[0]), y: row(&self.0[1]), z: row(&self.0[2]) }
+        Vec3 { x: row(&self.0[0]), y: row(&self.0[1]), z: row(&self.0[2]) }
     }
     /// The opposite of `apply`, for a matrix that only turns and moves.
-    pub fn undo(&self, p: Place) -> Place {
-        self.turn_back(p - self.place())
+    pub fn inverse_transform_point(&self, p: Vec3) -> Vec3 {
+        self.inverse_rotate(p - self.position())
     }
-    /// The opposite of `turn`.
-    pub fn turn_back(&self, p: Place) -> Place {
+    /// The opposite of `rotate`.
+    pub fn inverse_rotate(&self, p: Vec3) -> Vec3 {
         let [a, b, c] = &self.0;
         let column = |i: usize| a[i] * p.x + b[i] * p.y + c[i] * p.z;
-        Place { x: column(0), y: column(1), z: column(2) }
+        Vec3 { x: column(0), y: column(1), z: column(2) }
     }
     /// Where it moves things to.
-    pub fn place(&self) -> Place {
-        Place { x: self.0[0][3], y: self.0[1][3], z: self.0[2][3] }
+    pub fn position(&self) -> Vec3 {
+        Vec3 { x: self.0[0][3], y: self.0[1][3], z: self.0[2][3] }
     }
     /// From a turn as four numbers, as 3D programs write it.
-    pub fn from_quaternion([x, y, z, w]: [f32; 4], to: Place) -> Matrix {
+    pub fn from_quaternion([x, y, z, w]: [f32; 4], to: Vec3) -> Matrix {
         Matrix([
             [1.0 - 2.0 * (y * y + z * z), 2.0 * (x * y - z * w), 2.0 * (x * z + y * w), to.x],
             [2.0 * (x * y + z * w), 1.0 - 2.0 * (x * x + z * z), 2.0 * (y * z - x * w), to.y],
@@ -50,8 +50,12 @@ impl Matrix {
         ])
     }
     /// Turns about z, then x, then y, in degrees, and then moves.
-    pub fn turned(x: f32, y: f32, z: f32, to: Place) -> Matrix {
-        let ((sx, cx), (sy, cy), (sz, cz)) = ((x.sine(), x.cosine()), (y.sine(), y.cosine()), (z.sine(), z.cosine()));
+    pub fn rotated(x: f32, y: f32, z: f32, to: Vec3) -> Matrix {
+        let ((sx, cx), (sy, cy), (sz, cz)) = (
+            (x.sin_degrees(), x.cos_degrees()),
+            (y.sin_degrees(), y.cos_degrees()),
+            (z.sin_degrees(), z.cos_degrees()),
+        );
         Matrix([
             [cy * cz + sy * sx * sz, sy * sx * cz - cy * sz, sy * cx, to.x],
             [cx * sz, cx * cz, -sx, to.y],
@@ -59,15 +63,15 @@ impl Matrix {
         ])
     }
     /// The world as an eye sees it, from a place to another. `up` is what is up for it.
-    pub fn looking(from: Place, at: Place, up: Place) -> Matrix {
+    pub fn look_at(from: Vec3, at: Vec3, up: Vec3) -> Matrix {
         let back = (from - at).direction();
         let right = up.cross(back).direction();
         let up = back.cross(right);
-        let row = |axis: Place| [axis.x, axis.y, axis.z, -axis.dot(from)];
+        let row = |axis: Vec3| [axis.x, axis.y, axis.z, -axis.dot(from)];
         Matrix([row(right), row(up), row(back)])
     }
     /// Makes things larger along each axis before they are turned.
-    pub fn stretched(&self, by: Place) -> Matrix {
+    pub fn scaled(&self, by: Vec3) -> Matrix {
         Matrix(self.0.map(|row| [row[0] * by.x, row[1] * by.y, row[2] * by.z, row[3]]))
     }
 }

@@ -11,8 +11,8 @@ def flow(gc):
     gc.see('Press A')               # waits until these words are on the screen
     gc.press('A')
     gc.wait_scene('Play')           # waits for the scene with this name
-    gc.push(1, 0, 40)               # the stick, for so many pictures; down is positive
-    gc.play_for(1)                  # a second
+    gc.push_stick(1, 0, 40)         # the stick, for so many pictures; down is positive
+    gc.wait_seconds(1)              # a second
     gc.step('A coin')               # a line in the report
     gc.shot('coin')                 # a picture
 ```
@@ -21,7 +21,7 @@ def flow(gc):
 porpoise flow star-catcher
 ```
 
-It runs all scripts of the program and saves the pictures. Look at them: a script does not see a wrong colour.
+It runs all scripts of the program and saves the pictures. Look at them: a script does not see a wrong color.
 
 The script waits for words and scenes, and not for a time, so it also passes on a slow Mac. Everything it can do is in the [list of script functions](api/scripts.md).
 
@@ -39,19 +39,19 @@ A program whose files come from an SD card has a `card.py` with a function `file
 
 ## Pictures that must stay the same
 
-A game that runs on never shows the same picture twice. With `still`, it holds after every press, and the same presses always lead to the same picture. This is a whole script, `flows/looks.py`:
+A game that runs on never shows the same picture twice. With `pause_after`, it holds after every press, and the same presses always lead to the same picture. This is a whole script, `flows/looks.py`:
 
 ```python
-ARGS = {'still': '90', 'seed': '1'}     # how many updates run before it holds, and the dice
+ARGS = {'pause_after': '90', 'seed': '1'}  # how many updates run before it holds, and the dice
 
 def flow(gc):
-    gc.look('title')                    # compared with the approved picture
-    gc.tap('A'); gc.look('play')
-    gc.lean(1, 0); gc.look('later')     # the stick to the right, for 90 updates
-    gc.pull('R')                        # a trigger
+    gc.match_screenshot('title')        # compared with the approved picture
+    gc.tap('A'); gc.match_screenshot('play')
+    gc.tilt_stick(1, 0); gc.match_screenshot('later')  # the stick to the right, for 90 updates
+    gc.pull_trigger('R')                # a trigger
 ```
 
-`gc.wait_rest()` waits until the game holds, after something that takes a while. The first run has nothing to compare with, and fails. Look at its pictures, and then keep them as the right ones:
+`gc.wait_paused()` waits until the game holds, after something that takes a while. The first run has nothing to compare with, and fails. Look at its pictures, and then keep them as the right ones:
 
 ```bash
 porpoise approve star-catcher
@@ -83,7 +83,7 @@ It measures a scene against the budget in the game's `gcdev.toml`, and fails whe
 ```toml
 [budget.default]
 draws = 30          # how often the graphics chip is asked
-corners = 10000     # of everything that is drawn
+all_vertices = 10000  # of everything that is drawn
 overdraw = 3.0      # screens' worth of dots
 ```
 

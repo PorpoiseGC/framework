@@ -1,6 +1,6 @@
 //! What the words in `class="…"` mean once they are in the program. `view!` reads them while the program is built, so the console never sees a word.
 use crate::{
-    colour::Colour,
+    color::Color,
     text::{Font, SMALL},
 };
 
@@ -20,13 +20,13 @@ pub enum Class {
     },
     Items(Place),
     Justify(Spread),
-    Back(Colour),
+    Back(Color),
     Line {
         side: Side,
         dots: f32,
     },
-    LineColour(Colour),
-    Ink(Colour),
+    LineColor(Color),
+    Ink(Color),
     Letters(&'static Font),
     Words(Place),
     Truncate,
@@ -90,14 +90,14 @@ pub(super) struct Style {
     pub from_nothing: bool,
     pub items: Place,
     pub justify: Spread,
-    pub back: Option<Colour>,
+    pub back: Option<Color>,
     /// At the left, top, right and bottom.
     pub lines: [f32; 4],
-    pub line_colour: Colour,
+    pub line_color: Color,
     pub truncate: bool,
     pub scroll: bool,
     // What is inside takes these three over.
-    pub ink: Colour,
+    pub ink: Color,
     pub letters: &'static Font,
     pub words: Place,
 }
@@ -115,10 +115,10 @@ impl Style {
         justify: Spread::Start,
         back: None,
         lines: [0.0; 4],
-        line_colour: crate::colour::GREY,
+        line_color: crate::color::GRAY,
         truncate: false,
         scroll: false,
-        ink: crate::colour::WHITE,
+        ink: crate::color::OFF_WHITE,
         letters: &SMALL,
         words: Place::Start,
     };
@@ -140,10 +140,10 @@ impl Style {
             Class::Grow { from_nothing } => (self.grow, self.from_nothing) = (true, from_nothing),
             Class::Items(place) => self.items = place,
             Class::Justify(spread) => self.justify = spread,
-            Class::Back(colour) => self.back = Some(colour),
+            Class::Back(color) => self.back = Some(color),
             Class::Line { side, dots } => self.lines[side as usize] = dots,
-            Class::LineColour(colour) => self.line_colour = colour,
-            Class::Ink(colour) => self.ink = colour,
+            Class::LineColor(color) => self.line_color = color,
+            Class::Ink(color) => self.ink = color,
             Class::Letters(font) => self.letters = font,
             Class::Words(place) => self.words = place,
             Class::Truncate => self.truncate = true,

@@ -2,7 +2,7 @@
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use porpoise::{
     prelude::*,
-    save::{Card, card},
+    save::{CardStatus, card_status},
     sys::argument,
 };
 
@@ -35,7 +35,7 @@ struct Check {
     slow: u64,
     updates: u32,
     shook: Option<u32>,
-    file: Reading,
+    file: Pending,
 }
 
 impl Scene for Check {
@@ -55,7 +55,7 @@ impl Scene for Check {
         match &*self.what {
             "rumble" => self.rumble(),
             "repeat" => self.repeat(),
-            "presses" if pressed(A) => add_one(&check_presses),
+            "presses" if just_pressed(A) => add_one(&check_presses),
             "lid" => self.lid(),
             "quit" if self.updates == 60 => {
                 save("kept", 1);
@@ -113,7 +113,7 @@ impl Check {
             Some(Err(problem)) => log!("no file: {problem:?}"),
             None => {}
         }
-        if self.updates > 185 && card() == Card::Fine {
+        if self.updates > 185 && card_status() == CardStatus::Ready {
             check_save.store(1, Relaxed);
         }
     }

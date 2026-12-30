@@ -10,7 +10,7 @@ assets!(); // once, at the top of lib.rs
 |---|---|---|
 | `ship.png` | `SHIP` | a [picture](pictures.md), see-through where the file is |
 | `big-coin.wav` | `BIG_COIN` | a [sound](sound.md), with one or two channels |
-| `rock.obj` | `ROCK` | a [model](worlds.md), with the colours and pictures of its `.mtl` file |
+| `rock.obj` | `ROCK` | a [model](worlds.md), with the colors and pictures of its `.mtl` file |
 | `level.txt`, `names.csv`, `page.html` | `LEVEL`, `NAMES`, `PAGE` | text |
 | anything else, such as `pong.ch8` | `PONG` | its bytes |
 | `icon.png`, 32 by 32 | | the picture beside your save in the console's own menu |
@@ -45,7 +45,7 @@ Save a picture or a sound during `porpoise dev`, and the running game has it. Se
 
 ## Shapes and pictures from your own code
 
-`build.rs` runs on the Mac when the game is built. With `porpoise_build::assets_and` it can add shapes, textures, letters and sounds that it makes itself. [Cubeaway](samples.md#cubeaway) does this for formats that Porpoise does not know.
+`build.rs` runs on the Mac when the game is built. With `porpoise_build::assets_with` it can add shapes, textures, letters and sounds that it makes itself. [Cubeaway](samples.md#cubeaway) does this for formats that Porpoise does not know.
 
 ## Too large for the program
 

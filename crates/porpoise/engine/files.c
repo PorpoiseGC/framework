@@ -38,7 +38,7 @@ static int read_file(Work *work, const char *path, long from, long most)
 {
 	FILE *file = fopen(path, "rb");
 	if (!file)
-		return errno == ENOENT || errno == ENOTDIR ? JOB_MISSING : JOB_FAILED;
+		return errno == ENOENT || errno == ENOTDIR ? JOB_NOT_FOUND : JOB_FAILED;
 	fseek(file, 0, SEEK_END);
 	long size = ftell(file) - from;
 	if (size < 0)
@@ -59,7 +59,7 @@ static int list_folder(Work *work, const char *path)
 {
 	DIR *folder = opendir(path);
 	if (!folder)
-		return JOB_MISSING;
+		return JOB_NOT_FOUND;
 	size_t size = 0;
 	FILE *out = open_memstream((char **)&work->data, &size);
 	for (struct dirent *entry; (entry = readdir(folder));) {
@@ -89,7 +89,7 @@ static int write_file(const Work *work, const char *path)
 	}
 	if (!good) {
 		remove(beside);
-		return full ? JOB_FULL : JOB_FAILED;
+		return full ? JOB_STORAGE_FULL : JOB_FAILED;
 	}
 	remove(path);
 	return rename(beside, path) == 0 ? JOB_FINE : JOB_FAILED;
@@ -133,7 +133,7 @@ static int file_work(Work *work)
 	cards_take();
 	int answer = mount() ? work_on_card(work) : JOB_NO_CARD;
 	cards_give_back();
-	bool found = answer != JOB_NO_CARD && answer != JOB_MISSING;
+	bool found = answer != JOB_NO_CARD && answer != JOB_NOT_FOUND;
 	if (found || work->kind == FILE_WRITE)
 		return answer;
 	drive_take();

@@ -6,7 +6,7 @@ use super::{
 use std::sync::atomic::{AtomicU32, Ordering};
 
 /// The usual look of something that the controller can choose.
-const CHOOSE: &str = "px-5 h-[34] focus:bg-white/10 focus:text-accent disabled:text-grey/60";
+const CHOOSE: &str = "px-5 h-[34] focus:bg-white/10 focus:text-accent disabled:text-gray/60";
 
 struct Tag {
     name: &'static str,
@@ -35,7 +35,7 @@ const TAGS: &[Tag] = &[
         "flex-row items-center justify-between",
         &["value", "min", "max", "@change", "disabled", "autofocus"],
     ),
-    tag("pick", "flex-row items-center justify-between", &["value", "options", "@change", "disabled", "autofocus"]),
+    tag("select", "flex-row items-center justify-between", &["value", "options", "@change", "disabled", "autofocus"]),
     tag("slot", "", &[]),
 ];
 
@@ -82,7 +82,7 @@ impl Writer<'_> {
                 Ok(())
             }
             _ => {
-                let is_control = matches!(tag, "toggle" | "slider" | "pick");
+                let is_control = matches!(tag, "toggle" | "slider" | "select");
                 match tag {
                     _ if is_control => self.open_control(element, parse(&classes, place)?)?,
                     "button" => self.open_button(element, parse(&classes, place)?)?,
@@ -150,12 +150,12 @@ impl Writer<'_> {
         self.if_called("open_button", arguments, value(element, "@press"))
     }
 
-    /// A `<toggle>`, `<slider>` or `<pick>`.
+    /// A `<toggle>`, `<slider>` or `<select>`.
     fn open_control(&mut self, element: &Element, mut arguments: TokenStream) -> Result<()> {
         let (call, needs): (_, &[_]) = match element.tag.as_str() {
             "toggle" => ("open_toggle", &[("value", "&mut self.music")]),
             "slider" => ("open_slider", &[("value", "&mut self.volume"), ("min", "0"), ("max", "10")]),
-            _ => ("open_pick", &[("value", "&mut self.level"), ("options", "&LEVELS")]),
+            _ => ("open_select", &[("value", "&mut self.level"), ("options", "&LEVELS")]),
         };
         add_state(element, &mut arguments)?;
         for (name, example) in needs {

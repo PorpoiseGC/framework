@@ -34,7 +34,7 @@ Three of these are [on crates.io](https://crates.io/crates/porpoise): `porpoise`
 
 **Simple as possible, no simpler.** Add something when a real program needed it, not before. Two programs that write the same helper are a reason to add it.
 
-**Plain words.** `Reading`, not `AsyncFileHandle`. Say what it is for the person who makes a game.
+**Plain words.** `Pending`, not `AsyncFileHandle`. Say what it is for the person who makes a game.
 
 **A file is one subject**, and starts with a line that says which. When it grows past about 300 lines it is usually two. A function does one thing and fits on a screen.
 
@@ -76,7 +76,7 @@ python3 tool/check_views.py
 
 After a change in `engine`, `sys` or `storage`, also run the parts that need Dolphin: `python3 tool/check_card.py`, `python3 tool/check_console.py` and `python3 tool/check_live.py`.
 
-Then try the samples with your change. In the folder of [porpoise-samples](https://github.com/PorpoiseGC/porpoise-samples), let the two lines in `Cargo.toml` name your copy, `porpoise = { path = "…/framework/crates/porpoise" }` and the same for `porpoise-build`. Do not commit that. There, run `python3 …/framework/tool/check_samples.py`, `python3 …/framework/tool/check_visitors.py`, and for each game `porpoise flow` and `porpoise check`. The last one finds what Dolphin otherwise forgives. Look at the pictures. A passing script does not see a wrong colour.
+Then try the samples with your change. In the folder of [porpoise-samples](https://github.com/PorpoiseGC/porpoise-samples), let the two lines in `Cargo.toml` name your copy, `porpoise = { path = "…/framework/crates/porpoise" }` and the same for `porpoise-build`. Do not commit that. There, run `python3 …/framework/tool/check_samples.py`, `python3 …/framework/tool/check_visitors.py`, and for each game `porpoise flow` and `porpoise check`. The last one finds what Dolphin otherwise forgives. Look at the pictures. A passing script does not see a wrong color.
 
 C is formatted with `clang-format -i` and the `.clang-format` here, except for the gcdev files.
 

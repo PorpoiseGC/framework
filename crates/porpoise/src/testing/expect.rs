@@ -45,19 +45,19 @@ impl<T: Debug> Expect<T> {
 impl<T: Number + Debug> Expect<T> {
     /// It is more than this.
     #[track_caller]
-    pub fn to_be_above(self, low: impl Number) -> Self {
+    pub fn to_be_greater_than(self, low: impl Number) -> Self {
         let (right, value) = (self.value.float() > low.float(), format!("{:?}", self.value));
         self.check(right, value, format!("above {}", low.float()))
     }
     /// It is less than this.
     #[track_caller]
-    pub fn to_be_below(self, high: impl Number) -> Self {
+    pub fn to_be_less_than(self, high: impl Number) -> Self {
         let (right, value) = (self.value.float() < high.float(), format!("{:?}", self.value));
         self.check(right, value, format!("below {}", high.float()))
     }
     /// It is about this, for decimals.
     #[track_caller]
-    pub fn to_be_near(self, wanted: impl Number) -> Self {
+    pub fn to_be_close_to(self, wanted: impl Number) -> Self {
         let gap = (self.value.float() - wanted.float()).abs();
         let value = format!("{:?}", self.value);
         self.check(gap <= 0.01 + wanted.float().abs() * 0.001, value, format!("near {}", wanted.float()))

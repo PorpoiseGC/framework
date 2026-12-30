@@ -6,7 +6,7 @@ it!("moves with the stick", {
 
     push_stick(1, 0);
     wait(10);
-    expect(the::<Play>().star.x).to_be_above(320);
+    expect(current_scene::<Play>().star.x).to_be_greater_than(320);
 });
 
 it!("jumps when A is pressed", {

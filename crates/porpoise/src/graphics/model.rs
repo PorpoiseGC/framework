@@ -2,7 +2,7 @@
 use super::{
     Drawable,
     camera::Ray,
-    colour::{Colour, PLAIN},
+    color::{Color, WHITE},
     queue::flush,
     visible,
 };
@@ -12,7 +12,7 @@ use crate::{
     sys::{self, Blend, Depth, Texture},
 };
 
-include!(concat!(env!("OUT_DIR"), "/room.rs"));
+include!(concat!(env!("OUT_DIR"), "/environment.rs"));
 
 /// The data of a model. `reach` is how far it goes from its middle.
 #[derive(Debug)]
@@ -27,49 +27,49 @@ pub struct Shape {
 
 unsafe impl Sync for Shape {}
 
-/// Other colours for a model, in the order of its own. They are made in the game's `build.rs`.
+/// Other colors for a model, in the order of its own. They are made in the game's `build.rs`.
 #[derive(Clone, Copy, Debug)]
-pub struct Colours(pub &'static [u8]);
+pub struct Colors(pub &'static [u8]);
 
 /// What shines on things: a room seen from its middle, once sharp and once out of focus, for surfaces that are dull. Each is a round picture of all directions, with straight ahead in its middle.
 #[derive(Debug)]
-pub struct Room {
+pub struct EnvironmentMap {
     pub sharp: &'static Texture,
     pub dull: &'static Texture,
 }
 
-static ROOM: Room = Room { sharp: &ROOM_TEXTURE, dull: &ROOM_TEXTURE };
+static ENVIRONMENT: EnvironmentMap = EnvironmentMap { sharp: &ENVIRONMENT_TEXTURE, dull: &ENVIRONMENT_TEXTURE };
 
-/// A model from the `assets` folder, and how it looks this time: `SHIP.turn(90.0).tint(RED)`.
+/// A model from the `assets` folder, and how it looks this time: `SHIP.rotate(90.0).tint(RED)`.
 #[derive(Clone, Copy)]
 pub struct Model {
     pub(super) shape: &'static Shape,
-    pub(super) scale: Place,
-    turn: Place,
-    tint: Colour,
-    highlight: Colour,
-    room: &'static Room,
-    shine: f32,
-    glossy: bool,
+    pub(super) scale: Vec3,
+    rotation: Vec3,
+    tint: Color,
+    highlight: Color,
+    environment: &'static EnvironmentMap,
+    reflection: f32,
+    reflection_from_alpha: bool,
     blend: Blend,
     depth: Depth,
-    colours: Option<Colours>,
+    colors: Option<Colors>,
 }
 
 impl Model {
     pub const fn new(shape: &'static Shape) -> Model {
         Model {
             shape,
-            scale: Place { x: 1.0, y: 1.0, z: 1.0 },
-            turn: Place { x: 0.0, y: 0.0, z: 0.0 },
-            tint: PLAIN,
-            highlight: Colour(0),
-            room: &ROOM,
-            shine: 0.0,
-            glossy: false,
+            scale: Vec3 { x: 1.0, y: 1.0, z: 1.0 },
+            rotation: Vec3 { x: 0.0, y: 0.0, z: 0.0 },
+            tint: WHITE,
+            highlight: Color(0),
+            environment: &ENVIRONMENT,
+            reflection: 0.0,
+            reflection_from_alpha: false,
             blend: Blend::Solid,
             depth: Depth::Solid,
-            colours: None,
+            colors: None,
         }
     }
     /// Larger or smaller: 2.0 is twice as large.
@@ -79,67 +79,67 @@ impl Model {
     }
     /// Longer in one direction than in another.
     pub fn stretch(mut self, x: f32, y: f32, z: f32) -> Model {
-        self.scale = place(self.scale.x * x, self.scale.y * y, self.scale.z * z);
+        self.scale = vec3(self.scale.x * x, self.scale.y * y, self.scale.z * z);
         self
     }
     /// Turned about its upright axis, in degrees.
-    pub fn turn(mut self, degrees: f32) -> Model {
-        self.turn.y += degrees;
+    pub fn rotate(mut self, degrees: f32) -> Model {
+        self.rotation.y += degrees;
         self
     }
     /// Nose down.
     pub fn tilt(mut self, degrees: f32) -> Model {
-        self.turn.x += degrees;
+        self.rotation.x += degrees;
         self
     }
     /// Tipped over to its side.
     pub fn roll(mut self, degrees: f32) -> Model {
-        self.turn.z += degrees;
+        self.rotation.z += degrees;
         self
     }
-    /// Its colours times this one, so only darker or more of one colour.
-    pub fn tint(mut self, colour: Colour) -> Model {
-        self.tint = colour;
+    /// Its colors times this one, so only darker or more of one color.
+    pub fn tint(mut self, color: Color) -> Model {
+        self.tint = color;
         self
     }
-    /// Mixes a colour in, also a lighter one: `.highlight(WHITE.fade(0.5))` for something that was hit.
-    pub fn highlight(mut self, colour: Colour) -> Model {
-        self.highlight = colour;
+    /// Mixes a color in, also a lighter one: `.highlight(OFF_WHITE.fade(0.5))` for something that was hit.
+    pub fn highlight(mut self, color: Color) -> Model {
+        self.highlight = color;
         self
     }
     /// How much a room shows on it: 0.1 for plastic, 0.5 for metal, 1 for a mirror.
-    pub fn shine(mut self, amount: f32) -> Model {
-        self.shine = amount;
+    pub fn reflection(mut self, amount: f32) -> Model {
+        self.reflection = amount;
         self
     }
-    /// Another room to shine on it.
-    pub fn room(mut self, room: &'static Room) -> Model {
-        self.room = room;
+    /// Other surroundings to reflect.
+    pub fn environment(mut self, environment: &'static EnvironmentMap) -> Model {
+        self.environment = environment;
         self
     }
-    /// Each colour has its own gloss: in `colours`, the fourth number says how much, and not how solid it is. Plastic is about 40 of 255, and metal 215.
-    pub fn glossy(mut self) -> Model {
-        self.glossy = true;
+    /// Each color has its own gloss: in `colors`, the fourth number says how much, and not how solid it is. Plastic is about 40 of 255, and metal 215.
+    pub fn reflection_from_alpha(mut self) -> Model {
+        self.reflection_from_alpha = true;
         self
     }
-    /// Its own colours, exchanged for others.
-    pub fn colours(mut self, colours: Colours) -> Model {
-        self.colours = Some(colours);
+    /// Its own colors, exchanged for others.
+    pub fn colors(mut self, colors: Colors) -> Model {
+        self.colors = Some(colors);
         self
     }
     /// Less than 1 lets you see through it. Draw those last.
     pub fn fade(mut self, amount: f32) -> Model {
         self.tint = self.tint.fade(amount);
-        if amount < 1.0 { self.see_through() } else { self }
+        if amount < 1.0 { self.transparent() } else { self }
     }
-    /// For a model whose own colours or picture let you see through it. Draw those last.
-    pub fn see_through(mut self) -> Model {
+    /// For a model whose own colors or picture let you see through it. Draw those last.
+    pub fn transparent(mut self) -> Model {
         self.blend = Blend::Normal;
         self.depth = Depth::SeeThrough;
         self
     }
     /// Less than 1 lets you see through it, but not to its own inside: for something that goes away as a whole.
-    pub fn dissolve(mut self, amount: f32) -> Model {
+    pub fn fade_whole(mut self, amount: f32) -> Model {
         self.tint = self.tint.fade(amount);
         self.blend = Blend::Normal;
         self
@@ -151,7 +151,7 @@ impl Model {
         self
     }
     /// Only drawn where something else hides it, to show where it is. Draw it after what is in front.
-    pub fn where_hidden(mut self) -> Model {
+    pub fn only_where_hidden(mut self) -> Model {
         self.depth = Depth::Hidden;
         self
     }
@@ -159,84 +159,88 @@ impl Model {
     /// Where it stands when it is part of something else: `WHEEL.draw_on(&car)`, where `car` turns and moves the car.
     pub fn draw_on(self, whole: &Matrix) {
         #[cfg(watched)]
-        sys::note_model(self.shape as *const Shape as usize, whole.place());
+        sys::note_model(self.shape as *const Shape as usize, whole.position());
         let state = state();
         if !state.view.ready {
             sys::stop("There is no camera yet. Call camera(…) before drawing models", file!(), line!());
         }
-        let Place { x, y, z } = self.scale;
+        let Vec3 { x, y, z } = self.scale;
         let reach = self.shape.reach * x.abs().max(y.abs()).max(z.abs());
-        if !state.view.sees(state.view.matrix.apply(whole.place()), reach) {
+        if !state.view.sees(state.view.matrix.transform_point(whole.position()), reach) {
             state.counts.hidden += 1;
             return;
         }
         flush();
         state.counts.models += self.shape.parts.len() as u32;
-        let turned = state.view.matrix.after(&self.turned_in(whole));
-        let places = turned.stretched(self.scale * self.shape.scale);
-        let normals = turned.stretched(place(1.0 / x, 1.0 / y, 1.0 / z)); // so they stay one long: the chip does not do that by itself
+        let rotated = state.view.matrix.after(&self.rotated_in(whole));
+        let places = rotated.scaled(self.scale * self.shape.scale);
+        let normals = rotated.scaled(vec3(1.0 / x, 1.0 / y, 1.0 / z)); // so they stay one long: the chip does not do that by itself
         sys::model(&places.0, &normals.0, &self.look());
-        let eye = visible::Eye::new(&turned, self.scale, &state.view.sides);
+        let eye = visible::Eye::new(&rotated, self.scale, &state.view.sides);
         for part in self.shape.parts {
-            let (palette, colour) = self.colours_of(part);
+            let (palette, color) = self.colors_of(part);
             let surface = sys::Surface {
                 texture: part.texture,
                 places: self.shape.places,
                 normals: self.shape.normals,
                 palette,
-                colour,
+                color,
                 kind: part.kind,
             };
             visible::each_run(part, &eye, |runs| sys::part(&surface, runs));
         }
     }
 
-    /// The list of colours that the corners point into. A part with only one has no list, and says its colour by itself.
-    fn colours_of(&self, part: &sys::Part) -> (*const u8, u32) {
-        match self.colours {
-            Some(Colours(others)) if part.palette.is_null() => {
-                (part.palette, others.first_chunk().map_or(part.colour, |first| u32::from_be_bytes(*first)))
+    /// The list of colors that the corners point into. A part with only one has no list, and says its color by itself.
+    fn colors_of(&self, part: &sys::Part) -> (*const u8, u32) {
+        match self.colors {
+            Some(Colors(others)) if part.palette.is_null() => {
+                (part.palette, others.first_chunk().map_or(part.color, |first| u32::from_be_bytes(*first)))
             }
-            Some(Colours(others)) => (others.as_ptr(), part.colour),
-            None => (part.palette, part.colour),
+            Some(Colors(others)) => (others.as_ptr(), part.color),
+            None => (part.palette, part.color),
         }
     }
 
     /// Its own turn, inside of what it is a part of.
-    pub(super) fn turned_in(&self, whole: &Matrix) -> Matrix {
-        let Place { x, y, z } = self.turn;
+    pub(super) fn rotated_in(&self, whole: &Matrix) -> Matrix {
+        let Vec3 { x, y, z } = self.rotation;
         if (x, y, z) == (0.0, 0.0, 0.0) {
             return *whole;
         }
-        whole.after(&Matrix::turned(x, y, z, place(0, 0, 0)))
+        whole.after(&Matrix::rotated(x, y, z, vec3(0, 0, 0)))
     }
 
     fn look(&self) -> sys::Look {
-        let shine = (PLAIN.0 & 255) | (((self.shine * 255.0) as u32).min(255) * 0x0101_0100);
+        let reflection = (WHITE.0 & 255) | (((self.reflection * 255.0) as u32).min(255) * 0x0101_0100);
         sys::Look {
             tint: self.tint.0,
             highlight: self.highlight.0,
-            room: if self.glossy || self.shine > 0.0 { self.room.sharp } else { core::ptr::null() },
-            dull: if self.glossy { self.room.dull } else { core::ptr::null() },
-            shine,
+            environment: if self.reflection_from_alpha || self.reflection > 0.0 {
+                self.environment.sharp
+            } else {
+                core::ptr::null()
+            },
+            dull: if self.reflection_from_alpha { self.environment.dull } else { core::ptr::null() },
+            reflection,
             blend: self.blend,
             depth: self.depth,
         }
     }
 
     /// How far along a ray this model is hit, when it is drawn at this place. `None` for a miss.
-    pub fn hit(self, at: impl Into<Place>, ray: Ray) -> Option<f32> {
-        self.hit_on(&Matrix::turned(0.0, 0.0, 0.0, at.into()), ray)
+    pub fn raycast(self, at: impl Into<Vec3>, ray: Ray) -> Option<f32> {
+        self.hit_on(&Matrix::rotated(0.0, 0.0, 0.0, at.into()), ray)
     }
 }
 
 impl Drawable for Model {
-    type At = Place;
-    fn draw_at(self, at: Place) {
-        let Place { x, y, z } = self.turn;
+    type At = Vec3;
+    fn draw_at(self, at: Vec3) {
+        let Vec3 { x, y, z } = self.rotation;
         let mut plain = self;
-        plain.turn = place(0, 0, 0);
-        plain.draw_on(&Matrix::turned(x, y, z, at));
+        plain.rotation = vec3(0, 0, 0);
+        plain.draw_on(&Matrix::rotated(x, y, z, at));
     }
 }
 
@@ -245,7 +249,7 @@ mod tests {
     use super::*;
     use crate::testing::*;
 
-    static WINTER: Colours = Colours(&[230, 240, 255, 255]);
+    static WINTER: Colors = Colors(&[230, 240, 255, 255]);
 
     fn part(palette: *const u8) -> sys::Part {
         sys::Part {
@@ -253,20 +257,20 @@ mod tests {
             bytes: 0,
             texture: core::ptr::null(),
             palette,
-            colour: 0x3c96_46ff,
+            color: 0x3c96_46ff,
             kind: 0,
             pieces: &[],
         }
     }
 
-    it!("exchanges the colours of a model with many, and of one with a single colour", {
+    it!("exchanges the colors of a model with many, and of one with a single color", {
         static SHAPE: Shape =
             Shape { parts: &[], places: core::ptr::null(), normals: core::ptr::null(), reach: 1.0, scale: 1.0 };
         let model = Model::new(&SHAPE);
         let own = [0u8; 8];
 
-        expect(model.colours_of(&part(core::ptr::null())).1).to_be(0x3c96_46ff);
-        expect(model.colours(WINTER).colours_of(&part(core::ptr::null())).1).to_be(0xe6f0_ffff);
-        expect(model.colours(WINTER).colours_of(&part(own.as_ptr())).0).to_be(WINTER.0.as_ptr());
+        expect(model.colors_of(&part(core::ptr::null())).1).to_be(0x3c96_46ff);
+        expect(model.colors(WINTER).colors_of(&part(core::ptr::null())).1).to_be(0xe6f0_ffff);
+        expect(model.colors(WINTER).colors_of(&part(own.as_ptr())).0).to_be(WINTER.0.as_ptr());
     });
 }

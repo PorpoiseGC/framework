@@ -18,8 +18,8 @@ impl Scene for Options {
         if menu.toggle("Music", MUSIC) {
             music_volume(if MUSIC.load() { 1.0 } else { 0.0 });
         }
-        menu.pick("Level", LEVEL, &["Easy", "Normal", "Hard"]);
-        menu.slide("Speed", &mut self.speed, 0, 10);
+        menu.select("Level", LEVEL, &["Easy", "Normal", "Hard"]);
+        menu.slider("Speed", &mut self.speed, 0, 10);
         menu.button_if(false, "Continue");
         if menu.button("Back") {
             close();
@@ -32,7 +32,7 @@ impl Scene for Options {
 }
 ```
 
-![A menu with the rows Music On, Level Normal, Speed 0, a grey Continue and Back. The first row is chosen](pictures/options.png)
+![A menu with the rows Music On, Level Normal, Speed 0, a gray Continue and Back. The first row is chosen](pictures/options.png)
 
 This is the whole screen. It needs no list of rows somewhere else, because `menu` runs in every update: a row that depends on something is an `if`.
 
@@ -44,17 +44,17 @@ For a screen with boxes, pictures or buttons side by side, use a [view](views.md
 |---|---|
 | `button("Play")` | true when A is pressed on it |
 | `button_with("song.wav", "320 KB")` | the same, with a value at the right |
-| `button_if(can_go_on, "Continue")` | the same, but grey and skipped while it is not possible |
+| `button_if(can_go_on, "Continue")` | the same, but gray and skipped while it is not possible |
 | `toggle("Music", …)` | on or off; true when it was changed just now |
-| `pick("Level", …, &["Easy", "Hard"])` | one from a list, with left, right or A |
-| `slide("Speed", …, 0, 10)` | a number between two others |
-| `note("Player 1")` | words that cannot be chosen |
+| `select("Level", …, &["Easy", "Hard"])` | one from a list, with left, right or A |
+| `slider("Speed", …, 0, 10)` | a number between two others |
+| `text("Player 1")` | words that cannot be chosen |
 
 Label and value can be anything that can be written: `menu.button(format_args!("Slot {number}"))`.
 
 ## Options that remember themselves
 
-`toggle`, `pick` and `slide` change either a value of the scene, `&mut self.speed`, or one that is kept, `MUSIC`. A `Saved` value goes to the memory card by itself and is there after the console was off. Nothing else is needed for an options screen.
+`toggle`, `select` and `slider` change either a value of the scene, `&mut self.speed`, or one that is kept, `MUSIC`. A `Saved` value goes to the memory card by itself and is there after the console was off. Nothing else is needed for an options screen.
 
 ## A long list
 
@@ -74,9 +74,9 @@ impl Scene for Songs {
     fn menu(&mut self, menu: &mut Menu) {
         menu.top(110);
         menu.column(40, 560); // from the left, and how wide
-        menu.show(8); // rows at once; the others scroll into view
+        menu.visible_rows(8); // rows at once; the others scroll into view
         for (name, size) in &self.names {
-            if menu.button_with(cut(name, 400), format_args!("{size} KB")) {
+            if menu.button_with(truncate(name, 400), format_args!("{size} KB")) {
                 log!("play {name}");
             }
         }
@@ -98,7 +98,7 @@ Small arrows say that there is more above or below. From the last row the menu g
 |---|---|
 | `menu.top(170)` | how far down the first row is |
 | `menu.column(40, 560)` | a column with the labels at its left side; without it, rows stand in the middle |
-| `menu.show(8)` | how many rows at once |
+| `menu.visible_rows(8)` | how many rows at once |
 | `menu.sounds(STEP, CHOOSE)` | what moving and choosing sound like |
 | `menu.start_at(3)` | which row is chosen when it opens |
 | `menu.chosen()` | which row it is on now, to show more about it |

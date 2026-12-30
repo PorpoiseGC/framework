@@ -48,11 +48,11 @@ pub fn motor(port: usize, on: bool) {
     console(|c| c.motor[port] = on);
 }
 
-pub fn site_visit() -> Option<String> {
-    console(|c| (!c.visits.is_empty()).then(|| c.visits.remove(0)))
+pub fn server_request() -> Option<String> {
+    console(|c| (!c.requests.is_empty()).then(|| c.requests.remove(0)))
 }
 
-pub fn site_answer(data: &[u8]) {
+pub fn server_respond(data: &[u8]) {
     let page = String::from_utf8_lossy(data).into_owned();
     console(|c| c.pages.push(page));
 }

@@ -4,7 +4,7 @@
 
 Everything that ends up in the picture.
 
-From [`crates/porpoise/src/graphics/mod.rs`](../../crates/porpoise/src/graphics/mod.rs), [`crates/porpoise/src/graphics/image.rs`](../../crates/porpoise/src/graphics/image.rs), [`crates/porpoise/src/graphics/picture.rs`](../../crates/porpoise/src/graphics/picture.rs), [`crates/porpoise/src/graphics/standing.rs`](../../crates/porpoise/src/graphics/standing.rs), [`crates/porpoise/src/graphics/sparks.rs`](../../crates/porpoise/src/graphics/sparks.rs).
+From [`crates/porpoise/src/graphics/mod.rs`](../../crates/porpoise/src/graphics/mod.rs), [`crates/porpoise/src/graphics/image.rs`](../../crates/porpoise/src/graphics/image.rs), [`crates/porpoise/src/graphics/canvas.rs`](../../crates/porpoise/src/graphics/canvas.rs), [`crates/porpoise/src/graphics/billboard.rs`](../../crates/porpoise/src/graphics/billboard.rs), [`crates/porpoise/src/graphics/particles.rs`](../../crates/porpoise/src/graphics/particles.rs).
 
 ## `draw`
 
@@ -17,6 +17,14 @@ fn draw<D: Drawable>(what: D, at: impl Into<D::At>)
 ## `Image`
 
 A picture from the `assets` folder.
+
+### `billboard`
+
+Stands in the world, this high, and always faces the camera: `draw(TREE.billboard(2.0), vec3(0, 0, -5))`.
+
+```rust,ignore
+fn billboard(self, high: impl Number) -> Billboard
+```
 
 ### `width`
 
@@ -50,20 +58,20 @@ Larger or smaller: 2.0 is twice as large.
 fn scale(self, by: f32) -> Sprite
 ```
 
-### `turn`
+### `rotate`
 
 Turned clockwise, in degrees.
 
 ```rust,ignore
-fn turn(self, degrees: f32) -> Sprite
+fn rotate(self, degrees: f32) -> Sprite
 ```
 
 ### `tint`
 
-Coloured. White changes nothing.
+Colored. White changes nothing.
 
 ```rust,ignore
-fn tint(self, colour: Colour) -> Sprite
+fn tint(self, color: Color) -> Sprite
 ```
 
 ### `fade`
@@ -90,12 +98,12 @@ Seen in a mirror, left for right.
 fn mirror(self) -> Sprite
 ```
 
-### `corner`
+### `anchor_top_left`
 
 Placed by its top left corner, and not by its middle.
 
 ```rust,ignore
-fn corner(self) -> Sprite
+fn anchor_top_left(self) -> Sprite
 ```
 
 ### `size`
@@ -106,21 +114,13 @@ Exactly this large, in pixels.
 fn size(self, width: f32, height: f32) -> Sprite
 ```
 
-### `standing`
-
-Stands in the world, this high, and always faces the camera: `draw(TREE.standing(2.0), place(0, 0, -5))`.
-
-```rust,ignore
-fn standing(self, high: impl Number) -> Standing
-```
-
 ## `Sprite`
 
-A picture with a size, a turn and a tint: `SHIP.scale(2.0).turn(45.0)`.
+A picture with a size, a turn and a tint: `SHIP.scale(2.0).rotate(45.0)`.
 
 It has everything that `Image` has, apart from its size and `frame`.
 
-## `Picture`
+## `Canvas`
 
 A picture of its own. It can be painted, and drawn like one from `assets`.
 
@@ -129,7 +129,7 @@ A picture of its own. It can be painted, and drawn like one from `assets`.
 Clear all over. The sides are rounded up to a multiple of 4.
 
 ```rust,ignore
-fn new(width: u16, height: u16) -> Picture
+fn new(width: u16, height: u16) -> Canvas
 ```
 
 ### `from_blocks`
@@ -137,7 +137,7 @@ fn new(width: u16, height: u16) -> Picture
 From bytes that a tool already put in the chip's order: RGB565, in blocks of 4 by 4.
 
 ```rust,ignore
-fn from_blocks(width: u16, height: u16, bytes: &[u8]) -> Option<Picture>
+fn from_blocks(width: u16, height: u16, bytes: &[u8]) -> Option<Canvas>
 ```
 
 ### `sharp`
@@ -145,7 +145,7 @@ fn from_blocks(width: u16, height: u16, bytes: &[u8]) -> Option<Picture>
 Keeps the dots sharp when it is drawn larger.
 
 ```rust,ignore
-fn sharp(mut self) -> Picture
+fn sharp(mut self) -> Canvas
 ```
 
 ### `width`
@@ -169,23 +169,23 @@ fn height(&self) -> u16
 Paints one dot. Outside the picture nothing happens.
 
 ```rust,ignore
-fn set(&mut self, x: impl Number, y: impl Number, colour: Colour)
+fn set(&mut self, x: impl Number, y: impl Number, color: Color)
 ```
 
 ### `fill`
 
-Paints all of it in one colour.
+Paints all of it in one color.
 
 ```rust,ignore
-fn fill(&mut self, colour: Colour)
+fn fill(&mut self, color: Color)
 ```
 
 ### `paint`
 
-Paints many dots with a question for each: `picture.paint(|x, y| if on(x, y) { WHITE } else { BLACK })`.
+Paints many dots with a question for each: `picture.paint(|x, y| if on(x, y) { OFF_WHITE } else { BLACK })`.
 
 ```rust,ignore
-fn paint(&mut self, mut colour: impl FnMut(i32, i32) -> Colour)
+fn paint(&mut self, mut color: impl FnMut(i32, i32) -> Color)
 ```
 
 ### `image`
@@ -196,24 +196,24 @@ To draw it larger, turned or tinted: `draw(self.screen.image().scale(8), at)`.
 fn image(&self) -> Image
 ```
 
-## `Sparks`
+## `Particles`
 
-Holds all sparks of a scene. Update and draw it once.
+Holds all particles of a scene. Update and draw it once.
 
 ### `new`
 
-No sparks yet. Each one will be this picture.
+No particles yet. Each one will be this picture.
 
 ```rust,ignore
-fn new(image: Image) -> Sparks
+fn new(image: Image) -> Particles
 ```
 
-### `pull`
+### `gravity`
 
 How hard they fall. 0 lets them float.
 
 ```rust,ignore
-fn pull(mut self, pull: f32) -> Sparks
+fn gravity(mut self, gravity: f32) -> Particles
 ```
 
 ### `burst`
@@ -221,7 +221,7 @@ fn pull(mut self, pull: f32) -> Sparks
 So many at once, in all directions.
 
 ```rust,ignore
-fn burst(&mut self, many: usize, at: impl Into<Point>, tint: Colour)
+fn burst(&mut self, many: usize, at: impl Into<Vec2>, tint: Color)
 ```
 
 ### `update`

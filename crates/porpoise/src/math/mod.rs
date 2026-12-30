@@ -1,13 +1,13 @@
 //! Places, sizes and turns. Angles are in degrees, because people think in them.
 mod matrix;
 mod number;
-mod place;
-mod point;
+mod vec2;
+mod vec3;
 
 pub use matrix::Matrix;
-pub use number::{Decimal, Number, glide, pop};
-pub use place::{Place, place};
-pub use point::{Point, point};
+pub use number::{FloatExt, Number, ease_out_back, smoothstep};
+pub use vec2::{Vec2, vec2};
+pub use vec3::{Vec3, vec3};
 
 pub(crate) const RADIANS: f32 = core::f32::consts::PI / 180.0;
 

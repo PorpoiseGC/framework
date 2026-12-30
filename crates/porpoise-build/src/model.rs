@@ -11,7 +11,7 @@ use std::{collections::HashMap, fmt::Write, path::Path};
 
 /// What each corner carries besides its place, as in `crates/porpoise/engine/engine.h`.
 const NORMALS: u8 = 1;
-const COLOURS: u8 = 2;
+const COLORS: u8 = 2;
 const TEXTURE: u8 = 4;
 const NUMBERED_NORMALS: u8 = 16;
 const NUMBERED: u8 = 8;
@@ -27,15 +27,15 @@ const WHITE: u32 = !0;
 pub struct Geometry {
     pub triangles: Vec<Triangle>,
     /// Red, green, blue and how solid.
-    pub colours: Vec<[u8; 4]>,
+    pub colors: Vec<[u8; 4]>,
 }
 #[derive(Clone, Copy)]
 pub struct Triangle {
     pub places: [[f32; 3]; 3],
     pub normals: [[f32; 3]; 3],
     pub uvs: [[f32; 2]; 3],
-    /// The number of a colour.
-    pub colour: u8,
+    /// The number of a color.
+    pub color: u8,
 }
 
 /// Writes a constant for an OBJ file.
@@ -54,21 +54,21 @@ pub fn write_obj(code: &mut String, name: &str, file: &Path) -> Result<()> {
     write(code, name, &parts).map_err(|e| format!("{} {e}", file.display()).into())
 }
 
-/// Each material becomes one colour. With a picture that is only what the picture is multiplied with.
+/// Each material becomes one color. With a picture that is only what the picture is multiplied with.
 fn geometry_of(groups: &[Group]) -> Result<Geometry> {
     let mut out = Geometry::default();
     for group in groups {
-        let colour = bytes_of(&group.material);
-        let number = out.colours.iter().position(|other| *other == colour).unwrap_or_else(|| {
-            out.colours.push(colour);
-            out.colours.len() - 1
+        let color = bytes_of(&group.material);
+        let number = out.colors.iter().position(|other| *other == color).unwrap_or_else(|| {
+            out.colors.push(color);
+            out.colors.len() - 1
         });
-        let colour = u8::try_from(number).map_err(|_| "has more than 256 colours")?;
+        let color = u8::try_from(number).map_err(|_| "has more than 256 colors")?;
         out.triangles.extend(group.triangles.iter().map(|corners| Triangle {
             places: corners.map(|corner| corner.at),
             normals: corners.map(|corner| corner.normal),
             uvs: corners.map(|corner| corner.uv),
-            colour,
+            color,
         }));
     }
     Ok(out)
@@ -78,7 +78,7 @@ fn bytes_of(material: &Material) -> [u8; 4] {
     if material.picture.is_some() {
         return [255; 4];
     }
-    material.colour.map(|part| (part.clamp(0.0, 1.0) * 255.0).round() as u8)
+    material.color.map(|part| (part.clamp(0.0, 1.0) * 255.0).round() as u8)
 }
 
 /// Writes `NAME`, with a part for each picture. All parts share one table of places.
@@ -119,13 +119,13 @@ fn write_part(
         texture = format!("&{name}_TEXTURE");
         kind |= TEXTURE;
     }
-    let colours: Vec<u32> = shape.colours.iter().map(|colour| u32::from_be_bytes(*colour)).collect();
-    let one_colour = colours.len() < 2;
-    let colour = if one_colour { colours.first().copied().unwrap_or(WHITE) } else { WHITE };
+    let colors: Vec<u32> = shape.colors.iter().map(|color| u32::from_be_bytes(*color)).collect();
+    let one_color = colors.len() < 2;
+    let color = if one_color { colors.first().copied().unwrap_or(WHITE) } else { WHITE };
     let mut palette = "::core::ptr::null()".to_string();
-    if !one_colour {
-        palette = format!("{}.0.as_ptr()", write_colours(code, name, &shape.colours)?);
-        kind |= COLOURS;
+    if !one_color {
+        palette = format!("{}.0.as_ptr()", write_colors(code, name, &shape.colors)?);
+        kind |= COLORS;
     }
 
     let faces = shape.triangles.iter().map(|triangle| table.face(triangle, kind)).collect::<Result<Vec<Face>>>()?;
@@ -148,20 +148,20 @@ fn write_part(
     writeln!(code, "static {name}_PIECES: &[::porpoise::sys::Piece] = &[{pieces}];")?;
     Ok(format!(
         "::porpoise::sys::Part {{ list: {name}_LIST.0.as_ptr(), bytes: {name}_LIST.0.len() as u32, texture: {texture}, \
-         palette: {palette}, colour: {colour}, kind: {kind}, pieces: {name}_PIECES }},"
+         palette: {palette}, color: {color}, kind: {kind}, pieces: {name}_PIECES }},"
     ))
 }
 
-/// Models with the same colours share them. Returns the name of the data.
-fn write_colours(code: &mut String, name: &str, colours: &[[u8; 4]]) -> Result<String> {
-    let mark = format!("// the colours {colours:?} are ");
+/// Models with the same colors share them. Returns the name of the data.
+fn write_colors(code: &mut String, name: &str, colors: &[[u8; 4]]) -> Result<String> {
+    let mark = format!("// the colors {colors:?} are ");
     if let Some(at) = code.find(&mark) {
         let name = code[at + mark.len()..].lines().next().unwrap_or_default();
         return Ok(name.to_string());
     }
-    let mut bytes = colours.as_flattened().to_vec();
+    let mut bytes = colors.as_flattened().to_vec();
     pad(&mut bytes);
-    let name = format!("{name}_COLOURS");
+    let name = format!("{name}_COLORS");
     data(code, &name, &bytes)?;
     writeln!(code, "{mark}{name}")?;
     Ok(name)
@@ -190,7 +190,7 @@ pub fn write_poses(code: &mut String, name: &str, poses: &[Geometry]) -> Result<
             let place = poses.iter().map(|pose| in_steps(pose.triangles[number].places[i], scale)).collect();
             let normal = poses.iter().map(|pose| to_chip(pose.triangles[number].normals[i])).collect();
             let normal = Normal::Number(normals.number(normal)?);
-            Ok(Corner { place: places.number(place)?, normal, colour: first.triangles[number].colour, uv: [0; 2] })
+            Ok(Corner { place: places.number(place)?, normal, color: first.triangles[number].color, uv: [0; 2] })
         };
         let corners = [0, 2, 1].map(same); // the front is clockwise here
         let [a, b, c] = corners;
@@ -199,12 +199,12 @@ pub fn write_poses(code: &mut String, name: &str, poses: &[Geometry]) -> Result<
 
     let units: Vec<[f32; 3]> = places.rows.iter().map(|row| row[0].map(|v| v as f32 / 16384.0 * scale)).collect();
     let piece = pieces::whole(&faces, &units);
-    let kind = NORMALS | COLOURS | NUMBERED | NUMBERED_NORMALS;
+    let kind = NORMALS | COLORS | NUMBERED | NUMBERED_NORMALS;
     let mut list = Vec::new();
     add_commands(&mut list, &piece, kind);
     pad(&mut list);
     data(code, &format!("{name}_LIST"), &list)?;
-    let palette = write_colours(code, name, &first.colours)?;
+    let palette = write_colors(code, name, &first.colors)?;
     let by_pose = |pose: usize| {
         let places: Vec<i16> = places.rows.iter().flat_map(|row| row[pose]).collect();
         let normals: Vec<i8> = normals.rows.iter().flat_map(|row| row[pose]).collect();
@@ -217,9 +217,9 @@ pub fn write_poses(code: &mut String, name: &str, poses: &[Geometry]) -> Result<
         code,
         "static {name}_PIECES: &[::porpoise::sys::Piece] = &[::porpoise::sys::Piece {{ start: 0, bytes: {}, corners: {corners}, \
          triangles: {triangles}, axis: [0.0; 3], near: 0.0, lean: 2.0, middle: [0.0; 3], radius: {reach:?} }}];\n\
-         pub static {name}: ::porpoise::bend::Poses = ::porpoise::bend::Poses {{ shape: ::porpoise::model::Shape {{ parts: \
+         pub static {name}: ::porpoise::morph::Poses = ::porpoise::morph::Poses {{ shape: ::porpoise::model::Shape {{ parts: \
          &[::porpoise::sys::Part {{ list: {name}_LIST.0.as_ptr(), bytes: {name}_LIST.0.len() as u32, texture: \
-         ::core::ptr::null(), palette: {palette}.0.as_ptr(), colour: {WHITE}, kind: {kind}, pieces: {name}_PIECES }}], \
+         ::core::ptr::null(), palette: {palette}.0.as_ptr(), color: {WHITE}, kind: {kind}, pieces: {name}_PIECES }}], \
          places: ::core::ptr::null(), normals: ::core::ptr::null(), reach: {reach:?}, scale: {scale:?} }}, places: \
          &[{places}], normals: &[{normals}] }};",
         list.len(),
@@ -284,7 +284,7 @@ impl Places {
             corners.push(Corner {
                 place: self.number(triangle.places[i])?,
                 normal: Normal::Way(to_chip(triangle.normals[i])),
-                colour: if kind & COLOURS != 0 { triangle.colour } else { 0 },
+                color: if kind & COLORS != 0 { triangle.color } else { 0 },
                 uv: if kind & TEXTURE != 0 { in_picture } else { [0; 2] },
             });
         }
@@ -322,8 +322,8 @@ fn add_command(list: &mut Vec<u8>, command: u8, corners: &[Corner], kind: u8) {
             Normal::Way(way) => list.extend(way.map(|v| v as u8)),
             Normal::Number(number) => list.extend(number.to_be_bytes()),
         }
-        if kind & COLOURS != 0 {
-            list.push(corner.colour);
+        if kind & COLORS != 0 {
+            list.push(corner.color);
         }
         if kind & TEXTURE != 0 {
             list.extend(corner.uv.iter().flat_map(|v| v.to_be_bytes()));

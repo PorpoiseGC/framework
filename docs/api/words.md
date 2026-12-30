@@ -18,20 +18,20 @@ How wide these words would be: `BIG.width(format_args!("{score}"))`.
 fn width(&self, words: Arguments) -> f32
 ```
 
-### `cut`
+### `truncate`
 
 Words that fit in this width. When they are too long, their end becomes dots.
 
 ```rust,ignore
-fn cut(&self, words: &str, width: impl Number) -> String
+fn truncate(&self, words: &str, width: impl Number) -> String
 ```
 
-## `ink`
+## `text_color`
 
-The colour of the words that follow, until this scene has been drawn.
+The color of the words that follow, until this scene has been drawn.
 
 ```rust,ignore
-fn ink(colour: Colour)
+fn text_color(color: Color)
 ```
 
 ## `font`
@@ -42,12 +42,12 @@ The letters of the words that follow, until this scene has been drawn: `font(&TI
 fn font(font: &'static Font)
 ```
 
-## `cut`
+## `truncate`
 
-Words that fit in this width. When they are too long, their end becomes dots: `text!(40, 30, "{}", cut(&name, 300))`.
+Words that fit in this width. When they are too long, their end becomes dots: `text!(40, 30, "{}", truncate(&name, 300))`.
 
 ```rust,ignore
-fn cut(words: &str, width: impl Number) -> String
+fn truncate(words: &str, width: impl Number) -> String
 ```
 
 ## `paragraph`

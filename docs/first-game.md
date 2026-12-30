@@ -24,14 +24,14 @@ A game is made of scenes: a title, the game itself, a pause menu. A scene is a `
 
 ```rust
 struct Play {
-    ship: Point,
-    stars: Vec<Point>,
+    ship: Vec2,
+    stars: Vec<Vec2>,
     score: i32,
 }
 
 impl Default for Play {
     fn default() -> Self {
-        Play { ship: point(320, 400), stars: vec![], score: 0 }
+        Play { ship: vec2(320, 400), stars: vec![], score: 0 }
     }
 }
 
@@ -47,7 +47,7 @@ impl Scene for Play {
 }
 ```
 
-`Default` says how a new game starts. The screen is 640 wide and 480 high, and `point(0, 0)` is the top left. `SHIP` comes from `assets/ship.png`: put a picture in `assets`, and its name in capitals is there to draw. A TV can hide the outer edge, so keep words 30 or so away from it.
+`Default` says how a new game starts. The screen is 640 wide and 480 high, and `vec2(0, 0)` is the top left. `SHIP` comes from `assets/ship.png`: put a picture in `assets`, and its name in capitals is there to draw. A TV can hide the outer edge, so keep words 30 or so away from it.
 
 ## Falling stars
 
@@ -55,7 +55,7 @@ Add this to `update`:
 
 ```rust,in=update
 if every(30) {
-    self.stars.push(point(random(20, 620), -20));
+    self.stars.push(vec2(random(20, 620), -20));
 }
 for star in &mut self.stars {
     star.y += 3.0;
@@ -106,7 +106,7 @@ struct Title;
 
 impl Scene for Title {
     fn update(&mut self) {
-        if pressed(A) {
+        if just_pressed(A) {
             go(Play::default());
         }
     }

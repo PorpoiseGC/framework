@@ -1,12 +1,12 @@
 //! Words. The letters were made on the Mac, so a line costs four corners a letter and no memory.
 
 use super::{
-    colour::{Colour, WHITE},
+    color::{Color, OFF_WHITE},
     image::{Image, upright},
-    queue::quad,
+    queue::push_quad,
 };
 use crate::{
-    math::{Number, Point, point},
+    math::{Number, Vec2, vec2},
     state::state,
     sys::{self, Blend},
 };
@@ -84,7 +84,7 @@ impl Font {
         words.len()
     }
     /// Words that fit in this width. When they are too long, their end becomes dots.
-    pub fn cut(&self, words: &str, width: impl Number) -> String {
+    pub fn truncate(&self, words: &str, width: impl Number) -> String {
         let (words, dots) = self.fit(words, width.float());
         String::from(words) + dots
     }
@@ -102,9 +102,9 @@ impl Font {
         (words[..end].trim_end(), "...")
     }
     /// Writes with this font, from the top left. Returns where the next letter would go.
-    pub fn write(&'static self, x: impl Number, y: impl Number, colour: Colour, words: &str) -> f32 {
+    pub fn write(&'static self, x: impl Number, y: impl Number, color: Color, words: &str) -> f32 {
         sys::note_words(format_args!("{words}"));
-        let mut line = Line { font: self, start: x.float(), at: point(x, y), colour };
+        let mut line = Line { font: self, start: x.float(), at: vec2(x, y), color };
         let _ = line.write_str(words);
         line.at.x
     }
@@ -132,13 +132,13 @@ impl Write for Ruler<'_> {
 
 #[derive(Default)]
 pub struct Pen {
-    pub colour: Option<Colour>,
+    pub color: Option<Color>,
     pub font: Option<&'static Font>,
 }
 
-/// The colour of the words that follow, until this scene has been drawn.
-pub fn ink(colour: Colour) {
-    state().pen.colour = Some(colour);
+/// The color of the words that follow, until this scene has been drawn.
+pub fn text_color(color: Color) {
+    state().pen.color = Some(color);
 }
 
 /// The letters of the words that follow, until this scene has been drawn: `font(&TINY)`.
@@ -152,16 +152,16 @@ pub fn chosen_font() -> &'static Font {
     state().pen.font.unwrap_or(&SMALL)
 }
 
-/// Words that fit in this width. When they are too long, their end becomes dots: `text!(40, 30, "{}", cut(&name, 300))`.
-pub fn cut(words: &str, width: impl Number) -> String {
-    chosen_font().cut(words, width)
+/// Words that fit in this width. When they are too long, their end becomes dots: `text!(40, 30, "{}", truncate(&name, 300))`.
+pub fn truncate(words: &str, width: impl Number) -> String {
+    chosen_font().truncate(words, width)
 }
 
 struct Line {
     font: &'static Font,
     start: f32,
-    at: Point,
-    colour: Colour,
+    at: Vec2,
+    color: Color,
 }
 
 impl Write for Line {
@@ -176,9 +176,9 @@ impl Write for Line {
             if letter.size.0 > 0 {
                 // On whole pixels letters are sharpest.
                 let start =
-                    point((self.at.x + 0.5) as i32 + letter.offset.0 as i32, self.at.y as i32 + letter.offset.1 as i32);
-                let corners = upright(start, start + point(letter.size.0, letter.size.1));
-                quad(self.font.texture, Blend::Normal, corners, letter.part, self.colour);
+                    vec2((self.at.x + 0.5) as i32 + letter.offset.0 as i32, self.at.y as i32 + letter.offset.1 as i32);
+                let corners = upright(start, start + vec2(letter.size.0, letter.size.1));
+                push_quad(self.font.texture, Blend::Normal, corners, letter.part, self.color);
             }
             self.at.x += letter.step as f32 / STEPS;
         }
@@ -188,11 +188,11 @@ impl Write for Line {
 
 /// Writes words. `side` is where the line starts, counted in its own width: 0 at the left, 0.5 in the middle, 1 at the right.
 #[doc(hidden)]
-pub fn write(x: impl Number, y: impl Number, side: f32, font: &'static Font, usual: Colour, words: Arguments) {
+pub fn write(x: impl Number, y: impl Number, side: f32, font: &'static Font, usual: Color, words: Arguments) {
     sys::note_words(words);
     let start = if side == 0.0 { x.float() } else { (x.float() - font.width(words) * side) as i32 as f32 };
-    let colour = state().pen.colour.unwrap_or(usual);
-    let _ = Line { font, start, at: point(start, y), colour }.write_fmt(words);
+    let color = state().pen.color.unwrap_or(usual);
+    let _ = Line { font, start, at: vec2(start, y), color }.write_fmt(words);
 }
 
 /// Words on as many lines as they need, none wider than `width`. Returns where the next thing can go below them.
@@ -200,7 +200,7 @@ pub fn paragraph(x: impl Number, y: impl Number, width: impl Number, words: &str
     let mut y = y.float();
     let font = chosen_font();
     for line in font.lines(words, width.float()) {
-        write(x, y, 0.0, font, WHITE, format_args!("{line}"));
+        write(x, y, 0.0, font, OFF_WHITE, format_args!("{line}"));
         y += font.height as f32;
     }
     y
@@ -243,6 +243,6 @@ macro_rules! title {
 #[macro_export]
 macro_rules! small_words {
     ($x:expr, $y:expr, $side:expr, $($words:tt)+) => {
-        $crate::text::write($x, $y, $side, $crate::text::chosen_font(), $crate::prelude::WHITE, ::core::format_args!($($words)+))
+        $crate::text::write($x, $y, $side, $crate::text::chosen_font(), $crate::prelude::OFF_WHITE, ::core::format_args!($($words)+))
     };
 }

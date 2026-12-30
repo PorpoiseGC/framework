@@ -3,76 +3,76 @@
 mod form;
 
 use crate::{
-    files::Reading,
+    files::Pending,
     sys::{self, Network},
 };
 use alloc::{format, string::String, vec::Vec};
 
 /// Starts fetching an address that begins with `http://` and a number, such as `http://192.168.1.10/news.txt`. Names such as `example.com` do not work yet. Take the answer as with a file.
-pub fn fetch(address: &str) -> Reading {
-    Reading::new(sys::fetch_start(address), |bytes| bytes)
+pub fn fetch(address: &str) -> Pending {
+    Pending::new(sys::fetch_start(address), |bytes| bytes)
 }
 
-/// A small web server. Look at `visit` in every update.
-pub struct Site {
+/// A small web server. Look at `next_request` in every update.
+pub struct WebServer {
     port: u16,
 }
 
 /// Somebody asks for a page.
-pub struct Visit {
+pub struct Request {
     /// Such as `/lamp`, without what comes after a question mark.
     pub path: String,
     /// What a form sent, or the words after the question mark. `field` reads it.
     pub body: String,
 }
 
-impl Site {
+impl WebServer {
     /// Starts to listen on a port. With 80 the address needs no number at its end.
-    pub fn open(port: u16) -> Site {
-        sys::site_open(port);
-        Site { port }
+    pub fn open(port: u16) -> WebServer {
+        sys::server_open(port);
+        WebServer { port }
     }
     /// Where a browser finds it, once there is a network. Before that it says why not.
     pub fn address(&self) -> Result<String, &'static str> {
-        match sys::site_state() {
+        match sys::server_state() {
             Network::Looking => Err("Looking for a network"),
             Network::Missing => Err("No network. Is a broadband adapter in, and the cable?"),
-            Network::Ready if self.port == 80 => Ok(format!("http://{}/", sys::site_address())),
-            Network::Ready => Ok(format!("http://{}:{}/", sys::site_address(), self.port)),
+            Network::Ready if self.port == 80 => Ok(format!("http://{}/", sys::server_address())),
+            Network::Ready => Ok(format!("http://{}:{}/", sys::server_address(), self.port)),
         }
     }
     /// The next visitor who waits for an answer, or nothing.
-    pub fn visit(&mut self) -> Option<Visit> {
-        let asked = sys::site_visit()?;
+    pub fn next_request(&mut self) -> Option<Request> {
+        let asked = sys::server_request()?;
         let (head, body) = asked.split_once("\r\n\r\n").unwrap_or((&asked, ""));
         let address = head.split_whitespace().nth(1).unwrap_or("/"); // the first line is "GET /page HTTP/1.1"
         let (path, question) = address.split_once('?').unwrap_or((address, ""));
         let body = if body.is_empty() { question } else { body };
-        Some(Visit { path: path.into(), body: body.into() })
+        Some(Request { path: path.into(), body: body.into() })
     }
 }
 
-impl Drop for Site {
+impl Drop for WebServer {
     fn drop(&mut self) {
-        sys::site_close();
+        sys::server_close();
     }
 }
 
-impl Visit {
-    /// What was filled in on a form: `visit.field("colour")` for `<input name="colour">`. Nothing when there is no such field.
+impl Request {
+    /// What was filled in on a form: `request.field("color")` for `<input name="color">`. Nothing when there is no such field.
     pub fn field(&self, name: &str) -> Option<String> {
         form::field(&self.body, name)
     }
     /// Sends a page of text with HTML in it.
-    pub fn show(self, page: &str) {
-        self.answer("text/html", page.as_bytes())
+    pub fn send_html(self, page: &str) {
+        self.respond("text/html", page.as_bytes())
     }
-    /// Sends the browser to another page: after a form, `visit.go_to("/")` shows the first page again.
-    pub fn go_to(self, path: &str) {
+    /// Sends the browser to another page: after a form, `request.redirect("/")` shows the first page again.
+    pub fn redirect(self, path: &str) {
         self.send(&format!("303 See Other\r\nLocation: {path}"), "text/plain", b"")
     }
-    /// Sends a page: `visit.answer("text/html", page.as_bytes())`.
-    pub fn answer(self, kind: &str, page: &[u8]) {
+    /// Sends a page: `request.respond("text/html", page.as_bytes())`.
+    pub fn respond(self, kind: &str, page: &[u8]) {
         self.send("200 OK", kind, page)
     }
     /// Says that there is no such page.
@@ -86,11 +86,11 @@ impl Visit {
         )
         .into_bytes();
         all.extend_from_slice(page);
-        sys::site_answer(&all);
+        sys::server_respond(&all);
     }
 }
 
 /// Words that somebody typed, made safe to put in a page: a `<` in them shows as `<`.
-pub fn html_words(words: &str) -> String {
+pub fn escape_html(words: &str) -> String {
     words.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }

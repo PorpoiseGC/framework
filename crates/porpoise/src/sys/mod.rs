@@ -45,9 +45,9 @@ pub mod format {
 /// What each corner of a model carries besides its place.
 pub mod part {
     pub const NORMALS: u32 = 1;
-    pub const COLOURS: u32 = 2;
+    pub const COLORS: u32 = 2;
     pub const TEXTURE: u32 = 4;
-    /// Places and colours are numbers in a table.
+    /// Places and colors are numbers in a table.
     pub const NUMBERED: u32 = 8;
     /// So are the ways the surface faces, in a shape that bends.
     pub const NUMBERED_NORMALS: u32 = 16;
@@ -98,7 +98,7 @@ pub enum Network {
 pub struct Corner {
     pub x: i16,
     pub y: i16,
-    pub colour: u32,
+    pub color: u32,
     pub u: u16,
     pub v: u16,
 }
@@ -112,13 +112,13 @@ pub struct Texture {
     pub format: u8,
     pub repeat: u8,
     pub smooth: u8,
-    pub levels: u8,
+    pub mip_levels: u8,
     /// Tenths of a level: how much later the smaller copies are used.
-    pub sharper: i8,
+    pub lod_bias: i8,
     /// 0 to 2: how much work goes into surfaces that are seen from the side.
-    pub slanted: u8,
+    pub anisotropy: u8,
     /// Takes the nearest smaller copy, and mixes no two.
-    pub quick: u8,
+    pub nearest_mipmap: u8,
     pub unused: u8,
 }
 
@@ -132,10 +132,10 @@ impl Texture {
         format: format::RGB565,
         repeat: 0,
         smooth: 1,
-        levels: 1,
-        sharper: 0,
-        slanted: 0,
-        quick: 0,
+        mip_levels: 1,
+        lod_bias: 0,
+        anisotropy: 0,
+        nearest_mipmap: 0,
         unused: 0,
     };
 }
@@ -147,7 +147,7 @@ pub struct Part {
     pub bytes: u32,
     pub texture: *const Texture,
     pub palette: *const u8,
-    pub colour: u32,
+    pub color: u32,
     pub kind: u32,
     /// How the list can be cut, or nothing for a list that is always drawn whole.
     pub pieces: &'static [Piece],
@@ -176,7 +176,7 @@ pub struct Surface {
     pub places: *const u8,
     pub normals: *const u8,
     pub palette: *const u8,
-    pub colour: u32,
+    pub color: u32,
     pub kind: u32,
 }
 
@@ -194,9 +194,9 @@ pub struct Run {
 pub struct Look {
     pub tint: u32,
     pub highlight: u32,
-    pub room: *const Texture,
+    pub environment: *const Texture,
     pub dull: *const Texture,
-    pub shine: u32,
+    pub reflection: u32,
     pub blend: Blend,
     pub depth: Depth,
 }
@@ -208,7 +208,7 @@ pub const MOST_LAMPS: usize = 3;
 #[derive(Clone, Copy)]
 pub struct Lamp {
     pub place: [f32; 3],
-    pub colour: u32,
+    pub color: u32,
 }
 
 #[repr(C)]

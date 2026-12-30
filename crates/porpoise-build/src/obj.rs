@@ -1,10 +1,10 @@
-//! Reads OBJ files, which most 3D programs can write, and the MTL files with their colours.
+//! Reads OBJ files, which most 3D programs can write, and the MTL files with their colors.
 use crate::Result;
 use std::{collections::HashMap, fs, path::Path};
 
 #[derive(Clone)]
 pub struct Material {
-    pub colour: [f32; 4],
+    pub color: [f32; 4],
     pub picture: Option<String>,
 }
 #[derive(Clone, Copy)]
@@ -32,7 +32,7 @@ pub fn read(file: &Path) -> Result<Vec<Group>> {
     let words = fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
     let mut lists = Lists::default();
     let mut materials = HashMap::new();
-    let mut groups = vec![Group::new(Material { colour: [0.8, 0.8, 0.8, 1.0], picture: None })];
+    let mut groups = vec![Group::new(Material { color: [0.8, 0.8, 0.8, 1.0], picture: None })];
     for (number, line) in words.lines().enumerate() {
         let wrong = |e: String| format!("{} line {}: {e}", file.display(), number + 1);
         let (what, rest) = split(line);
@@ -120,12 +120,12 @@ fn read_materials(file: &Path, to: &mut HashMap<String, Material>) -> Result<()>
         let (what, rest) = split(line);
         if what == "newmtl" {
             name = rest.to_string();
-            to.insert(name.clone(), Material { colour: [1.0; 4], picture: None });
+            to.insert(name.clone(), Material { color: [1.0; 4], picture: None });
         }
         let Some(material) = to.get_mut(&name) else { continue };
         match what {
-            "Kd" => material.colour[..3].copy_from_slice(&numbers::<3>(rest)?),
-            "d" => [material.colour[3]] = numbers(rest)?,
+            "Kd" => material.color[..3].copy_from_slice(&numbers::<3>(rest)?),
+            "d" => [material.color[3]] = numbers(rest)?,
             "map_Kd" => material.picture = Some(rest.to_string()),
             _ => {}
         }

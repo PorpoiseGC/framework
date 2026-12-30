@@ -24,19 +24,19 @@ PAGES = [
     ('views', 'Views', ['view/mod.rs', 'view/focus.rs'], ''),
     ('words', 'Words', ['graphics/text.rs'], 'Letter Pen letter chosen_font write lines small_words log'),
     ('shapes', 'Shapes and the whole picture', ['graphics/shapes.rs'], ''),
-    ('colours', 'Colours', ['graphics/colour.rs'], ''),
-    ('pictures', 'Pictures', ['graphics/mod.rs', 'graphics/image.rs', 'graphics/picture.rs', 'graphics/standing.rs', 'graphics/sparks.rs'], 'Drawable Standing'),
-    ('models', 'Models', ['graphics/model.rs', 'graphics/hit.rs', 'graphics/bend.rs'], 'Shape Colours Poses hit_on seen_from'),
+    ('colors', 'Colors', ['graphics/color.rs'], ''),
+    ('pictures', 'Pictures', ['graphics/mod.rs', 'graphics/image.rs', 'graphics/canvas.rs', 'graphics/billboard.rs', 'graphics/particles.rs'], 'Drawable Billboard'),
+    ('models', 'Models', ['graphics/model.rs', 'graphics/hit.rs', 'graphics/morph.rs'], 'Shape Colors Poses hit_on seen_from'),
     ('meshes', 'Meshes', ['graphics/mesh.rs'], ''),
-    ('camera', 'Camera and light', ['graphics/camera.rs', 'graphics/smooth.rs'], 'View Light Smooth of'),
-    ('sound', 'Sound', ['sound/mod.rs', 'sound/voice.rs', 'sound/stream.rs'], 'Track Start Voices late silence'),
-    ('saving', 'Saving', ['storage/save.rs', 'storage/keep.rs'], 'Store Label Setting read look tell write'),
+    ('camera', 'Camera and light', ['graphics/camera.rs', 'graphics/antialias.rs'], 'View Light Antialias of'),
+    ('sound', 'Sound', ['sound/mod.rs', 'sound/looping_sound.rs', 'sound/stream.rs'], 'Channel Start Voices late silence'),
+    ('saving', 'Saving', ['storage/save.rs', 'storage/saveable.rs'], 'Store Label Setting read look tell write'),
     ('files', 'Files on an SD card', ['storage/files.rs'], ''),
     ('memory-cards', 'Memory cards', ['storage/cards.rs'], ''),
     ('network', 'Network', ['net/mod.rs'], ''),
     ('programs', 'Other programs', ['storage/programs.rs'], ''),
     ('grids', 'Grids', ['grid.rs'], ''),
-    ('numbers', 'Numbers, places and chance', ['math/number.rs', 'math/point.rs', 'math/place.rs', 'math/matrix.rs', 'random.rs', 'list.rs'], 'Range Number'),
+    ('numbers', 'Numbers, places and chance', ['math/number.rs', 'math/vec2.rs', 'math/vec3.rs', 'math/matrix.rs', 'random.rs', 'list.rs'], 'Range Number'),
     ('testing', 'Testing', ['testing/mod.rs', 'testing/on_the_mac.rs', 'testing/world.rs', 'testing/hands.rs', 'testing/look.rs', 'testing/expect.rs'], ''),
 ]
 OTHER_PLACE = {'log': 'scenes', 'assets': 'pictures', 'it': 'testing', 'view': 'views', 'view_file': 'views'}
@@ -188,7 +188,7 @@ def page(index, name, title, files, leave_out):
     return out.rstrip() + '\n'
 
 
-SCRIPT_FUNCTIONS = 'press push play_for frames_ see dont_see wait_scene wait_rest tap lean pull look'.split()
+SCRIPT_FUNCTIONS = 'press push_stick wait_seconds wait_frames see dont_see wait_scene wait_paused tap tilt_stick pull_trigger match_screenshot'.split()
 
 
 def script_page():

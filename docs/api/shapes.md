@@ -11,23 +11,23 @@ From [`crates/porpoise/src/graphics/shapes.rs`](../../crates/porpoise/src/graphi
 A filled rectangle, placed by its top left corner.
 
 ```rust,ignore
-fn rectangle(x: impl Number, y: impl Number, width: impl Number, height: impl Number, colour: Colour)
+fn rectangle(x: impl Number, y: impl Number, width: impl Number, height: impl Number, color: Color)
 ```
 
 ## `gradient`
 
-A rectangle that goes from one colour at the top to another at the bottom.
+A rectangle that goes from one color at the top to another at the bottom.
 
 ```rust,ignore
-fn gradient(x: impl Number, y: impl Number, width: impl Number, height: impl Number, top: Colour, bottom: Colour)
+fn gradient(x: impl Number, y: impl Number, width: impl Number, height: impl Number, top: Color, bottom: Color)
 ```
 
-## `shape`
+## `quad`
 
 Any shape with four corners, given clockwise or the other way round.
 
 ```rust,ignore
-fn shape(corners: [Point; 4], colour: Colour)
+fn quad(corners: [Vec2; 4], color: Color)
 ```
 
 ## `polygon`
@@ -35,7 +35,7 @@ fn shape(corners: [Point; 4], colour: Colour)
 A filled shape with any number of corners, given in order. It may not have dents.
 
 ```rust,ignore
-fn polygon(corners: &[Point], colour: Colour)
+fn polygon(corners: &[Vec2], color: Color)
 ```
 
 ## `circle`
@@ -43,23 +43,23 @@ fn polygon(corners: &[Point], colour: Colour)
 A filled circle.
 
 ```rust,ignore
-fn circle(middle: impl Into<Point>, radius: impl Number, colour: Colour)
+fn circle(middle: impl Into<Vec2>, radius: impl Number, color: Color)
 ```
 
-## `blend`
+## `quad_gradient`
 
-The same with a colour at each corner, which flow into each other.
+The same with a color at each corner, which flow into each other.
 
 ```rust,ignore
-fn blend(corners: [Point; 4], colours: [Colour; 4])
+fn quad_gradient(corners: [Vec2; 4], colors: [Color; 4])
 ```
 
-## `behind`
+## `draw_behind`
 
 What is drawn in here goes behind everything with depth that is there already. For a background this is quicker than drawing it first, because what is covered costs nothing.
 
 ```rust,ignore
-fn behind(draw: impl FnOnce())
+fn draw_behind(draw: impl FnOnce())
 ```
 
 ## `wide_screen`
@@ -83,7 +83,7 @@ fn page_width() -> f32
 A straight line.
 
 ```rust,ignore
-fn line(from: impl Into<Point>, to: impl Into<Point>, thickness: impl Number, colour: Colour)
+fn line(from: impl Into<Vec2>, to: impl Into<Vec2>, thickness: impl Number, color: Color)
 ```
 
 ## `scroll`
@@ -91,7 +91,7 @@ fn line(from: impl Into<Point>, to: impl Into<Point>, thickness: impl Number, co
 Moves everything flat that is drawn after this: `scroll(self.view)` puts this place in the top left corner. Go back to `scroll((0, 0))` for the words on top. It starts at 0 for every scene.
 
 ```rust,ignore
-fn scroll(to: impl Into<Point>)
+fn scroll(to: impl Into<Vec2>)
 ```
 
 ## `dim`
@@ -104,16 +104,16 @@ fn dim(amount: f32)
 
 ## `accent`
 
-The program's own colour, for titles and the chosen row of a menu, until it is changed again. It is gold at first. Use it elsewhere as `ACCENT`, or as `text-accent` in a view.
+The program's own color, for titles and the chosen row of a menu, until it is changed again. It is gold at first. Use it elsewhere as `ACCENT`, or as `text-accent` in a view.
 
 ```rust,ignore
-fn accent(colour: Colour)
+fn accent(color: Color)
 ```
 
 ## `background`
 
-The colour behind everything, until it is changed again.
+The color behind everything, until it is changed again.
 
 ```rust,ignore
-fn background(colour: Colour)
+fn background(color: Color)
 ```

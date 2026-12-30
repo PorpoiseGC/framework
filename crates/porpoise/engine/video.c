@@ -71,7 +71,7 @@ static void start_graphics(void)
 	gfx_start();
 }
 
-GXColor colour_of(uint32_t c)
+GXColor color_of(uint32_t c)
 {
 	return (GXColor){c >> 24, c >> 16, c >> 8, c};
 }
@@ -84,7 +84,7 @@ void eng_frame_begin(void)
 void eng_frame_end(uint32_t background)
 {
 	gfx_before_copy();
-	GX_SetCopyClear(colour_of(background), GX_MAX_Z24);
+	GX_SetCopyClear(color_of(background), GX_MAX_Z24);
 	GX_CopyDisp(screens[back], GX_TRUE);
 	gc_gpu("picture");
 	GX_DrawDone();

@@ -66,12 +66,12 @@ Changes a square. Outside the board nothing happens.
 fn set(&mut self, x: i32, y: i32, value: T)
 ```
 
-### `each`
+### `iter`
 
-Every square with its place: `for (x, y, cell) in board.each() { … }`.
+Every square with its place: `for (x, y, cell) in board.iter() { … }`.
 
 ```rust,ignore
-fn each(&self) -> impl Iterator<Item = (i32, i32, &T)>
+fn iter(&self) -> impl Iterator<Item = (i32, i32, &T)>
 ```
 
 ### `row`
@@ -87,56 +87,56 @@ fn row(&self, y: i32) -> &[T]
 The squares that a box touches, with their places. `at` is its middle, `half` half its size.
 
 ```rust,ignore
-fn touching(&self, at: Point, half: Point, size: impl Number) -> impl Iterator<Item = (i32, i32, &T)>
+fn touching(&self, at: Vec2, half: Vec2, size: impl Number) -> impl Iterator<Item = (i32, i32, &T)>
 ```
 
-### `on_screen`
+### `cells_on_screen`
 
 Only the squares that can be on the screen, when the top left corner of the screen is at `view`.
 
 ```rust,ignore
-fn on_screen(&self, view: Point, size: impl Number) -> impl Iterator<Item = (i32, i32, &T)>
+fn cells_on_screen(&self, view: Vec2, size: impl Number) -> impl Iterator<Item = (i32, i32, &T)>
 ```
 
-### `first_hit`
+### `raycast`
 
 Looks along a line, square by square, until one is solid. `None` when the line leaves the board first.
 
 ```rust,ignore
-fn first_hit(
-    &self, from: Point, direction: Point, size: impl Number, solid: impl Fn(&T) -> bool,
-) -> Option<Hit>
+fn raycast(
+    &self, from: Vec2, direction: Vec2, size: impl Number, solid: impl Fn(&T) -> bool,
+) -> Option<RayHit>
 ```
 
-### `slide`
+### `move_and_slide`
 
 Moves a box through the map and stops it at solid squares. `at` is its middle, `half` half its size. Says what it touched.
 
 ```rust,ignore
-fn slide(
-    &self, at: &mut Point, speed: &mut Point, half: Point, size: impl Number, solid: impl Fn(&T) -> bool,
-) -> Touch
+fn move_and_slide(
+    &self, at: &mut Vec2, speed: &mut Vec2, half: Vec2, size: impl Number, solid: impl Fn(&T) -> bool,
+) -> Contacts
 ```
 
-## `Hit`
+## `RayHit`
 
 Where a look or a shot met something.
 
 ```rust,ignore
-struct Hit {
-    at: Point,
-    square: (i32, i32),
+struct RayHit {
+    at: Vec2,
+    cell: (i32, i32),
     /// How far it went.
-    far: f32,
+    distance: f32,
 }
 ```
 
-## `Touch`
+## `Contacts`
 
 Which sides of a box met a wall.
 
 ```rust,ignore
-struct Touch {
+struct Contacts {
     left: bool,
     right: bool,
     ceiling: bool,

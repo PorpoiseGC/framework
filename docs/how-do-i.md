@@ -5,7 +5,7 @@ Every example here is compiled by `python3 tool/check_docs.py`. Most are lines f
 ## Controller
 
 ```rust
-if pressed(A) {} // just now
+if just_pressed(A) {} // just now
 if held(B) {} // as long as it is down
 ship += stick() * 5; // from -1 to 1 each way, and up is negative
 let pull = trigger_right(); // from 0 to 1
@@ -18,26 +18,26 @@ More players, counted from 1:
 ```rust
 for number in 1..=4 {
     let pad = porpoise::input::player(number);
-    if pad.connected() && pad.pressed(START) {
+    if pad.connected() && pad.just_pressed(START) {
         log!("player {number} joins");
         porpoise::input::rumble_player(number, 0.5, 20);
     }
 }
 ```
 
-`pad` also has `stick`, `c_stick`, `left` and `right`, and in `raw` exactly what the controller says. Porpoise tells the player when port 1 is empty. A program that does not need a controller there says `porpoise::input::controller_trouble_is_mine()` once.
+`pad` also has `stick`, `c_stick`, `left` and `right`, and in `raw` exactly what the controller says. Porpoise tells the player when port 1 is empty. A program that does not need a controller there says `porpoise::input::hide_controller_message()` once.
 
-A button that opens a scene is still `held` in that scene. It is not `pressed` there.
+A button that opens a scene is still `held` in that scene. It is not `just_pressed` there.
 
 ## Pictures
 
 ```rust
 draw(SHIP, ship);
-draw(SHIP.scale(2.0).turn(45.0), ship);
+draw(SHIP.scale(2.0).rotate(45.0), ship);
 draw(SHIP.tint(RED).fade(0.5), ship);
-draw(WALK.frame(time() / 8 % 4, 4, 1), ship); // the picture has 4 frames beside each other
+draw(WALK.frame(update_count() / 8 % 4, 4, 1), ship); // the picture has 4 frames beside each other
 draw(SHIP.mirror(), ship); // left for right
-draw(SHIP.corner(), point(0, 0)); // placed by its top left corner, and not by its middle
+draw(SHIP.anchor_top_left(), vec2(0, 0)); // placed by its top left corner, and not by its middle
 draw(SHIP.size(64.0, 48.0), ship); // exactly this large
 draw(STAR.glow(), ship); // adds its light to what is behind it
 ```
@@ -47,7 +47,7 @@ Everything lies in the order in which you draw it. Porpoise sends neighbours fro
 ## Sparks
 
 ```rust
-let mut sparks = Sparks::new(STAR).pull(0.1); // how hard they fall
+let mut sparks = Particles::new(STAR).gravity(0.1); // how hard they fall
 sparks.burst(20, ship, GOLD);
 sparks.update();
 sparks.draw();
@@ -56,17 +56,17 @@ sparks.draw();
 ## A picture that the game paints
 
 ```rust
-let mut screen = Picture::new(64, 32).sharp(); // sharp: no blur when it is drawn larger
-screen.paint(|x, y| if (x + y) % 2 == 0 { WHITE } else { NIGHT });
+let mut screen = Canvas::new(64, 32).sharp(); // sharp: no blur when it is drawn larger
+screen.paint(|x, y| if (x + y) % 2 == 0 { OFF_WHITE } else { NIGHT });
 screen.set(3, 4, RED);
-draw(screen.image().scale(8.0), point(320, 240));
+draw(screen.image().scale(8.0), vec2(320, 240));
 ```
 
 ## A world that is larger than the screen
 
 ```rust
-scroll(ship - point(320, 240)); // this place comes to the top left corner
-draw(STAR, point(900, 200));
+scroll(ship - vec2(320, 240)); // this place comes to the top left corner
+draw(STAR, vec2(900, 200));
 scroll((0, 0)); // back, for the words on top
 ```
 
@@ -77,11 +77,11 @@ text!(40, 30, "Score {}", score);
 right!(600, 30, "Lives {}", 3);
 center!(240, "Ready?");
 title!(120, "PAUSED");
-ink(GOLD); // the colour of the words after this
-rectangle(40, 60, 200, 8, GREY);
-line(point(0, 0), ship, 2, GOLD);
+text_color(GOLD); // the color of the words after this
+rectangle(40, 60, 200, 8, GRAY);
+line(vec2(0, 0), ship, 2, GOLD);
 circle(ship, 20, SKY);
-polygon(&[point(40, 90), point(90, 60), point(140, 90), point(90, 140)], RED); // without dents
+polygon(&[vec2(40, 90), vec2(90, 60), vec2(140, 90), vec2(90, 140)], RED); // without dents
 gradient(0, 0, 640, 480, NIGHT, BLUE);
 background(NIGHT);
 accent(PINK); // titles and chosen rows, gold at first
@@ -92,7 +92,7 @@ There are three sizes of letters: `TINY`, `SMALL`, which is the usual one, and `
 ```rust
 font(&TINY); // for the words after this
 center_at!(300, 200, "OK"); // with its middle at 300
-text!(40, 100, "{}", cut("A name that may be far too long", 200)); // its end becomes dots
+text!(40, 100, "{}", truncate("A name that may be far too long", 200)); // its end becomes dots
 let below = paragraph(40, 130, 300, "As many lines as it needs, none wider than 300.");
 let width = BIG.width(format_args!("{score}"));
 ```
@@ -114,7 +114,7 @@ impl Scene for Options {
         if menu.toggle("Music", MUSIC_ON) {
             music_volume(if MUSIC_ON.load() { 1.0 } else { 0.0 });
         }
-        menu.pick("Level", LEVEL, &["Easy", "Normal", "Hard"]);
+        menu.select("Level", LEVEL, &["Easy", "Normal", "Hard"]);
         if menu.button("Back") {
             close();
         }
@@ -149,14 +149,14 @@ The tags can also stand in a file of their own. [Views](views.md) has all of the
 
 ## A pause menu over the game
 
-`open` puts a scene on top, and the one below waits. `see_through` keeps the one below in the picture.
+`open` puts a scene on top, and the one below waits. `is_overlay` keeps the one below in the picture.
 
 ```rust,scene
 #[derive(Default)]
 struct Pause;
 
 impl Scene for Pause {
-    fn see_through(&self) -> bool {
+    fn is_overlay(&self) -> bool {
         true
     }
 
@@ -173,18 +173,18 @@ impl Scene for Pause {
 }
 ```
 
-`go(Play::default())` puts one scene in the place of all others, and `fade_to` does it through black. When a scene closes, the one below is told with `fn back(&mut self)`. Only the first scene and those that should survive new code need to be in `scenes!`, and only they need `Default`: a question about a file can be opened with `open(Question { file })` and be in no list.
+`go(Play::default())` puts one scene in the place of all others, and `fade_to` does it through black. When a scene closes, the one below is told with `fn resume(&mut self)`. Only the first scene and those that should survive new code need to be in `scenes!`, and only they need `Default`: a question about a file can be opened with `open(Question { file })` and be in no list.
 
 ## Sound
 
 ```rust
 play(COIN);
-music(TUNE); // goes round until stop_music()
+play_music(TUNE); // goes round until stop_music()
 music_volume(0.5);
 play_with(COIN, 0.8, 1.5); // how loud, and how high
-let engine = Voice::start(TUNE, 1.0); // one that you keep: it ends when it is dropped
+let engine = LoopingSound::start(TUNE, 1.0); // one that you keep: it ends when it is dropped
 engine.volume(0.3);
-engine.sides(1.0, 0.2); // left and right
+engine.stereo_volume(1.0, 0.2); // left and right
 ```
 
 Sounds that are made while they play, such as a decoder or an emulator:
@@ -192,12 +192,12 @@ Sounds that are made while they play, such as a decoder or an emulator:
 ```rust
 let mut stream = porpoise::stream::Stream::open(32_000);
 let samples = [0i16; 512];
-if stream.room() >= samples.len() {
+if stream.free_samples() >= samples.len() {
     stream.push(&samples); // or push_stereo, with left and right in pairs
 }
-let seconds = stream.heard() / stream.rate();
+let seconds = stream.samples_played() / stream.rate();
 stream.finish(); // nothing more comes, so play it to the last sample
-if stream.is_over() {
+if stream.is_finished() {
     log!("the end");
 }
 ```
@@ -213,7 +213,7 @@ let left = porpoise::save::card_is_busy(); // true until it is on the card
 
 Used in more than one place? Then write the name and the first value once: `const BEST: Saved<i32> = Saved::new("best", 0);`, and `BEST.load()` and `BEST.save(score)` everywhere.
 
-Porpoise tells the player when there is no card or no room. For a screen of your own there is `porpoise::save::card_trouble_is_mine()`, and `porpoise::save::card()` says what is wrong.
+Porpoise tells the player when there is no card or no room. For a screen of your own there is `porpoise::save::hide_card_messages()`, and `porpoise::save::card_status()` says what is wrong.
 
 ## A level from text
 
@@ -221,7 +221,7 @@ Porpoise tells the player when there is no card or no room. For a screen of your
 
 ```rust
 let level = Grid::from_text(LEVEL);
-for (x, y, square) in level.on_screen(point(0, 0), 32) {
+for (x, y, square) in level.cells_on_screen(vec2(0, 0), 32) {
     if *square == '#' {
         rectangle(x * 32, y * 32, 32, 32, BROWN);
     }
@@ -232,9 +232,9 @@ A box that moves through the level and stops at walls:
 
 ```rust
 let level = Grid::from_text(LEVEL);
-let mut speed = point(2, 4);
-let half = point(12, 14); // half as wide and as high as the hero
-let touch = level.slide(&mut ship, &mut speed, half, 32, |square| *square == '#');
+let mut speed = vec2(2, 4);
+let half = vec2(12, 14); // half as wide and as high as the hero
+let touch = level.move_and_slide(&mut ship, &mut speed, half, 32, |square| *square == '#');
 if touch.ground {
     log!("on the ground");
 }
@@ -253,10 +253,10 @@ fastrand = { version = "2", default-features = false }
 
 ```rust
 let place = random(0, 640); // from 0 to 640, and both can happen
-if chance(60) {
+if one_in(60) {
     log!("about once a second");
 }
-random_seed(7); // the same game every time, for a test
+set_random_seed(7); // the same game every time, for a test
 ```
 
 ## Find out what is slow

@@ -12,7 +12,7 @@ Everything here is ready after `use porpoise::prelude::*;`, except where a name 
 - [Views](views.md)
 - [Words](words.md)
 - [Shapes and the whole picture](shapes.md)
-- [Colours](colours.md)
+- [Colors](colors.md)
 - [Pictures](pictures.md)
 - [Models](models.md)
 - [Meshes](meshes.md)

@@ -1,7 +1,7 @@
 //! What stays when the console is off. Each value has a name: `save("best", 12)`, and later `load("best", 0)`.
-pub use super::keep::Keep;
+pub use super::saveable::Saveable;
 use crate::{
-    colour::rgb,
+    color::rgb,
     shapes::{page_width, rectangle},
     state::state,
     sys,
@@ -11,7 +11,7 @@ use alloc::{borrow::ToOwned, collections::BTreeMap, string::String, vec::Vec};
 const TELL: u16 = 240; // updates that trouble stays on the screen: four seconds
 
 /// Keeps a value under a name.
-pub fn save<T: Keep>(name: &str, value: T) {
+pub fn save<T: Saveable>(name: &str, value: T) {
     let mut bytes = Vec::new();
     value.write(&mut bytes);
     let saved = &mut state().saved;
@@ -22,7 +22,7 @@ pub fn save<T: Keep>(name: &str, value: T) {
 }
 
 /// The value with this name, or the second one if nothing was saved yet.
-pub fn load<T: Keep>(name: &str, otherwise: T) -> T {
+pub fn load<T: Saveable>(name: &str, otherwise: T) -> T {
     state().saved.values.get(name).and_then(|bytes| T::read(&mut bytes.as_slice())).unwrap_or(otherwise)
 }
 
@@ -33,7 +33,7 @@ pub struct Saved<T> {
     otherwise: T,
 }
 
-impl<T: Keep + Clone> Saved<T> {
+impl<T: Saveable + Clone> Saved<T> {
     /// Its name on the card, and its value until something is saved.
     pub const fn new(name: &'static str, otherwise: T) -> Saved<T> {
         Saved { name, otherwise }
@@ -61,7 +61,7 @@ impl<T: Copy> Setting<T> for &mut T {
         **self = value;
     }
 }
-impl<T: Keep + Clone> Setting<T> for Saved<T> {
+impl<T: Saveable + Clone> Setting<T> for Saved<T> {
     fn now(&self) -> T {
         self.load()
     }
@@ -73,28 +73,28 @@ impl<T: Keep + Clone> Setting<T> for Saved<T> {
 /// What the memory card said last.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(i32)]
-pub enum Card {
-    Fine,
+pub enum CardStatus {
+    Ready,
     #[default]
     NoSave,
     Missing,
     Full,
     Damaged,
-    NotACard,
+    WrongDevice,
     Failed,
     Busy,
 }
 
-impl Card {
+impl CardStatus {
     /// What to tell the player, or nothing when all is well.
-    pub fn trouble(self) -> &'static str {
+    pub fn message(self) -> &'static str {
         match self {
-            Card::Fine | Card::NoSave | Card::Busy => "",
-            Card::Missing => "No memory card in slot A. Nothing is kept",
-            Card::Full => "The memory card is full. Nothing is kept",
-            Card::Damaged => "The save is damaged. It is left as it is",
-            Card::NotACard => "Slot A does not hold a memory card",
-            Card::Failed => "The memory card did not answer. Nothing is kept",
+            CardStatus::Ready | CardStatus::NoSave | CardStatus::Busy => "",
+            CardStatus::Missing => "No memory card in slot A. Nothing is kept",
+            CardStatus::Full => "The memory card is full. Nothing is kept",
+            CardStatus::Damaged => "The save is damaged. It is left as it is",
+            CardStatus::WrongDevice => "Slot A does not hold a memory card",
+            CardStatus::Failed => "The memory card did not answer. Nothing is kept",
         }
     }
 }
@@ -103,7 +103,7 @@ impl Card {
 #[derive(Default)]
 pub struct Store {
     values: BTreeMap<String, Vec<u8>>,
-    card: Card,
+    card: CardStatus,
     changed: bool,
     read_again: bool,
     over_damaged: bool,
@@ -120,19 +120,19 @@ pub struct Label {
 }
 
 /// What the memory card said last. Porpoise already tells the player about trouble; ask this for a screen of your own.
-pub fn card() -> Card {
+pub fn card_status() -> CardStatus {
     state().saved.card
 }
 
 /// Leaves telling the player to the game.
-pub fn card_trouble_is_mine() {
+pub fn hide_card_messages() {
     state().saved.quiet = true;
 }
 
 /// True while the card is being read or written, or is about to be.
 pub fn card_is_busy() -> bool {
     let saved = &state().saved;
-    saved.changed || saved.read_again || saved.card == Card::Busy
+    saved.changed || saved.read_again || saved.card == CardStatus::Busy
 }
 
 /// Tries to save again, for example after the player put a card in.
@@ -159,10 +159,10 @@ pub(crate) fn read(label: &'static Label) {
     let mut bytes = Vec::new();
     saved.values.clear();
     saved.card = sys::card_read(label, &mut bytes);
-    if saved.card == Card::Fine {
-        match Keep::read(&mut bytes.as_slice()) {
+    if saved.card == CardStatus::Ready {
+        match Saveable::read(&mut bytes.as_slice()) {
             Some(values) => saved.values = values,
-            None => saved.card = Card::Damaged,
+            None => saved.card = CardStatus::Damaged,
         }
     }
 }
@@ -170,13 +170,13 @@ pub(crate) fn read(label: &'static Label) {
 /// Once each picture: listens for the card's answer, and starts the next work when it is free.
 pub(crate) fn look(label: &'static Label) {
     let saved = &mut state().saved;
-    if saved.card == Card::Busy {
+    if saved.card == CardStatus::Busy {
         saved.card = sys::card_state();
-        if !saved.card.trouble().is_empty() {
+        if !saved.card.message().is_empty() {
             saved.tell = TELL;
         }
     }
-    if saved.card == Card::Busy {
+    if saved.card == CardStatus::Busy {
         return;
     }
     if core::mem::take(&mut saved.read_again) {
@@ -185,7 +185,7 @@ pub(crate) fn look(label: &'static Label) {
         let mut bytes = Vec::new();
         saved.values.write(&mut bytes);
         sys::card_write(label, &bytes, core::mem::take(&mut saved.over_damaged));
-        saved.card = Card::Busy;
+        saved.card = CardStatus::Busy;
     }
 }
 
@@ -208,6 +208,6 @@ pub(crate) fn tell() {
     saved.tell -= 1;
     if !saved.quiet {
         rectangle(0, 444, page_width(), 36, rgb(150, 90, 20));
-        crate::center!(449, "{}", saved.card.trouble());
+        crate::center!(449, "{}", saved.card.message());
     }
 }

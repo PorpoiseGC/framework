@@ -73,7 +73,7 @@ impl Ui {
 
     pub(super) fn move_focus(&mut self, live: bool) {
         self.focus.live = live;
-        self.focus.go = live && self.focus.count > 0 && input::pressed(input::Button::A);
+        self.focus.go = live && self.focus.count > 0 && input::just_pressed(input::Button::A);
         self.focus.count = 0;
         self.focus.side = 0;
         if !live {

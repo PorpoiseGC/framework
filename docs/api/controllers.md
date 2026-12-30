@@ -31,12 +31,12 @@ enum Button {
 
 One controller, as `player(2)` gives it. It also has `stick`, `c_stick`, `left` and `right`, and in `raw` exactly what the controller says.
 
-### `pressed`
+### `just_pressed`
 
 Went down just now.
 
 ```rust,ignore
-fn pressed(&self, button: Button) -> bool
+fn just_pressed(&self, button: Button) -> bool
 ```
 
 ### `held`
@@ -55,12 +55,12 @@ Whether a controller is plugged in here.
 fn connected(&self) -> bool
 ```
 
-## `controller_trouble_is_mine`
+## `hide_controller_message`
 
 Leaves it to the game to say that no controller is there.
 
 ```rust,ignore
-fn controller_trouble_is_mine()
+fn hide_controller_message()
 ```
 
 ## `player`
@@ -71,12 +71,12 @@ One of the four controllers, 1 to 4. The short words below all mean controller 1
 fn player(number: usize) -> &'static Port
 ```
 
-## `pressed`
+## `just_pressed`
 
 Went down just now.
 
 ```rust,ignore
-fn pressed(button: Button) -> bool
+fn just_pressed(button: Button) -> bool
 ```
 
 ## `held`
@@ -92,7 +92,7 @@ fn held(button: Button) -> bool
 Where the stick is: x and y from -1 to 1, up is negative.
 
 ```rust,ignore
-fn stick() -> Point
+fn stick() -> Vec2
 ```
 
 ## `c_stick`
@@ -100,7 +100,7 @@ fn stick() -> Point
 The same for the yellow C-stick.
 
 ```rust,ignore
-fn c_stick() -> Point
+fn c_stick() -> Vec2
 ```
 
 ## `trigger_left`

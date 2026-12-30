@@ -15,12 +15,12 @@ impl Stream {
         Stream { rate }
     }
     /// How many samples fit now. Push that many in each update, and it never runs dry.
-    pub fn room(&self) -> usize {
-        sys::stream_room()
+    pub fn free_samples(&self) -> usize {
+        sys::stream_free_samples()
     }
     /// Signed samples, the same for both sides. Says how many it took.
     pub fn push(&mut self, samples: &[i16]) -> usize {
-        let samples = &samples[..samples.len().min(self.room())];
+        let samples = &samples[..samples.len().min(self.free_samples())];
         for some in samples.chunks(AT_ONCE) {
             let mut pairs = [[0; 2]; AT_ONCE];
             pairs.iter_mut().zip(some).for_each(|(pair, sample)| *pair = [*sample; 2]);
@@ -30,7 +30,7 @@ impl Stream {
     }
     /// The same, with left and right in pairs.
     pub fn push_stereo(&mut self, pairs: &[[i16; 2]]) -> usize {
-        let pairs = &pairs[..pairs.len().min(self.room())];
+        let pairs = &pairs[..pairs.len().min(self.free_samples())];
         sys::stream_push(pairs);
         pairs.len()
     }
@@ -39,11 +39,11 @@ impl Stream {
         sys::stream_finish();
     }
     /// How many samples were heard since the start or since `clear`. Divided by `rate` that is the time in seconds.
-    pub fn heard(&self) -> u32 {
-        sys::stream_heard()
+    pub fn samples_played(&self) -> u32 {
+        sys::stream_samples_played()
     }
     /// Whether all that was pushed has been heard.
-    pub fn is_over(&self) -> bool {
+    pub fn is_finished(&self) -> bool {
         sys::stream_waiting() <= 1
     }
     /// How many samples a second has.

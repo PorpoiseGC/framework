@@ -21,7 +21,7 @@ VISITED = 'web-panel'
 AFTER_IT = ('number-puzzles', 'star-catcher')
 SECONDS_TO_FIND_A_NETWORK = 30
 BETWEEN_CALLS = .2
-FEWEST_COLOURS = 1000       # the launcher has many, because of the picture of the chosen program, and a stopped one has one
+FEWEST_COLORS = 1000        # the launcher has many, because of the picture of the chosen program, and a stopped one has one
 
 
 class Phone(threading.Thread):
@@ -66,7 +66,7 @@ def visit_all(dolphin, phone):
         dolphin.wait(3)
         dolphin.shot(f'back from {name}')
         picture = dolphin.dir / dolphin.shots[-1]['file']
-        dolphin.expect(media.colors(picture) > FEWEST_COLOURS, f'the launcher after {name}')
+        dolphin.expect(media.colors(picture) > FEWEST_COLORS, f'the launcher after {name}')
 
 
 def main():

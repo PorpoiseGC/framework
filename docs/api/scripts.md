@@ -14,28 +14,28 @@ Presses a button for so many frames, and lets go.
 gc.press(button, hold=5)
 ```
 
-## `push`
+## `push_stick`
 
 Holds the stick for so many frames. Down is positive, as on the screen.
 
 ```python
-gc.push(x, y, frames)
+gc.push_stick(x, y, frames)
 ```
 
-## `play_for`
+## `wait_seconds`
 
 Seconds of the game's time. A slow Mac may take six times as long.
 
 ```python
-gc.play_for(seconds)
+gc.wait_seconds(seconds)
 ```
 
-## `frames_`
+## `wait_frames`
 
 Lets the game show so many pictures. The underscore is there because gcdev has a `frames` of its own.
 
 ```python
-gc.frames_(count, timeout=30)
+gc.wait_frames(count, timeout=30)
 ```
 
 ## `see`
@@ -62,12 +62,12 @@ Waits until this scene is on top: `gc.wait_scene('Won')`.
 gc.wait_scene(name, timeout=10)
 ```
 
-## `wait_rest`
+## `wait_paused`
 
 Waits until the game holds still, and has done so more than `after` times.
 
 ```python
-gc.wait_rest(after=0, timeout=20)
+gc.wait_paused(after=0, timeout=20)
 ```
 
 ## `tap`
@@ -78,28 +78,28 @@ Presses and lets go, and the game runs on until it holds again. The same taps al
 gc.tap(*buttons)
 ```
 
-## `lean`
+## `tilt_stick`
 
 Pushes the stick for one stretch of the game. Down is positive, as on the screen. The C-stick is 'C'.
 
 ```python
-gc.lean(x, y, which='MAIN')
+gc.tilt_stick(x, y, which='MAIN')
 ```
 
-## `pull`
+## `pull_trigger`
 
 Pulls a trigger, 'L' or 'R', for one stretch of the game.
 
 ```python
-gc.pull(which)
+gc.pull_trigger(which)
 ```
 
-## `look`
+## `match_screenshot`
 
 Waits until the game holds, and compares the screen with its approved picture.
 
 ```python
-gc.look(name)
+gc.match_screenshot(name)
 ```
 
 Scripts run on gcdev, so its own functions work too: `step`, `shot`, `hold`, `release`, `stick`, `trigger`, `match`, `expect`, `value`, `wait_value` and `wait_log`. They are in the docs of gcdev.

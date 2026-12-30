@@ -15,8 +15,8 @@ def doctor_command(arguments):
 
 def say(state, what, advice=''):
     """`state` is yes, no, or None for something that can wait. Returns whether you can go on."""
-    colour, sign = {True: (GREEN, '✓'), False: (RED, '✗'), None: (YELLOW, '–')}[state]
-    print(f'  {colour}{sign}{END} {what}' + (f': {advice}' if advice and not state else ''))
+    color, sign = {True: (GREEN, '✓'), False: (RED, '✗'), None: (YELLOW, '–')}[state]
+    print(f'  {color}{sign}{END} {what}' + (f': {advice}' if advice and not state else ''))
     return state is not False
 
 

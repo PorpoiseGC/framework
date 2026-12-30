@@ -16,10 +16,10 @@ Save it as `assets/level.txt`, and it is `LEVEL`.
 
 ```rust,draw,show=level,asset=level.txt
 let level = Grid::from_text(LEVEL);
-for (x, y, square) in level.on_screen(point(0, 0), 40) {
+for (x, y, square) in level.cells_on_screen(vec2(0, 0), 40) {
     match square {
         '#' => rectangle(x * 40, y * 40, 38, 38, BROWN),
-        'o' => draw(STAR, point(x * 40 + 20, y * 40 + 20)),
+        'o' => draw(STAR, vec2(x * 40 + 20, y * 40 + 20)),
         _ => {}
     }
 }
@@ -27,17 +27,17 @@ for (x, y, square) in level.on_screen(point(0, 0), 40) {
 
 ![Brown blocks as ground and platforms, with stars where the letter o was](pictures/level.png)
 
-`on_screen` only gives the squares that can be seen, so a level can be as large as you like. Keep the `Grid` in the scene and read the text once.
+`cells_on_screen` only gives the squares that can be seen, so a level can be as large as you like. Keep the `Grid` in the scene and read the text once.
 
 ## Walk, jump and stop at walls
 
-`slide` moves a box through the level and stops it at solid squares. You say what is solid, and it says which sides touched.
+`move_and_slide` moves a box through the level and stops it at solid squares. You say what is solid, and it says which sides touched.
 
 ```rust,scene
 struct Walker {
     level: Grid<char>,
-    at: Point,
-    speed: Point,
+    at: Vec2,
+    speed: Vec2,
     on_ground: bool,
 }
 
@@ -45,12 +45,12 @@ impl Scene for Walker {
     fn update(&mut self) {
         self.speed.x = stick().x * 4.0;
         self.speed.y = (self.speed.y + 0.5).min(12.0); // falls
-        if self.on_ground && pressed(A) {
+        if self.on_ground && just_pressed(A) {
             self.speed.y = -11.0; // jumps
         }
 
-        let half = point(12, 14); // half as wide and as high as the hero
-        let touch = self.level.slide(&mut self.at, &mut self.speed, half, 32, |square| *square == '#');
+        let half = vec2(12, 14); // half as wide and as high as the hero
+        let touch = self.level.move_and_slide(&mut self.at, &mut self.speed, half, 32, |square| *square == '#');
         self.on_ground = touch.ground;
 
         let coins: Vec<_> = self.level.touching(self.at, half, 32).filter(|(_, _, square)| **square == 'o').map(|(x, y, _)| (x, y)).collect();
@@ -72,8 +72,8 @@ A shot, or an enemy that looks for you, follows a line until something is solid:
 
 ```rust
 let level = Grid::from_text(LEVEL);
-if let Some(hit) = level.first_hit(point(20, 20), point(1, 0), 32, |square| *square == '#') {
-    log!("a wall, {} away, at {:?}", hit.far, hit.square);
+if let Some(hit) = level.raycast(vec2(20, 20), vec2(1, 0), 32, |square| *square == '#') {
+    log!("a wall, {} away, at {:?}", hit.distance, hit.cell);
 }
 ```
 
@@ -84,7 +84,7 @@ A grid can hold anything, not only letters.
 ```rust
 let mut board = Grid::new(10, 20, NIGHT);
 board.set(4, 0, RED);
-let is_full = board.row(19).iter().all(|colour| *colour != NIGHT);
+let is_full = board.row(19).iter().all(|color| *color != NIGHT);
 if board.get(4, 1).is_none() {
     log!("outside the board");
 }

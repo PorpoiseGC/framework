@@ -1,7 +1,7 @@
 //! What waits to be sent to the graphics chip. Everything with the same picture and blend goes out in one piece.
-use super::colour::Colour;
+use super::color::Color;
 use crate::{
-    math::Point,
+    math::Vec2,
     state::state,
     sys::{self, Blend, Texture},
 };
@@ -33,13 +33,13 @@ impl Queue {
 }
 
 /// Adds a rectangle. Its corners go clockwise from the top left, and `part` is left, top, right and bottom in the picture.
-pub(crate) fn quad(texture: &'static Texture, blend: Blend, corners: [Point; 4], part: [u16; 4], colour: Colour) {
-    quad_of(texture, blend, corners, part, [colour; 4]);
+pub(crate) fn push_quad(texture: &'static Texture, blend: Blend, corners: [Vec2; 4], part: [u16; 4], color: Color) {
+    push_quad_of(texture, blend, corners, part, [color; 4]);
 }
 
-/// The same with a colour for each corner.
-pub(crate) fn quad_of(
-    texture: &'static Texture, blend: Blend, corners: [Point; 4], part: [u16; 4], colours: [Colour; 4],
+/// The same with a color for each corner.
+pub(crate) fn push_quad_of(
+    texture: &'static Texture, blend: Blend, corners: [Vec2; 4], part: [u16; 4], colors: [Color; 4],
 ) {
     let state = state();
     let queue = &mut state.queue;
@@ -51,10 +51,9 @@ pub(crate) fn quad_of(
     let [left, top, right, bottom] = part;
     let in_picture = [(left, top), (right, top), (right, bottom), (left, bottom)];
     let slots = &mut queue.corners[queue.used..queue.used + 4];
-    for (((slot, corner), (u, v)), colour) in slots.iter_mut().zip(corners).zip(in_picture).zip(colours) {
+    for (((slot, corner), (u, v)), color) in slots.iter_mut().zip(corners).zip(in_picture).zip(colors) {
         let at = corner - state.scroll;
-        *slot =
-            sys::Corner { x: sixteenths(at.x), y: sixteenths(at.y), colour: colour.or_accent(state.accent).0, u, v };
+        *slot = sys::Corner { x: sixteenths(at.x), y: sixteenths(at.y), color: color.or_accent(state.accent).0, u, v };
     }
     queue.used += 4;
 }

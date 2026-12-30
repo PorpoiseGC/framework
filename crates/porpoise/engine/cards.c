@@ -19,12 +19,12 @@ static int explain(s32 error)
 		return JOB_NO_CARD;
 	switch (error) {
 		case CARD_ERROR_NOFILE:
-			return JOB_MISSING;
+			return JOB_NOT_FOUND;
 		case CARD_ERROR_EXIST:
-			return JOB_THERE_ALREADY;
+			return JOB_ALREADY_EXISTS;
 		case CARD_ERROR_INSSPACE:
 		case CARD_ERROR_NOENT: /* no room for another name */
-			return JOB_FULL;
+			return JOB_STORAGE_FULL;
 		default:
 			return JOB_FAILED;
 	}

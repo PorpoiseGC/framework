@@ -15,9 +15,9 @@ impl Scene for Songs {
     fn menu(&mut self, menu: &mut Menu) {
         menu.top(90);
         menu.column(40, 560); // from the left, and how wide
-        menu.show(8); // rows at once; the others scroll into view
+        menu.visible_rows(8); // rows at once; the others scroll into view
         for (name, size) in &self.names {
-            if menu.button_with(cut(name, 400), format_args!("{size} KB")) {
+            if menu.button_with(truncate(name, 400), format_args!("{size} KB")) {
                 log!("play {name}");
             }
         }
@@ -29,7 +29,7 @@ impl Scene for Songs {
 }
 ```
 
-More kinds of rows: `note` for words that cannot be chosen, `button_if` for one that may be switched off, `toggle`, `slide` for numbers and `pick` for one from a list. `menu.sounds(STEP, CHOOSE)` makes it heard, `menu.start_at(3)` opens it on another row, and `menu.chosen()` says which row it is on.
+More kinds of rows: `text` for words that cannot be chosen, `button_if` for one that may be switched off, `toggle`, `slider` for numbers and `select` for one from a list. `menu.sounds(STEP, CHOOSE)` makes it heard, `menu.start_at(3)` opens it on another row, and `menu.chosen()` says which row it is on.
 
 That is enough for most lists. For a screen with boxes, several columns or tabs, describe it with tags and classes instead: see [views](views.md).
 
@@ -40,7 +40,7 @@ Reading goes on beside the game, so the picture never waits. Ask each update whe
 ```rust,scene
 #[derive(Default)]
 struct Reader {
-    file: Reading,
+    file: Pending,
     words: String,
 }
 
@@ -52,7 +52,7 @@ impl Scene for Reader {
     fn update(&mut self) {
         match self.file.take() {
             Some(Ok(bytes)) => self.words = String::from_utf8_lossy(&bytes).to_string(),
-            Some(Err(why)) => self.words = why.words().to_string(), // "There is no card"
+            Some(Err(why)) => self.words = why.message().to_string(), // "There is no card"
             None => {} // not yet
         }
     }
@@ -76,8 +76,8 @@ use porpoise::cards::{CardList, Slot, copy_to_other_slot, read_card};
 
 #[derive(Default)]
 struct Card {
-    list: Reading<CardList>,
-    copy: Reading<()>,
+    list: Pending<CardList>,
+    copy: Pending<()>,
 }
 
 impl Scene for Card {
@@ -93,7 +93,7 @@ impl Scene for Card {
             }
         }
         if let Some(Err(why)) = self.copy.take() {
-            log!("{}", why.words()); // for example "It is there already"
+            log!("{}", why.message()); // for example "It is there already"
         }
     }
 
@@ -120,15 +120,15 @@ title = "Moon Lander"
 
 ```rust,scene
 struct Server {
-    site: porpoise::net::Site,
+    site: porpoise::net::WebServer,
     visits: i32,
 }
 
 impl Scene for Server {
     fn update(&mut self) {
-        if let Some(visit) = self.site.visit() {
+        if let Some(request) = self.site.next_request() {
             self.visits += 1;
-            visit.show(&format!("<h1>Visit {}</h1>", self.visits));
+            request.send_html(&format!("<h1>Visit {}</h1>", self.visits));
         }
     }
 
@@ -144,21 +144,21 @@ impl Scene for Server {
 A form on the page sends what was filled in. An `.html` file in `assets` is text, as a `.txt` file is.
 
 ```rust
-let mut site = porpoise::net::Site::open(80); // with 80 the address needs no number at its end
-if let Some(visit) = site.visit() {
-    match visit.path.as_str() {
+let mut site = porpoise::net::WebServer::open(80); // with 80 the address needs no number at its end
+if let Some(request) = site.next_request() {
+    match request.path.as_str() {
         "/say" => {
-            log!("{}", visit.field("words").unwrap_or_default()); // <input name="words">
-            visit.go_to("/"); // so that loading it again does not send the form again
+            log!("{}", request.field("words").unwrap_or_default()); // <input name="words">
+            request.redirect("/"); // so that loading it again does not send the form again
         }
-        "/" => visit.show("<form action=/say method=post><input name=words></form>"),
-        _ => visit.not_found(),
+        "/" => request.send_html("<form action=/say method=post><input name=words></form>"),
+        _ => request.not_found(),
     }
 }
-let safe = porpoise::net::html_words("a < b"); // what a stranger typed must stay words
+let safe = porpoise::net::escape_html("a < b"); // what a stranger typed must stay words
 ```
 
-`visit.show` sends a page. For anything else, such as data or a picture, `visit.answer("application/json", bytes)` says what it is.
+`request.send_html` sends a page. For anything else, such as data or a picture, `request.respond("application/json", bytes)` says what it is.
 
 A page from another machine comes as a file does: `porpoise::net::fetch("http://192.168.1.10/news.txt")`. Only addresses with numbers work.
 

@@ -112,7 +112,7 @@ int disc_read(Work *work, u32 from, s32 most)
 {
 	const Entry *file = find(work->what);
 	if (!file || is_folder(file))
-		return JOB_MISSING;
+		return JOB_NOT_FOUND;
 	u32 bytes = from < file->size ? file->size - from : 0;
 	if (most >= 0 && bytes > (u32)most)
 		bytes = (u32)most;
@@ -130,7 +130,7 @@ int disc_list(Work *work)
 {
 	const Entry *folder = find(work->what);
 	if (!folder || !is_folder(folder))
-		return JOB_MISSING;
+		return JOB_NOT_FOUND;
 	size_t size = 0;
 	FILE *out = open_memstream((char **)&work->data, &size);
 	for (const Entry *entry = folder + 1; entry < after(folder); entry = after(entry))

@@ -5,7 +5,7 @@ use core::ptr;
 /// As in `engine/engine.h`.
 #[repr(C)]
 #[derive(Clone, Copy)]
-struct EngineTrack {
+struct EngineChannel {
     packed: *const u8,
     guesses: *const i16,
     before: [i16; 2],
@@ -18,9 +18,9 @@ struct EngineStart {
     right: i32,
     pitch: u32,
     length: i32,
-    repeat_from: i32,
-    tracks: i32,
-    track: [EngineTrack; 2],
+    loop_start: i32,
+    channels: i32,
+    channel: [EngineChannel; 2],
 }
 
 unsafe extern "C" {
@@ -31,22 +31,22 @@ unsafe extern "C" {
     fn eng_sound_late() -> i32;
     fn eng_stream_open(rate: i32);
     fn eng_stream_close();
-    fn eng_stream_room() -> i32;
+    fn eng_stream_free_samples() -> i32;
     fn eng_stream_push(samples: *const i16, count: i32);
     fn eng_stream_finish();
-    fn eng_stream_heard() -> u32;
+    fn eng_stream_samples_played() -> u32;
     fn eng_stream_waiting() -> i32;
     fn eng_stream_pause(paused: i32);
     fn eng_stream_volume(volume: i32);
 }
 
 fn for_engine(start: &Start) -> EngineStart {
-    let Sound { tracks, length, repeat_from, .. } = start.sound;
-    let track = |side: usize| match tracks.get(side) {
-        Some(track) => {
-            EngineTrack { packed: track.packed.as_ptr(), guesses: track.guesses.as_ptr(), before: track.before }
+    let Sound { channels, length, loop_start, .. } = start.sound;
+    let channel = |side: usize| match channels.get(side) {
+        Some(channel) => {
+            EngineChannel { packed: channel.packed.as_ptr(), guesses: channel.guesses.as_ptr(), before: channel.before }
         }
-        None => EngineTrack { packed: ptr::null(), guesses: ptr::null(), before: [0; 2] },
+        None => EngineChannel { packed: ptr::null(), guesses: ptr::null(), before: [0; 2] },
     };
     EngineStart {
         voice: start.voice,
@@ -54,9 +54,9 @@ fn for_engine(start: &Start) -> EngineStart {
         right: start.volume.1,
         pitch: start.pitch,
         length: length as i32,
-        repeat_from: if start.repeats { repeat_from.unwrap_or(0) as i32 } else { -1 },
-        tracks: tracks.len() as i32,
-        track: [track(0), track(1)],
+        loop_start: if start.repeats { loop_start.unwrap_or(0) as i32 } else { -1 },
+        channels: channels.len() as i32,
+        channel: [channel(0), channel(1)],
     }
 }
 
@@ -91,8 +91,8 @@ pub fn stream_close() {
     unsafe { eng_stream_close() }
 }
 
-pub fn stream_room() -> usize {
-    unsafe { eng_stream_room() as usize }
+pub fn stream_free_samples() -> usize {
+    unsafe { eng_stream_free_samples() as usize }
 }
 
 /// Left and right in turn. The caller has looked whether they fit.
@@ -104,8 +104,8 @@ pub fn stream_finish() {
     unsafe { eng_stream_finish() }
 }
 
-pub fn stream_heard() -> u32 {
-    unsafe { eng_stream_heard() }
+pub fn stream_samples_played() -> u32 {
+    unsafe { eng_stream_samples_played() }
 }
 
 pub fn stream_waiting() -> usize {

@@ -8,8 +8,8 @@ use std::fs;
 
 const SIZE: usize = 64;
 
-/// Writes `ROOM_TEXTURE`, for Porpoise itself.
-pub fn shine() {
+/// Writes `ENVIRONMENT_TEXTURE`, for Porpoise itself.
+pub fn environment() {
     let mut picture = Picture::blank(SIZE, SIZE);
     for y in 0..SIZE {
         for x in 0..SIZE {
@@ -18,8 +18,9 @@ pub fn shine() {
         }
     }
     let mut code = String::new();
-    texture::write(&mut code, "ROOM", &picture, Format::Rgb565, Options::default()).expect("the room can be written");
-    fs::write(out().join("room.rs"), code.replace("::porpoise::", "crate::")).expect("OUT_DIR can be written");
+    texture::write(&mut code, "ENVIRONMENT", &picture, Format::Rgb565, Options::default())
+        .expect("the room can be written");
+    fs::write(out().join("environment.rs"), code.replace("::porpoise::", "crate::")).expect("OUT_DIR can be written");
 }
 
 /// A dim room with a warm window up on the left, a cool strip of light on the right, and a bright rim, because everything shines more when it is seen from the side.

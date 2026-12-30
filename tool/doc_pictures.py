@@ -29,9 +29,9 @@ struct Below;
 impl Scene for Below {
     fn draw(&self) {
         for (x, y) in [(90, 120), (210, 330), (330, 90), (520, 180), (580, 350)] {
-            draw(STAR.scale(1.5), point(x, y));
+            draw(STAR.scale(1.5), vec2(x, y));
         }
-        draw(SHIP.scale(1.5), point(320, 420));
+        draw(SHIP.scale(1.5), vec2(320, 420));
         text!(40, 30, "Score 12");
     }
 }
@@ -46,11 +46,11 @@ impl Scene for Start {
     fn draw(&self) {}
 }
 '''
-SCRIPT = '''ARGS = {{'page': '{name}', 'still': '40', 'seed': '7'}}
+SCRIPT = '''ARGS = {{'page': '{name}', 'pause_after': '40', 'seed': '7'}}
 
 
 def flow(gc):
-    gc.wait_rest()
+    gc.wait_paused()
     gc.tap(); gc.tap()
     gc.shot('{name}')
 '''
@@ -71,7 +71,7 @@ def as_module(name, kind, code):
     if kind == 'draw':
         code = f'#[derive(Default)]\nstruct Page;\nimpl Scene for Page {{\nfn draw(&self) {{\n{code}}}\n}}\n'
     scene = re.findall(r'impl Scene for (\w+)', code)[0]
-    show = f'go(Below); open({scene}::default());' if 'fn see_through' in code else f'go({scene}::default());'
+    show = f'go(Below); open({scene}::default());' if 'fn is_overlay' in code else f'go({scene}::default());'
     return module(name, f'{code}\npub fn show() {{ {show} }}')
 
 

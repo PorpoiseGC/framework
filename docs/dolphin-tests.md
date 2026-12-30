@@ -14,7 +14,7 @@ impl Scene for Shop {
     }
 
     fn update(&mut self) {
-        if pressed(A) {
+        if just_pressed(A) {
             self.coins += 1;
             save("coins", self.coins);
             play(COIN);
@@ -36,7 +36,7 @@ mod tests {
         press(A);
         see("12 coins");
         hear(COIN);
-        looks_like("the shop with 12 coins");
+        matches_screenshot("the shop with 12 coins");
 
         restart(Shop::default);
         see("12 coins");
@@ -48,7 +48,7 @@ mod tests {
 porpoise test star-catcher --dolphin
 ```
 
-Everything from ordinary tests works here too: `start` with the values you want, `the::<Shop>().coins`, `expect`, all four controllers. The test is a part of the program and runs inside it, so it can look at everything.
+Everything from ordinary tests works here too: `start` with the values you want, `current_scene::<Shop>().coins`, `expect`, all four controllers. The test is a part of the program and runs inside it, so it can look at everything.
 
 ## When to use it
 
@@ -62,7 +62,7 @@ All tests of a program share one start of Dolphin, which takes 2 to 5 seconds. I
 
 ## Pictures that must stay the same
 
-`looks_like("name")` compares the screen with a picture that you approved. The first time there is none, so the test fails and says where the new picture is. Look at it, and then:
+`matches_screenshot("name")` compares the screen with a picture that you approved. The first time there is none, so the test fails and says where the new picture is. Look at it, and then:
 
 ```bash
 porpoise approve star-catcher
@@ -96,7 +96,7 @@ Every test in Dolphin is also the script for a film:
 porpoise film star-catcher "best score"
 ```
 
-It has sound, the words of the test below the picture, and the button that is pressed at the right. `step("A rock hits the ship")` in the test changes the words. On the Mac and in an ordinary run, `step` does nothing.
+It has sound, the words of the test below the picture, and the button that is pressed at the right. `caption("A rock hits the ship")` in the test changes the words. On the Mac and in an ordinary run, `caption` does nothing.
 
 | | |
 |---|---|
@@ -109,7 +109,7 @@ A film waits a moment before each button, so that people can follow. The game do
 
 ## What is different from the Mac
 
-- `with_card(Card::Missing)` works. A pretend file, `with_file`, does not: the SD card is real here, and has what the program's `card.py` puts on it. The network is not there. A test that asks for these fails, and says so.
+- `with_card(CardStatus::Missing)` works. A pretend file, `with_file`, does not: the SD card is real here, and has what the program's `card.py` puts on it. The network is not there. A test that asks for these fails, and says so.
 - Reading and saving take no time in the game, as on the Mac. Porpoise waits for the card between two updates.
 - `restart` starts your scene again and reads the card. It does not start the whole program again; a [script](scripts.md) does that.
 - `porpoise check` also plays these tests in a Dolphin that is stricter, more like a console.

@@ -41,11 +41,11 @@ static int explain(s32 error)
 {
 	switch (error) {
 		case CARD_ERROR_READY:
-			return SAVE_FINE;
+			return SAVE_READY;
 		case CARD_ERROR_NOCARD:
 			return SAVE_NO_CARD;
 		case CARD_ERROR_WRONGDEVICE:
-			return SAVE_NOT_A_CARD;
+			return SAVE_WRONG_DEVICE;
 		case CARD_ERROR_NOFILE:
 			return SAVE_NONE_YET;
 		case CARD_ERROR_NOENT: /* no room for another name */
@@ -161,7 +161,7 @@ static int read_newest(Save *save, void **out, uint32_t *bytes)
 	*bytes = ((const Head *)place)->bytes;
 	memmove(place, place + sizeof(Head), *bytes);
 	*out = place;
-	return SAVE_FINE;
+	return SAVE_READY;
 }
 
 int eng_card_read(const char *name, void **out, uint32_t *bytes)

@@ -6,14 +6,14 @@ use alloc::{collections::BTreeMap, string::String, vec::Vec};
     message = "`{Self}` cannot be saved",
     note = "numbers, bool, String, and lists and maps of those can"
 )]
-pub trait Keep: Sized {
+pub trait Saveable: Sized {
     fn write(&self, to: &mut Vec<u8>);
     fn read(from: &mut &[u8]) -> Option<Self>;
 }
 
 macro_rules! plain {
     ($($kind:ty)+) => {
-        $(impl Keep for $kind {
+        $(impl Saveable for $kind {
             fn write(&self, to: &mut Vec<u8>) {
                 to.extend(self.to_be_bytes());
             }
@@ -28,7 +28,7 @@ macro_rules! plain {
 
 plain!(i32 u32 i16 u16 u8 i8 f32 i64 u64);
 
-impl Keep for bool {
+impl Saveable for bool {
     fn write(&self, to: &mut Vec<u8>) {
         to.push(*self as u8);
     }
@@ -37,7 +37,7 @@ impl Keep for bool {
     }
 }
 
-impl Keep for usize {
+impl Saveable for usize {
     fn write(&self, to: &mut Vec<u8>) {
         (*self as u32).write(to);
     }
@@ -46,7 +46,7 @@ impl Keep for usize {
     }
 }
 
-impl<T: Keep> Keep for Vec<T> {
+impl<T: Saveable> Saveable for Vec<T> {
     fn write(&self, to: &mut Vec<u8>) {
         self.len().write(to);
         for one in self {
@@ -62,7 +62,7 @@ impl<T: Keep> Keep for Vec<T> {
     }
 }
 
-impl Keep for String {
+impl Saveable for String {
     fn write(&self, to: &mut Vec<u8>) {
         self.len().write(to);
         to.extend(self.as_bytes());
@@ -72,7 +72,7 @@ impl Keep for String {
     }
 }
 
-impl<T: Keep + Copy + Default, const N: usize> Keep for [T; N] {
+impl<T: Saveable + Copy + Default, const N: usize> Saveable for [T; N] {
     fn write(&self, to: &mut Vec<u8>) {
         for one in self {
             one.write(to);
@@ -87,7 +87,7 @@ impl<T: Keep + Copy + Default, const N: usize> Keep for [T; N] {
     }
 }
 
-impl<K: Keep + Ord, T: Keep> Keep for BTreeMap<K, T> {
+impl<K: Saveable + Ord, T: Saveable> Saveable for BTreeMap<K, T> {
     fn write(&self, to: &mut Vec<u8>) {
         self.len().write(to);
         for (key, value) in self {

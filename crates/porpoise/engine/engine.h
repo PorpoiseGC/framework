@@ -19,17 +19,17 @@ enum { BLEND_NORMAL, BLEND_GLOW, BLEND_SOLID };
 typedef struct {
 	const void *pixels;
 	uint16_t width, height;
-	uint8_t format, repeat, smooth, levels;
-	int8_t sharper; /* tenths of a level: how much later the smaller copies are used */
-	uint8_t slanted; /* 0 to 2: how much work goes into surfaces that are seen from the side */
-	uint8_t quick; /* takes the nearest smaller copy and mixes no two */
+	uint8_t format, repeat, smooth, mip_levels;
+	int8_t lod_bias; /* tenths of a level: how much later the smaller copies are used */
+	uint8_t anisotropy; /* 0 to 2: how much work goes into surfaces that are seen from the side */
+	uint8_t nearest_mipmap; /* takes the nearest smaller copy and mixes no two */
 	uint8_t unused;
 } Texture;
 
 /* Flat drawing: places in sixteenths of a pixel, four corners for each rectangle. */
 typedef struct {
 	int16_t x, y;
-	uint32_t colour;
+	uint32_t color;
 	uint16_t u, v;
 } Corner;
 
@@ -37,7 +37,7 @@ void eng_flat(const Texture *texture, const Corner *corners, int count, int blen
 /* How wide the page is from here on, always for the whole screen. A wide TV stretches it. */
 void eng_page(float width);
 /* While this is on, flat drawing only shows where nothing with depth was drawn. */
-void eng_behind(int on);
+void eng_draw_behind(int on);
 
 /* The picture so far, kept in memory of this size, and shown again: `share` of 255 is all of it. */
 uint32_t eng_picture_bytes(void);
@@ -45,15 +45,15 @@ void eng_keep_picture(void *pixels);
 void eng_show_picture(const void *pixels, int share);
 
 /* Models are lists of commands made beforehand. `kind` says what each corner carries besides its place. */
-enum { PART_NORMALS = 1, PART_COLOURS = 2, PART_TEXTURE = 4, PART_NUMBERED = 8, PART_NUMBERED_NORMALS = 16 };
+enum { PART_NORMALS = 1, PART_COLORS = 2, PART_TEXTURE = 4, PART_NUMBERED = 8, PART_NUMBERED_NORMALS = 16 };
 
-/* With PART_NUMBERED, corners name their place and their colour by number, in these tables. Shapes that bend also name the way they face. */
+/* With PART_NUMBERED, corners name their place and their color by number, in these tables. Shapes that bend also name the way they face. */
 typedef struct {
 	const Texture *texture;
 	const int16_t (*places)[3];
 	const int8_t (*normals)[3];
 	const uint32_t *palette;
-	uint32_t colour;
+	uint32_t color;
 	uint32_t kind;
 } Part;
 
@@ -68,24 +68,24 @@ enum { DEPTH_OFF, DEPTH_ON, DEPTH_LOOK_ONLY, DEPTH_HIDDEN };
 
 typedef struct {
 	uint32_t tint;
-	uint32_t highlight; /* a colour to mix in, as much as it is solid */
-	const Texture *room; /* what shines on it, or nothing */
+	uint32_t highlight; /* a color to mix in, as much as it is solid */
+	const Texture *environment; /* what shines on it, or nothing */
 	const Texture *
-	    dull; /* the same out of focus. With this one, each colour says how glossy it is, and `shine` and the colour of the tint count for nothing */
-	uint32_t shine;
+	    dull; /* the same out of focus. With this one, each color says how glossy it is, and `reflection` and the color of the tint count for nothing */
+	uint32_t reflection;
 	int32_t blend, depth;
 } Look;
 
 /* The place is already seen from the camera. */
 typedef struct {
 	float place[3];
-	uint32_t colour;
+	uint32_t color;
 } Lamp;
 
 enum { MOST_LAMPS = 3 };
 
 void eng_space(const float projection[4][4], const Lamp *lamps, int count, uint32_t ambient);
-void eng_fog(float start, float end, float near, float far, uint32_t colour);
+void eng_fog(float start, float end, float near, float far, uint32_t color);
 void eng_model(const float place[3][4], const float normals[3][4], const Look *look);
 void eng_part(const Part *part, const Run *runs, int count);
 /* A picture that stands in the world. Its corners are already seen from the camera. */
@@ -127,17 +127,17 @@ uint32_t eng_memory_left(void);
 typedef struct {
 	const uint8_t *packed;
 	const int16_t *guesses; /* eight pairs of factors, of 2048, for the two samples before */
-	int16_t before[2]; /* those two at `repeat_from`, the newest first */
-} SoundTrack;
+	int16_t before[2]; /* those two at `loop_start`, the newest first */
+} SoundChannel;
 
 typedef struct {
 	int32_t voice;
 	int32_t left, right;
 	uint32_t pitch; /* 65536 is 48000 samples a second */
 	int32_t length; /* samples */
-	int32_t repeat_from; /* -1: it is played once */
-	int32_t tracks; /* 1, or 2 for left and right */
-	SoundTrack track[2];
+	int32_t loop_start; /* -1: it is played once */
+	int32_t channels; /* 1, or 2 for left and right */
+	SoundChannel channel[2];
 } Start;
 
 /* All begin at the same moment. */
@@ -152,17 +152,17 @@ int eng_sound_late(void);
 void eng_stream_open(int rate);
 void eng_stream_close(void);
 /* How many pairs fit now. */
-int eng_stream_room(void);
+int eng_stream_free_samples(void);
 void eng_stream_push(const int16_t *samples, int count);
 void eng_stream_finish(void);
-uint32_t eng_stream_heard(void); /* pairs, since it was opened */
+uint32_t eng_stream_samples_played(void); /* pairs, since it was opened */
 int eng_stream_waiting(void);
 void eng_stream_pause(int paused);
 void eng_stream_volume(int volume);
 
 /* ---- the save on the memory card: save.c. Answers are in the order of SAVE_ ---- */
 
-enum { SAVE_FINE, SAVE_NONE_YET, SAVE_NO_CARD, SAVE_FULL, SAVE_DAMAGED, SAVE_NOT_A_CARD, SAVE_FAILED, SAVE_BUSY };
+enum { SAVE_READY, SAVE_NONE_YET, SAVE_NO_CARD, SAVE_FULL, SAVE_DAMAGED, SAVE_WRONG_DEVICE, SAVE_FAILED, SAVE_BUSY };
 
 /* Waits for the card. Free what comes out. */
 int eng_card_read(const char *file, void **out, uint32_t *bytes);
@@ -180,7 +180,7 @@ int eng_disc_trouble(void);
 
 /* ---- work beside the game: jobs.c. Answers are in the order of JOB_ ---- */
 
-enum { JOB_FINE, JOB_NO_CARD, JOB_MISSING, JOB_FAILED, JOB_FULL, JOB_THERE_ALREADY, JOB_BUSY };
+enum { JOB_FINE, JOB_NO_CARD, JOB_NOT_FOUND, JOB_FAILED, JOB_STORAGE_FULL, JOB_ALREADY_EXISTS, JOB_BUSY };
 
 enum { FILE_READ, FILE_LIST, FILE_WRITE, FILE_READ_PART };
 
@@ -205,13 +205,13 @@ void eng_file_end(Job *job);
 
 enum { NETWORK_LOOKING, NETWORK_READY, NETWORK_MISSING };
 
-void eng_site_open(int port);
-void eng_site_close(void);
-int eng_site_state(void);
-const char *eng_site_address(void);
+void eng_server_open(int port);
+void eng_server_close(void);
+int eng_server_state(void);
+const char *eng_server_address(void);
 /* What a browser asked, once, or nothing. */
-const char *eng_site_visit(void);
-void eng_site_answer(const void *data, uint32_t bytes);
+const char *eng_server_request(void);
+void eng_server_respond(const void *data, uint32_t bytes);
 
 /* ---- when something goes wrong: trouble.c ---- */
 

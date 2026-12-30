@@ -2,7 +2,7 @@
 
 A view describes a screen with tags, and Porpoise finds the place for everything, moves between the buttons and draws it. If you know Blade and Tailwind, you know most of it already. The sample `elements` shows every tag, and `card-manager` and `music-player` are whole programs that use them.
 
-![A page named Buttons with five of them: Right is chosen and has a light bar, and Open the door is grey](pictures/view-buttons.png)
+![A page named Buttons with five of them: Right is chosen and has a light bar, and Open the door is gray](pictures/view-buttons.png)
 
 A view can stand in the Rust file or in a file of its own. Both can do the same, and one program can use both.
 
@@ -19,7 +19,7 @@ The view goes in the folder `views` of the program, here as `views/songs.blade`:
         @forelse (self.names.iter().enumerate() as (number, name))
             <button class="justify-start" @press="self.play(number)">{{ name }}</button>
         @empty
-            <text class="text-center text-grey">There are no songs on this card</text>
+            <text class="text-center text-gray">There are no songs on this card</text>
         @endforelse
     </column>
 </column>
@@ -92,11 +92,11 @@ Which one? A screen of its own reads best as a file: the scene then only has wha
 | `<row>` | its parts stand side by side |
 | `<stack>` | its parts lie on top of each other |
 | `<text>` | words with classes of their own. Words can also stand right in a box |
-| `<title>` | large words in the middle, in the accent colour |
+| `<title>` | large words in the middle, in the accent color |
 | `<image :src="LAMP" />` | a picture from `assets` |
 | `<space />` | nothing. With `flex-1` it pushes other things away, and with a name you can draw in it |
 | `<button>` | can be chosen, and `@press` says what happens then |
-| `<toggle>`, `<slider>`, `<pick>` | change a value |
+| `<toggle>`, `<slider>`, `<select>` | change a value |
 | `<slot />` | in a tag of your own: here comes what stands inside it |
 
 Every tag can have `class`, `@class` and `name`. In `@class` each class has a condition: `@class(['text-gold' => self.is_best])`, or in `view!` `@class(["text-gold" => self.is_best])`.
@@ -112,7 +112,7 @@ The stick and the D-pad go to the nearest button in their direction, and A press
 </row>
 ```
 
-`autofocus` is where the controller starts. A button that is `disabled` is grey and is passed. `ui.sounds(STEP, CHOOSE)` before the view makes all of it heard, `ui.focused()` is the number of the chosen button, and `ui.key(page)` lets the controller start again when `page` changes, such as for tabs.
+`autofocus` is where the controller starts. A button that is `disabled` is gray and is passed. `ui.sounds(STEP, CHOOSE)` before the view makes all of it heard, `ui.focused()` is the number of the chosen button, and `ui.key(page)` lets the controller start again when `page` changes, such as for tabs.
 
 A call such as `self.open(number)` waits until the whole view is done, so it may change anything, also the list that the view was just going through. Other code, such as `self.lives += 1`, runs at once.
 
@@ -122,7 +122,7 @@ A call such as `self.open(number)` waits until the whole view is done, so it may
 <column class="w-[400] gap-1">
     <toggle :value="&mut self.music" @change="log!('music')">Music</toggle>
     <slider :value="&mut self.volume" min="0" max="10">Volume</slider>
-    <pick :value="&mut self.level" :options="&['Easy', 'Hard']">Level</pick>
+    <select :value="&mut self.level" :options="&['Easy', 'Hard']">Level</select>
 </column>
 ```
 
@@ -144,14 +144,14 @@ They are the words of Tailwind, for what a GameCube can do. Numbers are steps of
 | The other way | `items-start` `items-center` `items-end` `items-stretch` |
 | Words | `text-left` `text-center` `text-right` `text-sm` `text-base` `text-4xl` `font-(MY_FONT)` |
 | Words that are too long | `truncate` ends them in dots. Without it they take more lines |
-| Colour | `text-gold` `bg-night` `border-red`, and see-through: `bg-white/10` |
-| Another colour | `bg-[#181c30]`, or a constant of yours: `bg-(SHADE)` |
+| Color | `text-gold` `bg-night` `border-red`, and see-through: `bg-white/10` |
+| Another color | `bg-[#181c30]`, or a constant of yours: `bg-(SHADE)` |
 | Lines | `border` `border-2` `border-b` `border-t-3` |
 | A list that scrolls | `overflow-y-auto` |
 | While it is chosen | `focus:bg-gold` |
 | While it is switched off | `disabled:text-red` |
 
-The colours are the ones of Porpoise: `white black grey night red orange gold green blue sky purple pink brown`, and `accent`, the [program's own](pictures.md). What is inside a box has the same letters and the same colour of words, until it says something else.
+The colors are the ones of Porpoise: `white black gray night red orange gold green blue sky purple pink brown`, and `accent`, the [program's own](pictures.md). What is inside a box has the same letters and the same color of words, until it says something else.
 
 There are no margins: use `gap` on the box around it. A word that does not exist is a mistake, and the message says which one you may have meant.
 
@@ -229,7 +229,7 @@ impl Scene for Radio {
     }
 
     fn draw(&self) {
-        let place = area("meter");
+        let place = element_rect("meter");
         rectangle(place.x, place.y, place.width * self.loud, place.height, GREEN);
     }
 }

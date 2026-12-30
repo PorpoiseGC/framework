@@ -1,6 +1,6 @@
 """Checks the disc with all programs: starts each one from the launcher, and comes back with START and Z.
 
-A release says nothing to the Mac, so this looks at pictures. A program must show something other than the launcher and more than one colour, and afterwards the launcher must be there again with the same program chosen. Look at the pictures too: python3 tool/sheet.py makes one sheet of them."""
+A release says nothing to the Mac, so this looks at pictures. A program must show something other than the launcher and more than one color, and afterwards the launcher must be there again with the same program chosen. Look at the pictures too: python3 tool/sheet.py makes one sheet of them."""
 import sys
 from concurrent.futures import ThreadPoolExecutor
 

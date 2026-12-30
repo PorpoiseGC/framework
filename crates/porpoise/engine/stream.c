@@ -25,7 +25,7 @@ void stream_close(void)
 	pushed = heard = 0;
 }
 
-int stream_room(void)
+int stream_free_samples(void)
 {
 	return (int)(ROOM - (pushed - heard));
 }
@@ -50,7 +50,7 @@ void stream_finish(void)
 	stream_push(silence, 1); /* the last sample goes over into this one */
 }
 
-uint32_t stream_heard(void)
+uint32_t stream_samples_played(void)
 {
 	return heard;
 }

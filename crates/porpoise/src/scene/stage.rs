@@ -1,6 +1,6 @@
 //! Which scenes are open, and how one gives way to another.
 use super::{Entry, Scene};
-use crate::{math::Point, menu::Menu, queue::flush, shapes::dim, state::state, text::Pen, view::Ui};
+use crate::{math::Vec2, menu::Menu, queue::flush, shapes::dim, state::state, text::Pen, view::Ui};
 use alloc::{boxed::Box, string::String, vec::Vec};
 
 const DARK: u8 = 15; // updates that a fade takes each way: a quarter of a second
@@ -88,7 +88,7 @@ impl Layer {
 
 fn fresh_pen() {
     state().pen = Pen::default();
-    state().scroll = Point::default();
+    state().scroll = Vec2::default();
 }
 
 impl Stage {
@@ -170,7 +170,7 @@ fn make_changes() {
             Change::Close if stage.layers.len() > 1 => {
                 stage.layers.pop();
                 if let Some(top) = stage.layers.last_mut() {
-                    top.scene.back();
+                    top.scene.resume();
                 }
             }
             Change::Close => {}
@@ -183,7 +183,7 @@ fn make_changes() {
 
 pub(crate) fn draw_all() {
     let stage = &state().stage;
-    let lowest = stage.layers.iter().rposition(|layer| !layer.scene.see_through()).unwrap_or(0);
+    let lowest = stage.layers.iter().rposition(|layer| !layer.scene.is_overlay()).unwrap_or(0);
     for layer in &stage.layers[lowest..] {
         layer.draw();
     }

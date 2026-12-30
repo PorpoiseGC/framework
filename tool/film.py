@@ -16,7 +16,7 @@ from gcdev.session import slug
 
 PICTURES_A_SECOND = 60000 / 1001
 WIDTH, HEIGHT, BAR = 640, 480, 44
-BAR_COLOUR = '#0f1115'
+BAR_COLOR = '#0f1115'
 FONT = CRATES / 'porpoise/fonts/Roboto-Regular.ttf'
 PRESS_SHOWN = .6        # seconds
 SOUND = 48000
@@ -109,7 +109,7 @@ def cut(session, scene, sentence, out, clean):
     ]
     last = 'v0'
     if not clean:
-        chain.append(f'[v0]pad={WIDTH}:{HEIGHT + BAR}:0:0:{BAR_COLOUR}[bar]')
+        chain.append(f'[v0]pad={WIDTH}:{HEIGHT + BAR}:0:0:{BAR_COLOR}[bar]')
         last = 'bar'
         for number, (words, side, start, stop) in enumerate(captions(scene, sentence, begin, end)):
             picture = session.folder / f'words-{number}.png'

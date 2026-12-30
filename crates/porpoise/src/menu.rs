@@ -1,8 +1,8 @@
 //! Menus: a list of rows, and a row is one line of code. Porpoise moves, repeats, dims and draws.
 use crate::{
-    colour::*,
+    color::*,
     input,
-    math::{Number, point},
+    math::{Number, vec2},
     save::Setting,
     shapes::{page_width, polygon, rectangle},
     sound::{Sound, play},
@@ -20,7 +20,7 @@ const EDGE: f32 = 20.0; // between the side of the chosen row and its words
 enum Kind {
     Choice,
     Off,
-    Note,
+    Text,
 }
 
 /// Where the words of a row start and end in `Menu::words`. All rows share one text, so a menu asks for no memory while it is open.
@@ -106,7 +106,7 @@ impl Menu {
         changed
     }
     /// A number between two others. True when it was changed just now.
-    pub fn slide(&mut self, label: impl Display, mut value: impl Setting<i32>, low: i32, high: i32) -> bool {
+    pub fn slider(&mut self, label: impl Display, mut value: impl Setting<i32>, low: i32, high: i32) -> bool {
         let old = value.now();
         let new = (old + self.side).clamp(low, high);
         let changed = self.row(label, old, Kind::Choice) && new != old;
@@ -118,7 +118,7 @@ impl Menu {
         changed
     }
     /// One from a list. `value` is its number. True when it was changed just now.
-    pub fn pick(&mut self, label: impl Display, mut value: impl Setting<usize>, from: &[&str]) -> bool {
+    pub fn select(&mut self, label: impl Display, mut value: impl Setting<usize>, from: &[&str]) -> bool {
         let old = value.now() % from.len();
         let step = if self.side != 0 { self.side } else { self.go as i32 };
         let changed = self.row(label, from[old], Kind::Choice) && step != 0;
@@ -131,8 +131,8 @@ impl Menu {
         changed
     }
     /// Words that cannot be chosen.
-    pub fn note(&mut self, words: impl Display) {
-        self.row(words, "", Kind::Note);
+    pub fn text(&mut self, words: impl Display) {
+        self.row(words, "", Kind::Text);
     }
     /// Which row is chosen when the menu opens.
     pub fn start_at(&mut self, row: usize) {
@@ -149,7 +149,7 @@ impl Menu {
         self.column = Some((left.float(), width.float()));
     }
     /// Shows only so many rows at once. The others scroll into view.
-    pub fn show(&mut self, rows: usize) {
+    pub fn visible_rows(&mut self, rows: usize) {
         self.shown = rows.max(1);
     }
     /// What moving and choosing sound like.
@@ -190,7 +190,7 @@ impl Menu {
         if live && self.rows.iter().any(|row| row.kind == Kind::Choice) {
             self.move_by(input::menu_y());
             self.side = input::menu_x();
-            self.go = input::pressed(input::Button::A);
+            self.go = input::just_pressed(input::Button::A);
         }
         self.rows.clear();
         self.words.clear();
@@ -242,8 +242,8 @@ impl Menu {
     /// Small arrows say that there are more rows above or below.
     fn draw_arrows(&self, middle: f32) {
         let arrow = |y: f32, towards: f32| {
-            let tip = point(middle, y + towards * ARROW);
-            polygon(&[tip, point(middle + ARROW, y), point(middle - ARROW, y)], GREY);
+            let tip = vec2(middle, y + towards * ARROW);
+            polygon(&[tip, vec2(middle + ARROW, y), vec2(middle - ARROW, y)], GRAY);
         };
         if self.first > 0 {
             arrow(self.top - 6.0, -1.0);
@@ -261,20 +261,20 @@ impl Menu {
             let y = self.top + HIGH * (number - self.first) as f32;
             let (label, value) = (&self.words[row.label..row.value], &self.words[row.value..row.end]);
             let chosen = number == self.chosen && row.kind == Kind::Choice;
-            let colour = match row.kind {
+            let color = match row.kind {
                 Kind::Choice if chosen => ACCENT,
-                Kind::Choice => WHITE,
-                Kind::Off => GREY.fade(0.6),
-                Kind::Note => GREY,
+                Kind::Choice => OFF_WHITE,
+                Kind::Off => GRAY.fade(0.6),
+                Kind::Text => GRAY,
             };
             if chosen {
-                rectangle(left, y - 3.0, width, HIGH - 2.0, WHITE.fade(0.1));
+                rectangle(left, y - 3.0, width, HIGH - 2.0, OFF_WHITE.fade(0.1));
             }
             if value.is_empty() && self.column.is_none() {
-                write(page_width() / 2.0, y, 0.5, &SMALL, colour, format_args!("{label}"));
+                write(page_width() / 2.0, y, 0.5, &SMALL, color, format_args!("{label}"));
             } else {
-                write(start, y, 0.0, &SMALL, colour, format_args!("{label}"));
-                write(end, y, 1.0, &SMALL, colour, format_args!("{value}"));
+                write(start, y, 0.0, &SMALL, color, format_args!("{label}"));
+                write(end, y, 1.0, &SMALL, color, format_args!("{value}"));
             }
         }
     }

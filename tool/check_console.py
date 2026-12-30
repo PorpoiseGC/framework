@@ -73,7 +73,7 @@ class ConsoleCheck:
 
     def repeat(self, gc):
         """The first step comes at once, the second after 23 updates, and then one every 7."""
-        gc.frames_(30)
+        gc.wait_frames(30)
         gc.stick(1, 0)
         steps = [int(gc.wait_log(r'menu step at (\d+)', 20)[1]) for _ in range(5)]
         waits = [later - earlier for earlier, later in zip(steps, steps[1:])]

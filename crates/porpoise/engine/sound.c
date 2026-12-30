@@ -117,9 +117,9 @@ void eng_stream_close(void)
 	IRQ_Restore(level);
 }
 
-int eng_stream_room(void)
+int eng_stream_free_samples(void)
 {
-	return stream_room();
+	return stream_free_samples();
 }
 
 void eng_stream_push(const int16_t *samples, int count)
@@ -132,9 +132,9 @@ void eng_stream_finish(void)
 	stream_finish();
 }
 
-uint32_t eng_stream_heard(void)
+uint32_t eng_stream_samples_played(void)
 {
-	return stream_heard();
+	return stream_samples_played();
 }
 
 int eng_stream_waiting(void)

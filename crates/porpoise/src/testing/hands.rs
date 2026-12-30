@@ -54,7 +54,7 @@ impl Controller {
         self.change(|pad| (pad.l, pad.r) = (squeeze(left), squeeze(right)));
     }
     /// Whether its motor runs now.
-    pub fn shakes(&self) -> bool {
+    pub fn is_rumbling(&self) -> bool {
         console(|c| c.motor[self.0])
     }
     /// Puts it in, with nothing pressed.

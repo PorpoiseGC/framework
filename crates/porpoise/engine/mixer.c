@@ -10,14 +10,14 @@
 typedef struct {
 	int before[2]; /* the newest first */
 	int16_t now[PACK];
-} Track;
+} Channel;
 
 typedef struct {
 	Start sound;
 	bool on;
 	int at; /* the next sample to take out of `now` */
 	bool unpacked; /* `now` belongs to `at` */
-	Track tracks[SIDES];
+	Channel channels[SIDES];
 	int16_t last[SIDES], next[SIDES]; /* the pitch puts a sample somewhere between these */
 	uint32_t part; /* and this is where, of 65536 */
 	int level[SIDES], wanted[SIDES]; /* 32768 is as loud as in the file */
@@ -31,22 +31,22 @@ static int16_t in_range(int value)
 	return (int16_t)(value < -32768 ? -32768 : value > 32767 ? 32767 : value);
 }
 
-static void unpack(Track *track, const SoundTrack *from, int pack)
+static void unpack(Channel *channel, const SoundChannel *from, int pack)
 {
 	const uint8_t *bytes = from->packed + pack * PACK_BYTES;
 	int head = *bytes++, shift = (head & 15) + 11;
 	const int16_t *guess = from->guesses + (head >> 4 & 7) * 2;
-	int one = track->before[0], two = track->before[1];
+	int one = channel->before[0], two = channel->before[1];
 	for (int i = 0; i < PACK; i++) {
 		int byte = (int8_t)bytes[i / 2];
 		int wrong = i & 1 ? (int8_t)((uint8_t)byte << 4) >> 4 : byte >> 4;
 		int sample = in_range((wrong * (1 << shift) + 1024 + guess[0] * one + guess[1] * two) >> 11);
 		two = one;
 		one = sample;
-		track->now[i] = (int16_t)sample;
+		channel->now[i] = (int16_t)sample;
 	}
-	track->before[0] = one;
-	track->before[1] = two;
+	channel->before[0] = one;
+	channel->before[1] = two;
 }
 
 /* Takes the next samples as they are in the file. Says how many there were: fewer than `count` when the sound ends. */
@@ -56,31 +56,31 @@ static int take(Voice *voice, int16_t *const out[SIDES], int count)
 	int taken = 0;
 	while (taken < count) {
 		int in_pack = voice->at % PACK;
-		for (int side = 0; side < sound->tracks && !voice->unpacked; side++)
-			unpack(&voice->tracks[side], &sound->track[side], voice->at / PACK);
+		for (int side = 0; side < sound->channels && !voice->unpacked; side++)
+			unpack(&voice->channels[side], &sound->channel[side], voice->at / PACK);
 
 		int now = PACK - in_pack;
 		if (now > count - taken)
 			now = count - taken;
 		if (now > sound->length - voice->at)
 			now = sound->length - voice->at;
-		for (int side = 0; side < sound->tracks; side++)
-			memcpy(out[side] + taken, voice->tracks[side].now + in_pack, (size_t)now * sizeof(int16_t));
+		for (int side = 0; side < sound->channels; side++)
+			memcpy(out[side] + taken, voice->channels[side].now + in_pack, (size_t)now * sizeof(int16_t));
 		taken += now;
 		voice->at += now;
 		voice->unpacked = voice->at % PACK != 0;
 
 		if (voice->at < sound->length)
 			continue;
-		if (sound->repeat_from < 0) {
+		if (sound->loop_start < 0) {
 			voice->on = false;
 			break;
 		}
-		voice->at = sound->repeat_from;
+		voice->at = sound->loop_start;
 		voice->unpacked = false;
-		for (int side = 0; side < sound->tracks; side++)
+		for (int side = 0; side < sound->channels; side++)
 			for (int i = 0; i < 2; i++)
-				voice->tracks[side].before[i] = sound->track[side].before[i];
+				voice->channels[side].before[i] = sound->channel[side].before[i];
 	}
 	return taken;
 }
@@ -99,7 +99,7 @@ static int take_with_pitch(Voice *voice, int16_t *const out[SIDES], int count)
 				return i;
 			}
 		}
-		for (int side = 0; side < voice->sound.tracks; side++) {
+		for (int side = 0; side < voice->sound.channels; side++) {
 			int far = voice->next[side] - voice->last[side];
 			out[side][i] = (int16_t)(voice->last[side] + ((far * (int)(voice->part >> 1)) >> 15));
 		}
@@ -126,7 +126,7 @@ static void add_voice(Voice *voice, int32_t *sum, int count)
 	for (int side = 0; side < SIDES; side++) {
 		int from = voice->level[side], to = voice->wanted[side];
 		if (from || to)
-			add_side(sum + side, out[side % voice->sound.tracks], taken, count, from, to);
+			add_side(sum + side, out[side % voice->sound.channels], taken, count, from, to);
 		voice->level[side] = to;
 	}
 }

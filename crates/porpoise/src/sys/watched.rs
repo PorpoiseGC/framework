@@ -1,10 +1,10 @@
 //! What a test puts into a console, and what a player would see and hear. The pretend console on the Mac works with all of it. In Dolphin the console is real, so there it is only for the controllers, for how the memory card is, and for looking.
 use super::{Pad, Texture, console};
 use crate::{
-    files::NoFile,
+    files::FileError,
     image::Image,
-    math::{Place, Point},
-    save::Card,
+    math::{Vec2, Vec3},
+    save::CardStatus,
 };
 use alloc::{
     collections::BTreeMap,
@@ -23,8 +23,8 @@ pub struct Pretend {
 
     pub words: Vec<String>,
     /// The texture, the part of it, and the place on the screen.
-    pub pictures: Vec<(usize, [u16; 4], Point)>,
-    pub models: Vec<(usize, Place)>,
+    pub pictures: Vec<(usize, [u16; 4], Vec2)>,
+    pub models: Vec<(usize, Vec3)>,
     /// The name and how loud.
     pub sounds: Vec<(&'static str, f32)>,
     /// All samples that ever went into a stream, and the stream that is open.
@@ -40,20 +40,20 @@ pub struct Pretend {
 
     /// The save on the memory card, how the card is, and what it says next.
     pub card: Vec<u8>,
-    pub card_state: Card,
-    pub card_answer: Card,
+    pub card_state: CardStatus,
+    pub card_answer: CardStatus,
     /// In Dolphin: whether a test has saved something, and whether it said how the card is. Then the real one is left alone.
     pub has_saved: bool,
     pub card_is_pretended: bool,
     /// Whole cards, for `porpoise::cards`.
     pub cards: [Option<PretendCard>; 2],
     /// What was copied or deleted, and why the next work fails.
-    pub card_work: Vec<String>,
-    pub card_work_fails: Option<NoFile>,
+    pub card_operations: Vec<String>,
+    pub card_work_fails: Option<FileError>,
     pub files: Option<BTreeMap<String, Vec<u8>>>,
 
     /// What browsers ask, what they were sent, and what is out there on the network.
-    pub visits: Vec<String>,
+    pub requests: Vec<String>,
     pub pages: Vec<String>,
     pub web: BTreeMap<String, Vec<u8>>,
     pub without_network: bool,
@@ -62,7 +62,7 @@ pub struct Pretend {
 impl Pretend {
     pub fn new() -> Pretend {
         Pretend {
-            card_state: Card::Fine,
+            card_state: CardStatus::Ready,
             pads: [Pad { connected: 1, ..Pad::default() }, Pad::default(), Pad::default(), Pad::default()],
             ..Pretend::default()
         }
@@ -80,11 +80,11 @@ pub fn note_words(words: Arguments) {
     console(|c| c.words.push(words.to_string()));
 }
 
-pub fn note_picture(image: &Image, at: Point) {
+pub fn note_picture(image: &Image, at: Vec2) {
     console(|c| c.pictures.push((image.texture as *const Texture as usize, image.part, at)));
 }
 
-pub fn note_model(shape: usize, at: Place) {
+pub fn note_model(shape: usize, at: Vec3) {
     console(|c| c.models.push((shape, at)));
 }
 

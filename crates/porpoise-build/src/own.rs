@@ -20,19 +20,29 @@ pub struct Texture {
     pub format: Format,
     /// The picture, and then its smaller copies, each half as large as the one before.
     pub pixels: Vec<u8>,
-    pub levels: usize,
+    pub mip_levels: usize,
     pub repeat: bool,
     /// Tenths of a level: how much later the smaller copies are used.
-    pub sharper: i8,
+    pub lod_bias: i8,
     /// 0 to 2: how much work goes into surfaces that are seen from the side.
-    pub slanted: u8,
+    pub anisotropy: u8,
     /// Takes the nearest smaller copy, and mixes no two.
-    pub quick: bool,
+    pub nearest_mipmap: bool,
 }
 
 impl Texture {
     pub fn new(width: usize, height: usize, format: Format, pixels: Vec<u8>) -> Texture {
-        Texture { width, height, format, pixels, levels: 1, repeat: false, sharper: 0, slanted: 0, quick: false }
+        Texture {
+            width,
+            height,
+            format,
+            pixels,
+            mip_levels: 1,
+            repeat: false,
+            lod_bias: 0,
+            anisotropy: 0,
+            nearest_mipmap: false,
+        }
     }
 }
 
@@ -43,7 +53,7 @@ pub enum Format {
     I4 = 0,
     /// The same with 8 bits, in tiles of 8 by 4.
     I8 = 1,
-    /// 16 bits of colour, in tiles of 4 by 4.
+    /// 16 bits of color, in tiles of 4 by 4.
     Rgb565 = 4,
 }
 
@@ -63,19 +73,19 @@ impl Assets {
         model::write(&mut self.code, name, &[(shape, None)])
     }
 
-    /// A shape that bends: poses with the same triangles in the same order. The game makes a `Bend` from it.
+    /// A shape that bends: poses with the same triangles in the same order. The game makes a `Morph` from it.
     pub fn poses(&mut self, name: &str, poses: &[Geometry]) -> Result<()> {
         model::write_poses(&mut self.code, name, poses)
     }
 
-    /// Colours to give to a model instead of its own: `CASE.colours(BLACK_CASE)`.
-    pub fn colours(&mut self, name: &str, colours: &[[u8; 4]]) -> Result<()> {
-        let mut bytes = colours.as_flattened().to_vec();
+    /// Colors to give to a model instead of its own: `CASE.colors(BLACK_CASE)`.
+    pub fn colors(&mut self, name: &str, colors: &[[u8; 4]]) -> Result<()> {
+        let mut bytes = colors.as_flattened().to_vec();
         pad(&mut bytes);
         data(&mut self.code, &format!("{name}_BYTES"), &bytes)?;
         writeln!(
             self.code,
-            "pub static {name}: ::porpoise::model::Colours = ::porpoise::model::Colours(&{name}_BYTES.0);"
+            "pub static {name}: ::porpoise::model::Colors = ::porpoise::model::Colors(&{name}_BYTES.0);"
         )?;
         Ok(())
     }
@@ -84,13 +94,13 @@ impl Assets {
         let mut pixels = texture.pixels;
         pad(&mut pixels);
         data(&mut self.code, &format!("{name}_PIXELS"), &pixels)?;
-        let Texture { width, height, format, levels, repeat, sharper, slanted, quick, .. } = texture;
+        let Texture { width, height, format, mip_levels, repeat, lod_bias, anisotropy, nearest_mipmap, .. } = texture;
         writeln!(
             self.code,
             "pub static {name}: ::porpoise::sys::Texture = ::porpoise::sys::Texture {{ pixels: {name}_PIXELS.0.as_ptr(), width: \
-             {width}, height: {height}, format: {}, levels: {levels}, repeat: {}, sharper: {sharper}, slanted: \
-             {slanted}, quick: {}, ..::porpoise::sys::Texture::PLAIN }};",
-            format as u8, repeat as u8, quick as u8
+             {width}, height: {height}, format: {}, mip_levels: {mip_levels}, repeat: {}, lod_bias: {lod_bias}, anisotropy: \
+             {anisotropy}, nearest_mipmap: {}, ..::porpoise::sys::Texture::PLAIN }};",
+            format as u8, repeat as u8, nearest_mipmap as u8
         )?;
         Ok(())
     }

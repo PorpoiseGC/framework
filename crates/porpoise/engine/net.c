@@ -131,7 +131,7 @@ static bool read_request(s32 client)
 	return true;
 }
 
-static void serve_visit(s32 client)
+static void serve_request(s32 client)
 {
 	if (!read_request(client))
 		return;
@@ -189,21 +189,21 @@ static void *serve(void *unused)
 		s32 client = net_accept(door, (struct sockaddr *)&who, &size);
 		if (client < 0)
 			continue;
-		serve_visit(client);
+		serve_request(client);
 		net_close(client);
 	}
 	net_close(door);
 	return NULL;
 }
 
-void eng_site_open(int at)
+void eng_server_open(int at)
 {
 	port = (u16)at;
 	is_open = true;
 	LWP_CreateThread(&server, serve, NULL, NULL, 32 * 1024, 50);
 }
 
-void eng_site_close(void)
+void eng_server_close(void)
 {
 	is_open = false;
 	if (server != LWP_THREAD_NULL)
@@ -211,17 +211,17 @@ void eng_site_close(void)
 	server = LWP_THREAD_NULL;
 }
 
-int eng_site_state(void)
+int eng_server_state(void)
 {
 	return state;
 }
 
-const char *eng_site_address(void)
+const char *eng_server_address(void)
 {
 	return address;
 }
 
-const char *eng_site_visit(void)
+const char *eng_server_request(void)
 {
 	if (!asked)
 		return NULL;
@@ -229,7 +229,7 @@ const char *eng_site_visit(void)
 	return request;
 }
 
-void eng_site_answer(const void *data, uint32_t bytes)
+void eng_server_respond(const void *data, uint32_t bytes)
 {
 	void *copy = malloc(bytes);
 	memcpy(copy, data, bytes);
@@ -286,7 +286,7 @@ static int keep_body(Work *work, char *all, u32 bytes)
 	int code = body && bytes > 12 ? atoi(all + strlen("HTTP/1.1 ")) : 0;
 	if (code != 200) {
 		free(all);
-		return code == 404 ? JOB_MISSING : JOB_FAILED;
+		return code == 404 ? JOB_NOT_FOUND : JOB_FAILED;
 	}
 	body += 4;
 	work->bytes = bytes - (u32)(body - all);
@@ -316,7 +316,7 @@ static int fetch(Work *work)
 	    snprintf(ask, sizeof ask, "GET %s HTTP/1.0\r\nHost: %s\r\nConnection: close\r\n\r\n", url.page, url.host);
 	if (net_connect(to, (struct sockaddr *)&there, sizeof there) < 0 || !send_all(to, ask, (u32)length)) {
 		net_close(to);
-		return JOB_MISSING;
+		return JOB_NOT_FOUND;
 	}
 	u32 bytes;
 	char *all = receive_all(to, &bytes);

@@ -8,17 +8,17 @@ This happens in the game's `build.rs`, which runs on the Mac while the game is b
 
 ## The whole thing
 
-This `build.rs` makes everything in the picture. `assets_and` first takes the folder `assets` as always, and then what you add.
+This `build.rs` makes everything in the picture. `assets_with` first takes the folder `assets` as always, and then what you add.
 
 ```rust,build
-use porpoise_build::{Assets, Format, Geometry, Letter, Sound, Texture, Triangle, assets_and, pack};
+use porpoise_build::{Assets, Format, Geometry, Letter, Sound, Texture, Triangle, assets_with, pack_samples};
 use std::{error::Error, fs};
 
 fn main() {
     println!("cargo::rerun-if-changed=letters.gray"); // build again when this file changes
-    assets_and(|assets| {
+    assets_with(|assets| {
         assets.model("HILLS", surface(12, [60, 150, 70, 255], |x, z| [x * 10.0 - 5.0, (x * 9.0).sin() * (z * 7.0).cos(), z * 10.0 - 5.0]))?;
-        assets.colours("WINTER", &[[230, 240, 255, 255]])?;
+        assets.colors("WINTER", &[[230, 240, 255, 255]])?;
         assets.poses("FLAG", &[flag(-0.3), flag(0.3)])?;
         assets.texture("SQUARES_SHEET", squares())?;
         assets.image("SQUARES", "SQUARES_SHEET", (32, 32), [0, 0, 32, 32])?;
@@ -28,13 +28,13 @@ fn main() {
 }
 
 /// A surface of small squares. `at` says where each corner is, for x and z from 0 to 1.
-fn surface(many: usize, colour: [u8; 4], at: impl Fn(f32, f32) -> [f32; 3]) -> Geometry {
-    let mut shape = Geometry { colours: vec![colour], ..Geometry::default() };
+fn surface(many: usize, color: [u8; 4], at: impl Fn(f32, f32) -> [f32; 3]) -> Geometry {
+    let mut shape = Geometry { colors: vec![color], ..Geometry::default() };
     let corner = |x: usize, z: usize| at(x as f32 / many as f32, z as f32 / many as f32);
     for (x, z) in (0..many * many).map(|n| (n % many, n / many)) {
         let [a, b, c, d] = [corner(x, z), corner(x, z + 1), corner(x + 1, z + 1), corner(x + 1, z)];
         for places in [[a, b, c], [a, c, d]] {
-            shape.triangles.push(Triangle { places, normals: [facing(places); 3], uvs: [[0.0; 2]; 3], colour: 0 });
+            shape.triangles.push(Triangle { places, normals: [facing(places); 3], uvs: [[0.0; 2]; 3], color: 0 });
         }
     }
     shape
@@ -89,39 +89,39 @@ fn beep() -> Sound {
     let (rate, length) = (32_000, 6_400);
     let wave = |n: usize| ((n as f32 * 880.0 * std::f32::consts::TAU / rate as f32).sin() * (length - n) as f32 * 3.0) as i16;
     let samples: Vec<i16> = (0..length).map(wave).collect();
-    Sound { length, rate, repeat_from: None, tracks: vec![pack(&samples, 0)] }
+    Sound { length, rate, loop_start: None, channels: vec![pack_samples(&samples, 0)] }
 }
 ```
 
 And this is the scene:
 
 ```rust,scene,show=meadow
-use porpoise::bend::Bend;
+use porpoise::morph::Morph;
 
 struct Meadow {
-    flag: Bend,
+    flag: Morph,
 }
 
 impl Default for Meadow {
     fn default() -> Self {
-        Meadow { flag: Bend::new(&FLAG) }
+        Meadow { flag: Morph::new(&FLAG) }
     }
 }
 
 impl Scene for Meadow {
     fn update(&mut self) {
-        self.flag.pose((time() as f32 * 6.0).sine() * 0.5 + 0.5);
-        if pressed(A) {
+        self.flag.pose((update_count() as f32 * 6.0).sin_degrees() * 0.5 + 0.5);
+        if just_pressed(A) {
             play(BEEP);
         }
     }
 
     fn draw(&self) {
-        camera(Camera::new(place(0, 4, 9), place(0, 1, 0)));
-        draw(HILLS, place(0, 0, 0));
-        draw(HILLS.scale(0.2).colours(WINTER), place(-3, 2, 0));
-        draw(self.flag.model(), place(0, 1.5, 1));
-        draw(SQUARES.scale(2.0), point(560, 80));
+        camera(Camera::new(vec3(0, 4, 9), vec3(0, 1, 0)));
+        draw(HILLS, vec3(0, 0, 0));
+        draw(HILLS.scale(0.2).colors(WINTER), vec3(-3, 2, 0));
+        draw(self.flag.model(), vec3(0, 1.5, 1));
+        draw(SQUARES.scale(2.0), vec2(560, 80));
         font(&CHUNKY);
         text!(40, 40, "MY OWN LETTERS");
     }
@@ -130,13 +130,13 @@ impl Scene for Meadow {
 
 ## Shapes
 
-`assets.model(name, geometry)` takes triangles. Their corners go counter-clockwise when you look at the front, as in most 3D programs. A normal says which way a corner faces, and is one long. `colour` is the number of a colour in `colours`.
+`assets.model(name, geometry)` takes triangles. Their corners go counter-clockwise when you look at the front, as in most 3D programs. A normal says which way a corner faces, and is one long. `color` is the number of a color in `colors`.
 
-`assets.colours` makes another set for the same shape, in the same order: `HILLS.colours(WINTER)`. With `.glossy()` behind it, the fourth number of each colour says how much it shines, and no longer how solid it is.
+`assets.colors` makes another set for the same shape, in the same order: `HILLS.colors(WINTER)`. With `.reflection_from_alpha()` behind it, the fourth number of each color says how much it shines, and no longer how solid it is.
 
 ## Shapes that bend
 
-A flag, a cable, somebody who walks. `assets.poses` takes the same shape in several poses, with the same triangles in the same order. In the game a `Bend` mixes the two nearest: `pose(0.0)` is the first, `pose(1.0)` the second, and `pose(0.5)` halfway between them. Call it in `update`. Two flags that wave differently are two `Bend`s.
+A flag, a cable, somebody who walks. `assets.poses` takes the same shape in several poses, with the same triangles in the same order. In the game a `Morph` mixes the two nearest: `pose(0.0)` is the first, `pose(1.0)` the second, and `pose(0.5)` halfway between them. Call it in `update`. Two flags that wave differently are two `Morph`s.
 
 ## Pictures
 
@@ -144,13 +144,13 @@ A PNG in `assets` is easier, and Porpoise then also finds the best format. Make 
 
 | Format | For each dot | Tiles | |
 |---|---|---|---|
-| `Rgb565` | 2 bytes | 4 by 4 | colours, and nothing see-through |
-| `I8` | 1 byte | 8 by 4 | only how solid it is, so the game gives it its colour |
+| `Rgb565` | 2 bytes | 4 by 4 | colors, and nothing see-through |
+| `I8` | 1 byte | 8 by 4 | only how solid it is, so the game gives it its color |
 | `I4` | half a byte, the left dot first | 8 by 8 | the same with 16 steps |
 
 `assets.image` names a part of a texture, by its left, top, width and height, so many pictures can share one.
 
-`Texture::new` is enough for most. For a surface in the world set `repeat`, and give it smaller copies: put them behind the picture in `pixels`, each half as large as the one before, and their number with the picture itself in `levels`. `sharper` uses them later, in tenths of a level. `slanted`, from 0 to 2, takes more care of surfaces that are seen from the side. `quick` mixes no two copies.
+`Texture::new` is enough for most. For a surface in the world set `repeat`, and give it smaller copies: put them behind the picture in `pixels`, each half as large as the one before, and their number with the picture itself in `mip_levels`. `lod_bias` uses them later, in tenths of a level. `anisotropy`, from 0 to 2, takes more care of surfaces that are seen from the side. `nearest_mipmap` mixes no two copies.
 
 ## Letters
 
@@ -166,7 +166,7 @@ There is no short way yet to turn a font file, such as a TTF, into letters.
 
 ## Sounds
 
-`pack` packs one channel as the sound chip wants it. Two channels are two `tracks`, left and right. With `repeat_from: Some(sample)` the sound goes back there at its end, and `pack` gets the same number.
+`pack_samples` packs one channel as the sound chip wants it. Two channels are two `channels`, left and right. With `loop_start: Some(sample)` the sound goes back there at its end, and `pack_samples` gets the same number.
 
 ## Anything else
 
