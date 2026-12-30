@@ -100,7 +100,7 @@ The player sees each frame up to one frame later. If your game changes a [`gx::B
 
 ## Calculate something large in the background
 
-`spawn` runs a function while the game waits for the TV or for the graphics chip. The function must not draw, play sounds or read a controller. Take the result in a later update:
+`spawn` runs a function while the game waits for the TV or for the graphics chip. The function must not draw, play sounds or read a controller. Take the result in a later update. If there is no memory for the work, `take` tries again each time, and the game goes on without the result:
 
 ```rust,scene
 use porpoise::task::{Task, spawn};
