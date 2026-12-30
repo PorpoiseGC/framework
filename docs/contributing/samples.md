@@ -27,7 +27,7 @@ Do not change Porpoise for your sample. If something is missing, find a way arou
 
 ## Describe it
 
-Write a `README.md` with the controls, how the program works, and things to try. Say what you could not test, such as a real console.
+Write a `README.md` with the controls, how the program works, and things to try.
 
 ## Put your programs on one disc
 

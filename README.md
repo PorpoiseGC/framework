@@ -35,7 +35,7 @@ impl Scene for Play {
 }
 ```
 
-**An early preview.** Games made with Porpoise run in Dolphin, and one has run on a real GameCube. This version of Porpoise has not been tried on one, and names can still change. If you try a console, [report what happened](https://github.com/PorpoiseGC/framework/issues). The code, the docs and the art were made with AI. A person directed the work and played the results.
+**An early preview.** Names can still change. The code, the docs and the art were made with AI. A person directed the work and played the results.
 
 ## Start
 

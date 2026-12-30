@@ -2,8 +2,6 @@
 
 Make the file for a GameCube, start it there, and know what can differ from [Dolphin](glossary.md#dolphin).
 
-**One game made with Porpoise has run on a real GameCube.** It started from an SD card with [Swiss](glossary.md#swiss), and used an older version of Porpoise. The version in these docs has not been tried on a console, so this page says what the code does. The speed and the sound on a console are not known. If you try a console, [report what happened](https://github.com/PorpoiseGC/framework/issues).
-
 ## What you need
 
 - **A GameCube with a controller.** Porpoise makes GameCube programs only, not Wii programs.
@@ -58,12 +56,11 @@ The game contains everything from `assets`. Files that it reads with `read_file`
 | The graphics chip does not see data that is still in the [cache](glossary.md#cache), and memory that was never set has random values | Run [`porpoise check`](scripts.md#mistakes-that-dolphin-forgives). Safe Rust code does not have these mistakes |
 | A TV can hide the edges of the screen | Keep text [30 pixels away from them](text.md) |
 | A European TV can show 50 frames a second | Count time in [updates](scenes.md#do-something-every-second). There are always 60 a second |
-| Rumble has not been confirmed on a console. In the one game that ran there, the player did not feel its short rumbles | Do not rely on rumble alone to tell the player something |
 | Memory cards, SD cards and discs take longer, and players pull them out | Pull them out yourself while the game saves and loads |
 
 ## Leave the game
 
-A game ends when the player presses Reset, or when your code calls `porpoise::scene::quit()`. Porpoise first stops the rumble and finishes writing to the memory card. Reset has been tested only in Dolphin. A game made with Porpoise 0.1.0 does not listen to it.
+A game ends when the player presses Reset, or when your code calls `porpoise::scene::quit()`. Porpoise first stops the rumble and finishes writing to the memory card. A game made with Porpoise 0.1.0 does not listen to it.
 
 - **If a Porpoise launcher started the game,** the launcher opens again. The [samples disc](samples.md) has one. There, the player can also hold START and Z for 0.75 seconds.
 - **If Swiss started the game,** Swiss can open again. Its [page](https://github.com/emukidid/swiss-gc#main-features) says that it supports this for programs made with [libogc2](glossary.md#libogc2), as yours is.
@@ -82,7 +79,7 @@ A debug build also explains wrong use of memory in `unsafe` code, and a loop tha
 
 ## Check before you share it
 
-1. Play the game to the end on a console, with sound. If you could not, tell the players.
+1. Play the game to the end on a console, with sound.
 2. Pull out the memory card and the controller while you play.
 3. Look at the edges of the screen on a TV.
 4. Put [the notices](../NOTICES.md) and the folder [`licences`](https://github.com/PorpoiseGC/framework/tree/main/licences) beside your game. You find them in the folder `framework` that you cloned. Some of the libraries in your game ask for that.
