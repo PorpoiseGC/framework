@@ -79,7 +79,7 @@ PAGES = [
     }),
     Page('memory-cards', 'Memory cards', ('Files and network', 'files-and-network.md'), ['storage/cards.rs'], '', {'Manage the files of a memory card': 'read_card copy_to_other_slot delete Slot CardList CardFile'}),
     Page('network', 'Network', ('Files and network', 'files-and-network.md'), ['net/mod.rs'], '', {'Fetch a page': 'fetch', 'Serve a website': 'WebServer Request escape_html'}),
-    Page('programs', 'Other programs', ('Files and network', 'files-and-network.md'), ['storage/programs.rs'], '', {'Start another program': 'start_program last_program'}),
+    Page('programs', 'Other programs', ('Files and network', 'files-and-network.md'), ['storage/programs.rs'], '', {'Start another program': 'start_program start_program_with_back_buttons last_program'}),
     Page('grids', 'Grids', ('Tile maps', 'tile-maps.md'), ['grid.rs'], '', {'Make and read a grid': 'Grid', 'Read the result of a collision': 'Contacts RayHit'}),
     Page('numbers', 'Math and random numbers', ('Movement and math', 'movement.md'), ['math/mod.rs', 'math/number.rs', 'math/vec2.rs', 'math/vec3.rs', 'math/matrix.rs', 'random.rs', 'list.rs'], 'Range Number', {
         'Work with points on the screen': 'vec2 Vec2',
@@ -92,6 +92,7 @@ PAGES = [
         'Write a test': 'it! start wait restart updates_per_frame',
         'Use the first controller': 'press hold release push_stick push_c_stick pull_triggers without_controller',
         'Use any controller': 'controller Controller',
+        'Press the Reset button': 'press_reset',
         'Check the screen': 'see dont_see screen count matches_screenshot caption',
         'Check the sound': 'hear times_heard hear_music streamed',
         'Check values and scenes': 'expect Expect current_scene current_scene_mut scene_name',

@@ -136,7 +136,8 @@ The reason why work with a file, a memory card or the network failed.
 
 | Value | Meaning |
 | --- | --- |
-| `NoCard` | There is no card. For `fetch`: there is no network. |
+| `NoCard` | There is no card. |
+| `NoNetwork` | There is no network. Only [`fetch`](network.md#fetch) returns it. |
 | `NotFound` | The file, the folder or the page does not exist. For `fetch`: also if the other computer does not answer. |
 | `Failed` | The card cannot be read or written, or the other computer sent an error. |
 | `StorageFull` | The card has no room for the file. |
@@ -150,6 +151,6 @@ fn message(self) -> &'static str
 
 Returns a sentence for the player, such as "The card is full".
 
-The sentences are about cards. For [`fetch`](network.md#fetch), write your own.
+`NotFound` and `Failed` do not say whether a card or the network was the reason. For more detail, write your own sentences.
 
 Made from [`crates/porpoise/src/storage/files.rs`](../../crates/porpoise/src/storage/files.rs).

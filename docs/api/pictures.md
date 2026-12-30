@@ -64,6 +64,10 @@ fn draw<D: Drawable>(what: D, at: impl Into<D::At>)
 
 Draws an image or a model at a position. An image has its middle there. The position is on the screen for an image, and in the world for a model.
 
+**Panics**
+
+Panics for a model, a mesh or a billboard if `camera` was not called before.
+
 ### `Image`
 
 ```rust,ignore
@@ -132,7 +136,7 @@ Rotates clockwise, in degrees. Several rotations add up.
 fn tint(self, color: Color) -> Sprite
 ```
 
-Multiplies the colors by this color. `WHITE` changes nothing. Replaces an earlier `tint` or `fade`, so call `fade` after it.
+Multiplies the colors by this color. `WHITE` changes nothing. Replaces an earlier `tint`, and keeps a `fade`.
 
 #### `Image::fade`
 
@@ -140,7 +144,7 @@ Multiplies the colors by this color. `WHITE` changes nothing. Replaces an earlie
 fn fade(self, amount: f32) -> Sprite
 ```
 
-Multiplies the opacity: 0 is invisible, and 1 changes nothing.
+Multiplies the opacity: 0 is invisible, and 1 changes nothing. Several fades multiply.
 
 #### `Image::glow`
 
@@ -266,7 +270,9 @@ Returns a transparent canvas. In memory, both sides are rounded up to a multiple
 fn from_blocks(width: u16, height: u16, bytes: &[u8]) -> Option<Canvas>
 ```
 
-Returns a canvas from bytes that are already in the order of the graphics chip. That is RGB565 in tiles of 4 by 4 pixels, high byte first. Returns `None` if there are too few bytes. Do not paint on it.
+Returns a canvas from bytes that are already in the order of the graphics chip. That is RGB565 in tiles of 4 by 4 pixels, high byte first. Returns `None` if there are too few bytes.
+
+RGB565 has no transparency, so every color that you paint on this canvas is opaque.
 
 #### `Canvas::sharp`
 

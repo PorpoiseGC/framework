@@ -128,6 +128,7 @@ Reference: [`stick`](api/controllers.md#stick), [`Vec2::near`](api/numbers.md#ve
 | `push_stick(1, 0)`, `push_c_stick(0, -1)` | Holds a stick: `x`, then `y`, from -1 to 1. Up is negative. `(0, 0)` lets it go |
 | `pull_triggers(1, 0)` | Holds the left and the right trigger, from 0 to 1. For the click at the end, press `L` or `R` |
 | `controller(2).press(B)` | Does the same with controller 2, 3 or 4, and plugs it in |
+| `press_reset()` | Presses the Reset button of the console, which calls [`reset`](scenes.md#go-to-the-title-when-the-player-presses-reset) of the scene on top |
 | `wait(60)` | Runs 60 updates, which is one second of the game |
 
 <a id="eyes-and-ears"></a>
@@ -155,7 +156,7 @@ No function counts 3D models. In a 3D game, check positions and distances with `
 
 `restart` acts as if the player switched the console off and on: only saved values are left. [Save a value from several places](saving.md#save-a-value-from-several-places) has a test of a best score.
 
-To test a player who already has a save, save after `start`, and then call `restart`. `start` empties the memory card, so a `save` before it is lost. This test opens a game in which the player has already reached level 3:
+To test a player who already has a save, call `save` before `start`. This test opens a game in which the player has already reached level 3:
 
 ```rust,tests
 struct Map {
@@ -175,16 +176,13 @@ impl Scene for Map {
 }
 
 it!("goes on at the saved level", {
-    start(Map::default());
     save("level", 3);
-    wait(1); // Porpoise writes the save after an update
-
-    restart(Map::default);
+    start(Map::default());
     see("Level 3");
 });
 ```
 
-Reference: [`load`](api/saving.md#load), [`center!`](api/words.md#center), [`it!`](api/testing.md#it), [`start`](api/testing.md#start), [`save`](api/saving.md#save), [`wait`](api/testing.md#wait), [`restart`](api/testing.md#restart), [`see`](api/testing.md#see)
+Reference: [`load`](api/saving.md#load), [`center!`](api/words.md#center), [`it!`](api/testing.md#it), [`save`](api/saving.md#save), [`start`](api/testing.md#start), [`see`](api/testing.md#see)
 
 ## Break something on purpose
 

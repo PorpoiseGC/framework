@@ -186,6 +186,17 @@ static void check_stream(void)
 	check(waits && out[2 * 99] == 400 && out[2 * 100] == 0 && stream_samples_played() == 100 && stream_waiting() == 1,
 	    "a finished stream is heard to its last sample, and says so");
 	stream_close();
+
+	stream_open(48000);
+	stream_volume(16384);
+	stream_push(line[0], 2048);
+	mixer_mix(out, PAIRS);
+	check(out[2 * 1] == 2 && out[2 * 100] == 200, "a volume from before the start is there at the first sample");
+	stream_open(48000);
+	stream_push(line[0], 2048);
+	mixer_mix(out, PAIRS);
+	check(out[2 * 100] == 400, "a new stream starts with the full volume");
+	stream_close();
 }
 
 int main(void)

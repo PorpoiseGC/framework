@@ -6,8 +6,8 @@ import os
 import sys
 from pathlib import Path
 
-from messages import MESSAGE_FORMAT, readable
-from workspace import GCDEV, IN_COLOR, ROOT, capture, cargo, library_folder, output, project, target_folder
+from messages import MESSAGE_FORMAT, clash, readable
+from workspace import GCDEV, IN_COLOR, ROOT, capture, cargo, home, library_folder, output, project, target_folder
 
 TESTED_RUST = '1.100'     # other versions may not build, because the build uses parts of Rust that can change
 CONTAINER_IMAGE = 'gcdev:1'
@@ -22,7 +22,7 @@ WITH_TESTS = ['--cfg', 'test', '-Aexplicit-builtin-cfgs-in-flags', '-Adead-code'
 def build(game, kind=DEV):
     """Returns the path of the ELF file and the size of the DOL file, in bytes."""
     with one_at_a_time(game):
-        print_warnings(succeed(compile_game(game, kind), hint))
+        print_warnings(succeed(compile_game(game, kind), lambda messages: hint(messages, home(game) / 'assets')))
         start_container()
         linked = succeed(run_container_script('build.py', *folders(game), game, kind))
     print_warnings(linked)
@@ -126,10 +126,9 @@ def succeed(result, hint=lambda messages: ''):
     return result
 
 
-def hint(messages):
-    if 'is ambiguous' in messages:
-        return '\nTwo imports have the same name, and one of them may be from Porpoise. In a file other than lib.rs, write only `use crate::*;`. It imports Porpoise too, and your own name wins. The button START is also `Button::START`.'
-    return hint_about_rust()
+def hint(messages, assets):
+    """Returns what to do about a failed build, or an empty text. `assets` is the folder with the game's assets."""
+    return clash(messages, [assets]) or hint_about_rust()
 
 
 def hint_about_rust():

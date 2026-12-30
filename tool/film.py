@@ -147,7 +147,6 @@ def write_words(words, file):
 def compare(game, sentence, commit, after):
     """Films the test with the code of an older commit too, and puts both side by side. The test itself is the current one."""
     top = Path(succeed(['git', '-C', project(), 'rev-parse', '--show-toplevel']).stdout.strip())
-    top = Path(succeed(['git', '-C', project(), 'rev-parse', '--show-toplevel']).stdout.strip())
     old = checkout(top, commit) / home(game).relative_to(top)
     shutil.copy(home(game) / 'src/tests.rs', old / 'src/tests.rs')
     before = after.with_name('before')

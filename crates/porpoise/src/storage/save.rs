@@ -322,7 +322,12 @@ pub(crate) fn look(label: &'static Label) {
     if saved.card == CardStatus::Busy {
         saved.card = sys::card_state();
         match saved.card {
-            CardStatus::Busy => return,
+            CardStatus::Busy => {
+                if saved.changed && !saved.read_again {
+                    write(saved, label); // waits in the engine, so it reaches the card even if the game freezes now
+                }
+                return;
+            }
             CardStatus::Unread if !saved.quiet && !saved.is_answered => {
                 saved.question = Some(Question::default());
                 return;
@@ -336,20 +341,24 @@ pub(crate) fn look(label: &'static Label) {
     }
     if core::mem::take(&mut saved.read_again) {
         read(label);
-    } else if core::mem::take(&mut saved.changed) {
-        sys::card_write(label, &pack(&saved.values), core::mem::take(&mut saved.replace));
-        saved.card = CardStatus::Busy;
+    } else if saved.changed {
+        write(saved, label);
     }
 }
 
-/// Writes the last values before the program ends. It tries three times, because one write can be running, one can wait after it, and the card may still have to be read.
+fn write(saved: &mut Store, label: &Label) {
+    saved.changed = false;
+    sys::card_write(label, &pack(&saved.values), core::mem::take(&mut saved.replace));
+    saved.card = CardStatus::Busy;
+}
+
+/// Writes the last values before the program ends. It tries three times: a write can be running, then the card may have to be read, and then values can wait.
 pub(crate) fn finish() {
     let Some(label) = state().saved.label else { return };
     for _ in 0..3 {
-        sys::card_finish();
         look(label);
+        sys::card_finish();
     }
-    sys::card_finish();
 }
 
 /// Draws the question about another save, or a problem with the card as a line at the bottom.
@@ -400,6 +409,21 @@ pub(crate) fn ask() -> bool {
 pub(crate) fn wants_new_start() -> bool {
     let saved = &mut state().saved;
     !saved.read_again && core::mem::take(&mut saved.start_again)
+}
+
+/// Takes the values that a test saved before `start`, as the bytes of a save. Returns `None` if it saved nothing.
+#[cfg(watched)]
+pub(crate) fn take_early() -> Option<Vec<u8>> {
+    let saved = &mut state().saved;
+    core::mem::take(&mut saved.changed).then(|| pack(&saved.values))
+}
+
+/// Gives a new state the values from [`take_early`]. They wait for the card like every new value.
+#[cfg(all(watched, target_os = "none"))]
+pub(crate) fn put_back(bytes: &[u8]) {
+    let saved = &mut state().saved;
+    saved.values = unpack(bytes).unwrap_or_default();
+    saved.changed = true;
 }
 
 /// Returns the bytes of a save that has only this value.

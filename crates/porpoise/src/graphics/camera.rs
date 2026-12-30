@@ -251,6 +251,15 @@ impl View {
     }
 }
 
+/// Stops the game if `camera` was not called yet, because nothing in the world would show. A debug build names the line of the game that draws.
+#[cfg_attr(debug_assertions, track_caller)]
+pub(super) fn need_camera() {
+    if !state().view.ready {
+        let at = core::panic::Location::caller();
+        sys::stop("No camera is set. Call `camera` before you draw in 3D", at.file(), at.line());
+    }
+}
+
 /// Returns the point on the screen for a position in the world, or `None` if it is behind the camera. The point can be outside the screen.
 pub fn world_to_screen(at: Vec3) -> Option<Vec2> {
     state().view.world_to_screen(at)
@@ -273,7 +282,11 @@ pub fn ray_through(at: Vec2) -> Ray {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::*;
+    use crate::{
+        color::WHITE,
+        graphics::{draw, image::Image, mesh::MeshBuilder},
+        testing::*,
+    };
 
     it!("looks up through the upper half of the screen, and to the right through the right half", {
         let camera = Camera::new(vec3(0, 0, 10), vec3(0, 0, 0)).fov(90.0);
@@ -295,4 +308,39 @@ mod tests {
         }
         expect(camera.world_to_screen(vec3(5, 10, 26)).is_none()).to_be(true);
     });
+
+    /// Draws in a scene that never calls `camera`.
+    fn draw_without_a_camera(with: fn()) {
+        struct World(fn());
+        impl crate::scene::Scene for World {
+            fn draw(&self) {
+                self.0();
+            }
+        }
+        start(World(with));
+    }
+
+    // The message ends with the line of the game, which is in this file.
+    #[test]
+    #[should_panic(
+        expected = "No camera is set. Call `camera` before you draw in 3D (crates/porpoise/src/graphics/camera.rs line"
+    )]
+    fn names_the_missing_camera_for_a_billboard() {
+        static TREE: sys::Texture = sys::Texture::PLAIN;
+        draw_without_a_camera(|| {
+            let tree = Image { texture: &TREE, size: (8, 8), part: [0; 4] };
+            draw(tree.billboard(1.0), vec3(0, 0, 0));
+        });
+    }
+    #[test]
+    #[should_panic(
+        expected = "No camera is set. Call `camera` before you draw in 3D (crates/porpoise/src/graphics/camera.rs line"
+    )]
+    fn names_the_missing_camera_for_a_mesh() {
+        draw_without_a_camera(|| {
+            let mut mesh = MeshBuilder::new();
+            mesh.block(vec3(0, 0, 0), vec3(1, 1, 1), WHITE);
+            draw(&mesh.build(), vec3(0, 0, 0));
+        });
+    }
 }

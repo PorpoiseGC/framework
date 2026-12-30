@@ -74,7 +74,7 @@ pub fn zone(_: &'static CStr, _: bool) {}
 pub fn quit() {
     std::panic!("`quit()` was called, which ends the game. A test cannot go on after that")
 }
-pub fn wants_to_leave() -> bool {
+pub fn reset_was_pressed() -> bool {
     false
 }
 pub fn disc_trouble() -> super::super::Disc {

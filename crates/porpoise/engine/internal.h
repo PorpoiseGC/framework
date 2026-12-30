@@ -51,14 +51,18 @@ bool disc_open(void);
 int disc_read(Work *work, u32 from, s32 most);
 int disc_list(Work *work);
 bool is_loader_there(void); /* true when a launcher started this program */
+bool has_back_buttons(void); /* true when that launcher also asked for START and Z */
 void jump_to_loader(void);
 /* The network sets this when it starts. A program without a network has no such code. */
 extern void (*end_network)(void);
 
 /* Set `writes` for work that must finish before the program ends. */
 Job *job_start(Worker *worker, bool writes, int kind, const char *what, const void *input, u32 bytes);
+bool jobs_are_writing(void);
 void jobs_finish_writing(void);
 
-/* Starts reading the controllers and the Reset button. */
 void pads_start(void);
+extern volatile u32 pads_seen; /* the controllers that have answered since the start, one bit for each */
+/* Starts the thread that watches the Reset button. Call it from the game's thread. */
+void reset_start(void);
 #endif

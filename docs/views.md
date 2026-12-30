@@ -215,7 +215,7 @@ In a view file, write the same tags as `<x-card title="Shop">` and `<x-big-butto
 
 ## Draw inside a view
 
-Porpoise draws the view first and then calls `draw`, so your drawing is on top. To leave space for a drawing, write `<space name="meter" class="h-8" />`. In `draw`, [`element_rect("meter")`](api/views.md#element_rect) returns its position and size in pixels.
+Porpoise draws the view first and then calls `draw`, so your drawing is on top. To leave space for a drawing, write `<space name="meter" class="h-8" />`. In `draw`, [`element_rect("meter")`](api/views.md#element_rect) returns its position and size in pixels. If no element has this name, all four numbers are 0, and `porpoise dev` shows the names that exist.
 
 ## Classes
 

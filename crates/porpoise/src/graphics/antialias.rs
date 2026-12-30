@@ -42,16 +42,24 @@ pub fn antialias(eye: Camera, moved: &[f32], state: &[i32], draw: impl FnOnce())
         return draw();
     };
     let share = match share_of_the_past(&eye, moved, state) {
-        Past::Enough => return sys::show_picture(kept, 255),
+        Past::Enough => return show(kept, 255),
         Past::Share(share) => share,
     };
     camera(eye.screen_center(eye.screen_center + shake()));
     draw();
     flush();
     if share > 0 {
-        sys::show_picture(kept, share);
+        show(kept, share);
     }
     sys::keep_picture(kept);
+}
+
+/// Draws the frame that was kept over the whole screen.
+fn show(kept: *const u8, share: u8) {
+    let counts = &mut state().counts;
+    counts.batches += 1;
+    counts.corners += 4;
+    sys::show_picture(kept, share);
 }
 
 fn memory() -> Option<*mut u8> {
@@ -183,6 +191,12 @@ mod tests {
         frames(40);
         expect(drawn()).to_be(ENOUGH + 1);
         expect(blended()).to_be(Some(255));
+    });
+    it!("counts the vertices of the frame that it blends in", {
+        start(Shown::default());
+        expect(state().counts.corners).to_be(0); // the first frame blends nothing, and this scene draws nothing else
+        frames(1);
+        expect(state().counts.corners).to_be(4);
     });
     it!("draws again when something moves, and keeps less of the past then", {
         start(Shown::default());

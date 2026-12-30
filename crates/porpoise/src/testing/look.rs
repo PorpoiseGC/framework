@@ -95,7 +95,11 @@ pub fn scene_name() -> &'static str {
 #[track_caller]
 pub fn current_scene<S: Scene>() -> &'static S {
     let top = state().stage.top().expect("no scene is open. Call `start` first");
-    (top as &dyn core::any::Any).downcast_ref().unwrap_or_else(|| wrong_scene::<S>())
+    // Not `unwrap_or_else`: with a closure, the message names this file and not the test.
+    match (top as &dyn core::any::Any).downcast_ref() {
+        Some(scene) => scene,
+        None => wrong_scene::<S>(),
+    }
 }
 
 /// Returns the scene on top, to change its fields: `current_scene_mut::<Play>().lives = 1`.
@@ -105,7 +109,11 @@ pub fn current_scene<S: Scene>() -> &'static S {
 #[track_caller]
 pub fn current_scene_mut<S: Scene>() -> &'static mut S {
     let top = state().stage.top_mut().expect("no scene is open. Call `start` first");
-    (top as &mut dyn core::any::Any).downcast_mut().unwrap_or_else(|| wrong_scene::<S>())
+    // Not `unwrap_or_else`: with a closure, the message names this file and not the test.
+    match (top as &mut dyn core::any::Any).downcast_mut() {
+        Some(scene) => scene,
+        None => wrong_scene::<S>(),
+    }
 }
 
 #[track_caller]

@@ -107,17 +107,20 @@ typedef struct {
 
 void eng_pads(Pad pads[4]);
 void eng_motor(int port, int on);
-/* Returns 1 when the player pressed the Reset button, or held START and Z to go back to the launcher. */
-int eng_wants_to_leave(void);
-/* Ends the program. When a launcher started it, the launcher comes back. */
-void eng_quit(void);
-/* Starts another program from the disc. Returns only when there is none with that name. */
-int eng_start_program(const char *path);
+/* Starts another program from the disc. With `back_buttons`, holding START and Z there counts as Reset. Returns only when there is none with that name. */
+int eng_start_program(const char *path, int back_buttons);
 /* The path of the program that ran before this one, or an empty text. */
 const char *eng_last_program(void);
 void *eng_memory(uint32_t bytes, uint32_t align);
 void eng_free(void *memory);
 uint32_t eng_memory_left(void);
+
+/* ---- the Reset button, and the end of the program: reset.c ---- */
+
+/* Returns 1 once after the player pressed Reset, or held START and Z in a program that a launcher started. Call it in each frame: two seconds after a press without a call, the engine ends the program. */
+int eng_reset_was_pressed(void);
+/* Ends the program, after everything is written. When a launcher started it, the launcher comes back. */
+_Noreturn void eng_quit(void);
 
 /* ---- sound: sound.c, and mixer.c for the mixing. A volume of 32768 is the volume of the file ---- */
 
@@ -166,7 +169,7 @@ enum { SAVE_READY, SAVE_NONE_YET, SAVE_NO_CARD, SAVE_FULL, SAVE_DAMAGED, SAVE_WR
 
 /* Waits for the card. The caller frees `out`. */
 int eng_card_read(const char *file, void **out, uint32_t *bytes);
-/* Returns at once. Ask eng_card_state for the result. Without `anyway`, a damaged save and a save that this program has not read stay as they are. */
+/* Returns at once. Ask eng_card_state for the result. During another write, the new data waits, and replaces data that waits already. Without `anyway`, a damaged save and a save that this program has not read stay as they are. */
 void eng_card_write(
     const char *file, const char *title, const void *icon, const void *data, uint32_t bytes, int anyway);
 int eng_card_state(void);
@@ -182,7 +185,7 @@ int eng_disc_trouble(void);
 
 /* ---- work in the background: jobs.c. Results are JOB_ values ---- */
 
-enum { JOB_FINE, JOB_NO_CARD, JOB_NOT_FOUND, JOB_FAILED, JOB_STORAGE_FULL, JOB_ALREADY_EXISTS, JOB_BUSY };
+enum { JOB_FINE, JOB_NO_CARD, JOB_NOT_FOUND, JOB_FAILED, JOB_STORAGE_FULL, JOB_ALREADY_EXISTS, JOB_NO_NETWORK, JOB_BUSY };
 
 enum { FILE_READ, FILE_LIST, FILE_WRITE, FILE_READ_PART };
 

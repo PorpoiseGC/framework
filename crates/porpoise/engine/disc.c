@@ -154,16 +154,16 @@ static void put_loader_in_place(void)
 	ICInvalidateRange(loader, bytes);
 }
 
-int eng_start_program(const char *path)
+int eng_start_program(const char *path, int back_buttons)
 {
 	const Entry *file = disc_open() ? find(path) : NULL;
 	if (!file || is_folder(file))
 		return 0;
 	put_loader_in_place();
 	loader->next = file->start;
+	loader->back_buttons = back_buttons != 0;
 	snprintf(loader->last, sizeof loader->last, "%s", path);
 	eng_quit();
-	return 1;
 }
 
 const char *eng_last_program(void)
@@ -174,6 +174,11 @@ const char *eng_last_program(void)
 bool is_loader_there(void)
 {
 	return started_from_disc() && !strncmp(loader->mark, LOADER_MARK, sizeof loader->mark);
+}
+
+bool has_back_buttons(void)
+{
+	return is_loader_there() && loader->back_buttons;
 }
 
 void (*end_network)(void);
@@ -202,6 +207,8 @@ void jump_to_loader(void)
 	silence_chips();
 	video_keep(screen, LOADER_LINE * LOADER_LINES, loader->next != 0);
 	loader->screen = (u32)screen;
+	if (!loader->next)
+		loader->back_buttons = 0; /* the launcher runs next, and there the buttons do nothing */
 	DCFlushRange(loader, sizeof *loader);
 	__lwp_thread_stopmultitasking((void (*)(void))LOADER_AT);
 }

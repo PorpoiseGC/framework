@@ -132,7 +132,10 @@ fn blocks_in(line: &str) -> u32 {
 }
 
 pub fn fetch_start(address: &str) -> Job {
-    Job::with(console(|c| c.web.get(address).cloned().ok_or(FileError::NotFound)))
+    Job::with(console(|c| match c.web.get(address) {
+        _ if c.without_network => Err(FileError::NoNetwork),
+        page => page.cloned().ok_or(FileError::NotFound),
+    }))
 }
 pub fn file_start(work: FileWork, path: &str, data: &[u8]) -> Job {
     Job::with(console(|c| {
@@ -169,7 +172,7 @@ fn list(files: &BTreeMap<String, Vec<u8>>, folder: &str) -> Answer {
     if names.is_empty() { Err(FileError::NotFound) } else { Ok(names.join("\n").into_bytes()) }
 }
 
-pub fn start_program(path: &str) {
+pub fn start_program(path: &str, _back_buttons: bool) {
     console(|c| c.started = Some(path.into()));
 }
 pub fn last_program() -> String {

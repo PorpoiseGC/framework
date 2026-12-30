@@ -120,12 +120,13 @@ impl Menu {
         }
         changed
     }
-    /// Adds a choice from a list, which must not be empty. `value` is the number of the choice, from 0. Returns `true` in the update in which it changes.
+    /// Adds a choice from a list. `value` is the number of the choice, from 0. Returns `true` in the update in which it changes.
     ///
-    /// # Panics
-    ///
-    /// Panics if the list is empty.
+    /// While the list is empty, the row is gray and cannot be chosen, and `value` stays as it is.
     pub fn select(&mut self, label: impl Display, mut value: impl Setting<usize>, from: &[&str]) -> bool {
+        if from.is_empty() {
+            return self.button_if(false, label);
+        }
         let old = value.now() % from.len();
         let step = if self.side != 0 { self.side } else { self.go as i32 };
         let changed = self.row(label, from[old], Kind::Choice) && step != 0;
@@ -298,6 +299,7 @@ mod tests {
         said: &'static str,
         no_load: bool,
         no_quit: bool,
+        no_levels: bool,
         music: bool,
         speed: i32,
         level: usize,
@@ -317,7 +319,7 @@ mod tests {
             let changes = [
                 menu.toggle("Music", &mut self.music),
                 menu.slider("Speed", &mut self.speed, -1, 2),
-                menu.select("Level", &mut self.level, &["Easy", "Normal", "Hard"]),
+                menu.select("Level", &mut self.level, if self.no_levels { &[] } else { &["Easy", "Normal", "Hard"] }),
             ];
             self.changes += changes.iter().filter(|changed| **changed).count() as i32;
             if !self.no_quit && menu.button("Quit") {
@@ -327,6 +329,15 @@ mod tests {
         }
         fn draw(&self) {}
     }
+    it!("shows a choice from an empty list in gray, and skips it", {
+        start(Options { no_levels: true, level: 7, ..Options::default() });
+        see("Level");
+        for _ in 0..4 {
+            press(DOWN);
+        }
+        expect(chosen()).to_be(6); // from Speed to Quit
+        expect(current_scene::<Options>().level).to_be(7);
+    });
     fn chosen() -> usize {
         current_scene::<Options>().chosen
     }

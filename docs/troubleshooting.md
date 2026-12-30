@@ -86,6 +86,7 @@ ffmpeg -i assets/coin.mp3 assets/coin.wav
 | Reason on the screen | What to do |
 |---|---|
 | `index out of bounds: the len is 3 but the index is 3` | Read past the end of a list. Lists count from 0. Use `get`, which returns `None` there. |
+| ``No camera is set. Call `camera` before you draw in 3D`` | Call [`camera`](api/camera.md#camera) in `draw`, before the first model, mesh or billboard. |
 | `One frame took over two seconds: a loop that never ends?` | Find the `loop` or `while` in `update` or `draw` that does not end. |
 | `The code used memory that is not its own` | Look at your `unsafe` code first. |
 
@@ -165,9 +166,9 @@ ffmpeg -i assets/coin.mp3 assets/coin.wav
 
 ### `quit()` was called, which ends the game
 
-**Cause:** the code called `quit()`, which ends the game. A test cannot go on after that.
+**Cause:** the code called `quit()`, or `press_reset()` reached a scene without its own `reset`. Both end the game. A test cannot go on after that.
 
-**Fix:** end the test before the press that calls `quit()`.
+**Fix:** end the test before the press that calls `quit()`, or give the scene a [`reset`](scenes.md#go-to-the-title-when-the-player-presses-reset).
 
 ### `A test did not end within 120 seconds`
 

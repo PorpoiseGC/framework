@@ -193,6 +193,10 @@ Makes the controller in port `number` rumble for a number of updates.
 
 `number` goes from 1 to 4, as in [`player`](#player). `strength` and `updates` are those of [`rumble`](#rumble).
 
+**Panics**
+
+Panics if `number` is not from 1 to 4.
+
 ## Read any controller
 
 ### `player`
@@ -205,7 +209,11 @@ fn player(number: usize) -> &'static Port
 
 Returns the controller in port 1, 2, 3 or 4.
 
-Ports count from 1, as on the console. Use only 1 to 4, because other numbers are not checked: 5 returns the controller in port 1.
+Ports count from 1, as on the console.
+
+**Panics**
+
+Panics if `number` is not from 1 to 4.
 
 **Example**
 

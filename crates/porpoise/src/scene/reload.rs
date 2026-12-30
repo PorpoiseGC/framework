@@ -41,7 +41,8 @@ fn keep_values(stage: &mut Stage, new: &'static Scenes, open: Vec<Layer>) {
 
 /// Opens the first scene, as after switching the console on.
 pub(super) fn begin_again(scenes: &'static Scenes) {
-    state().stage.layers.clear();
+    let old = core::mem::take(&mut state().stage.layers);
+    drop(old);
     adopt(scenes, true);
 }
 

@@ -60,10 +60,20 @@ The game contains everything from `assets`. Files that it reads with `read_file`
 
 ## Leave the game
 
-A game ends when the player presses Reset, or when your code calls `porpoise::scene::quit()`. Porpoise first stops the rumble and finishes writing to the memory card. A game made with Porpoise 0.1.0 does not listen to it.
+A game ends when the player presses Reset, or when your code calls `porpoise::scene::quit()`. Porpoise first stops the rumble and finishes writing to the memory card. A game made with Porpoise 0.1.0 does not listen to Reset.
 
-- **If a Porpoise launcher started the game,** the launcher opens again. The [samples disc](samples.md) has one. There, the player can also hold START and Z for 0.75 seconds.
+To do something else on Reset, such as going to the title, [give the scene a `reset`](scenes.md#go-to-the-title-when-the-player-presses-reset).
+
+- **If a Porpoise launcher started the game,** the launcher opens again. The [samples disc](samples.md) has one. On this disc, holding START and Z for 0.75 seconds does the same as Reset. A launcher has to [ask for that](files-and-network.md#start-another-program).
 - **If Swiss started the game,** Swiss can open again. Its [page](https://github.com/emukidid/swiss-gc#main-features) says that it supports this for programs made with [libogc2](glossary.md#libogc2), as yours is.
+
+### When the game is frozen
+
+If your game does not come to its next frame within two seconds after the press, Porpoise ends it. This helps the player out of an endless loop.
+
+- **Long loading counts too.** If `enter` works for ten seconds, a press of Reset during that time ends the game. The scene's own `reset` does not run.
+- **Saves are finished first.** Porpoise waits until everything that it is writing is on the memory card or the SD card. A `save` from the update that never ended is lost, because writing starts after the update.
+- **Reset does nothing while interrupts are off.** An interrupt is a signal from the hardware that pauses the program for a moment. Only `unsafe` code can turn interrupts off. The player then has to switch the console off.
 
 ## What the player sees when something is wrong
 
@@ -73,7 +83,7 @@ A game ends when the player presses Reset, or when your code calls `porpoise::sc
 | A save did not work, because the memory card is missing, full or damaged | The reason at the bottom of the screen, for four seconds. Before the first save, nothing | [Ask for the state of the card](saving.md#when-the-card-is-missing-or-full) |
 | The player put in a card with a save that the game has not read | A question at the next save: keep that save, load it or replace it. The game pauses meanwhile | [Ask the player yourself](saving.md#when-the-player-changes-the-card) |
 | The game reads a file from its disc, and the lid is open or the disc is missing | What to do with the disc. The game goes on meanwhile | Not possible |
-| Rust stops the game, for example because an index is out of range | "The game stopped", the reason, the file and the line. The player holds START for half a second to leave | Not possible |
+| Rust stops the game, for example because an index is out of range | "The game stopped", the reason, the file and the line. The player presses Reset or holds START for half a second to leave | Not possible |
 
 A debug build also explains wrong use of memory in `unsafe` code, and a loop that never ends. A release does not notice them.
 

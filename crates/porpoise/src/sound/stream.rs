@@ -17,13 +17,15 @@ const AT_ONCE: usize = 256; // samples
 /// ```
 pub struct Stream {
     rate: u32,
+    volume: f32,
 }
 
 impl Stream {
-    /// Opens a stream. `rate` is the number of samples per second, such as 32000.
+    /// Opens a stream with the volume 1.0. `rate` is the number of samples per second, such as 32000.
     pub fn open(rate: u32) -> Stream {
-        sys::stream_open(rate);
-        Stream { rate }
+        let mut stream = Stream { rate, volume: 1.0 };
+        stream.clear();
+        stream
     }
     /// Returns how many samples fit into the stream now, counted for one speaker.
     ///
@@ -77,13 +79,15 @@ impl Stream {
     }
     /// Sets the volume, from 0.0 (silent) to 1.0. Values outside are moved to the nearest end.
     pub fn volume(&mut self, volume: f32) {
-        sys::stream_volume((volume.clamp(0.0, 1.0) * super::FULL) as i32);
+        self.volume = volume.clamp(0.0, 1.0);
+        sys::stream_volume((self.volume * super::FULL) as i32);
     }
     /// Drops the samples that were not played yet, for example after a jump in a song.
     ///
-    /// The stream then runs, also if it was paused or finished, and [`Stream::samples_played`] starts at 0.
+    /// The stream then runs, also if it was paused or finished, and [`Stream::samples_played`] starts at 0. The volume stays.
     pub fn clear(&mut self) {
         sys::stream_open(self.rate);
+        self.volume(self.volume);
     }
 }
 

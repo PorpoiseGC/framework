@@ -1,5 +1,5 @@
 //! The open scenes, and the changes between them.
-use super::{Entry, Scene};
+use super::{Entry, Scene, quit};
 use crate::{math::Vec2, menu::Menu, queue::flush, save, shapes::dim, state::state, text::Pen, view::Ui};
 use alloc::{boxed::Box, string::String, vec::Vec};
 
@@ -31,6 +31,8 @@ pub struct Stage {
     pub(super) fade: Option<(Layer, u8)>,
     /// The updates left until a new scene is fully bright.
     pub(super) bright: u8,
+    /// The player pressed Reset, and the scene does not know it yet.
+    pub(super) reset: bool,
     /// Why the game crashed, in a debug build.
     pub(super) trouble: Option<String>,
 }
@@ -107,12 +109,6 @@ impl Stage {
         self.layers.last().map(|layer| &*layer.scene)
     }
 
-    /// Puts a scene on top.
-    fn push(&mut self, mut layer: Layer) {
-        layer.enter();
-        self.layers.push(layer);
-    }
-
     /// Fades out by one update. Opens the new scene when the screen is black.
     fn darken(&mut self) {
         let Some((next, left)) = self.fade.take() else { return };
@@ -132,16 +128,44 @@ impl Stage {
     }
 }
 
+/// Puts a scene on top. Its `enter` runs first, and can call every function of Porpoise, so nothing here may hold the state meanwhile.
+fn push(mut layer: Layer) {
+    layer.enter();
+    state().stage.layers.push(layer);
+}
+
 /// Opens the first scene of a test.
 #[cfg(watched)]
 pub(crate) fn begin(first: impl Scene) {
-    state().stage.push(Layer::of(first));
+    push(Layer::of(first));
+}
+
+/// Passes a press of the Reset button on to the scene on top, in the next update. After a crash, no code of the game runs, so the program ends.
+pub(crate) fn press_reset() {
+    if state().stage.trouble.is_some() {
+        quit();
+    }
+    state().stage.reset = true;
+}
+
+/// Tells the scene on top that the player pressed Reset. Returns `true` if the scene changes because of it. During a fade, the press waits, because a second `fade_to` would be lost.
+fn tell_reset() -> bool {
+    let stage = &mut state().stage;
+    if stage.fade.is_some() || !core::mem::take(&mut stage.reset) {
+        return false;
+    }
+    stage.layers.iter_mut().for_each(Layer::enter);
+    if let Some(top) = stage.layers.last_mut() {
+        top.scene.reset();
+    }
+    !state().stage.changes.is_empty()
 }
 
 /// Runs one update: 1/60 of a second of the game.
 pub(crate) fn update_once() {
     state().inputs.step();
-    if save::ask() {
+    let is_leaving = tell_reset();
+    if !is_leaving && save::ask() {
         return state().inputs.settle();
     }
     let stage = &mut state().stage;
@@ -150,9 +174,11 @@ pub(crate) fn update_once() {
         stage.darken();
     } else {
         stage.bright = stage.bright.saturating_sub(1);
-        stage.layers.iter_mut().for_each(Layer::enter); // scenes from `scenes!` were not entered yet
-        if let Some(top) = stage.layers.last_mut() {
-            top.update();
+        if !is_leaving {
+            stage.layers.iter_mut().for_each(Layer::enter); // scenes from `scenes!` were not entered yet
+            if let Some(top) = stage.layers.last_mut() {
+                top.update();
+            }
         }
     }
     make_changes();
@@ -165,14 +191,15 @@ fn make_changes() {
         let stage = &mut state().stage;
         match change {
             Change::Go(next) => {
-                stage.layers.clear();
-                stage.fade = None;
-                stage.push(next);
+                let old = (core::mem::take(&mut stage.layers), stage.fade.take());
+                drop(old); // can run the game's own code too
+                push(next);
             }
-            Change::Open(next) => stage.push(next),
+            Change::Open(next) => push(next),
             Change::Close if stage.layers.len() > 1 => {
-                stage.layers.pop();
-                if let Some(top) = stage.layers.last_mut() {
+                let closed = stage.layers.pop();
+                drop(closed);
+                if let Some(top) = state().stage.layers.last_mut() {
                     top.scene.resume();
                 }
             }
@@ -185,12 +212,12 @@ fn make_changes() {
 }
 
 pub(crate) fn draw_all() {
-    let stage = &state().stage;
-    let lowest = stage.layers.iter().rposition(|layer| !layer.scene.is_overlay()).unwrap_or(0);
-    for layer in &stage.layers[lowest..] {
+    let layers = state().stage.layers.as_slice();
+    let lowest = layers.iter().rposition(|layer| !layer.scene.is_overlay()).unwrap_or(0);
+    for layer in &layers[lowest..] {
         layer.draw();
     }
-    let darkness = stage.darkness();
+    let darkness = state().stage.darkness();
     if darkness > 0.0 {
         dim(darkness);
     }

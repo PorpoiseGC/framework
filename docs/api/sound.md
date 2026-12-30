@@ -27,7 +27,7 @@ Included in `porpoise::prelude`, except for the entries that show a `use` line. 
 | Make sound while the game runs |  |
 | --- | --- |
 | [`Stream`](#stream) | Plays the samples that you push into it, one after the other. |
-| [`Stream::open`](#streamopen) | Opens a stream. |
+| [`Stream::open`](#streamopen) | Opens a stream with the volume 1.0. |
 | [`Stream::free_samples`](#streamfree_samples) | Returns how many samples fit into the stream now, counted for one speaker. |
 | [`Stream::push`](#streampush) | Adds samples that both speakers play. |
 | [`Stream::push_stereo`](#streampush_stereo) | Adds pairs of a left and a right sample. |
@@ -217,7 +217,7 @@ stream.push(&samples);
 fn open(rate: u32) -> Stream
 ```
 
-Opens a stream. `rate` is the number of samples per second, such as 32000.
+Opens a stream with the volume 1.0. `rate` is the number of samples per second, such as 32000.
 
 #### `Stream::free_samples`
 
@@ -309,6 +309,6 @@ fn clear(&mut self)
 
 Drops the samples that were not played yet, for example after a jump in a song.
 
-The stream then runs, also if it was paused or finished, and [`Stream::samples_played`](#streamsamples_played) starts at 0.
+The stream then runs, also if it was paused or finished, and [`Stream::samples_played`](#streamsamples_played) starts at 0. The volume stays.
 
 Made from [`crates/porpoise/src/sound/mod.rs`](../../crates/porpoise/src/sound/mod.rs), [`crates/porpoise/src/sound/looping_sound.rs`](../../crates/porpoise/src/sound/looping_sound.rs), [`crates/porpoise/src/sound/stream.rs`](../../crates/porpoise/src/sound/stream.rs).

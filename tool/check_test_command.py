@@ -9,14 +9,21 @@ from workspace import ROOT
 
 HOME = ROOT / 'target/test-command-check'
 OUTPUT = ROOT / 'target/test-command-check-out'
-TESTS = '''use porpoise::testing::*;
+TESTS = '''use porpoise::{prelude::*, testing::*};
 it!("goes back", { expect(1).to_be(1); });
 it!("doesn't go on: 2 times", { expect(1).to_be(1); });
+it!("asks for the wrong scene", {
+    struct Other;
+    impl Scene for Other {}
+    start(crate::Play::default());
+    current_scene::<Other>();
+});
 it!("shows the door", in_dolphin, { expect(1).to_be(1); });
 '''
 # What follows `porpoise test`, whether it succeeds, and a text that it prints.
 CASES = [
-    ([], True, '2 passed'),
+    ([], False, '2 passed'),
+    (['--only', 'wrong scene'], False, 'src/tests.rs:'),
     (['--only', 'goes back'], True, '1 passed'),
     (['--only', 'goes_back'], True, '1 passed'),
     (['--only', "doesn't go on: 2"], True, '1 passed'),

@@ -9,7 +9,7 @@ Start your test file with `use porpoise::testing::*;`. New to this? Read [Tests]
 | Write a test |  |
 | --- | --- |
 | [`it!`](#it) | Defines a test with a sentence as its name: `it!("adds a point", { … });`. |
-| [`start`](#start) | Starts the test: opens a scene on a console without saves, and draws it. |
+| [`start`](#start) | Starts the test: opens a scene, and draws it. |
 | [`wait`](#wait) | Runs the game for a number of updates, and then draws a frame. |
 | [`restart`](#restart) | Switches the console off and on again, and opens a scene: `restart(Title::default)`. |
 | [`updates_per_frame`](#updates_per_frame) | Makes the game slow: from now on, it runs this many updates for each frame. |
@@ -37,6 +37,10 @@ Start your test file with `use porpoise::testing::*;`. New to this? Read [Tests]
 | [`Controller::is_rumbling`](#controlleris_rumbling) | Returns `true` if the motor of this controller is on in this frame. |
 | [`Controller::plug_in`](#controllerplug_in) | Plugs the controller in. |
 | [`Controller::unplug`](#controllerunplug) | Unplugs the controller, and releases everything on it. |
+
+| Press the Reset button |  |
+| --- | --- |
+| [`press_reset`](#press_reset) | Presses the Reset button of the console, which calls [`Scene::reset`](scenes.md#scenereset) of the scene on top. |
 
 | Check the screen |  |
 | --- | --- |
@@ -79,7 +83,7 @@ Start your test file with `use porpoise::testing::*;`. New to this? Read [Tests]
 | Set up the network |  |
 | --- | --- |
 | [`with_page`](#with_page) | Sets what `fetch` gets from an address. |
-| [`without_network`](#without_network) | Removes the network. |
+| [`without_network`](#without_network) | Removes the network, so `fetch` answers `FileError::NoNetwork`. |
 | [`visit`](#visit) | Opens a page of the program's `WebServer`, as a browser does: `visit("/")`. |
 | [`send_form`](#send_form) | Sends a form to the program's `WebServer`: `send_form("/message", "text=Hello")`. |
 | [`page`](#page) | Returns the last answer of the program's `WebServer`, or an empty text if there was none. |
@@ -87,7 +91,7 @@ Start your test file with `use porpoise::testing::*;`. New to this? Read [Tests]
 | Test a launcher |  |
 | --- | --- |
 | [`with_last_program`](#with_last_program) | Sets what `last_program` returns, as if this program had run before. |
-| [`started_program`](#started_program) | Returns the program that the code started with `start_program`, or `None` if it started none. |
+| [`started_program`](#started_program) | Returns the program that the code started with `start_program` or `start_program_with_back_buttons`, or `None` if it started none. |
 
 ## Write a test
 
@@ -103,9 +107,9 @@ Run it with `porpoise test`. To play the real program in Dolphin, write `in_dolp
 fn start(first: impl Scene)
 ```
 
-Starts the test: opens a scene on a console without saves, and draws it.
+Starts the test: opens a scene, and draws it. The memory card has only what the test saved before this call.
 
-Set up cards, files and the network before this call. Give the scene the state that the test needs.
+Set up cards, files and the network before this call. In a test that calls `start` again, the console and its card are new. Give the scene the state that the test needs.
 
 **Example**
 
@@ -330,6 +334,40 @@ fn unplug(&self)
 ```
 
 Unplugs the controller, and releases everything on it.
+
+## Press the Reset button
+
+### `press_reset`
+
+```rust,ignore
+fn press_reset()
+```
+
+Presses the Reset button of the console, which calls [`Scene::reset`](scenes.md#scenereset) of the scene on top. Takes 1 update.
+
+A scene without its own `reset` then calls `quit`, which fails the test. During a fade, `reset` runs when the new scene is open, so call [`wait`](#wait) after it.
+
+**Example**
+
+```rust
+struct Title;
+impl Scene for Title {}
+
+struct Play;
+impl Scene for Play {
+    fn reset(&mut self) {
+        go(Title);
+    }
+}
+
+fn goes_to_the_title() {
+    use porpoise::testing::*;
+
+    start(Play);
+    press_reset();
+    expect(scene_name()).to_be("Title");
+}
+```
 
 ## Check the screen
 
@@ -608,7 +646,7 @@ Sets what `fetch` gets from an address. Every other address answers `FileError::
 fn without_network()
 ```
 
-Removes the network. `fetch` still answers from [`with_page`](#with_page). Does not work in Dolphin.
+Removes the network, so `fetch` answers `FileError::NoNetwork`. Does not work in Dolphin.
 
 ### `visit`
 
@@ -654,6 +692,6 @@ Sets what `last_program` returns, as if this program had run before. For launche
 fn started_program() -> Option<String>
 ```
 
-Returns the program that the code started with `start_program`, or `None` if it started none. Does not work in Dolphin.
+Returns the program that the code started with `start_program` or `start_program_with_back_buttons`, or `None` if it started none. Does not work in Dolphin.
 
 Made from [`crates/porpoise/src/testing/mod.rs`](../../crates/porpoise/src/testing/mod.rs), [`crates/porpoise/src/testing/on_the_mac.rs`](../../crates/porpoise/src/testing/on_the_mac.rs), [`crates/porpoise/src/testing/world.rs`](../../crates/porpoise/src/testing/world.rs), [`crates/porpoise/src/testing/hands.rs`](../../crates/porpoise/src/testing/hands.rs), [`crates/porpoise/src/testing/look.rs`](../../crates/porpoise/src/testing/look.rs), [`crates/porpoise/src/testing/expect.rs`](../../crates/porpoise/src/testing/expect.rs).

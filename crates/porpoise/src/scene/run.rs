@@ -3,7 +3,7 @@ use super::{
     Scenes,
     reload::{adopt, begin_again},
     screen_words,
-    stage::{draw_all, update_once},
+    stage::{draw_all, press_reset, update_once},
     still,
 };
 use crate::{
@@ -41,8 +41,8 @@ pub fn run(mut scenes: &'static Scenes) -> ! {
         state().counts = Counts::default();
         sys::frame_begin();
         let (mut steps, mut pads) = (clock.steps(sys::tv()), Some(sys::pads()));
-        if sys::wants_to_leave() {
-            super::quit();
+        if sys::reset_was_pressed() {
+            press_reset();
         }
         if state().still.is_wanted() {
             pads = pads.and_then(|pads| state().still.next(&pads));
@@ -109,6 +109,7 @@ fn play(steps: i32) {
         let state = state();
         state.queue.clear();
         state.stage.changes.clear();
+        state.stage.reset = false;
         state.stage.trouble = Some(problem);
     }
 }

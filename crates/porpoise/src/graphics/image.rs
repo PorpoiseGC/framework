@@ -41,14 +41,23 @@ pub struct Sprite {
     pub(super) image: Image,
     pub(super) size: Vec2,
     pub(super) rotation: f32,
-    pub(super) tint: Color,
+    tint: Color,
+    fade: f32,
     pub(super) blend: Blend,
     pub(super) anchor: Vec2,
 }
 
 impl From<Image> for Sprite {
     fn from(image: Image) -> Sprite {
-        Sprite { image, size: vec2(1, 1), rotation: 0.0, tint: Color(!0), blend: Blend::Normal, anchor: vec2(0.5, 0.5) }
+        Sprite {
+            image,
+            size: vec2(1, 1),
+            rotation: 0.0,
+            tint: WHITE,
+            fade: 1.0,
+            blend: Blend::Normal,
+            anchor: vec2(0.5, 0.5),
+        }
     }
 }
 
@@ -77,10 +86,10 @@ looks! {
     scale(by: f32) |s, by| s.size = s.size * by;
     /// Rotates clockwise, in degrees. Several rotations add up.
     rotate(degrees: f32) |s, degrees| s.rotation += degrees;
-    /// Multiplies the colors by this color. `WHITE` changes nothing. Replaces an earlier `tint` or `fade`, so call `fade` after it.
+    /// Multiplies the colors by this color. `WHITE` changes nothing. Replaces an earlier `tint`, and keeps a `fade`.
     tint(color: Color) |s, color| s.tint = color;
-    /// Multiplies the opacity: 0 is invisible, and 1 changes nothing.
-    fade(amount: f32) |s, amount| s.tint = s.tint.fade(amount);
+    /// Multiplies the opacity: 0 is invisible, and 1 changes nothing. Several fades multiply.
+    fade(amount: f32) |s, amount| s.fade *= amount.clamp(0.0, 1.0);
     /// Adds the colors to what is behind the image, for sparks and fire.
     glow() |s| s.blend = Blend::Glow;
     /// Swaps left and right.
@@ -89,6 +98,13 @@ looks! {
     anchor_top_left() |s| s.anchor = Vec2 { x: 0.0, y: 0.0 };
     /// Sets the width and height in pixels. Replaces an earlier `scale` or `mirror`.
     size(width: f32, height: f32) |s, width, height| s.size = Vec2 { x: width / s.image.size.0 as f32, y: height / s.image.size.1 as f32 };
+}
+
+impl Sprite {
+    /// Returns what to multiply the colors and the opacity of the image by.
+    pub(super) fn color(&self) -> Color {
+        self.tint.fade(self.fade)
+    }
 }
 
 impl Drawable for Image {
@@ -115,11 +131,44 @@ impl Drawable for Sprite {
             let (sine, cosine) = (self.rotation.sin_degrees(), self.rotation.cos_degrees());
             corners.map(|c| vec2(at.x + c.x * cosine - c.y * sine, at.y + c.x * sine + c.y * cosine))
         };
-        push_quad(self.image.texture, self.blend, corners, self.image.part, self.tint);
+        push_quad(self.image.texture, self.blend, corners, self.image.part, self.color());
     }
 }
 
 /// Returns the corners of a rectangle, clockwise from the top left.
 pub(crate) fn upright(low: Vec2, high: Vec2) -> [Vec2; 4] {
     [low, Vec2 { x: high.x, y: low.y }, high, Vec2 { x: low.x, y: high.y }]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{color::rgb, prelude::*, testing::*};
+
+    fn star() -> Image {
+        static STAR: sys::Texture = sys::Texture::PLAIN;
+        Image { texture: &STAR, size: (8, 8), part: [0; 4] }
+    }
+    const HALF_RED: Color = Color(0xFF00_007F);
+
+    /// Returns the color that the graphics chip gets for a sprite.
+    fn drawn(sprite: Sprite) -> Color {
+        struct Shown(Sprite);
+        impl Scene for Shown {
+            fn draw(&self) {
+                draw(self.0, vec2(100, 100));
+            }
+        }
+        start(Shown(sprite));
+        sys::console(|c| Color(c.sent[0].1[0].color))
+    }
+
+    it!("fades a tinted image, whether the tint or the fade comes first", {
+        let red = rgb(255, 0, 0);
+        expect(drawn(star().tint(red).fade(0.5))).to_be(HALF_RED);
+        expect(drawn(star().fade(0.5).tint(red))).to_be(HALF_RED);
+    });
+    it!("uses the last tint, and multiplies all fades", {
+        expect(drawn(star().fade(0.5).tint(BLUE).fade(0.5).tint(rgb(255, 0, 0)))).to_be(Color(0xFF00_003F));
+    });
 }

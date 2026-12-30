@@ -228,7 +228,10 @@ impl Port {
 
 /// Returns the controller in port 1, 2, 3 or 4.
 ///
-/// Ports count from 1, as on the console. Use only 1 to 4, because other numbers are not checked: 5 returns the controller in port 1.
+/// Ports count from 1, as on the console.
+///
+/// # Panics
+/// Panics if `number` is not from 1 to 4.
 ///
 /// # Examples
 /// ```ignore
@@ -238,8 +241,15 @@ impl Port {
 ///     log!("player 2 is ready");
 /// }
 /// ```
+#[track_caller]
 pub fn player(number: usize) -> &'static Port {
-    &state().inputs.ports[(number - 1) & 3]
+    &state().inputs.ports[index_of(number)]
+}
+/// Returns the index of a port, which counts from 0.
+#[track_caller]
+fn index_of(number: usize) -> usize {
+    assert!((1..=4).contains(&number), "there is no controller port {number}. Ports count from 1 to 4");
+    number - 1
 }
 /// Returns `true` if the player pressed `button` since the last update.
 ///
@@ -320,8 +330,12 @@ pub fn rumble(strength: f32, updates: u16) {
 /// Makes the controller in port `number` rumble for a number of updates.
 ///
 /// `number` goes from 1 to 4, as in [`player`]. `strength` and `updates` are those of [`rumble`].
+///
+/// # Panics
+/// Panics if `number` is not from 1 to 4.
+#[track_caller]
 pub fn rumble_player(number: usize, strength: f32, updates: u16) {
-    let rumble = &mut state().inputs.ports[(number - 1) & 3].rumble;
+    let rumble = &mut state().inputs.ports[index_of(number)].rumble;
     rumble.left = updates;
     rumble.strength = strength.clamp(0.0, 1.0);
 }

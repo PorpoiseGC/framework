@@ -44,6 +44,24 @@ fn expect_the_values_of_0_1_0() {
     expect(load("maps", Vec::<Vec<u8>>::new())).to_be([vec![1, 2], vec![], vec![3]]);
 }
 
+it!("puts what a test saves before `start` on the memory card", {
+    save("level", 3);
+    start(Game);
+    expect(load("level", 1)).to_be(3);
+    expect(card_status()).to_be(CardStatus::Ready);
+
+    start(Game); // a new console with a new card
+    expect(load("level", 1)).to_be(1);
+});
+
+it!("keeps a card that is missing, also after a `save` before `start`", {
+    with_card(CardStatus::Missing);
+    save("level", 3);
+    start(Game);
+    expect(card_status()).to_be(CardStatus::Missing);
+    expect(load("level", 1)).to_be(1);
+});
+
 it!("loads everything that Porpoise 0.1.0 saved", {
     start_with(SAVE_OF_0_1_0);
     expect(card_status()).to_be(CardStatus::Ready);
@@ -106,10 +124,10 @@ it!("gives the first value when another type was saved, and says so once", {
     for _ in 0..3 {
         expect(load("best", 0.5f32)).to_be(0.5);
     }
-    expect(told().len()).to_be(1);
-    let told = told().remove(0);
-    assert!(told.starts_with("\"best\" was saved as i32 and is loaded as f32"), "{told}");
     expect(load("best", 0)).to_be(12);
+    let told = told();
+    expect(told.len()).to_be(cfg!(debug_assertions) as usize); // a release says nothing
+    assert!(told.iter().all(|line| line.starts_with("\"best\" was saved as i32 and is loaded as f32")), "{told:?}");
 });
 
 it!("compares the types inside lists, arrays and maps", {

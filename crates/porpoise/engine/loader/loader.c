@@ -29,7 +29,7 @@ static Header header __attribute__((aligned(CACHE_LINE)));
 __asm__(".section .first,\"ax\"\n"
         "	b 1f\n"
         "	.asciz \"PORPS\\0\\0\"\n"
-        "	.space 12 + 64\n"
+        "	.space 12 + 64 + 4\n"
         "1:	mfmsr 3\n"
         "	rlwinm 3, 3, 0, 17, 15\n" /* clears the bit for interrupts */
         "	mtmsr 3\n"

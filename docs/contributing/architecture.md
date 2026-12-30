@@ -50,6 +50,7 @@ framework/
 
 - `sys/console` and `sys/pretend` have the same functions.
 - `scene/reload.rs` puts new code into a running game.
+- `engine/reset.c` watches the Reset button, and ends the program.
 - `graphics/queue.rs` joins flat drawings that follow each other and share a texture.
 - In `porpoise-macros`, `tags.rs` and `blade.rs` each read one way to write a view. `code.rs` and `element.rs` write the Rust code for both.
 - `engine/loader` is a program of about 2 KB. It stays in memory, and draws while the next program loads.
@@ -84,6 +85,7 @@ framework/
 - **Count time in updates, not in frames.** A slow game runs several updates for one [frame](../glossary.md#frame).
 - **Only `gfx.c` changes the graphics chip's settings.** It remembers them, and sends only differences. Other code that draws must call `gfx_forget` afterwards.
 - **Write the [cache](../glossary.md#cache) to memory before a chip reads new data.** Call `eng_flush` for the graphics chip.
+- **Let `reset.c` end the program.** It waits for everything that is being written. A job that writes must say so in `job_start`.
 - **Do little in an interrupt.** It cannot wait for a network, a card or a lock. In development, gcdev wraps some functions of libogc2 and sends their results to the Mac.
 - **Turn off what you turn on.** An interrupt that arrives after the next program has started can hang that program.
 

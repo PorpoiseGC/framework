@@ -1,6 +1,10 @@
 //! Tests of the test functions: they must fail when they should, and say what is wrong.
 use super::*;
-use crate::{prelude::*, sound::Sound};
+use crate::{
+    input::{player, rumble_player},
+    prelude::*,
+    sound::Sound,
+};
 use core::fmt::Display;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -95,6 +99,13 @@ it!("says which scene is on top when a test asks for another", {
     current_scene::<Talk>();
     expect_words(why(|| _ = current_scene::<Other>()), "The scene on top is Talk, not Other");
     expect_words(why(|| _ = current_scene_mut::<Other>()), "The scene on top is Talk, not Other");
+});
+
+it!("says which controller port does not exist", {
+    for number in [0, 5] {
+        expect_words(why(|| _ = player(number)), format!("there is no controller port {number}"));
+        expect_words(why(|| rumble_player(number, 1.0, 1)), format!("there is no controller port {number}"));
+    }
 });
 
 it!("compares two values", {

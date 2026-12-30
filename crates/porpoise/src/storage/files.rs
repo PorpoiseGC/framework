@@ -14,8 +14,10 @@ use alloc::{
 /// The reason why work with a file, a memory card or the network failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileError {
-    /// There is no card. For `fetch`: there is no network.
+    /// There is no card.
     NoCard,
+    /// There is no network. Only [`fetch`](crate::net::fetch) returns it.
+    NoNetwork,
     /// The file, the folder or the page does not exist. For `fetch`: also if the other computer does not answer.
     NotFound,
     /// The card cannot be read or written, or the other computer sent an error.
@@ -29,12 +31,13 @@ pub enum FileError {
 impl FileError {
     /// Returns a sentence for the player, such as "The card is full".
     ///
-    /// The sentences are about cards. For [`fetch`](crate::net::fetch), write your own.
+    /// `NotFound` and `Failed` do not say whether a card or the network was the reason. For more detail, write your own sentences.
     pub fn message(self) -> &'static str {
         match self {
             FileError::NoCard => "There is no card",
-            FileError::NotFound => "File not found",
-            FileError::Failed => "The card cannot be read or written",
+            FileError::NoNetwork => "There is no network",
+            FileError::NotFound => "It was not found",
+            FileError::Failed => "It cannot be read or written",
             FileError::StorageFull => "The card is full",
             FileError::AlreadyExists => "The other card already has this file",
         }

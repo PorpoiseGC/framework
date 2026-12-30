@@ -1,9 +1,10 @@
 //! Levels and boards made of equal squares.
-use crate::math::*;
+use crate::{math::*, shapes::page_width};
 use alloc::vec::Vec;
 use core::ops::RangeInclusive;
 
 const NOT_QUITE: f32 = 0.01; // pixels
+const MOST_STEPS: f32 = 4096.0; // of half a square, in one update. A box that is faster would stop the game for seconds
 
 /// A level or a board made of equal squares (a tile map), with one value in each square.
 ///
@@ -85,15 +86,15 @@ impl<T> Grid<T> {
         let (columns, rows) = covered(at, half, size.float());
         rows.flat_map(move |y| columns.clone().filter_map(move |x| Some((x, y, self.get(x, y)?))))
     }
-    /// Returns the squares in an area of 640 by 480 pixels, each with its column and row.
+    /// Returns the squares that are on the screen, each with its column and row.
     ///
-    /// `view` is the position in the level of the top left corner of the screen, in pixels. The area does not grow with `wide_screen`, so squares at the right edge are missing there.
+    /// `view` is the position in the level of the top left corner of the screen, in pixels. The screen is [`page_width`] pixels wide, so more after `wide_screen(true)`, and 480 high.
     pub fn cells_on_screen(&self, view: Vec2, size: impl Number) -> impl Iterator<Item = (i32, i32, &T)> {
-        let size = size.float();
+        let (size, right) = (size.float(), view.x + page_width());
         let first = move |v: f32| (v / size) as i32;
         let last = move |v: f32, most: i32| ((v / size) as i32 + 1).min(most);
         (first(view.y).max(0)..last(view.y + 480.0, self.height)).flat_map(move |y| {
-            (first(view.x).max(0)..last(view.x + 640.0, self.width))
+            (first(view.x).max(0)..last(right, self.width))
                 .map(move |x| (x, y, &self.cells[(y * self.width + x) as usize]))
         })
     }
@@ -135,7 +136,7 @@ impl<T> Grid<T> {
     }
     /// Moves a box by its speed and stops it at solid squares. Returns which sides of the box hit one.
     ///
-    /// `at` is the center of the box in pixels, and `half` is half its width and half its height. `speed` is in pixels per update. When a side hits a solid square, the speed in that direction becomes 0. `solid` returns `true` for a square that stops the box. There are no walls outside the grid.
+    /// `at` is the center of the box in pixels, and `half` is half its width and half its height. `speed` is in pixels per update. In one update, the box moves by at most 2048 squares, even if its speed is higher. When a side hits a solid square, the speed in that direction becomes 0. `solid` returns `true` for a square that stops the box. There are no walls outside the grid.
     ///
     /// # Panics
     /// In a development build, panics if a position, speed or size is infinite or not a number. In a release build, the box then does not move.
@@ -161,8 +162,10 @@ impl<T> Grid<T> {
         let cell = |v: f32| square_at(v, size);
         let hits = |at: Vec2| self.touching(at, half, size).any(|(_, _, square)| solid(square));
         // In steps of at most half a square, so that a fast box does not pass through a wall.
-        let steps = (speed.x.abs().max(speed.y.abs()) / (size * 0.5)) as i32 + 1;
-        let part = *speed * (1.0 / steps as f32);
+        let wanted = speed.x.abs().max(speed.y.abs()) / (size * 0.5);
+        let way = if wanted > MOST_STEPS { *speed * (MOST_STEPS / wanted) } else { *speed };
+        let steps = wanted.min(MOST_STEPS) as i32 + 1;
+        let part = way * (1.0 / steps as f32);
         for _ in 0..steps {
             if !touch.left && !touch.right && part.x != 0.0 {
                 let next = vec2(at.x + part.x, at.y);
@@ -225,9 +228,11 @@ pub struct RayHit {
     pub distance: f32,
 }
 
-/// The borders between squares that a line crosses along one axis. `next` is the distance to the next border, and `apart` is the distance from one border to the next.
+/// The borders between squares that a line crosses along one axis. `first` and `next` are the distances to the first and the next border, and `apart` is the distance from one border to the next.
 struct Borders {
     step: i32,
+    first: f32,
+    crossed: f32,
     next: f32,
     apart: f32,
 }
@@ -235,20 +240,24 @@ struct Borders {
 impl Borders {
     fn new(from: f32, direction: f32, size: f32) -> Borders {
         if direction == 0.0 {
-            return Borders { step: 0, next: f32::INFINITY, apart: f32::INFINITY };
+            return Borders { step: 0, first: f32::INFINITY, crossed: 0.0, next: f32::INFINITY, apart: f32::INFINITY };
         }
         let inside = from - FloatExt::floor(from / size) * size;
         let left = if direction > 0.0 { size - inside } else { inside };
+        let first = left / direction.abs();
         Borders {
             step: if direction > 0.0 { 1 } else { -1 },
-            next: left / direction.abs(),
+            first,
+            crossed: 0.0,
+            next: first,
             apart: size / direction.abs(),
         }
     }
     /// Moves to the next border, and returns its distance from the start of the line.
     fn cross(&mut self) -> f32 {
         let far = self.next;
-        self.next += self.apart;
+        self.crossed += 1.0;
+        self.next = self.first + self.crossed * self.apart; // a sum of many steps would add up their rounding
         far
     }
 }
@@ -302,6 +311,11 @@ mod tests {
         expect(ends(vec2(96 * 32, 97 * 32))).to_be(((96, 97), (99, 99), 4 * 3));
         expect(ends(vec2(-600, -440))).to_be(((0, 0), (1, 1), 4));
     });
+    it!("names the squares up to the right edge of a wide TV", {
+        crate::shapes::wide_screen(true);
+        let last = Grid::new(100, 100, 0).cells_on_screen(vec2(0, 0), 32).map(|(x, ..)| x).max();
+        expect(last).to_be(Some(26)); // from 832 to 864, and the page ends at 853
+    });
     it!("finds the squares that a box touches", {
         let room = Grid::from_text("ab\ncd");
         let found = |x: f32, y: f32| room.touching(vec2(x, y), vec2(8, 8), 16).map(|(_, _, c)| *c).collect::<String>();
@@ -318,6 +332,14 @@ mod tests {
         expect(hit.cell).to_be((1, 3));
         expect(hit.at.y).to_be_close_to(96);
         expect(room().raycast(vec2(48, 48), vec2(0, -1), 32, |_| false)).to_be(None);
+    });
+    it!("measures a line through 4000 squares as exactly as a short one", {
+        let mut level = Grid::new(4000, 810, false);
+        (0..810).for_each(|y| level.set(3960, y, true));
+        // 99, 20 and 101 are the sides of a triangle with a right angle, and the wall is at 3960 * 32 = 1280 * 99 pixels.
+        let hit = level.raycast(vec2(0, 16), vec2(99, 20), 32, |is_wall| *is_wall).unwrap();
+        expect(hit.cell).to_be((3960, 800));
+        expect((hit.distance - 1280.0 * 101.0).abs()).to_be_less_than(0.1);
     });
     it!("stops a falling box on the ground", {
         let (mut at, mut speed) = (vec2(48, 48), vec2(0, 100));
@@ -356,6 +378,24 @@ mod tests {
         for ((x, y), place, sides) in sides {
             expect(slide(x, y)).to_be((place, vec2(0, 0), sides));
         }
+    });
+
+    it!("stops at a wall at any speed, and does not run for long", {
+        for speed in [1e4, 1e7, 1e10, f32::MAX] {
+            expect(slide_in_room(vec2(64, 64), vec2(speed, 0))).to_be(vec2(86, 64));
+            expect(slide_in_room(vec2(64, 64), vec2(0, -speed))).to_be(vec2(64, 42));
+        }
+    });
+    it!("moves a box by at most 2048 squares, however fast it is", {
+        let looked = core::cell::Cell::new(0);
+        let open = Grid::new(10_000, 1, ' ');
+        let (mut at, mut speed) = (vec2(16, 16), vec2(1e10, 0));
+        open.move_and_slide(&mut at, &mut speed, vec2(10, 10), 32, |_| {
+            looked.set(looked.get() + 1);
+            looked.get() > 10_000 // a wall, so that a loop without a limit ends too
+        });
+        expect(looked.get()).to_be_less_than(10_000);
+        expect(at.x).to_be_close_to(16 + 2048 * 32);
     });
 
     #[test]

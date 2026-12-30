@@ -8,11 +8,15 @@ Change the version in your `Cargo.toml`, and build. The compiler stops at each o
 - **`Mesh` is another type.** It was the thing that you add faces to, which is now `MeshBuilder`. The finished one was `Solid`, and is now `Mesh`. First rename `Mesh`, and then `Solid`.
 - **Scripts and `gcdev.toml` are not compiled.** Change the names in them by hand. For example, a script with the old setting `'still'` does not pause the game, and its screenshots fail.
 - **Your own function may be called `pressed`.** Rename only the `pressed(A)` of Porpoise to `just_pressed(A)`.
-- **Your scene may have a function `resume`.** Every scene now has one, which Porpoise calls when the scene on top closes. If yours has the form `fn resume(&self)`, a call reaches Porpoise's empty one. The compiler only warns that yours is never used. Give yours another name.
+- **Your scene may have a function `resume` or `reset`.** Every scene now has both. Porpoise calls `resume` when the scene on top closes, and `reset` when the player presses Reset. If yours has the form `fn reset(&self)`, a call reaches Porpoise's own one, which ends the game. The compiler only warns that yours is never used. Give yours another name.
 
 Approved screenshots stay as they are.
 
-The Reset button now [ends the game](console.md#leave-the-game). Porpoise 0.1.0 does not listen to it.
+`fetch` without a network now returns `FileError::NoNetwork`, and not `NoCard`. If you `match` on a `FileError`, the compiler asks for this case. `player(5)` used to read the controller in port 1, and now stops the game with a message.
+
+The Reset button now [ends the game](console.md#leave-the-game), unless the scene has [its own `reset`](scenes.md#go-to-the-title-when-the-player-presses-reset). Porpoise 0.1.0 does not listen to it.
+
+In a program that `start_program` started, holding START and Z does nothing. In 0.1.0 it ended the program. If your launcher needs this, call [`start_program_with_back_buttons`](files-and-network.md#start-another-program).
 
 ## Saves from 0.1.0
 
@@ -20,6 +24,14 @@ The Reset button now [ends the game](console.md#leave-the-game). Porpoise 0.1.0 
 - **Porpoise 0.1.0 cannot read saves from the new version.** It shows "The save is damaged", and its next `save` replaces that save. So do not give players a build with 0.1.0 again after they used the new one.
 - **New saves have [the type of each value](saving.md#change-what-you-save).** `load` returns the default when the type is different. A value from 0.1.0 has no type until your game saves it again, so `load` does not check it.
 - **Porpoise asks before it replaces a save that the game has not read.** That happens when [the player changes the card](saving.md#when-the-player-changes-the-card). If your game calls `hide_card_messages`, it has to ask this itself.
+
+## Changes on the screen
+
+- **After `wide_screen(true)`, these three use the whole page:** `keep_on_screen`, `is_off_screen` and `cells_on_screen`. The right edge is then at 853 pixels. In 0.1.0 it stayed at 640. If your game corrects for that itself, remove the correction.
+- **`tint` keeps an earlier `fade`.** In 0.1.0 it made the image or model opaque again. If your game relies on that, remove the `fade`.
+- **`fade` keeps an earlier `glow` or `only_where_hidden` of a model.** In 0.1.0 the last call won.
+- **A billboard needs a `camera` call before it, as a model does.** Without one, the game stops with a message. In 0.1.0 the billboard did not show.
+- **`all_vertices` also counts billboards, and meshes that your game builds.** If `porpoise perf` fails, raise this limit in `gcdev.toml` to a little above the number that it shows.
 
 ## In a game
 

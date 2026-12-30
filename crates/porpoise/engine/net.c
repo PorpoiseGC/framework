@@ -308,7 +308,7 @@ static int fetch(Work *work)
 		return JOB_FAILED;
 	there.sin_port = htons((u16)url.port);
 	if (!is_ready())
-		return JOB_NO_CARD;
+		return JOB_NO_NETWORK;
 
 	s32 to = net_socket(AF_INET, SOCK_STREAM, IPPROTO_IP);
 	if (to < 0)

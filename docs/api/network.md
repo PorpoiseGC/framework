@@ -40,7 +40,7 @@ Starts to load a page from the network. Take the result from the [`Pending`](fil
 
 **Errors**
 
-The result is `NoCard` if there is no network. It is `NotFound` if the other computer does not answer or does not have the page. For a wrong address and all other answers, it is `Failed`.
+The result is `NoNetwork` if there is no network. It is `NotFound` if the other computer does not answer or does not have the page. For a wrong address and all other answers, it is `Failed`.
 
 ## Serve a website
 

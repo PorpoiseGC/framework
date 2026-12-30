@@ -8,13 +8,18 @@ use crate::{
 const STRIP: u8 = 0x98; // the command for a strip. Any other command here has single triangles
 const ONE: f32 = 16384.0; // positions are sent as numbers between -2 and 2, in steps of 1/16384
 
+const ROUNDING: f32 = 1e-6; // how wrong a position on a ray can be, as a share of its distance
+
 impl Model {
     /// Returns the distance along a ray to a model that is part of something else. Returns `None` if the ray misses. `whole` is what you give to [`Model::draw_on`].
     pub fn hit_on(self, whole: &Matrix, ray: Ray) -> Option<f32> {
         let middle = whole.position() - ray.origin;
         let along = middle.dot(ray.direction);
         let reach = self.shape.reach * self.scale.x.abs().max(self.scale.y.abs()).max(self.scale.z.abs());
-        if middle.dot(middle) - along * along > reach * reach || along + reach < 0.0 {
+        // The part of `middle` across the ray. The difference of two squares would be wrong far away, where both are large.
+        let across = middle - ray.direction * along;
+        let reach = reach + along.abs() * ROUNDING;
+        if across.dot(across) > reach * reach || along + reach < 0.0 {
             return None;
         }
         // Into the model's own units. The direction keeps its changed length, so distances stay those of the world.
@@ -99,7 +104,10 @@ fn could_hit(piece: &Piece, ray: &Ray) -> bool {
     let [x, y, z] = piece.middle;
     let to = vec3(x, y, z) - ray.origin;
     let (along, long) = (to.dot(ray.direction), ray.direction.dot(ray.direction));
-    to.dot(to) * long - along * along <= piece.radius * piece.radius * long
+    let across = to - ray.direction * (along / long);
+    let far = to.x.abs() + to.y.abs() + to.z.abs(); // at least the distance, without a square root
+    let radius = piece.radius + far * ROUNDING;
+    across.dot(across) <= radius * radius
 }
 
 /// A ray, and what turns the world so that the ray starts at 0 and looks along one axis. Every triangle is then flat, and the ray hits it if 0 is inside. After Woop, Benthin and Wald, "Watertight Ray/Triangle Intersection", 2013.
@@ -281,6 +289,55 @@ mod tests {
         for corners in [[at(0.0), at(1.0)], [at(1.0), at(0.0)]] {
             let both = model(corners.as_flattened());
             expect(both.raycast(Vec3::default(), straight_down(-0.5, -0.5)).unwrap()).to_be_close_to(4);
+        }
+    });
+
+    /// Returns a model with eight sides, whose six corners are 1 away from its middle. Its `reach` and its only piece end there too.
+    fn octahedron() -> Model {
+        let mut corners = Vec::new();
+        for i in 0..8 {
+            let side = |bit: i32| if i & bit == 0 { 1 } else { -1 };
+            corners.extend([vec3(side(1), 0, 0), vec3(0, side(2), 0), vec3(0, 0, side(4))]);
+        }
+        let Part { list, bytes, .. } = model(&corners).shape.parts[0];
+        let piece = Piece {
+            start: 0,
+            bytes,
+            corners: 24,
+            triangles: 8,
+            axis: [0.0; 3],
+            near: 0.0,
+            lean: 2.0,
+            middle: [0.0; 3],
+            radius: 1.0,
+        };
+        let (texture, palette) = (core::ptr::null(), core::ptr::null());
+        let parts = Box::leak(Box::new([Part {
+            list,
+            bytes,
+            texture,
+            palette,
+            color: 0,
+            kind: 0,
+            pieces: Box::leak(Box::new([piece])),
+        }]));
+        let (places, normals) = (core::ptr::null(), core::ptr::null());
+        Model::new(Box::leak(Box::new(Shape { parts, places, normals, reach: 1.0, scale: 1.0 })))
+    }
+
+    it!("hits the outline of a model from far away, and nothing beside it", {
+        let model = octahedron().scale(2.0).rotate(30.0);
+        for far in [10.0, 1000.0, 10_000.0] {
+            let (mut missed, mut wrong) = (0, 0);
+            for _ in 0..1000 {
+                let direction = vec3(random(-1.0, 1.0), random(-0.2, 0.2), random(-1.0, 1.0)).direction();
+                let through = |y: f32| Ray { origin: vec3(0, y, 0) - direction * far, direction };
+                let level = Vec3 { y: 0.0, ..direction }.direction();
+                let above = Ray { origin: vec3(0, 2.02, 0) - level * far, direction: level };
+                missed += model.raycast(Vec3::default(), through(1.98)).is_none() as i32; // the top is at 2
+                wrong += model.raycast(Vec3::default(), above).is_some() as i32;
+            }
+            expect((far, missed, wrong)).to_be((far, 0, 0));
         }
     });
 }
