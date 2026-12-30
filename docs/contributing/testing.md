@@ -104,7 +104,7 @@ A test that fails without a reason is a fault. Repair it, and do not add a retry
 
 ## Film a test
 
-Show a change in a pull request with a film of a test. Each test with [`in_dolphin`](../testing.md#test-the-real-program-in-dolphin) can become one, with sound. Name the program and a part of the test's sentence:
+Show a change in a pull request with a film of a test. [Show before and after](../../CONTRIBUTING.md#show-before-and-after) has the steps. Each test with [`in_dolphin`](../testing.md#test-the-real-program-in-dolphin) can become one, with sound. Name the program and a part of the test's sentence:
 
 ```bash
 porpoise film moon-lander "coins on the memory card"
@@ -115,5 +115,5 @@ The film is in `.gcdev/films`. Below the game it shows the sentence of the test 
 | Option | What it does |
 |---|---|
 | `--clean` | leaves out the text and the buttons |
-| `--before main` | also films the code of that commit, and puts both side by side. The commit must already have `in_dolphin` |
+| `--before main` | also films the game at that commit of its own repository, and puts both side by side. The commit must already have `in_dolphin` |
 | `--to FOLDER` | saves the film in this folder |

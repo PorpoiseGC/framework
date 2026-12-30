@@ -6,13 +6,39 @@ Thank you for looking. You can help most by making something small with Porpoise
 
 ## Change something
 
-1. For anything larger than a small fix, open an issue first, so that you do not work on something that cannot be merged. Begin the issue with the line of code that you want to write in a game.
-2. Read [How the code is organized](docs/contributing/architecture.md). It has the folders and the rules.
-3. Try your change in a game. `porpoise new trial --path` makes one that uses your copy of Porpoise.
-4. [Write a test](docs/contributing/testing.md), such as `it!("takes a life for a rock", { … })`.
-5. [Run the checks](docs/contributing/checks.md) for what you changed. They run on your Mac, and nothing runs them on GitHub.
+You can open a pull request without an issue, also for something large.
+
+1. Read [How the code is organized](docs/contributing/architecture.md). It has the folders and the rules.
+2. Try your change in a game. `porpoise new trial --path` makes one that uses your copy of Porpoise.
+3. [Write a test](docs/contributing/testing.md), such as `it!("takes a life for a rock", { … })`.
+4. [Run the checks](docs/contributing/checks.md) for what you changed. They run on your Mac, and nothing runs them on GitHub.
+5. If the player can see or hear the change, [show it before and after](#show-before-and-after).
 
 To add a program to the samples, see [Add a sample program](docs/contributing/samples.md). For docs, comments and messages, see [the rules for them](docs/writing.md).
+
+## Show before and after
+
+A film or two screenshots let a reviewer see your change at once. Porpoise makes both, without a window.
+
+**A film:** `porpoise film` records a [test that runs in Dolphin](docs/testing.md#test-the-real-program-in-dolphin), with sound. When you change a game that is in git, such as a sample, one command makes both films and puts them side by side:
+
+```bash
+porpoise film star-catcher "best score" --before main
+```
+
+When you change Porpoise itself, film a test of your trial game twice. Commit your change first. Then, in the folder of the trial game:
+
+1. Check out `main` in your copy of Porpoise, and run `porpoise film trial "ship moving" --to before`.
+2. Check out your branch, and run `porpoise film trial "ship moving" --to after`.
+3. Put the two films side by side:
+
+```bash
+ffmpeg -i before/shows-the-ship-moving.mp4 -i after/shows-the-ship-moving.mp4 -filter_complex hstack before-and-after.mp4
+```
+
+**Screenshots:** `gc.shot('menu')` in a [script](docs/scripts.md) saves one. Run `porpoise flow` with the old code, copy the images out of `.gcdev/runs`, and run it again with the new code.
+
+Drag the files into the description of your pull request on GitHub. [Film a test](docs/contributing/testing.md#film-a-test) has the other options.
 
 ## What we cannot take
 
@@ -36,7 +62,7 @@ Say what changed and why, in as few words as that takes. The diff shows how.
 - **Leave out:** how you worked, what you tried first, a list of files, a retelling of the diff, and a list of passed checks. A rule for later changes goes into the docs.
 - **Format:** one paragraph is one line, never wrapped by hand. Attribution lines that AI tools add stay as they are.
 
-A pull request is squashed into one commit, so its title follows the same rules. Its description can also have screenshots from before and after for anything visible, a short code example for a new API, how to try it, and where a reviewer should look. Skip headings for a small change. Drop every template line that has nothing to say.
+A pull request is squashed into one commit, so its title follows the same rules. Its description has a [film or screenshots from before and after](#show-before-and-after) for anything that the player notices. It can also have a short code example for a new API, how to try it, and where a reviewer should look. Skip headings for a small change. Drop every template line that has nothing to say.
 
 | | Good | Bad |
 |---|---|---|
@@ -58,7 +84,9 @@ Pull request template:
 ```markdown
 <What was wrong or missing, and what is different now.>
 
-**Try it:** <command, or screenshots from before and after>
+<Film or screenshots from before and after>
+
+**Try it:** <command>
 **Look at:** <risk or open question>
 Fixes #<number>
 ```

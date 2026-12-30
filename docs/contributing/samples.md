@@ -1,6 +1,6 @@
 # Add a sample program
 
-Make a small, finished program for [porpoise-samples](https://github.com/PorpoiseGC/porpoise-samples) that shows others how to use Porpoise. Open an issue there first, and say what the program will show.
+Make a small, finished program for [porpoise-samples](https://github.com/PorpoiseGC/porpoise-samples) that shows others how to use Porpoise. Say in the pull request what the program shows, and add a [film](testing.md#film-a-test).
 
 ## Learn from the docs first
 
