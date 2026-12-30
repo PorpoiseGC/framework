@@ -317,6 +317,17 @@ mod tests {
         fn draw(&self) {}
     }
 
+    it!("gives nothing for a stick that rests a little off its middle", {
+        expect(even(10, -10)).to_be(vec2(0, 0));
+        expect(even(0, 14)).to_be(vec2(0, 0));
+        expect(even(0, 20).length()).to_be_greater_than(0.0);
+    });
+
+    it!("moves up on the screen when the stick goes up", {
+        expect(even(0, 127)).to_be(vec2(0, -1));
+        expect(even(127, 0)).to_be(vec2(1, 0));
+    });
+
     it!("shakes only the controller that was asked, and stops by itself", {
         start(Quiet);
         (1..=4).for_each(|number| controller(number).plug_in());
