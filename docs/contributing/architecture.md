@@ -14,24 +14,45 @@ The console has no operating system, so step 2 adds `no_std`. Tests on the Mac a
 
 ## Where things are
 
-| Folder | Contents |
-|---|---|
-| `crates/porpoise/src/graphics` | images, text, shapes, models and the camera. `queue.rs` joins flat drawings that follow each other and share a texture |
-| `crates/porpoise/src/scene` | scenes, the main loop in `run.rs`, and new code for a running game in `reload.rs` |
-| `crates/porpoise/src/view` | layout, focus and drawing of views |
-| `crates/porpoise/src/storage` | saves, SD card files and whole memory cards |
-| `crates/porpoise/src/sound` | sounds, music and streams |
-| `crates/porpoise/src/net` | the web server, and fetching a page |
-| `crates/porpoise/src/math` | vectors, matrices and functions for numbers |
-| `crates/porpoise/src/testing` | what tests use, such as `press`, `see` and `expect` |
-| `crates/porpoise/src/sys` | the border with C. `console` calls the engine, and `pretend` is a simulated console for tests on the Mac. The two have the same functions |
-| `crates/porpoise/engine` | the C code. `engine.h` lists everything that Rust can call |
-| `crates/porpoise/engine/loader` | a program of about 2 KB that stays in memory, starts other programs from the disc, and draws while they load |
-| `crates/porpoise-build` | the converters for assets |
-| `crates/porpoise-macros` | `it!`, `view!` and `view_file!`. `tags.rs` and `blade.rs` each read one way to write a view, and `code.rs` and `element.rs` write the Rust code for both |
-| `porpoise`, `tool` | the command, and the scripts behind it |
-| `checks` | two programs that test the engine in [Dolphin](../glossary.md#dolphin) |
-| `template` | the game that `porpoise new` copies |
+The repository has these folders. The list below the tree names files that are hard to find.
+
+```text
+framework/
+├── porpoise                  # The command
+├── tool/                     # The Python scripts behind the command
+│   └── container/            # Compiles the C engine and links the program, in Docker
+├── crates/
+│   ├── porpoise/             # The package that a game uses
+│   │   ├── src/              # The Rust code
+│   │   │   ├── graphics/     # Images, text, shapes, models and the camera
+│   │   │   ├── math/         # Vectors, matrices and functions for numbers
+│   │   │   ├── net/          # The web server, and fetching a page
+│   │   │   ├── scene/        # Scenes, and the main loop in run.rs
+│   │   │   ├── sound/        # Sounds, music and streams
+│   │   │   ├── storage/      # Saves, SD card files and whole memory cards
+│   │   │   ├── sys/          # The border with C
+│   │   │   │   ├── console/  # Calls the engine
+│   │   │   │   └── pretend/  # A simulated console, for tests on the Mac
+│   │   │   ├── testing/      # What tests use, such as press, see and expect
+│   │   │   └── view/         # Layout, focus and drawing of views
+│   │   ├── engine/           # The C code
+│   │   │   ├── engine.h      # Everything that Rust can call
+│   │   │   └── loader/       # Starts other programs from the disc
+│   │   └── fonts/            # The built-in font
+│   ├── porpoise-build/       # Converts the assets of a game
+│   └── porpoise-macros/      # it!, view! and view_file!
+├── checks/                   # Two programs that test the engine in Dolphin
+├── template/                 # The game that porpoise new copies
+└── docs/                     # These pages
+    ├── api/                  # The API reference, made from the comments in the code
+    └── contributing/         # Pages for people who change Porpoise
+```
+
+- `sys/console` and `sys/pretend` have the same functions.
+- `scene/reload.rs` puts new code into a running game.
+- `graphics/queue.rs` joins flat drawings that follow each other and share a texture.
+- In `porpoise-macros`, `tags.rs` and `blade.rs` each read one way to write a view. `code.rs` and `element.rs` write the Rust code for both.
+- `engine/loader` is a program of about 2 KB. It stays in memory, and draws while the next program loads.
 
 `porpoise`, `porpoise-build` and `porpoise-macros` are packages on crates.io. A game names the first two. The command, the docs and `checks` are only in this repository. The samples are in [porpoise-samples](https://github.com/PorpoiseGC/porpoise-samples).
 

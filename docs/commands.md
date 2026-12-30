@@ -81,15 +81,15 @@ To play without your old saves, see [Start again while you develop](saving.md#st
 `porpoise new moon-lander` makes these files:
 
 ```text
-moon-lander
-├── Cargo.toml       the packages that the game uses, and the version of Porpoise
-├── build.rs         turns the files in assets into code
-├── gcdev.toml       the budget for porpoise perf
-├── assets           images, sounds, models and text
-├── flows/play.py    a script that plays the game in Dolphin
-└── src
-    ├── lib.rs       the game
-    └── tests.rs     its tests
+moon-lander/
+├── Cargo.toml     # The packages that the game uses, and the version of Porpoise
+├── build.rs       # Turns the files in assets into code
+├── gcdev.toml     # The budget for porpoise perf
+├── assets/        # Images, sounds, models and text
+├── flows/play.py  # A script that plays the game in Dolphin
+└── src/
+    ├── lib.rs     # The game
+    └── tests.rs   # Its tests
 ```
 
 You can move the folder anywhere. [Views](views.md) in files of their own go into a folder `views`, beside `src`.
