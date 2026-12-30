@@ -13,6 +13,9 @@ mod watched;
 #[cfg(watched)]
 pub use watched::*;
 
+/// Work for a thread in the background.
+pub type Work = alloc::boxed::Box<dyn FnOnce() + Send>;
+
 /// How an image or a model mixes with what is behind it.
 #[repr(i32)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

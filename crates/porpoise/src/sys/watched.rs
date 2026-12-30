@@ -72,6 +72,9 @@ pub struct Pretend {
     pub pages: Vec<String>,
     pub web: BTreeMap<String, Vec<u8>>,
     pub without_network: bool,
+    /// Whether there is no memory for a thread.
+    #[cfg(not(target_os = "none"))]
+    pub has_no_threads: bool,
 }
 
 impl Pretend {

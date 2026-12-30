@@ -29,7 +29,7 @@ unsafe extern "C" {
     fn eng_quit();
     fn eng_reset_was_pressed() -> i32;
     fn eng_free(memory: *mut u8);
-    fn eng_background(work: extern "C" fn(*mut c_void), with: *mut c_void);
+    fn eng_background(work: extern "C" fn(*mut c_void), with: *mut c_void) -> bool;
     fn atan2f(y: f32, x: f32) -> f32;
     fn expf(x: f32) -> f32;
     fn powf(base: f32, x: f32) -> f32;
@@ -72,14 +72,18 @@ pub fn motor(port: usize, on: bool) {
     unsafe { eng_motor(port as i32, on as i32) }
 }
 
-/// Runs `work` in a thread that gets the processor while the game waits for the TV.
-pub fn background(work: alloc::boxed::Box<dyn FnOnce() + Send>) {
+/// Runs `work` in a thread that gets the processor while the game waits for the TV. Gives it back if there is no memory for a thread.
+pub fn background(work: super::Work) -> Result<(), super::Work> {
+    use alloc::boxed::Box;
     extern "C" fn run(with: *mut c_void) {
-        let work = unsafe { alloc::boxed::Box::from_raw(with as *mut alloc::boxed::Box<dyn FnOnce() + Send>) };
+        let work = unsafe { Box::from_raw(with as *mut super::Work) };
         work()
     }
-    let with = alloc::boxed::Box::into_raw(alloc::boxed::Box::new(work));
-    unsafe { eng_background(run, with as *mut c_void) }
+    let with = Box::into_raw(Box::new(work));
+    if unsafe { eng_background(run, with as *mut c_void) } {
+        return Ok(());
+    }
+    Err(*unsafe { Box::from_raw(with) })
 }
 
 /// A text for C on the stack, with a 0 at its end. A text longer than 255 bytes is cut.

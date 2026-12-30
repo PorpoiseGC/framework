@@ -35,8 +35,12 @@ pub fn pow(base: f32, x: f32) -> f32 {
 }
 
 /// Does the work at once, so that a test gets the same result each time.
-pub fn background(work: std::boxed::Box<dyn FnOnce() + Send>) {
-    work()
+pub fn background(work: super::Work) -> Result<(), super::Work> {
+    if console(|c| c.has_no_threads) {
+        return Err(work);
+    }
+    work();
+    Ok(())
 }
 
 pub fn pads() -> [Pad; 4] {

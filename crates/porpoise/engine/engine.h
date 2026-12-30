@@ -134,8 +134,8 @@ const char *eng_last_program(void);
 void *eng_memory(uint32_t bytes, uint32_t align);
 void eng_free(void *memory);
 
-/* Runs `work` in a thread that gets the processor while the game waits. */
-void eng_background(void (*work)(void *), void *with);
+/* Runs `work` in a thread that gets the processor while the game waits. Returns `false`, and does nothing, without memory for one. */
+bool eng_background(void (*work)(void *), void *with);
 uint32_t eng_memory_left(void);
 
 /* ---- the Reset button, and the end of the program: reset.c ---- */

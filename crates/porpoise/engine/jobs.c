@@ -151,13 +151,17 @@ static void *run_own(void *with)
 	return NULL;
 }
 
-void eng_background(void (*work)(void *), void *with)
+bool eng_background(void (*work)(void *), void *with)
 {
 	OwnWork *own = malloc(sizeof *own);
+	if (!own)
+		return false;
 	*own = (OwnWork){work, with};
 	lwp_t thread;
-	if (LWP_CreateThread(&thread, run_own, own, NULL, STACK, BACKGROUND_PRIORITY) != 0)
-		run_own(own); /* no room for a thread */
-	else
-		LWP_DetachThread(thread);
+	if (LWP_CreateThread(&thread, run_own, own, NULL, STACK, BACKGROUND_PRIORITY) != 0) {
+		free(own);
+		return false;
+	}
+	LWP_DetachThread(thread);
+	return true;
 }
