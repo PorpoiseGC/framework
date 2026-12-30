@@ -606,8 +606,17 @@ impl Gx {
         self.coordinates.scale(coordinate, size.is_some());
         unsafe {
             GX_SetTexCoordScaleManually(coordinate, size.is_some() as u8, width, height);
-            GX_SetTexCoordBias(coordinate, 0, 0); // with it, the chip moves a coordinate by whole sizes, which is wrong for a texture with `Wrap::Clamp`
+            GX_SetTexCoordBias(coordinate, 0, 0);
         }
+    }
+    /// Sets in which directions coordinate 0 to 7 repeats, after [`tex_coord_scale`](Gx::tex_coord_scale), which turns both off.
+    ///
+    /// The chip then moves the coordinates of a triangle by whole repeats, close to 0, where they are exact. Turn a direction on if all textures of the coordinate repeat or are uniform in it. A texture with [`Wrap::Clamp`] would show another part. Without `tex_coord_scale`, the chip takes this from the texture.
+    ///
+    /// In C: `GX_SetTexCoordBias`.
+    pub fn tex_coord_bias(&mut self, coordinate: u8, across: bool, down: bool) {
+        within(coordinate, 8, "texture coordinates");
+        unsafe { GX_SetTexCoordBias(coordinate, across as u8, down as u8) }
     }
     /// Loads matrix 0 to 19 for `after` in [`tex_coord_3x4`](Gx::tex_coord_3x4).
     ///
