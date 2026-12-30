@@ -85,6 +85,8 @@ A rectangle on the screen, in pixels.
 fn element_rect(name: &str) -> Rect
 ```
 
-Returns the position and size of the element with this name, so that `draw` can draw there. Write `<space name="bars" class="h-32" />`, and then `element_rect("bars")`. If no element has the name, all numbers are 0.
+Returns the position and size of the element with this name, so that `draw` can draw there. Write `<space name="bars" class="h-32" />`, and then `element_rect("bars")`.
+
+If no element has the name, all numbers are 0. A debug build then logs the names that exist, once for each wrong name.
 
 Made from [`crates/porpoise/src/view/mod.rs`](../../crates/porpoise/src/view/mod.rs), [`crates/porpoise/src/view/focus.rs`](../../crates/porpoise/src/view/focus.rs).
