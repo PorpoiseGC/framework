@@ -66,6 +66,7 @@ Not included in `porpoise::prelude`: each entry shows the `use` line that it nee
 | [`Gx::tex_coord`](#gxtex_coord) | Makes coordinate 0 to 7 from a part of the vertex, times a matrix with two rows. |
 | [`Gx::tex_coord_3x4`](#gxtex_coord_3x4) | Makes coordinate 0 to 7 with a matrix of three rows. |
 | [`Gx::tex_coord_scale`](#gxtex_coord_scale) | Sets the size in pixels that coordinate 0 to 7 is multiplied by, whatever its textures have. |
+| [`Gx::tex_coord_bias`](#gxtex_coord_bias) | Sets in which directions coordinate 0 to 7 repeats, after [`tex_coord_scale`](#gxtex_coord_scale), which turns both off. |
 | [`Gx::after_matrix`](#gxafter_matrix) | Loads matrix 0 to 19 for `after` in [`tex_coord_3x4`](#gxtex_coord_3x4). |
 | [`Gx::num_tev_stages`](#gxnum_tev_stages) | Sets how many stages each pixel goes through, 1 to 16. |
 | [`Gx::plain_colors`](#gxplain_colors) | Shows the vertex colors and nothing else. |
@@ -584,6 +585,18 @@ In C: `GX_SetTexCoordScaleManually`, `GX_SetTexCoordBias`.
 **Panics**
 
 Panics if a side is 0 or above 1024.
+
+#### `Gx::tex_coord_bias`
+
+```rust,ignore
+fn tex_coord_bias(&mut self, coordinate: u8, across: bool, down: bool)
+```
+
+Sets in which directions coordinate 0 to 7 repeats, after [`tex_coord_scale`](#gxtex_coord_scale), which turns both off.
+
+The chip then moves the coordinates of a triangle by whole repeats, close to 0, where they are exact. Turn a direction on if all textures of the coordinate repeat or are uniform in it. A texture with `Wrap::Clamp` would show another part. Without `tex_coord_scale`, the chip takes this from the texture.
+
+In C: `GX_SetTexCoordBias`.
 
 #### `Gx::after_matrix`
 
@@ -2113,7 +2126,7 @@ In C: `GX_ReadPixMetric`.
 | `GX_SetTevOrder` | [`Gx::tev_order`](#gxtev_order) |
 | `GX_SetTevSwapMode` | [`Gx::tev_swap`](#gxtev_swap) |
 | `GX_SetTevSwapModeTable` | [`Gx::swap_table`](#gxswap_table) |
-| `GX_SetTexCoordBias` | [`Gx::tex_coord_scale`](#gxtex_coord_scale) |
+| `GX_SetTexCoordBias` | [`Gx::tex_coord_scale`](#gxtex_coord_scale), [`Gx::tex_coord_bias`](#gxtex_coord_bias) |
 | `GX_SetTexCoordGen2` | [`Gx::tex_coord`](#gxtex_coord), [`Gx::tex_coord_3x4`](#gxtex_coord_3x4) |
 | `GX_SetTexCoordScaleManually` | [`Gx::tex_coord_scale`](#gxtex_coord_scale) |
 | `GX_SetTexCopyDst` | [`Gx::copy_screen`](#gxcopy_screen) |
