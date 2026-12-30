@@ -53,6 +53,7 @@ it!("forgets the stages that a later drawing does not use", {
 });
 
 #[test]
+#[cfg(debug_assertions)] // a release does not look for it
 #[should_panic(expected = "stages 0 and 1 share texture coordinate 0, but their textures have 64x32 and 32x32 pixels")]
 fn refuses_one_coordinate_for_two_sizes() {
     two_stages([64, 32], [0, 0]);
@@ -71,6 +72,30 @@ fn refuses_too_many_vertices() {
 fn refuses_too_many_vertices_inline() {
     draw(|gx| {
         gx.begin_inline(Primitive::Points, 2, 70_000);
+    });
+}
+
+it!("takes the last vertex format", {
+    draw(|gx| {
+        gx.begin(Primitive::Triangles, 7, 3);
+        gx.begin_inline(Primitive::Triangles, 7, 3);
+    });
+    expect(state().counts.triangles).to_be(1);
+});
+
+#[test]
+#[should_panic(expected = "there are 8 vertex formats, 0 to 7, and not 8")]
+fn refuses_a_format_that_does_not_exist() {
+    draw(|gx| {
+        gx.begin(Primitive::Triangles, 8, 3);
+    });
+}
+
+#[test]
+#[should_panic(expected = "there are 8 vertex formats, 0 to 7, and not 8")]
+fn refuses_a_format_that_does_not_exist_inline() {
+    draw(|gx| {
+        gx.begin_inline(Primitive::Triangles, 8, 3);
     });
 }
 

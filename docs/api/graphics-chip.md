@@ -411,7 +411,7 @@ In C: `GX_Begin`.
 
 **Panics**
 
-Panics if `count` is above 65,535. In a debug build, also if two stages share a coordinate for textures of different sizes, see [`tev_order`](#gxtev_order).
+Panics if `format` is above 7 or `count` above 65,535. In a debug build, also if two stages share a coordinate for textures of different sizes, see [`tev_order`](#gxtev_order).
 
 #### `Gx::begin_inline`
 
@@ -423,7 +423,7 @@ Writes the command for `count` vertices without sending settings first. Use it f
 
 **Panics**
 
-Panics if `count` is above 65,535.
+Panics if `format` is above 7 or `count` above 65,535.
 
 #### `Gx::count`
 

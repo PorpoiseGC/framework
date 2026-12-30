@@ -415,10 +415,11 @@ impl Gx {
     /// In C: `GX_Begin`.
     ///
     /// # Panics
-    /// Panics if `count` is above 65,535. In a debug build, also if two stages share a coordinate for textures of different sizes, see [`tev_order`](Gx::tev_order).
+    /// Panics if `format` is above 7 or `count` above 65,535. In a debug build, also if two stages share a coordinate for textures of different sizes, see [`tev_order`](Gx::tev_order).
     #[inline]
     #[track_caller]
     pub fn begin(&mut self, primitive: Primitive, format: u8, count: usize) -> Vertices<'_> {
+        within(format, 8, "vertex formats");
         let count = few(count);
         self.coordinates.check();
         #[cfg(target_os = "none")]
@@ -439,10 +440,11 @@ impl Gx {
     /// Writes the command for `count` vertices without sending settings first. Use it for the second and later strips in [`record`](Gx::record), and where every byte counts.
     ///
     /// # Panics
-    /// Panics if `count` is above 65,535.
+    /// Panics if `format` is above 7 or `count` above 65,535.
     #[inline(always)]
     #[track_caller]
     pub fn begin_inline(&mut self, primitive: Primitive, format: u8, count: usize) -> Vertices<'_> {
+        within(format, 8, "vertex formats"); // more would change the primitive
         let count = few(count);
         pipe_u8(primitive as u8 | format);
         pipe_u16(count);
