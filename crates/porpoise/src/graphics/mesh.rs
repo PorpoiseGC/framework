@@ -35,6 +35,7 @@ pub struct MeshBuilder {
 pub struct Mesh {
     shape: Box<Shape>,
     _list: Vec<Line>,
+    _whole: Box<[sys::Piece]>,
     parts: Box<[sys::Part]>,
 }
 
@@ -144,6 +145,20 @@ impl MeshBuilder {
         let list = in_lines(&self.commands(scale));
         sys::flush_memory(list.as_ptr() as *const u8, size_of_val(&*list));
 
+        let corners = self.corners.len() as u32;
+        // One piece with everything, so that `porpoise perf` counts it.
+        let whole: Box<[sys::Piece]> = Box::new([sys::Piece {
+            start: 0,
+            bytes: size_of_val(&*list) as u32,
+            corners,
+            triangles: corners / 3,
+            axis: [0.0; 3],
+            near: 0.0,
+            lean: 2.0, // more than 1: always drawn, whichever way its faces look
+            middle: [0.0; 3],
+            radius: reach,
+        }]);
+
         let texture = self.image.map(|image| image.texture);
         let kind =
             part::COLORS | if self.lit { part::NORMALS } else { 0 } | if texture.is_some() { part::TEXTURE } else { 0 };
@@ -154,7 +169,8 @@ impl MeshBuilder {
             palette: core::ptr::null(),
             color: WHITE.0,
             kind,
-            pieces: &[],
+            // SAFETY: this `Mesh` holds the box, which never moves.
+            pieces: unsafe { &*(&*whole as *const [sys::Piece]) },
         };
         let parts: Box<[sys::Part]> = if self.is_empty() { Box::new([]) } else { Box::new([part]) };
         // SAFETY: the shape points to the parts, and the parts to the list. This `Mesh` holds all three in boxes that never move.
@@ -165,7 +181,7 @@ impl MeshBuilder {
             reach,
             scale,
         });
-        Mesh { shape, _list: list, parts }
+        Mesh { shape, _list: list, _whole: whole, parts }
     }
 
     fn commands(&self, scale: f32) -> Vec<u8> {
@@ -252,7 +268,7 @@ impl Drawable for &Mesh {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::*;
+    use crate::{prelude::*, state::state, testing::*};
 
     /// Returns the corners as the chip gets them: read from the finished list and multiplied by the scale.
     fn sent(mesh: &Mesh) -> Vec<Vec3> {
@@ -280,6 +296,19 @@ mod tests {
                 expect((v + 7.1).abs().min((v - 3.0).abs())).to_be_less_than(0.001);
             }
         }
+    });
+    it!("counts the vertices and triangles of a mesh in what a frame costs", {
+        struct World(Mesh);
+        impl Scene for World {
+            fn draw(&self) {
+                camera(Camera::new(vec3(0, 2, 6), vec3(0, 0, 0)));
+                draw(&self.0, vec3(0, 0, 0));
+            }
+        }
+        start(World(block(-1.0, 1.0)));
+
+        let counts = state().counts;
+        expect((counts.corners, counts.triangles)).to_be((36, 12)); // six sides of two triangles
     });
     it!("sends the shared corner of two meshes to the same spot", {
         let shared = |mesh: Mesh, v: f32| sent(&mesh).into_iter().find(|corner| corner.near(vec3(v, v, v), 0.01));

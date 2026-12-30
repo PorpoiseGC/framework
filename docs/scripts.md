@@ -116,6 +116,8 @@ all_vertices = 10000  # vertices of everything that is drawn
 overdraw = 3.0        # how many times the average pixel is drawn
 ```
 
+`all_vertices` counts images, text, shapes, models and the meshes that your game builds. A rectangle, an image or a character has 4 vertices, and a box from `MeshBuilder::block` has 36. A limit for `triangles` counts only what is in the 3D world.
+
 To measure a later part of the game, play a script. The command below plays `flows/level.py`, which must end within 2700 frames (45 seconds):
 
 ```bash

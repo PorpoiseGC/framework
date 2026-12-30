@@ -40,8 +40,9 @@ pub struct State {
 #[derive(Default, Clone, Copy)]
 pub struct Counts {
     pub batches: u32,
-    /// Vertices of images, text and models together.
+    /// Vertices of everything that is drawn.
     pub corners: u32,
+    /// Triangles in the world, and not those of flat images and text.
     pub triangles: u32,
     pub models: u32,
     pub hidden: u32,

@@ -150,7 +150,7 @@ pub struct Part {
     pub palette: *const u8,
     pub color: u32,
     pub kind: u32,
-    /// The pieces of the list. Empty for a list that is always drawn whole.
+    /// The pieces of the list. A list with only one is always drawn whole.
     pub pieces: &'static [Piece],
 }
 
