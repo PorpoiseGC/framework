@@ -133,6 +133,7 @@ def add_dolphin_commands(commands):
     perf = add_command(commands, 'perf', flows.perf_command, perf_help)
     perf.add_argument('--flow')
     perf.add_argument('--frames', type=int, help='frames to measure: 240, or 2700 with --flow. The script must end before that')
+    perf.add_argument('--skip', type=int, help='frames before the first one that counts, such as those of a loading screen: 30')
     perf.add_argument('--save', action='store_true')
     perf.add_argument('--budget')
 

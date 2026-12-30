@@ -12,6 +12,7 @@ from workspace import DOLPHINS, choose_game, home, short
 from gcdev import cli
 
 FRAMES = 240                  # that perf measures
+SKIPPED = 30                  # frames before them
 FRAMES_WITH_FLOW = 2700       # 45 seconds
 
 # Dolphin 2612 and later copy less of the processor's cache, so correct programs fail there too. gcdev's own Dolphin is older. If a newer one replaces it, add CPUCore=0, the slow and exact processor.
@@ -31,7 +32,7 @@ GCDEV_OPTIONS = {
     'speed': '1.0',
     'scene': None,
     'frames': FRAMES,
-    'warmup': 30,
+    'warmup': SKIPPED,
     'hz': 1009,
     'flow': None,
     'save': False,
@@ -78,7 +79,7 @@ def perf_command(arguments):
     frames = arguments.frames or (FRAMES_WITH_FLOW if arguments.flow else FRAMES)
     run_gcdev(
         cli.cmd_perf, game,
-        flow=arguments.flow, frames=frames, save=arguments.save, scene=arguments.budget,
+        flow=arguments.flow, frames=frames, warmup=arguments.skip or SKIPPED, save=arguments.save, scene=arguments.budget,
         set=settings_of_flow(game, arguments.flow),
         arg=['see=1'] if arguments.flow else [],    # a script waits for text on the screen, and the game only reports its text with this setting
     )

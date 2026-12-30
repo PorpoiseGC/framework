@@ -127,6 +127,7 @@ porpoise perf --flow level
 | Option | What it does |
 |---|---|
 | `--frames 600` | Measures 600 frames |
+| `--skip 700` | Starts to measure after 700 frames, for a game that loads for a while |
 | `--budget Boss` | Uses the limits under `[budget.Boss]` |
 | `--save` | Keeps the numbers. Later runs show what changed by 2% or more |
 
