@@ -18,7 +18,7 @@ pub struct Sound {
     pub channels: Vec<Packed>,
 }
 
-struct Wav<'a> {
+pub(crate) struct Wav<'a> {
     channels: usize,
     rate: u32,
     bits: u16,
@@ -97,6 +97,14 @@ impl Wav<'_> {
             loop_start,
             channels: (0..channels.min(2)).map(channel).map(pack).collect(),
         })
+    }
+
+    /// Returns the sound without packing it: the channels, the samples in a second and the start of its loop.
+    pub(crate) fn plain(bytes: &[u8]) -> Result<(Vec<Vec<i16>>, u32, Option<usize>)> {
+        let wav = Wav::read(bytes)?;
+        let all = wav.values()?;
+        let channel = |side: usize| all.iter().skip(side).step_by(wav.channels).map(|&value| value as i16).collect();
+        Ok(((0..wav.channels.min(2)).map(channel).collect(), wav.rate, wav.loop_start))
     }
 
     /// Returns all samples as 16-bit values, with the channels in turn.

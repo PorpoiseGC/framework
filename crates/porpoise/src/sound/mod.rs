@@ -1,8 +1,10 @@
 //! Play sounds and music.
 mod looping_sound;
+mod song;
 pub mod stream;
 
 pub use looping_sound::LoopingSound;
+pub use song::Song;
 
 use crate::{state::state, sys};
 

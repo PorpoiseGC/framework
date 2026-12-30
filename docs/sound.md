@@ -185,6 +185,43 @@ Reference: [`Stream::open`](api/sound.md#streamopen), [`Stream::free_samples`](a
 
 Only one stream can be open. It does not use one of the 15 sounds.
 
+## Long music from a file
+
+A `Song` is read from an [SD card](files-and-network.md) or the disc while it plays, so it can be longer than the memory. It needs 130 KB, for a song of any length. Pack a WAV file with stereo sound into a song in your [`build.rs`](making-assets.md), or in a small program on your computer:
+
+```rust,ignore
+porpoise_build::write_song("music/road.wav", "card/music/road.song", true)?; // true: starts again at the end
+```
+
+A song gives you samples, and you push them into a [`Stream`](#sound-that-you-make):
+
+```rust,scene
+use porpoise::{sound::Song, stream::Stream};
+
+struct Drive {
+    stream: Stream,
+    road: Song,
+}
+
+impl Default for Drive {
+    fn default() -> Self {
+        Drive { stream: Stream::open(32_000), road: Song::open("music/road.song") }
+    }
+}
+
+impl Scene for Drive {
+    fn update(&mut self) {
+        let mut pairs = vec![[0; 2]; self.stream.free_samples()];
+        let count = self.road.read(&mut pairs);
+        self.stream.push_stereo(&pairs[..count]);
+    }
+}
+```
+
+Reference: [`Song::open`](api/sound.md#songopen), [`Stream::open`](api/sound.md#streamopen), [`Song::read`](api/sound.md#songread), [`Stream::push_stereo`](api/sound.md#streampush_stereo)
+
+Open the stream with the rate of the WAV file. To fade from one song to another, read both and add their samples. If the file is missing, `error()` says why, and the game goes on without music.
+
 ## Test a sound
 
 In a [test](testing.md), `hear(COIN)` fails when the game did not play the sound. `times_heard(COIN)` counts it, and `hear_music(TUNE)` fails when this music is not playing.
