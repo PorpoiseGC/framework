@@ -25,6 +25,9 @@ unsafe impl<T: Send> Sync for Shared<T> {}
 ///
 /// The work can only calculate. It must not draw, play sounds, read the controllers, or call anything else of Porpoise except its math. Give it a copy of what it needs, and `move` it in.
 ///
+/// # Panics
+/// If the work panics, the game stops with that message at its next update. An allocation that fails is a panic too, so make large results in parts.
+///
 /// # Examples
 /// ```ignore
 /// use porpoise::task::spawn;

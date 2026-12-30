@@ -60,6 +60,7 @@ class ConsoleCheck:
             ('speed_overlap', self.speed, 0, False),
             ('log', self.no_slow_frames, 0, False),
             ('log, slow', self.slow_frames, SLOW, False),
+            ('failed_work', self.failed_work, 0, False),
             ('lid', self.lid, 0, True),
             ('lid closes', self.lid_closes, 0, True),
         ]
@@ -96,6 +97,12 @@ class ConsoleCheck:
         """Checks that a slow game has the same number of updates in a second."""
         took = int(gc.wait_log(r'300 updates took (\d+) ms', 30)[1])
         gc.expect(4750 <= took <= 5250, f'300 updates took {took} ms, and 5000 were right')
+
+    def failed_work(self, gc):
+        """Checks that the game reports a panic of work in the background."""
+        gc.may_stop = True
+        gc.until('the reason', lambda: gc.stopped, 15)
+        gc.expect('no result' in gc.stopped and 'lib.rs' in gc.stopped, f'it said {gc.stopped}')
 
     def rumble(self, gc):
         ran = int(gc.wait_log(r'motor ran (\d+) updates', 20)[1])

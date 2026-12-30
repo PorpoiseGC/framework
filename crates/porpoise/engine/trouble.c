@@ -5,6 +5,34 @@
 #include <stdlib.h>
 #include <string.h>
 
+static lwp_t game_thread = LWP_THREAD_NULL;
+
+/* What stopped work in the background. */
+static struct {
+	vu32 happened;
+	int line;
+	char message[200], file[100];
+} failed_work;
+
+/* Only the game's thread can show a problem: it owns the screen and the text output. So a thread in the background leaves its problem here, and never goes on. */
+static void leave_to_game(const char *message, const char *file, int line)
+{
+	snprintf(failed_work.message, sizeof failed_work.message, "%s", message);
+	snprintf(failed_work.file, sizeof failed_work.file, "%s", file);
+	failed_work.line = line;
+	failed_work.happened = true;
+	for (;;)
+		LWP_SuspendThread(LWP_GetSelf());
+}
+
+static void stop_for_failed_work(void)
+{
+	if (!failed_work.happened)
+		return;
+	failed_work.happened = false;
+	eng_stop(failed_work.message, failed_work.file, failed_work.line);
+}
+
 #ifdef GCDEV
 #define ENDLESS_LOOP 99 /* gcdev's code for a frame that took over two seconds */
 
@@ -14,7 +42,6 @@ extern void (*gcdev_recover)(void);
 static jmp_buf safe_place;
 static char reason[300];
 static bool trying;
-static lwp_t game_thread; /* only this one can go back to the safe place */
 vu32 porpoise_broke; /* scripts count these */
 
 /* gcdev calls this after the processor stopped at an instruction. */
@@ -50,6 +77,7 @@ int eng_try(void (*work)(void *), void *with, char *problem, int size)
 	game_thread = LWP_GetSelf();
 	trying = true;
 	eng_still_alive();
+	stop_for_failed_work();
 	work(with);
 	gcdev_in_game = 0;
 	trying = false;
@@ -60,6 +88,8 @@ int eng_try(void (*work)(void *), void *with, char *problem, int size)
 {
 	(void)problem;
 	(void)size;
+	game_thread = LWP_GetSelf();
+	stop_for_failed_work();
 	work(with);
 	return 1;
 }
@@ -80,11 +110,13 @@ static void crash_screen(const char *message, const char *file, int line)
 
 void eng_stop(const char *message, const char *file, int line)
 {
+	if (game_thread != LWP_THREAD_NULL && LWP_GetSelf() != game_thread)
+		leave_to_game(message, file, line);
 	say_waiting();
 	SYS_Report("stopped: %s (%s line %d)\n", message, file, line);
 #ifdef GCDEV
 	printf("@gc stopped %s line %d: %s\n", file, line, message);
-	if (trying && LWP_GetSelf() == game_thread) {
+	if (trying) {
 		snprintf(reason, sizeof reason, "%s\n%s line %d", message, file, line);
 		longjmp(safe_place, 1);
 	}
