@@ -124,10 +124,10 @@ it!("gives the first value when another type was saved, and says so once", {
     for _ in 0..3 {
         expect(load("best", 0.5f32)).to_be(0.5);
     }
-    expect(told().len()).to_be(1);
-    let told = told().remove(0);
-    assert!(told.starts_with("\"best\" was saved as i32 and is loaded as f32"), "{told}");
     expect(load("best", 0)).to_be(12);
+    let told = told();
+    expect(told.len()).to_be(cfg!(debug_assertions) as usize); // a release says nothing
+    assert!(told.iter().all(|line| line.starts_with("\"best\" was saved as i32 and is loaded as f32")), "{told:?}");
 });
 
 it!("compares the types inside lists, arrays and maps", {
