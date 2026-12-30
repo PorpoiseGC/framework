@@ -1,13 +1,31 @@
-//! Vectors, matrices and functions for decimal numbers. All angles are in degrees.
+//! Vectors, matrices and functions for decimal numbers. Angles are in degrees, except for [`sin`], [`cos`], [`atan2`] and [`exp`], which are those of C.
+mod exact;
 mod matrix;
 mod number;
 mod vec2;
 mod vec3;
 
+pub use exact::{cos, sin};
+pub(crate) use exact::{floor, sqrt};
 pub use matrix::Matrix;
 pub use number::{FloatExt, Number, ease_out_back, smoothstep};
 pub use vec2::{Vec2, vec2};
 pub use vec3::{Vec3, vec3};
+
+const ALL_WHOLE: f32 = 8_388_608.0; // from this size on, every f32 is a whole number
+
+/// Returns the angle of a direction in radians, from -π to π.
+pub fn atan2(y: f32, x: f32) -> f32 {
+    crate::sys::atan2(y, x)
+}
+/// Returns e to the power of `x`.
+pub fn exp(x: f32) -> f32 {
+    crate::sys::exp(x)
+}
+/// Returns `base` to the power of `x`.
+pub fn pow(base: f32, x: f32) -> f32 {
+    crate::sys::pow(base, x)
+}
 
 pub(crate) const RADIANS: f32 = core::f32::consts::PI / 180.0;
 
