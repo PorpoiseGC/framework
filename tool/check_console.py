@@ -148,8 +148,8 @@ class ConsoleCheck:
 
     def has_both_saves(self, gc):
         gc.wait_log('check begins')
-        kept, later = gc.value('check_kept'), gc.value('check_later')
-        gc.expect((kept, later) == (1, 2), f'the card has {kept} and {later} from the frozen game, and not 1 and 2')
+        for name, value in (('check_kept', 1), ('check_later', 2)):
+            gc.wait_value(name, value, timeout=20)  # Dolphin sends the values later than the log
 
     def launcher(self, gc):
         """A launcher on a disc starts a program that freezes. START and Z must lead back to the launcher, and must not count there while they are still down."""
