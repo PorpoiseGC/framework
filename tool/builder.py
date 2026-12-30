@@ -24,7 +24,7 @@ def build(game, kind=DEV):
     with one_at_a_time(game):
         print_warnings(succeed(compile_game(game, kind), lambda messages: hint(messages, home(game) / 'assets')))
         start_container()
-        linked = succeed(run_container_script('build.py', *folders(game), game, kind))
+        linked = succeed(run_container_script('build.py', *folders(game), home(game) / 'gcdev.toml', game, kind))
     print_warnings(linked)
     elf, size = linked.stdout.split()
     return Path(elf), int(size)
@@ -110,10 +110,10 @@ def container_name():
 
 
 def folders(game):
-    """Returns the folders that the scripts in the container need: the C code, its object files, Cargo's libraries, the output, and the game's own C code, if it has any."""
+    """Returns the folders that the scripts in the container need: the C code, its object files, Cargo's libraries, and the output."""
     engine = library_folder() / 'engine'
     objects = target_folder() / 'engine' / hashlib.sha1(str(engine).encode()).hexdigest()[:10]
-    return engine, objects, target_folder() / 'gamecube', output(game), home(game) / 'c'
+    return engine, objects, target_folder() / 'gamecube', output(game)
 
 
 def container_runs():

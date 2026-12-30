@@ -97,7 +97,7 @@ moon-lander/
     └── tests.rs   # Its tests
 ```
 
-You can move the folder anywhere. [Views](views.md) in files of their own go into a folder `views`, and [C code](c-code.md) into a folder `c`, both beside `src`.
+You can move the folder anywhere. [Views](views.md) in files of their own go into a folder `views`, beside `src`.
 
 ## A newer Porpoise
 
