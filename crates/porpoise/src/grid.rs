@@ -228,9 +228,11 @@ pub struct RayHit {
     pub distance: f32,
 }
 
-/// The borders between squares that a line crosses along one axis. `next` is the distance to the next border, and `apart` is the distance from one border to the next.
+/// The borders between squares that a line crosses along one axis. `first` and `next` are the distances to the first and the next border, and `apart` is the distance from one border to the next.
 struct Borders {
     step: i32,
+    first: f32,
+    crossed: f32,
     next: f32,
     apart: f32,
 }
@@ -238,20 +240,24 @@ struct Borders {
 impl Borders {
     fn new(from: f32, direction: f32, size: f32) -> Borders {
         if direction == 0.0 {
-            return Borders { step: 0, next: f32::INFINITY, apart: f32::INFINITY };
+            return Borders { step: 0, first: f32::INFINITY, crossed: 0.0, next: f32::INFINITY, apart: f32::INFINITY };
         }
         let inside = from - FloatExt::floor(from / size) * size;
         let left = if direction > 0.0 { size - inside } else { inside };
+        let first = left / direction.abs();
         Borders {
             step: if direction > 0.0 { 1 } else { -1 },
-            next: left / direction.abs(),
+            first,
+            crossed: 0.0,
+            next: first,
             apart: size / direction.abs(),
         }
     }
     /// Moves to the next border, and returns its distance from the start of the line.
     fn cross(&mut self) -> f32 {
         let far = self.next;
-        self.next += self.apart;
+        self.crossed += 1.0;
+        self.next = self.first + self.crossed * self.apart; // a sum of many steps would add up their rounding
         far
     }
 }
@@ -326,6 +332,14 @@ mod tests {
         expect(hit.cell).to_be((1, 3));
         expect(hit.at.y).to_be_close_to(96);
         expect(room().raycast(vec2(48, 48), vec2(0, -1), 32, |_| false)).to_be(None);
+    });
+    it!("measures a line through 4000 squares as exactly as a short one", {
+        let mut level = Grid::new(4000, 810, false);
+        (0..810).for_each(|y| level.set(3960, y, true));
+        // 99, 20 and 101 are the sides of a triangle with a right angle, and the wall is at 3960 * 32 = 1280 * 99 pixels.
+        let hit = level.raycast(vec2(0, 16), vec2(99, 20), 32, |is_wall| *is_wall).unwrap();
+        expect(hit.cell).to_be((3960, 800));
+        expect((hit.distance - 1280.0 * 101.0).abs()).to_be_less_than(0.1);
     });
     it!("stops a falling box on the ground", {
         let (mut at, mut speed) = (vec2(48, 48), vec2(0, 100));
