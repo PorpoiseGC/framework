@@ -8,7 +8,7 @@
 static int16_t ring[RING_SIZE][2];
 static volatile uint32_t pushed, heard; /* since the start */
 static uint32_t part, pitch; /* the position between two samples, and the step to the next position, of 65536 */
-static int level, wanted = 32768;
+static int level = 32768, wanted = 32768; /* the volume now, and the volume that it moves to */
 static bool running, paused, ending;
 
 void stream_open(int rate)
@@ -16,7 +16,7 @@ void stream_open(int rate)
 	running = paused = ending = false;
 	pushed = heard = part = 0;
 	pitch = (uint32_t)((uint64_t)rate * 65536 / MIXER_RATE);
-	level = wanted;
+	level = wanted = 32768;
 }
 
 void stream_close(void)
@@ -68,6 +68,8 @@ void stream_pause(bool now)
 void stream_volume(int volume)
 {
 	wanted = volume;
+	if (!running)
+		level = volume; /* nothing is heard, so it needs no soft change */
 }
 
 void stream_add(int32_t *sum, int count)
