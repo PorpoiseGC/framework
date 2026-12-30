@@ -6,7 +6,7 @@ use crate::{
     prelude::TINY,
     queue::flush,
     shapes::rectangle,
-    state::state,
+    state::{State, state},
     sys,
     text::write,
 };
@@ -97,6 +97,8 @@ pub struct Performance {
     seen: u32,
     zones: Vec<Zone>,
     done: Vec<Zone>,
+    /// The scene that was drawn last.
+    scene: &'static str,
     second: Second,
     seconds: u32,
     lines: u32,
@@ -117,6 +119,7 @@ struct Second {
 
 /// One frame that came too late, with everything that belongs to it.
 struct Late {
+    scene: &'static str,
     times: FrameTimes,
     zones: Vec<Zone>,
     words: String,
@@ -201,7 +204,7 @@ pub fn show_frame_stats(on: bool) {
 
 /// Writes a line to the log for each second in which the TV had to show a frame twice.
 ///
-/// The line has the number of missed frames. The rest is about one frame, the one that the player waited for longest: its times, its three slowest zones, and what [`Scene::describe`](crate::scene::Scene::describe) returned after it. The log stops after 3000 lines. It is off until you call it.
+/// The line has the number of missed frames. The rest is about one frame, the one that the player waited for longest: its times, its three slowest zones, and what [`Scene::describe`](crate::scene::Scene::describe) returned one update after it. If the scene changed in that update, the text is left out. The log stops after 3000 lines. It is off until you call it.
 pub fn log_slow_frames(on: bool) {
     state().performance.log = on.then_some(log_second as fn(&Second, Late));
 }
@@ -253,18 +256,21 @@ pub(crate) fn frame(hz: i32) {
         return;
     }
     if performance.log.is_some() && performance.second.is_latest(&times) {
-        let words = state().stage.describe();
-        let performance = &mut state().performance;
-        performance.second.late = Some(Late { times, zones: performance.done.clone(), words });
+        let State { stage, performance, .. } = state();
+        let scene = performance.scene;
+        // An update has run since then. Another scene knows nothing about this frame.
+        let words = if stage.name() == scene { stage.describe() } else { String::new() };
+        performance.second.late = Some(Late { scene, times, zones: performance.done.clone(), words });
     }
     if state().performance.second.add(&times, hz as u32) {
         end_second(hz as u32);
     }
 }
 
-/// Keeps the zones of the frame that was just drawn, for when the TV shows it. The main loop calls it after each drawing.
+/// Keeps the zones and the scene of the frame that was just drawn, for when the TV shows it. The main loop calls it after each drawing.
 fn end_zones() {
-    let performance = &mut state().performance;
+    let State { stage, performance, .. } = state();
+    performance.scene = stage.name();
     core::mem::swap(&mut performance.done, &mut performance.zones);
     performance.zones.clear();
 }
@@ -310,7 +316,7 @@ fn end_second(hz: u32) {
     }
 }
 
-fn log_second(second: &Second, Late { times, mut zones, words }: Late) {
+fn log_second(second: &Second, Late { scene, times, mut zones, words }: Late) {
     let performance = &mut state().performance;
     if performance.lines > MOST_LINES {
         return sys::say("SLOW the log is full");
@@ -321,14 +327,13 @@ fn log_second(second: &Second, Late { times, mut zones, words }: Late) {
     let mut line = String::new();
     let _ = write!(
         line,
-        "SLOW {seconds} s: {} frames, missed {}, longest {} ms = update {} draw {} gpu {}, {}",
+        "SLOW {seconds} s: {} frames, missed {}, longest {} ms = update {} draw {} gpu {}, {scene}",
         stats.fps,
         second.missed,
         Tenths(stats.longest),
         Tenths(ms(times.update)),
         Tenths(ms(times.draw)),
         Tenths(ms(times.gpu)),
-        state().stage.name(),
     );
     for zone in &zones {
         let _ = write!(line, ", {} {}", zone.name, Tenths(ms(zone.cpu)));
@@ -372,8 +377,18 @@ fn draw_panel() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{scene::Scene, testing::*};
+    use crate::{
+        scene::{Scene, go},
+        testing::*,
+    };
     use std::string::ToString;
+
+    struct Rest;
+    impl Scene for Rest {
+        fn describe(&self) -> String {
+            "asleep".to_string()
+        }
+    }
 
     struct Fight;
     impl Scene for Fight {
@@ -449,6 +464,18 @@ mod tests {
         show(&[1; 54]);
         let line = log().pop().expect("a line");
         assert!(line.contains("= update 1.0 draw 1.0 gpu 40.0, Fight, water 0.0; 9 enemies"), "{line}");
+    });
+    it!("names the scene that drew the late frame, also after a change", {
+        start(Fight);
+        log_slow_frames(true);
+        show(&[1; 61]);
+        go(Rest);
+        wait(1);
+        sys::console(|c| c.times = FrameTimes { shown: 2, count: c.times.count + 1, ..c.times });
+        frame(60);
+        show(&[1; 58]);
+        let line = log().pop().expect("a line");
+        assert!(line.ends_with(", Fight"), "{line}");
     });
     it!("returns zones that stay as they are in later frames", {
         start(Fight);
