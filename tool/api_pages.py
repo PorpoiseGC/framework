@@ -69,7 +69,7 @@ PAGES = [
         'Keep data for the chip': 'Buffer Plain Texture texture_bytes TextureFormat Wrap Filter DisplayList',
         'Set the light': 'Light Channel From Diffuse Attenuation',
         'Make the color of a pixel': 'Raster ColorIn AlphaIn Combine Op Bias Scale Register Mode Konst Part',
-        'Bend a texture with another': 'Bend BendFormat BendBias BendMatrix BendWrap Source',
+        'Move a texture with another': 'Indirect IndirectFormat IndirectBias IndirectMatrix IndirectWrap Source',
         'Finish a pixel': 'Test Join Factor Cull Fog PointTexture',
         'Count pixels': 'pixels',
     }),

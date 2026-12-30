@@ -307,15 +307,15 @@ names! {
         Tex6 = 10, "GX_TG_TEX6";
         Tex7 = 11, "GX_TG_TEX7";
     }
-    /// How many bits of a texture bend a coordinate.
-    BendFormat {
+    /// How many bits of a color move a coordinate, for [`Indirect`](super::Indirect).
+    IndirectFormat {
         Eight = 0, "GX_ITF_8";
         Five = 1, "GX_ITF_5";
         Four = 2, "GX_ITF_4";
         Three = 3, "GX_ITF_3";
     }
-    /// Which parts of the bend are signed.
-    BendBias {
+    /// Which parts of the color can move a coordinate both ways.
+    IndirectBias {
         None = 0, "GX_ITB_NONE";
         S = 1, "GX_ITB_S";
         T = 2, "GX_ITB_T";
@@ -325,8 +325,8 @@ names! {
         Tu = 6, "GX_ITB_TU";
         Stu = 7, "GX_ITB_STU";
     }
-    /// The matrix that turns a color into a bend.
-    BendMatrix {
+    /// The matrix that turns a color into a distance.
+    IndirectMatrix {
         Off = 0, "GX_ITM_OFF";
         M0 = 1, "GX_ITM_0";
         M1 = 2, "GX_ITM_1";
@@ -338,8 +338,8 @@ names! {
         T1 = 10, "GX_ITM_T1";
         T2 = 11, "GX_ITM_T2";
     }
-    /// Where the coordinate of a bent stage starts again. `Zero` leaves only the bend.
-    BendWrap {
+    /// After how many pixels a moved coordinate starts again. `Zero` leaves only the distance.
+    IndirectWrap {
         Off = 0, "GX_ITW_OFF";
         W256 = 1, "GX_ITW_256";
         W128 = 2, "GX_ITW_128";

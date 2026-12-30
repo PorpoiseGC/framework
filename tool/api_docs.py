@@ -17,6 +17,7 @@ from api_pages import NOT_REWRITTEN, PAGES, SCRIPTS
 ROOT = Path(__file__).resolve().parent.parent
 HOME = ROOT / 'docs/api'
 SOURCE = 'crates/porpoise/src'
+C_FUNCTIONS = 'Find a function of GX'
 TARGET = ROOT / 'target/api-docs'
 MADE = '<!-- Made by tool/api_docs.py from the comments in the code. Change those, and not this file. -->\n\n'
 TOP_KINDS = ('function', 'struct', 'enum', 'trait', 'constant', 'macro')
@@ -248,8 +249,19 @@ class Made:
             out += ''.join(entry.text(link, self.page.hidden.split()) for entry in entries)
             if not entries:
                 out += table(['Name', 'Red, green and blue, or meaning'], [[f'`{item["name"]}`', one_line(item['docs']) or signature(item).split(' = ')[-1]] for item in self.constants])
+        out += self.c_functions()
         made_from = ', '.join(f'[`{path}`](../../{path})' for path in self.sources)
         return f'{out}Made from {made_from}.\n'
+
+    def c_functions(self):
+        """Returns a table from the names in C to those in Rust, from the lines of the comments that start with `In C:`."""
+        found = {}
+        for entry in (entry for entries in self.groups.values() for entry in entries):
+            for line in re.findall(r'^In C: (.+)$', entry.docs, re.M):
+                for name in re.findall(r'`(\w+)`', line):
+                    found.setdefault(name, []).append(f'[`{entry.name}`](#{entry.anchor})')
+        rows = [[f'`{name}`', ', '.join(found[name])] for name in sorted(found)]
+        return f'## {C_FUNCTIONS}\n\n' + table(['In C', 'In Rust'], rows) if rows else ''
 
     def where(self):
         """Says how a game imports the names on this page."""
