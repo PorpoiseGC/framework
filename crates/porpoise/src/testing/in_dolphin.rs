@@ -79,6 +79,7 @@ pub(crate) fn run_all(scenes: &'static Scenes) -> ! {
 
 fn run(number: usize, test: &Test) {
     console(|c| *c = Pretend::new());
+    begin_again(); // so that a `load` before `start` finds no value of the test before this one
     sys::say(&format!("@test begin {number} {}", test.sentence));
     tell_film("begins", "");
     match sys::attempt(&mut || (test.run)()) {
@@ -115,10 +116,16 @@ fn pictures_are_saved() -> bool {
 /// Opens a scene and draws it. It does not read what an earlier test saved.
 #[track_caller]
 pub fn start(first: impl Scene) {
+    let mut early = None;
     if console(|c| core::mem::replace(&mut c.is_on, true)) {
         console(|c| *c = Pretend { is_on: true, ..Pretend::new() });
+    } else {
+        early = save::take_early();
     }
     begin_again();
+    if let Some(early) = early {
+        save::put_back(&early);
+    }
     scene::begin(first);
     show_picture();
     pause_film(AFTER_A_START);

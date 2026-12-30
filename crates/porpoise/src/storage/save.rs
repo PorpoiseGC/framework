@@ -402,6 +402,21 @@ pub(crate) fn wants_new_start() -> bool {
     !saved.read_again && core::mem::take(&mut saved.start_again)
 }
 
+/// Takes the values that a test saved before `start`, as the bytes of a save. Returns `None` if it saved nothing.
+#[cfg(watched)]
+pub(crate) fn take_early() -> Option<Vec<u8>> {
+    let saved = &mut state().saved;
+    core::mem::take(&mut saved.changed).then(|| pack(&saved.values))
+}
+
+/// Gives a new state the values from [`take_early`]. They wait for the card like every new value.
+#[cfg(all(watched, target_os = "none"))]
+pub(crate) fn put_back(bytes: &[u8]) {
+    let saved = &mut state().saved;
+    saved.values = unpack(bytes).unwrap_or_default();
+    saved.changed = true;
+}
+
 /// Returns the bytes of a save that has only this value.
 #[cfg(watched)]
 pub(crate) fn with_one_value<T: Saveable>(name: &str, value: T) -> Vec<u8> {

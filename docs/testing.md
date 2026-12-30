@@ -155,7 +155,7 @@ No function counts 3D models. In a 3D game, check positions and distances with `
 
 `restart` acts as if the player switched the console off and on: only saved values are left. [Save a value from several places](saving.md#save-a-value-from-several-places) has a test of a best score.
 
-To test a player who already has a save, save after `start`, and then call `restart`. `start` empties the memory card, so a `save` before it is lost. This test opens a game in which the player has already reached level 3:
+To test a player who already has a save, call `save` before `start`. This test opens a game in which the player has already reached level 3:
 
 ```rust,tests
 struct Map {
@@ -175,16 +175,13 @@ impl Scene for Map {
 }
 
 it!("goes on at the saved level", {
-    start(Map::default());
     save("level", 3);
-    wait(1); // Porpoise writes the save after an update
-
-    restart(Map::default);
+    start(Map::default());
     see("Level 3");
 });
 ```
 
-Reference: [`load`](api/saving.md#load), [`center!`](api/words.md#center), [`it!`](api/testing.md#it), [`start`](api/testing.md#start), [`save`](api/saving.md#save), [`wait`](api/testing.md#wait), [`restart`](api/testing.md#restart), [`see`](api/testing.md#see)
+Reference: [`load`](api/saving.md#load), [`center!`](api/words.md#center), [`it!`](api/testing.md#it), [`save`](api/saving.md#save), [`start`](api/testing.md#start), [`see`](api/testing.md#see)
 
 ## Break something on purpose
 

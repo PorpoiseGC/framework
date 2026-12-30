@@ -10,9 +10,9 @@ use std::fmt::Display;
 
 const LABEL: Label = Label { file: "test", title: "Test", icon: None };
 
-/// Starts the test: opens a scene on a console without saves, and draws it.
+/// Starts the test: opens a scene, and draws it. The memory card has only what the test saved before this call.
 ///
-/// Set up cards, files and the network before this call. Give the scene the state that the test needs.
+/// Set up cards, files and the network before this call. In a test that calls `start` again, the console and its card are new. Give the scene the state that the test needs.
 ///
 /// # Examples
 /// ```ignore
@@ -36,11 +36,15 @@ const LABEL: Label = Label { file: "test", title: "Test", icon: None };
 /// ```
 #[track_caller]
 pub fn start(first: impl Scene) {
+    let early = if console(|c| c.is_on) { None } else { save::take_early() };
     console(|c| {
         if c.is_on {
             *c = Pretend::new();
         }
         c.is_on = true;
+        if let Some(early) = early {
+            c.card = early;
+        }
     });
     state::start();
     begin(|| first);
