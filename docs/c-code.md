@@ -1,15 +1,16 @@
 # C code in a game
 
-Use a C library, or C code of your own, in a game in Rust. Most games need none: [custom graphics](graphics-chip.md), sound that you make and work in the background are possible in Rust.
-
-C code is worth it for these reasons:
+Use a C library, or C code of your own, in a game in Rust. Two reasons are worth it:
 
 - **The code exists already in C,** such as a decoder or a physics library that you do not want to write again.
 - **The function exists only in a C header.** Rust cannot call a macro or a `static inline` function of libogc2.
-- **The code must run in an interrupt,** or in a thread of its own at the border of the hardware.
-- **You need the two-at-a-time decimal numbers of the processor** (paired singles). Rust has no names for them, and C has.
 
-C is not faster than Rust for ordinary calculations.
+Everything else is possible in Rust:
+
+- **Speed:** Rust and C take the same time for the same calculation.
+- **The graphics chip:** use [`porpoise::gx`](graphics-chip.md).
+- **Interrupts and threads:** libogc2 can call an `extern "C" fn` of your game.
+- **Paired singles,** the processor's way to calculate with two numbers at once: call the functions of libogc2 whose names start with `ps_`, or use `asm!`.
 
 ## Call a function of libogc2
 
