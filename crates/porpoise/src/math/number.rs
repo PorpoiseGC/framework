@@ -1,5 +1,5 @@
 //! Functions for decimal numbers, and a trait that accepts integers and decimals.
-use super::RADIANS;
+use super::{ALL_WHOLE, RADIANS};
 use crate::sys;
 
 /// An integer or an `f32`. A function that takes a `Number` accepts both, such as `vec2(320, 0.5)`.
@@ -20,8 +20,6 @@ macro_rules! numbers {
 }
 
 numbers!(f32 i32 u32 usize u8 i8 i16 u16 i64);
-
-const ALL_WHOLE: f32 = 8_388_608.0; // from this size on, every f32 is a whole number
 
 /// Functions for `f32`: movement towards a goal, and the math that Rust has only in its standard library.
 ///
@@ -61,14 +59,10 @@ pub trait FloatExt {
 impl FloatExt for f32 {
     #[inline]
     fn sqrt(self) -> f32 {
-        sys::sqrt(self)
+        super::sqrt(self)
     }
     fn floor(self) -> f32 {
-        if self.is_nan() || self.abs() >= ALL_WHOLE {
-            return self;
-        }
-        let whole = self as i32 as f32;
-        if whole > self { whole - 1.0 } else { whole.copysign(self) }
+        super::floor(self)
     }
     fn round(self) -> f32 {
         if self.is_nan() || self.abs() >= ALL_WHOLE {
@@ -81,11 +75,11 @@ impl FloatExt for f32 {
     }
     #[inline]
     fn sin_degrees(self) -> f32 {
-        sys::sin(self * RADIANS)
+        super::sin(self * RADIANS)
     }
     #[inline]
     fn cos_degrees(self) -> f32 {
-        sys::cos(self * RADIANS)
+        super::cos(self * RADIANS)
     }
     fn move_towards(self, goal: impl Number, step: impl Number) -> f32 {
         let (goal, step) = (goal.float(), step.float());
