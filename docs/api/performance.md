@@ -13,7 +13,7 @@ Not included in `porpoise::prelude`: each entry shows the `use` line that it nee
 | [`show_frame_stats`](#show_frame_stats) | Shows the numbers of [`frame_stats`](#frame_stats) at the top left, over everything. |
 | [`frame_stats`](#frame_stats) | Returns the numbers of the last full second. |
 | [`FrameStats`](#framestats) | The last full second. |
-| [`FrameStats::limit`](#framestatslimit) | Returns which side needs longer. |
+| [`FrameStats::limit`](#framestatslimit) | Returns which side probably needs longer. |
 | [`Limit`](#limit) | What a frame waits for. |
 | [`last_frame`](#last_frame) | Returns the times of the last frame that the player saw, in microseconds. |
 | [`FrameTimes`](#frametimes) | How long one frame took, in microseconds, from [`last_frame`](#last_frame). |
@@ -82,7 +82,7 @@ The last full second. Each time is the longest of the second, in milliseconds.
 fn limit(&self) -> Limit
 ```
 
-Returns which side needs longer. If it is the graphics chip, draw fewer triangles or pixels. If it is the processor, calculate less.
+Returns which side probably needs longer. It is an estimate: the longest times of a second can come from different frames, and the time of the graphics chip includes waiting. If it is the graphics chip, draw fewer triangles or pixels. If it is the processor, calculate less.
 
 ### `Limit`
 
@@ -157,10 +157,10 @@ zone("ship", || draw(STAR, vec2(100, 100)));
 ```rust,ignore
 use porpoise::performance::zones;
 
-fn zones() -> &'static [Zone]
+fn zones() -> Vec<Zone>
 ```
 
-Returns the zones of the last frame, in the order in which they first ran.
+Returns the zones of the last frame, in the order in which they first ran. Those of its updates come before those of its drawing.
 
 ### `Zone`
 
@@ -188,7 +188,7 @@ use porpoise::performance::count_pixels;
 fn count_pixels(on: bool)
 ```
 
-Counts the pixels of each [`zone`](#zone). It waits for the graphics chip after each one, so the game becomes slower. The counts are exact in Dolphin.
+Counts the pixels of each [`zone`](#zone). It waits for the graphics chip before and after each one, so the game becomes slower, and its other times are not those of the normal game. The counts are exact in Dolphin.
 
 ### `log_slow_frames`
 
@@ -200,14 +200,14 @@ fn log_slow_frames(on: bool)
 
 Writes a line to the log for each second in which the TV had to show a frame twice.
 
-The line has the number of missed frames, the longest time of each part, the slowest zones, and what [`Scene::describe`](scenes.md#scenedescribe) returns. It stops after 3000 lines. It is off until you call it.
+The line has the number of missed frames. The rest is about one frame, the one that the player waited for longest: its times, its three slowest zones, and what [`Scene::describe`](scenes.md#scenedescribe) returned after it. The log stops after 3000 lines. It is off until you call it.
 
 ### `slow_frames`
 
 ```rust,ignore
 use porpoise::performance::slow_frames;
 
-fn slow_frames() -> &'static [String]
+fn slow_frames() -> Vec<String>
 ```
 
 Returns the last 60 lines of [`log_slow_frames`](#log_slow_frames), the oldest first. Write them to the SD card, because nobody sees the log of a console.

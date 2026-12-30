@@ -78,7 +78,7 @@ pub enum Limit {
 }
 
 impl FrameStats {
-    /// Returns which side needs longer. If it is the graphics chip, draw fewer triangles or pixels. If it is the processor, calculate less.
+    /// Returns which side probably needs longer. It is an estimate: the longest times of a second can come from different frames, and the time of the graphics chip includes waiting. If it is the graphics chip, draw fewer triangles or pixels. If it is the processor, calculate less.
     pub fn limit(&self) -> Limit {
         // The chip ends a little after the processor even when it waits for every command.
         if self.gpu > (self.update + self.draw) * 1.1 { Limit::Gpu } else { Limit::Cpu }
@@ -91,13 +91,12 @@ pub struct Performance {
     /// Draws the numbers. Only a game that asks for them has the code for it.
     panel: Option<fn()>,
     /// Writes a line about a slow second.
-    log: Option<fn(&Second, Vec<Zone>)>,
+    log: Option<fn(&Second, Late)>,
     counts_pixels: bool,
     stats: FrameStats,
     seen: u32,
     zones: Vec<Zone>,
     done: Vec<Zone>,
-    slowest: Vec<Zone>,
     second: Second,
     seconds: u32,
     lines: u32,
@@ -112,6 +111,15 @@ struct Second {
     missed: u32,
     longest: u32,
     worst: FrameTimes,
+    /// The latest frame of the second. Only the log needs it.
+    late: Option<Late>,
+}
+
+/// One frame that came too late, with everything that belongs to it.
+struct Late {
+    times: FrameTimes,
+    zones: Vec<Zone>,
+    words: String,
 }
 
 /// Runs a part of your drawing or your update, and measures it under a name.
@@ -164,12 +172,12 @@ impl Zone {
     }
 }
 
-/// Returns the zones of the last frame, in the order in which they first ran.
-pub fn zones() -> &'static [Zone] {
-    &state().performance.done
+/// Returns the zones of the last frame, in the order in which they first ran. Those of its updates come before those of its drawing.
+pub fn zones() -> Vec<Zone> {
+    state().performance.done.clone()
 }
 
-/// Counts the pixels of each [`zone`]. It waits for the graphics chip after each one, so the game becomes slower. The counts are exact in Dolphin.
+/// Counts the pixels of each [`zone`]. It waits for the graphics chip before and after each one, so the game becomes slower, and its other times are not those of the normal game. The counts are exact in Dolphin.
 pub fn count_pixels(on: bool) {
     state().performance.counts_pixels = on;
 }
@@ -193,9 +201,9 @@ pub fn show_frame_stats(on: bool) {
 
 /// Writes a line to the log for each second in which the TV had to show a frame twice.
 ///
-/// The line has the number of missed frames, the longest time of each part, the slowest zones, and what [`Scene::describe`](crate::scene::Scene::describe) returns. It stops after 3000 lines. It is off until you call it.
+/// The line has the number of missed frames. The rest is about one frame, the one that the player waited for longest: its times, its three slowest zones, and what [`Scene::describe`](crate::scene::Scene::describe) returned after it. The log stops after 3000 lines. It is off until you call it.
 pub fn log_slow_frames(on: bool) {
-    state().performance.log = on.then_some(log_second as fn(&Second, Vec<Zone>));
+    state().performance.log = on.then_some(log_second as fn(&Second, Late));
 }
 
 /// Returns the last 60 lines of [`log_slow_frames`], the oldest first. Write them to the SD card, because nobody sees the log of a console.
@@ -206,8 +214,8 @@ pub fn log_slow_frames(on: bool) {
 ///
 /// write_file("slow.txt", slow_frames().join("\n").as_bytes());
 /// ```
-pub fn slow_frames() -> &'static [String] {
-    &state().performance.kept
+pub fn slow_frames() -> Vec<String> {
+    state().performance.kept.clone()
 }
 
 /// Runs the next update while the graphics chip still draws the last frame.
@@ -237,31 +245,36 @@ impl core::fmt::Display for Tenths {
 pub(crate) fn frame(hz: i32) {
     let times = sys::frame_times();
     let performance = &mut state().performance;
-    performance.end_zones();
     if times.count == performance.seen {
         return;
     }
     let is_first = core::mem::replace(&mut performance.seen, times.count) == 0; // it includes the loading
-    if !is_first && performance.second.add(&times, hz as u32) {
+    if is_first {
+        return;
+    }
+    if performance.log.is_some() && performance.second.is_latest(&times) {
+        let words = state().stage.describe();
+        let performance = &mut state().performance;
+        performance.second.late = Some(Late { times, zones: performance.done.clone(), words });
+    }
+    if state().performance.second.add(&times, hz as u32) {
         end_second(hz as u32);
     }
 }
 
-impl Performance {
-    fn end_zones(&mut self) {
-        core::mem::swap(&mut self.done, &mut self.zones);
-        self.zones.clear();
-        for zone in &self.done {
-            match self.slowest.iter_mut().find(|slow| slow.name == zone.name) {
-                Some(slow) if slow.cpu < zone.cpu => *slow = *zone,
-                Some(_) => {}
-                None => self.slowest.push(*zone),
-            }
-        }
-    }
+/// Keeps the zones of the frame that was just drawn, for when the TV shows it. The main loop calls it after each drawing.
+fn end_zones() {
+    let performance = &mut state().performance;
+    core::mem::swap(&mut performance.done, &mut performance.zones);
+    performance.zones.clear();
 }
 
 impl Second {
+    /// Returns `true` if this frame came too late, and the player waited longer for it than for any other of this second.
+    fn is_latest(&self, times: &FrameTimes) -> bool {
+        let wait = |times: &FrameTimes| (times.shown, times.gpu.max(times.update + times.draw));
+        times.shown > 1 && self.late.as_ref().is_none_or(|late| wait(times) > wait(&late.times))
+    }
     /// Returns `true` when the second is full.
     fn add(&mut self, times: &FrameTimes, hz: u32) -> bool {
         let shown = times.shown.max(1);
@@ -278,7 +291,7 @@ impl Second {
 
 fn end_second(hz: u32) {
     let performance = &mut state().performance;
-    let second = core::mem::take(&mut performance.second);
+    let mut second = core::mem::take(&mut performance.second);
     performance.seconds += 1;
     performance.stats = FrameStats {
         fps: second.frames,
@@ -288,23 +301,22 @@ fn end_second(hz: u32) {
         draw: ms(second.worst.draw),
         gpu: ms(second.worst.gpu),
     };
-    let slowest = core::mem::take(&mut performance.slowest);
     if let Some(log) = performance.log
-        && second.missed > 0
+        && let Some(late) = second.late.take()
         && performance.lines <= MOST_LINES
     {
         performance.lines += 1;
-        log(&second, slowest);
+        log(&second, late);
     }
 }
 
-fn log_second(second: &Second, mut slowest: Vec<Zone>) {
+fn log_second(second: &Second, Late { times, mut zones, words }: Late) {
     let performance = &mut state().performance;
     if performance.lines > MOST_LINES {
         return sys::say("SLOW the log is full");
     }
-    slowest.sort_unstable_by_key(|zone| core::cmp::Reverse(zone.cpu));
-    slowest.truncate(MOST_ZONES_IN_A_LINE);
+    zones.sort_unstable_by_key(|zone| core::cmp::Reverse(zone.cpu));
+    zones.truncate(MOST_ZONES_IN_A_LINE);
     let (stats, seconds) = (performance.stats, performance.seconds);
     let mut line = String::new();
     let _ = write!(
@@ -313,15 +325,14 @@ fn log_second(second: &Second, mut slowest: Vec<Zone>) {
         stats.fps,
         second.missed,
         Tenths(stats.longest),
-        Tenths(stats.update),
-        Tenths(stats.draw),
-        Tenths(stats.gpu),
+        Tenths(ms(times.update)),
+        Tenths(ms(times.draw)),
+        Tenths(ms(times.gpu)),
         state().stage.name(),
     );
-    for zone in &slowest {
+    for zone in &zones {
         let _ = write!(line, ", {} {}", zone.name, Tenths(ms(zone.cpu)));
     }
-    let words = state().stage.describe();
     if !words.is_empty() {
         let _ = write!(line, "; {words}");
     }
@@ -332,8 +343,9 @@ fn log_second(second: &Second, mut slowest: Vec<Zone>) {
     performance.kept.push(line);
 }
 
-/// Draws the numbers for the player, if the game wants them.
+/// Ends the drawing of the game: closes its zones, and draws the numbers for the player, if the game wants them.
 pub(crate) fn tell() {
+    end_zones();
     if let Some(draw) = state().performance.panel {
         draw();
     }
@@ -383,6 +395,7 @@ mod tests {
                     count: c.times.count + 1,
                 }
             });
+            tell();
             frame(60);
         }
     }
@@ -405,8 +418,8 @@ mod tests {
         log_slow_frames(true);
         show(&[1; 61]);
         expect(log().len()).to_be(0);
-        zone("water", || ());
         show(&[1; 57]);
+        zone("water", || ());
         show(&[3]);
         let line = log().pop().expect("a line");
         assert!(
@@ -416,7 +429,34 @@ mod tests {
             "{line}"
         );
         assert!(line.ends_with("; 9 enemies"), "{line}");
-        expect(slow_frames()).to_be(&[line][..]);
+        expect(slow_frames()).to_be(vec![line]);
+    });
+    it!("logs the times and the zones of one frame, and not the longest of several", {
+        start(Fight);
+        log_slow_frames(true);
+        show(&[1; 61]);
+        let late = |name: &'static str, update: u32, gpu: u32| {
+            zone(name, || ());
+            tell();
+            sys::console(|c| {
+                c.times = FrameTimes { update, draw: 1000, gpu, wait: 0, shown: 2, count: c.times.count + 1 }
+            });
+            frame(60);
+        };
+        late("land", 30_000, 4000);
+        late("water", 1000, 40_000);
+        late("sky", 20_000, 5000);
+        show(&[1; 54]);
+        let line = log().pop().expect("a line");
+        assert!(line.contains("= update 1.0 draw 1.0 gpu 40.0, Fight, water 0.0; 9 enemies"), "{line}");
+    });
+    it!("returns zones that stay as they are in later frames", {
+        start(Fight);
+        zone("land", || ());
+        show(&[1]);
+        let before = zones();
+        show(&[1, 1]);
+        expect(before.len()).to_be(1);
     });
     it!("adds zones with the same name, and forgets them in the next frame", {
         start(Fight);

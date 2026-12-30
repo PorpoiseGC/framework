@@ -67,7 +67,7 @@ pub trait Scene: Any {
     }
     /// Returns text about the scene for the log of slow frames.
     ///
-    /// Give what helps to repeat the situation, such as the position of the hero and the number of enemies. Porpoise calls it only when it writes a line. See [`log_slow_frames`](crate::performance::log_slow_frames).
+    /// Give what helps to repeat the situation, such as the position of the hero and the number of enemies. Porpoise calls it only after a frame that came too late. See [`log_slow_frames`](crate::performance::log_slow_frames).
     fn describe(&self) -> String {
         String::new()
     }
