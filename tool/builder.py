@@ -110,10 +110,10 @@ def container_name():
 
 
 def folders(game):
-    """Returns the folders that the scripts in the container need: the C code, its object files, Cargo's libraries, and the output."""
+    """Returns the folders that the scripts in the container need: the C code, its object files, Cargo's libraries, the output, and the game's own C code, if it has any."""
     engine = library_folder() / 'engine'
     objects = target_folder() / 'engine' / hashlib.sha1(str(engine).encode()).hexdigest()[:10]
-    return engine, objects, target_folder() / 'gamecube', output(game)
+    return engine, objects, target_folder() / 'gamecube', output(game), home(game) / 'c'
 
 
 def container_runs():
