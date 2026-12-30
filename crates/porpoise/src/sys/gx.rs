@@ -82,7 +82,6 @@ calls! {
     fn GX_SetCullMode(mode: u8);
     fn GX_SetColorUpdate(on: u8);
     fn GX_SetPointSize(width: u8, texture: u8);
-    fn GX_SetFog(kind: u8, start: f32, end: f32, near: f32, far: f32, color: Rgba);
     fn GX_SetTexCopySrc(x: u16, y: u16, width: u16, height: u16);
     fn GX_SetTexCopyDst(width: u16, height: u16, format: u32, half: u8);
     fn GX_SetCopyClear(color: Rgba, depth: u32);

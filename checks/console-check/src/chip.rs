@@ -81,6 +81,7 @@ impl Chip {
     }
 
     fn draw_ring(&self, gx: &mut Gx) {
+        gx.viewport(0.0, 0.0, 640.0, 480.0, 0.5, 1.0); // the fog must be right in half of the depth range too
         gx.perspective(50.0, 4.0 / 3.0, 0.5, 50.0);
         let (s, c) = (sin(0.7), cos(0.7));
         let place = [[1.0, 0.0, 0.0, 0.0], [0.0, c, -s, 0.0], [0.0, s, c, -4.0]];
@@ -118,6 +119,7 @@ impl Chip {
     }
 
     fn draw_copy(&self, gx: &mut Gx) {
+        gx.viewport(0.0, 0.0, 640.0, 480.0, 0.0, 1.0);
         gx.no_fog();
         gx.orthographic(0.0, 480.0, 0.0, 640.0, 0.0, 1.0);
         gx.position_matrix(0, &IDENTITY);

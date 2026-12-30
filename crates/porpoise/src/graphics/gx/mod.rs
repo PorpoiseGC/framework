@@ -21,6 +21,7 @@
 //! });
 //! text!(20, 20, "Text and shapes work as usual, on top");
 //! ```
+mod fog;
 mod memory;
 mod names;
 
@@ -40,7 +41,11 @@ use core::marker::PhantomData;
 pub type Rows = [[f32; 4]; 3];
 
 /// The graphics chip. [`draw`] lends it to you.
-pub struct Gx(PhantomData<*mut ()>);
+pub struct Gx {
+    /// The depth range of the viewport. The fog depends on it.
+    depth: [f32; 2],
+    _one_thread: PhantomData<*mut ()>,
+}
 
 /// Runs your drawing code with full access to the graphics chip.
 ///
@@ -49,7 +54,7 @@ pub struct Gx(PhantomData<*mut ()>);
 /// In `enter` or `update`, use it only to make display lists and textures. What you draw there can end up in the frame before.
 pub fn draw<R>(work: impl FnOnce(&mut Gx) -> R) -> R {
     flush();
-    let result = work(&mut Gx(PhantomData));
+    let result = work(&mut Gx { depth: [0.0, 1.0], _one_thread: PhantomData });
     unsafe { eng_gx_end() }
     result
 }
@@ -203,8 +208,9 @@ impl Gx {
 
     /// Sets the part of the screen that is drawn to, and the range of depths from 0.0 to 1.0.
     ///
-    /// 0.0 is near and 1.0 is far. Two worlds in two halves of the range never cut each other.
+    /// 0.0 is near and 1.0 is far. Two worlds in two halves of the range never cut each other. Set the fog again after this.
     pub fn viewport(&mut self, x: f32, y: f32, width: f32, height: f32, near: f32, far: f32) {
+        self.depth = [near, far];
         unsafe { GX_SetViewport(x, y, width, height, near, far) }
     }
     /// Draws only inside this rectangle, in pixels.
@@ -593,9 +599,11 @@ impl Gx {
     pub fn point_size(&mut self, sixths: u8, texture: PointTexture) {
         unsafe { GX_SetPointSize(sixths, texture as u8) }
     }
-    /// Sets the fog. `near` and `far` are those of the projection.
+    /// Sets the fog of a perspective view. `near` and `far` are those of [`perspective`](Gx::perspective). It is also right when the [`viewport`](Gx::viewport) has only a part of the depth range.
     pub fn fog(&mut self, kind: Fog, start: f32, end: f32, near: f32, far: f32, color: Color) {
-        unsafe { GX_SetFog(kind as u8, start, end, near, far, &bytes(color)) }
+        for register in fog::registers(kind, [start, end], [near, far], self.depth, color) {
+            self.raw_register(register);
+        }
     }
     /// Turns the fog off.
     pub fn no_fog(&mut self) {
