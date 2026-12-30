@@ -29,6 +29,7 @@ pub(super) fn registers(kind: Fog, reach: [f32; 2], planes: [f32; 2], depth: [f3
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::*;
 
     /// Does what the chip does: returns the fog at a distance from the camera.
     fn fog_at(distance: f32, depth: [f32; 2]) -> f32 {
@@ -41,13 +42,12 @@ mod tests {
         part(r[0]) * power / (b - z) - part(r[3])
     }
 
-    #[test]
-    fn grows_the_same_in_every_part_of_the_depth_range() {
+    it!("grows the same in every part of the depth range", {
         for depth in [[0.0, 1.0], [0.0, 0.5], [0.5, 1.0], [0.0, 0.1], [0.9, 1.0]] {
             for (distance, fog) in [(4.0, 0.0), (12.0, 0.5), (20.0, 1.0)] {
                 let found = fog_at(distance, depth);
                 assert!((found - fog).abs() < 0.01, "{found} at {distance} in {depth:?}");
             }
         }
-    }
+    });
 }
