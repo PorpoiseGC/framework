@@ -14,6 +14,7 @@ use alloc::{string::String, vec::Vec};
 use core::fmt::Write;
 
 const MOST_LINES: u32 = 3000; // about 500 KB in the log, in an hour of slow frames
+const MOST_KEPT: usize = 60; // about 10 KB
 const MOST_ZONES_IN_A_LINE: usize = 3;
 const PANEL: Color = Color(0x0000_00B0);
 
@@ -100,6 +101,7 @@ pub struct Performance {
     second: Second,
     seconds: u32,
     lines: u32,
+    kept: Vec<String>,
 }
 
 /// What is collected until a second is full.
@@ -196,6 +198,18 @@ pub fn log_slow_frames(on: bool) {
     state().performance.log = on.then_some(log_second as fn(&Second, Vec<Zone>));
 }
 
+/// Returns the last 60 lines of [`log_slow_frames`], the oldest first. Write them to the SD card, because nobody sees the log of a console.
+///
+/// # Examples
+/// ```ignore
+/// use porpoise::performance::slow_frames;
+///
+/// write_file("slow.txt", slow_frames().join("\n").as_bytes());
+/// ```
+pub fn slow_frames() -> &'static [String] {
+    &state().performance.kept
+}
+
 /// Runs the next update while the graphics chip still draws the last frame.
 ///
 /// Without it, one waits for the other. Turn it on when the update and the drawing together take longer than a frame, and each alone does not. The player then sees each frame up to one frame later.
@@ -285,7 +299,7 @@ fn end_second(hz: u32) {
 }
 
 fn log_second(second: &Second, mut slowest: Vec<Zone>) {
-    let performance = &state().performance;
+    let performance = &mut state().performance;
     if performance.lines > MOST_LINES {
         return sys::say("SLOW the log is full");
     }
@@ -312,6 +326,10 @@ fn log_second(second: &Second, mut slowest: Vec<Zone>) {
         let _ = write!(line, "; {words}");
     }
     sys::say(&line);
+    if performance.kept.len() == MOST_KEPT {
+        performance.kept.remove(0);
+    }
+    performance.kept.push(line);
 }
 
 /// Draws the numbers for the player, if the game wants them.
@@ -398,6 +416,7 @@ mod tests {
             "{line}"
         );
         assert!(line.ends_with("; 9 enemies"), "{line}");
+        expect(slow_frames()).to_be(&[line][..]);
     });
     it!("adds zones with the same name, and forgets them in the next frame", {
         start(Fight);

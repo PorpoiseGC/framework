@@ -74,6 +74,18 @@ Reference: [`log_slow_frames`](api/performance.md#log_slow_frames), [`draw`](api
 
 The line has the missed frames, the longest times, the three slowest zones and your text. The log appears in the terminal while you develop. It stops after 3000 lines.
 
+A console has no terminal. `slow_frames()` returns the last 60 lines, so write them to the SD card when the player pauses the game:
+
+```rust
+use porpoise::performance::slow_frames;
+
+if just_pressed(START) {
+    write_file("slow.txt", slow_frames().join("\n").as_bytes());
+}
+```
+
+Reference: [`just_pressed`](api/controllers.md#just_pressed), [`write_file`](api/files.md#write_file), [`slow_frames`](api/performance.md#slow_frames)
+
 ## Give the graphics chip the whole frame
 
 By default, the processor waits until the graphics chip has drawn a frame, and only then starts the next update. With `overlap_frames(true)`, it starts the next update at once. A game with 8 milliseconds of update and 14 of drawing then reaches 60 frames a second.

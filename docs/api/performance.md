@@ -25,6 +25,7 @@ Not included in `porpoise::prelude`: each entry shows the `use` line that it nee
 | [`Zone`](#zone-1) | A named part of a frame, from [`zone`](#zone). |
 | [`count_pixels`](#count_pixels) | Counts the pixels of each [`zone`](#zone). |
 | [`log_slow_frames`](#log_slow_frames) | Writes a line to the log for each second in which the TV had to show a frame twice. |
+| [`slow_frames`](#slow_frames) | Returns the last 60 lines of [`log_slow_frames`](#log_slow_frames), the oldest first. |
 
 | Do more in a frame |  |
 | --- | --- |
@@ -200,6 +201,24 @@ fn log_slow_frames(on: bool)
 Writes a line to the log for each second in which the TV had to show a frame twice.
 
 The line has the number of missed frames, the longest time of each part, the slowest zones, and what [`Scene::describe`](scenes.md#scenedescribe) returns. It stops after 3000 lines. It is off until you call it.
+
+### `slow_frames`
+
+```rust,ignore
+use porpoise::performance::slow_frames;
+
+fn slow_frames() -> &'static [String]
+```
+
+Returns the last 60 lines of [`log_slow_frames`](#log_slow_frames), the oldest first. Write them to the SD card, because nobody sees the log of a console.
+
+**Example**
+
+```rust
+use porpoise::performance::slow_frames;
+
+write_file("slow.txt", slow_frames().join("\n").as_bytes());
+```
 
 ## Do more in a frame
 
