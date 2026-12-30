@@ -118,6 +118,40 @@ impl Scene for Hill {
 
 Reference: [`Buffer::of`](api/graphics-chip.md#bufferof), [`gx::draw`](api/graphics-chip.md#draw), [`Gx::vertex_inputs`](api/graphics-chip.md#gxvertex_inputs), [`Gx::vertex_format`](api/graphics-chip.md#gxvertex_format), [`Gx::record`](api/graphics-chip.md#gxrecord), [`Gx::begin`](api/graphics-chip.md#gxbegin), [`Vertices::index16`](api/graphics-chip.md#verticesindex16), [`Gx::vertex_array`](api/graphics-chip.md#gxvertex_array), [`Gx::call`](api/graphics-chip.md#gxcall)
 
+## Change vertices in every frame
+
+`draw` cannot change the fields of your scene, so that drawing never changes the game. Put data that only the drawing needs into a `RefCell`, such as the height of a wave:
+
+```rust,scene
+use core::cell::RefCell;
+use porpoise::{gx::Buffer, math::sin};
+
+struct Sea {
+    heights: RefCell<Buffer<f32>>,
+}
+
+impl Default for Sea {
+    fn default() -> Self {
+        Sea { heights: RefCell::new(Buffer::new(64)) }
+    }
+}
+
+impl Scene for Sea {
+    fn draw(&self) {
+        let mut heights = self.heights.borrow_mut();
+        for (i, height) in heights.iter_mut().enumerate() {
+            *height = sin(i as f32 * 0.5 + update_count() as f32 * 0.05);
+        }
+        heights.flush();
+        // … then draw with it
+    }
+}
+```
+
+Reference: [`Buffer::new`](api/graphics-chip.md#buffernew), [`sin`](api/numbers.md#sin), [`update_count`](api/scenes.md#update_count), [`Buffer::flush`](api/graphics-chip.md#bufferflush)
+
+If the chip draws twice with one buffer in a frame, it may read the second values for the first drawing. Use two buffers for that.
+
 ## Use an image, or make a texture
 
 `Texture::from(STAR)` takes an image from `assets`. `Texture::new` makes an empty one, and `pixels_mut` gives you its pixels in the order of the chip: in small tiles. A texture is at most 1024 pixels wide and high.
