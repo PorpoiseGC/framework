@@ -2,7 +2,7 @@
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use porpoise::{
     prelude::*,
-    programs::{last_program, start_program},
+    programs::{last_program, start_program, start_program_with_back_buttons},
     save::{CardStatus, card_status},
     sys::argument,
 };
@@ -128,7 +128,8 @@ impl Scene for Check {
             }
             "frozen" if self.updates == 60 => freeze(),
             "frozen_save" => self.freeze_while_saving(),
-            "launcher" if self.updates == 60 => match &*last_program() {
+            "launcher" | "plain_launcher" if self.updates == 60 => match &*last_program() {
+                "" if self.what == "launcher" => start_program_with_back_buttons("frozen.dol"),
                 "" => start_program("frozen.dol"),
                 other => log!("back from {other}"),
             },

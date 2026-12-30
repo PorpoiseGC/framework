@@ -51,6 +51,7 @@ bool disc_open(void);
 int disc_read(Work *work, u32 from, s32 most);
 int disc_list(Work *work);
 bool is_loader_there(void); /* true when a launcher started this program */
+bool has_back_buttons(void); /* true when that launcher also asked for START and Z */
 void jump_to_loader(void);
 /* The network sets this when it starts. A program without a network has no such code. */
 extern void (*end_network)(void);

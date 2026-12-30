@@ -64,7 +64,7 @@ A game ends when the player presses Reset, or when your code calls `porpoise::sc
 
 To do something else on Reset, such as going to the title, [give the scene a `reset`](scenes.md#go-to-the-title-when-the-player-presses-reset).
 
-- **If a Porpoise launcher started the game,** the launcher opens again. The [samples disc](samples.md) has one. There, holding START and Z for 0.75 seconds does the same as Reset.
+- **If a Porpoise launcher started the game,** the launcher opens again. The [samples disc](samples.md) has one. On this disc, holding START and Z for 0.75 seconds does the same as Reset. A launcher has to [ask for that](files-and-network.md#start-another-program).
 - **If Swiss started the game,** Swiss can open again. Its [page](https://github.com/emukidid/swiss-gc#main-features) says that it supports this for programs made with [libogc2](glossary.md#libogc2), as yours is.
 
 ### When the game is frozen

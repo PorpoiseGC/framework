@@ -172,7 +172,7 @@ fn list(files: &BTreeMap<String, Vec<u8>>, folder: &str) -> Answer {
     if names.is_empty() { Err(FileError::NotFound) } else { Ok(names.join("\n").into_bytes()) }
 }
 
-pub fn start_program(path: &str) {
+pub fn start_program(path: &str, _back_buttons: bool) {
     console(|c| c.started = Some(path.into()));
 }
 pub fn last_program() -> String {

@@ -25,13 +25,13 @@ unsafe extern "C" {
     fn eng_busy_jobs() -> i32;
     fn eng_file_state(job: *mut c_void, data: *mut *const u8, bytes: *mut u32) -> i32;
     fn eng_file_end(job: *mut c_void);
-    fn eng_start_program(path: *const c_char) -> i32;
+    fn eng_start_program(path: *const c_char, back_buttons: i32) -> i32;
     fn eng_last_program() -> *const c_char;
 }
 
-pub fn start_program(path: &str) {
+pub fn start_program(path: &str, back_buttons: bool) {
     unsafe {
-        eng_start_program(CText::of(path).c());
+        eng_start_program(CText::of(path).c(), back_buttons as i32);
     }
 }
 

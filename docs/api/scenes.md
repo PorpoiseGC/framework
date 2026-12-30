@@ -143,7 +143,7 @@ fn reset(&mut self)
 
 Decides what the Reset button does. Without this function, Reset ends the program with [`quit`](#quit).
 
-Porpoise calls it once for each press, on the scene on top, before `update`. In a program that a launcher made with Porpoise started, holding START and Z for 0.75 seconds does the same. During a fade, the call waits for the new scene. If this function changes the scene, `update` does not run on the old one again.
+Porpoise calls it once for each press, on the scene on top, before `update`. In a program that a launcher started with [`start_program_with_back_buttons`](programs.md#start_program_with_back_buttons), holding START and Z for 0.75 seconds does the same. During a fade, the call waits for the new scene. If this function changes the scene, `update` does not run on the old one again.
 
 If the game does not come to its next frame within two seconds, Porpoise does not call this function and ends the program. After a crash, Reset always ends the program.
 

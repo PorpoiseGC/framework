@@ -49,7 +49,7 @@ pub fn quit() {
     unsafe { eng_quit() }
 }
 
-/// Returns `true` once after the player pressed Reset, or held START and Z in a program that a launcher started. Call it in each frame: two seconds after a press without a call, the engine ends the program.
+/// Returns `true` once after the player pressed Reset, or held START and Z in a program whose launcher asked for that. Call it in each frame: two seconds after a press without a call, the engine ends the program.
 pub fn reset_was_pressed() -> bool {
     unsafe { eng_reset_was_pressed() != 0 }
 }

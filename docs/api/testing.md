@@ -91,7 +91,7 @@ Start your test file with `use porpoise::testing::*;`. New to this? Read [Tests]
 | Test a launcher |  |
 | --- | --- |
 | [`with_last_program`](#with_last_program) | Sets what `last_program` returns, as if this program had run before. |
-| [`started_program`](#started_program) | Returns the program that the code started with `start_program`, or `None` if it started none. |
+| [`started_program`](#started_program) | Returns the program that the code started with `start_program` or `start_program_with_back_buttons`, or `None` if it started none. |
 
 ## Write a test
 
@@ -692,6 +692,6 @@ Sets what `last_program` returns, as if this program had run before. For launche
 fn started_program() -> Option<String>
 ```
 
-Returns the program that the code started with `start_program`, or `None` if it started none. Does not work in Dolphin.
+Returns the program that the code started with `start_program` or `start_program_with_back_buttons`, or `None` if it started none. Does not work in Dolphin.
 
 Made from [`crates/porpoise/src/testing/mod.rs`](../../crates/porpoise/src/testing/mod.rs), [`crates/porpoise/src/testing/on_the_mac.rs`](../../crates/porpoise/src/testing/on_the_mac.rs), [`crates/porpoise/src/testing/world.rs`](../../crates/porpoise/src/testing/world.rs), [`crates/porpoise/src/testing/hands.rs`](../../crates/porpoise/src/testing/hands.rs), [`crates/porpoise/src/testing/look.rs`](../../crates/porpoise/src/testing/look.rs), [`crates/porpoise/src/testing/expect.rs`](../../crates/porpoise/src/testing/expect.rs).

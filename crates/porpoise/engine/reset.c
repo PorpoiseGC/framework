@@ -32,7 +32,7 @@ static void look_at_button(void)
 	IRQ_Restore(level);
 }
 
-/* Holding START and Z counts as Reset in every program that a launcher started. */
+/* Holding START and Z counts as Reset only in a program whose launcher asked for that. */
 static void look_at_controllers(void)
 {
 	/* Buttons that are down when the program starts do not count. The player may still hold them from the program before. */
@@ -42,7 +42,7 @@ static void look_at_controllers(void)
 			continue;
 		bool both = (PAD_ButtonsHeld(port) & BACK_BUTTONS) == BACK_BUTTONS;
 		held[port] = both ? held[port] + 1 : 0;
-		if (held[port] == LOOKS_TO_HOLD && is_loader_there())
+		if (held[port] == LOOKS_TO_HOLD && has_back_buttons())
 			pressed = true;
 	}
 }

@@ -23,6 +23,7 @@ GAME = 'console-check'
 SLOW = 25               # milliseconds for each frame, so the TV shows two in that time
 VERY_SLOW = 200
 PRESSES = 8
+BACK_BUTTONS_LIMIT = 8  # seconds of the Mac. A program that has START and Z ends after about three
 FROZEN_LIMIT = 40       # seconds of the Mac for three seconds of holding, two of waiting, and a save
 SLOWER_THAN_A_PRESS = 1500   # Dolphin holds Reset down for half a second
 DOLPHINS_AT_ONCE = 6    # without --jobs
@@ -51,6 +52,7 @@ class ConsoleCheck:
             ('frozen', self.frozen, 0, False),
             ('frozen_save', self.frozen_save, 0, False),
             ('launcher', self.launcher, 0, True),
+            ('plain_launcher', self.plain_launcher, 0, True),
             ('quit', self.quit, 0, False),
             ('model', self.model, 0, False),
             ('lid', self.lid, 0, True),
@@ -160,6 +162,19 @@ class ConsoleCheck:
         gc.hold('Z')
         gc.wait_log('back from frozen.dol', FROZEN_LIMIT)
         gc.wait_log('still runs after 300 updates', FROZEN_LIMIT)
+
+    def plain_launcher(self, gc):
+        """A launcher that does not ask for START and Z. They must do nothing in the program that it starts, and Reset must still lead back."""
+        gc.wait_log('check freezes', 60)
+        gc.hold('START')
+        gc.hold('Z')
+        time.sleep(BACK_BUTTONS_LIMIT)
+        gc.pump()
+        gc.expect('back from' not in gc.text and 'did not answer' not in gc.text, 'START and Z did nothing')
+        gc.release('START')
+        gc.release('Z')
+        self.press_reset(gc)
+        gc.wait_log('back from frozen.dol', FROZEN_LIMIT)
 
     def freeze(self, gc):
         gc.wait_value('check_frozen', 1, timeout=60)

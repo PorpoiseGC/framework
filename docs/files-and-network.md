@@ -171,7 +171,9 @@ log!("this program is not on the disc");
 
 Reference: [`start_program`](api/programs.md#start_program), [`log!`](api/scenes.md#log)
 
-The call returns only if the disc has no such program. The other program returns to the one that the disc started with, when it ends or when the player holds START and Z.
+The call returns only if the disc has no such program. The other program returns to the one that the disc started with, when it ends or when the player presses Reset.
+
+In a launcher, you can let the player come back without leaving the sofa. Call [`start_program_with_back_buttons`](api/programs.md#start_program_with_back_buttons) instead. Holding START and Z for 0.75 seconds then does the same as Reset in the other program.
 
 While the next program loads, the TV shows your last [frame](glossary.md#frame) with a loading animation. The animation covers the lines from `y` 330 to 422, so leave them empty. After the return, `last_program()` tells you which program ran.
 

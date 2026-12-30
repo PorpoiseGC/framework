@@ -107,8 +107,8 @@ typedef struct {
 
 void eng_pads(Pad pads[4]);
 void eng_motor(int port, int on);
-/* Starts another program from the disc. Returns only when there is none with that name. */
-int eng_start_program(const char *path);
+/* Starts another program from the disc. With `back_buttons`, holding START and Z there counts as Reset. Returns only when there is none with that name. */
+int eng_start_program(const char *path, int back_buttons);
 /* The path of the program that ran before this one, or an empty text. */
 const char *eng_last_program(void);
 void *eng_memory(uint32_t bytes, uint32_t align);

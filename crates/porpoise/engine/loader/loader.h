@@ -17,5 +17,6 @@ typedef struct {
 	unsigned next; /* offset of the program to start now, or 0 for `home` */
 	unsigned screen; /* the frame that the TV shows meanwhile, at an uncached address */
 	char last[LOADER_PATH]; /* path of the program that was started */
+	unsigned back_buttons; /* 1 when holding START and Z ends the program that was started */
 } Loader;
 #endif

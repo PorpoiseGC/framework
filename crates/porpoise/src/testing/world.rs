@@ -133,7 +133,7 @@ pub fn with_last_program(path: &str) {
     only_on_the_mac("with_last_program");
     console(|c| c.last_program = path.to_string());
 }
-/// Returns the program that the code started with `start_program`, or `None` if it started none. Does not work in Dolphin.
+/// Returns the program that the code started with `start_program` or `start_program_with_back_buttons`, or `None` if it started none. Does not work in Dolphin.
 #[track_caller]
 pub fn started_program() -> Option<String> {
     only_on_the_mac("started_program");
