@@ -87,8 +87,10 @@ impl FrameStats {
 #[derive(Default)]
 pub struct Performance {
     pub(crate) overlaps: bool,
-    is_shown: bool,
-    logs: bool,
+    /// Draws the numbers. Only a game that asks for them has the code for it.
+    panel: Option<fn()>,
+    /// Writes a line about a slow second.
+    log: Option<fn(&Second, Vec<Zone>)>,
     counts_pixels: bool,
     stats: FrameStats,
     seen: u32,
@@ -184,14 +186,14 @@ pub fn last_frame() -> FrameTimes {
 
 /// Shows the numbers of [`frame_stats`] at the top left, over everything. A menu can offer it, so that players can tell you their numbers.
 pub fn show_frame_stats(on: bool) {
-    state().performance.is_shown = on;
+    state().performance.panel = on.then_some(draw_panel as fn());
 }
 
 /// Writes a line to the log for each second in which the TV had to show a frame twice.
 ///
 /// The line has the number of missed frames, the longest time of each part, the slowest zones, and what [`Scene::describe`](crate::scene::Scene::describe) returns. It stops after 3000 lines. It is off until you call it.
 pub fn log_slow_frames(on: bool) {
-    state().performance.logs = on;
+    state().performance.log = on.then_some(log_second as fn(&Second, Vec<Zone>));
 }
 
 /// Runs the next update while the graphics chip still draws the last frame.
@@ -205,6 +207,16 @@ pub fn overlap_frames(on: bool) {
 
 fn ms(microseconds: u32) -> f32 {
     microseconds as f32 / 1000.0
+}
+
+/// A number of 0 or more with one digit after the point. The `{:.1}` of Rust needs 20 KB of code.
+struct Tenths(f32);
+
+impl core::fmt::Display for Tenths {
+    fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
+        let tenths = (self.0 * 10.0 + 0.5) as u32;
+        write!(f, "{}.{}", tenths / 10, tenths % 10)
+    }
 }
 
 /// Counts the frame that the TV has just started to show. The main loop calls it before each drawing. `hz` is how many frames the TV shows in a second.
@@ -262,11 +274,18 @@ fn end_second(hz: u32) {
         draw: ms(second.worst.draw),
         gpu: ms(second.worst.gpu),
     };
-    let mut slowest = core::mem::take(&mut performance.slowest);
-    if second.missed == 0 || !performance.logs || performance.lines > MOST_LINES {
-        return;
+    let slowest = core::mem::take(&mut performance.slowest);
+    if let Some(log) = performance.log
+        && second.missed > 0
+        && performance.lines <= MOST_LINES
+    {
+        performance.lines += 1;
+        log(&second, slowest);
     }
-    performance.lines += 1;
+}
+
+fn log_second(second: &Second, mut slowest: Vec<Zone>) {
+    let performance = &state().performance;
     if performance.lines > MOST_LINES {
         return sys::say("SLOW the log is full");
     }
@@ -276,17 +295,17 @@ fn end_second(hz: u32) {
     let mut line = String::new();
     let _ = write!(
         line,
-        "SLOW {seconds} s: {} frames, missed {}, longest {:.1} ms = update {:.1} draw {:.1} gpu {:.1}, {}",
+        "SLOW {seconds} s: {} frames, missed {}, longest {} ms = update {} draw {} gpu {}, {}",
         stats.fps,
         second.missed,
-        stats.longest,
-        stats.update,
-        stats.draw,
-        stats.gpu,
+        Tenths(stats.longest),
+        Tenths(stats.update),
+        Tenths(stats.draw),
+        Tenths(stats.gpu),
         state().stage.name(),
     );
     for zone in &slowest {
-        let _ = write!(line, ", {} {:.1}", zone.name, ms(zone.cpu));
+        let _ = write!(line, ", {} {}", zone.name, Tenths(ms(zone.cpu)));
     }
     let words = state().stage.describe();
     if !words.is_empty() {
@@ -297,16 +316,25 @@ fn end_second(hz: u32) {
 
 /// Draws the numbers for the player, if the game wants them.
 pub(crate) fn tell() {
-    let performance = &state().performance;
-    if !performance.is_shown {
-        return;
+    if let Some(draw) = state().performance.panel {
+        draw();
     }
-    let s = performance.stats;
+}
+
+fn draw_panel() {
+    let s = state().performance.stats;
     let (x, y, line) = (30, 24, TINY.height as i32);
     rectangle(x - 6, y - 4, 210, line * 3 + 8, PANEL);
     let color = if s.longest > 17.0 { RED } else { WHITE };
-    write(x, y, 0.0, &TINY, color, format_args!("{} fps, longest {:.1} ms", s.fps, s.longest));
-    write(x, y + line, 0.0, &TINY, WHITE, format_args!("CPU {:.1} + {:.1}, GPU {:.1}", s.update, s.draw, s.gpu));
+    write(x, y, 0.0, &TINY, color, format_args!("{} fps, longest {} ms", s.fps, Tenths(s.longest)));
+    write(
+        x,
+        y + line,
+        0.0,
+        &TINY,
+        WHITE,
+        format_args!("CPU {} + {}, GPU {}", Tenths(s.update), Tenths(s.draw), Tenths(s.gpu)),
+    );
     let limit = if s.limit() == Limit::Gpu { "GPU" } else { "CPU" };
     write(x, y + line * 2, 0.0, &TINY, WHITE, format_args!("missed {}, limit {limit}", s.missed));
 }
