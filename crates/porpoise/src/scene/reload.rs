@@ -48,12 +48,10 @@ pub(super) fn begin_again(scenes: &'static Scenes) {
 
 fn start_again(stage: &mut Stage, new: &'static Scenes, open: Vec<Layer>) {
     stage.bright = 0;
-    for old in open {
-        if let Some(entry) = new.find(old.name) {
-            stage.layers.push(Layer::start(entry));
-        }
-        core::mem::forget(old.scene); // dropping it would run old code that may be gone
-    }
+    let entries: Vec<_> = open.iter().filter_map(|old| new.find(old.name)).collect();
+    // Two games at once may not fit in the memory. A patch goes behind the older ones, so the old code is still there to drop them.
+    drop(open);
+    stage.layers.extend(entries.into_iter().map(Layer::start));
     if stage.layers.is_empty() {
         stage.layers.push(Layer::start(&new.entries[0]));
     }
