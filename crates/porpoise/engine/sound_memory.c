@@ -1,10 +1,9 @@
 /* Sound memory (ARAM): 16 MB beside main memory. The sound chip reads samples from it. The processor can only copy blocks to and from it. */
 #include "internal.h"
-#include "mixer.h"
+#include "sound.h"
 #include <string.h>
 
 #define PIECES 512
-#define WINDOW 1024 /* bytes that the processor's mixer copies at a time */
 #define BLOCKS_UNTIL_FREE 4 /* the sound chip may still be reading */
 
 /* The pieces lie behind one another, without holes. */
@@ -93,19 +92,4 @@ void eng_sound_memory_write(uint32_t place, const void *data, uint32_t bytes)
 	ARQRequest request;
 	DCStoreRange((void *)data, bytes);
 	ARQ_PostRequest(&request, 0, ARQ_MRAMTOARAM, ARQ_PRIO_LO, place, MEM_VIRTUAL_TO_PHYSICAL(data), bytes);
-}
-
-const void *sound_memory_read(int side, uint32_t place, int bytes)
-{
-	static uint8_t windows[2][WINDOW + 32] ATTRIBUTE_ALIGN(32);
-	static struct { uint32_t place, block; } holds[2];
-	uint32_t from = place & ~31u;
-	if (holds[side].block != sound_block() || place < holds[side].place || place + (uint32_t)bytes > holds[side].place + sizeof windows[0]) {
-		ARQRequest request;
-		DCInvalidateRange(windows[side], sizeof windows[side]);
-		ARQ_PostRequest(&request, 0, ARQ_ARAMTOMRAM, ARQ_PRIO_HI, from, MEM_VIRTUAL_TO_PHYSICAL(windows[side]), sizeof windows[side]);
-		holds[side].place = from;
-		holds[side].block = sound_block();
-	}
-	return windows[side] + (place - holds[side].place);
 }

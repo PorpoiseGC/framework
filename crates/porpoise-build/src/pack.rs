@@ -146,7 +146,7 @@ fn best_way(s: &Sums) -> (f64, f64) {
 mod tests {
     use super::*;
 
-    /// Unpacks as `unpack` in `crates/porpoise/engine/mixer.c` does.
+    /// Unpacks as the sound chip does.
     fn unpack(packed: &Packed) -> Vec<i32> {
         let (mut before, mut out) = ([0, 0], Vec::new());
         for pack in packed.bytes.chunks_exact(BYTES) {

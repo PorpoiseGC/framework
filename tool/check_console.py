@@ -35,6 +35,7 @@ PATH_FOLLOWS = 0x5F617267   # "_arg", which a loader writes before the address o
 DOLPHINS_AT_ONCE = 6    # without --jobs
 QUIET_CROWD = 700     # the 28 tones that keep the chip busy are not louder
 QUIET = 40              # of 32768
+SETTLED = .3            # seconds
 NUMBERS = ['check_updates', 'check_real_presses', 'check_presses', 'check_files', 'check_bytes', 'check_save', 'check_kept', 'check_later', 'check_frozen', 'check_reset_presses']
 
 
@@ -49,7 +50,7 @@ class Listening(GameDolphin):
         change(self.tmp / 'Config/Dolphin.ini', '[DSP]\n', '[DSP]\nDumpAudio = True\nDumpAudioSilent = True\n')
 
     def heard(self):
-        """Returns each sound between two silences: its seconds, its peak on the left and on the right, and whether the two sides go opposite ways."""
+        """Returns each sound between two silences: its seconds, its peak on the left and on the right, and whether the two sides go opposite ways. The peaks of a long sound are those after its first 0.3 seconds, when the limiter and a low-pass have settled."""
         file = max((self.tmp / 'Dump/Audio').glob('*_dspdump*.wav'), key=lambda file: file.stat().st_size)
         data = file.read_bytes()
         rate = struct.unpack_from('<I', data, 24)[0]
@@ -62,6 +63,8 @@ class Listening(GameDolphin):
             if not is_silent and was_silent:
                 sounds.append([0, 0, 0, 0])
             if not is_silent:
+                if SETTLED <= sounds[-1][0] < SETTLED + step / rate:
+                    sounds[-1][1:3] = 0, 0
                 sounds[-1] = [sounds[-1][0] + step / rate, max(sounds[-1][1], peaks[0]), max(sounds[-1][2], peaks[1]), sounds[-1][3] + sum(map(mul, samples[::2], samples[1::2]))]
             was_silent = is_silent
         return [[seconds, left, right, together < 0] for seconds, left, right, together in sounds]
@@ -118,7 +121,6 @@ class ConsoleCheck:
             ('log, slow', self.slow_frames, SLOW, False),
             ('failed_work', self.failed_work, 0, False),
             ('sound', self.sound, 0, False),
-            ('sound, chip', self.sound, 0, False),
             ('beside', self.beside, 0, False),
             ('lid', self.lid, 0, True),
             ('lid closes', self.lid_closes, 0, True),
@@ -145,7 +147,6 @@ class ConsoleCheck:
         kind = GameDolphin
         if flow == self.sound:
             kind = Listening
-            settings['DSPHLE'] = str(label == 'sound')  # False is Dolphin's exact sound chip, which runs Porpoise's own mixer
         dolphin = kind(
             Project(home(GAME)), self.elf, label=label, args={'what': what, 'slow': slow}, watch=NUMBERS, video=False, quiet=True,
             settings=settings, sd=self.tune if kind is Listening else None,
@@ -298,22 +299,26 @@ class ConsoleCheck:
         gc.wait_log(r'SLOW \d+ s: 30 frames, missed 30, longest 33\.3 ms .*; update \d+', timeout=20)
 
     def sound(self, gc):
-        """Measures a short sound, a tone of one second, a track, a tone behind the player, a tone in mono and a tone that goes on when the sound chip stops. A track that repeats old music at its end is too long."""
-        has_chip = gc.label == 'sound-chip'
+        """Measures what the sound chip plays, one sound after the other. A track that repeats old music at its end is too long."""
         words = gc.wait_log(r'sound ends, (.*)', 60)[1]
-        gc.expect(words == f'chip {str(has_chip).lower()}, late 0, gaps 0, None', words)
+        gc.expect(words == 'late 0, gaps 0, None', words)
         print('  ', gc.label, gc.wait_log(r'(busiest .*)', 5)[1])
-        gc.expect(gc.wait_log(r'without the chip: (.*)', 30)[1] == 'true', 'the processor mixes after the chip stopped')
-        heard = [sound for sound in gc.heard() if max(sound[1:3]) > QUIET_CROWD]
-        right = [(.02, 800, 800, False), (1, 4000, 2000, False), (TUNE_SECONDS, 3584, 3584, False), (.5, 4935, 2768, True), (.5, 3000, 3000, False)]
-        after = heard[len(right):]
-        for (seconds, *peaks, is_turned), (right_seconds, *right_peaks, turned_right) in zip(heard, right, strict=False):
+        gc.wait_log('the echo is over', 40)
+        everything = gc.heard()
+        heard = [sound for sound in everything if max(sound[1:3]) > QUIET_CROWD]
+        right = [
+            (.02, 800, 800, False), (1, 4000, 2000, False), (TUNE_SECONDS, 3584, 3584, False), (.5, 4935, 2768, True), (.5, 3000, 3000, False),
+            (.5, 27000, 27000, False),      # the limiter
+            (.5, 2624, 1312, False),        # the low-pass
+            (.02, 4000, 2000, False),       # what is echoed
+        ]
+        gc.expect(len(heard) == len(right), f'{len(right)} sounds were right, and {heard} were heard')
+        for (seconds, *peaks, is_turned), (right_seconds, *right_peaks, turned_right) in zip(heard, right, strict=True):
             gc.expect(abs(seconds - right_seconds) < .06, f'a sound took {seconds:.2f} s, and {right_seconds} were right')
             gc.expect(all(abs(peak - level) < level * .1 for peak, level in zip(peaks, right_peaks)), f'a sound was as loud as {peaks}, and {right_peaks} were right')
             gc.expect(is_turned == turned_right, 'only a sound from behind has sides that go opposite ways')
-        gc.expect(len(after) == (2 if has_chip else 1), f'after the first {len(right)} sounds came {after}')
-        lasted = sum(seconds for seconds, *_ in after)
-        gc.expect(lasted > .85, f'the tone was heard for {lasted:.2f} s of 1.5, and the chip gets half a second to answer')
+        echo = sum(seconds for seconds, *_ in everything[everything.index(heard[-1]) + 1:])
+        gc.expect(echo > .3, f'the echo took {echo:.2f} s')
 
     def beside(self, gc):
         """Files are looked for in the folder of the program, and then at the root of the card."""

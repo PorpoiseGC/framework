@@ -40,7 +40,7 @@ def checks(samples):
         'comments': [PYTHON, 'tool/check_comments.py', '--errors'],
         'links': [PYTHON, 'tool/check_links.py'],
         'test rules': [PYTHON, 'tool/check_tests.py', '--samples', samples],
-        'mixer': [PYTHON, 'tool/check_mixer.py'],
+        'stream': [PYTHON, 'tool/check_stream.py'],
         'views': [PYTHON, 'tool/check_views.py'],
         'test command': [PYTHON, 'tool/check_test_command.py'],
         'sample tests': [PYTHON, 'tool/check_sample_tests.py', '--samples', samples],

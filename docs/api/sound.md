@@ -652,7 +652,6 @@ How the mixing goes.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `is_chip` | `bool` | Whether the sound chip mixes. In Dolphin's fast sound mode the processor does. |
 | `most` | `f32` | The longest time for a block since the last call, where 1.0 is all the time there is. |
 | `late` | `u32` | Blocks that came too late since the start. They were silent. |
 | `voices` | `u32` | Sounds that play, without the music and the tracks. |

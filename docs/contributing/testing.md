@@ -49,7 +49,7 @@ Use the first row that can show the mistake:
 |---|---|
 | A function on the Mac | rules, calculations, converters, file formats |
 | A scene on the Mac | what a player does and reads, and a missing card, controller or network |
-| `check_mixer.c`, `check_views.py`, `check_test_command.py` | sound, messages about views, and `porpoise test --only` |
+| `check_stream.c`, `check_views.py`, `check_test_command.py` | sound, messages about views, and `porpoise test --only` |
 | A test or script in [Dolphin](../glossary.md#dolphin) | colors, positions and what covers what |
 | `checks/card-check`, `checks/console-check` | the engine: memory card, disc, Reset, real timing |
 | A real console | what Dolphin does not copy, by hand before a release |

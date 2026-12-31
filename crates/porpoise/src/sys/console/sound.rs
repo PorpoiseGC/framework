@@ -54,7 +54,6 @@ unsafe extern "C" {
     fn eng_sound_mono(mono: i32);
     fn eng_sound_is_mono() -> i32;
     fn eng_all_sounds(volume: i32, low_pass: i32);
-    fn eng_sound_chip() -> i32;
     fn eng_sound_chip_load() -> i32;
     fn eng_sound_memory_left() -> u32;
     fn eng_sound_memory_take(bytes: u32) -> u32;
@@ -178,9 +177,9 @@ pub fn all_sounds(volume: i32, low_pass: i32) {
     unsafe { eng_all_sounds(volume, low_pass) }
 }
 
-/// Whether the sound chip mixes, and the longest block since the last call as a share of its time.
-pub fn chip_load() -> (bool, f32) {
-    unsafe { (eng_sound_chip() != 0, eng_sound_chip_load() as f32 / 1000.0) }
+/// The longest block since the last call as a share of its time.
+pub fn chip_load() -> f32 {
+    unsafe { eng_sound_chip_load() as f32 / 1000.0 }
 }
 
 pub fn sound_memory_take(bytes: usize) -> Option<u32> {

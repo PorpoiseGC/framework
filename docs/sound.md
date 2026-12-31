@@ -346,9 +346,9 @@ Four tracks can be open. To fade from one to another, change both volumes a litt
 
 Porpoise mixes on the console's sound chip, so the processor is free for your game. `porpoise dev` and `porpoise play` start Dolphin with an exact copy of that chip, so you hear what the console plays.
 
-Dolphin's normal sound mode cannot run Porpoise's program for the chip. Porpoise notices it, and the processor mixes instead. The game sounds the same, but each [frame](glossary.md#frame) takes longer. That happens with `--fast`, and when a player opens your game in Dolphin. To hear the chip there, open Config > Audio and choose an LLE engine.
+Dolphin's normal sound mode does not run programs for the chip. It only imitates those that it knows. A game made with Porpoise is silent there, and Dolphin shows a message. Tell players who use Dolphin to open Config > Audio and choose an LLE engine.
 
-`chip_load()` says which of the two mixes, and how busy the chip is.
+`chip_load()` says how busy the chip is.
 
 ## Test a sound
 

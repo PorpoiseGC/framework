@@ -145,7 +145,7 @@ int eng_reset_was_pressed(void);
 /* Ends the program, after everything is written. When a launcher started it, the launcher comes back. */
 _Noreturn void eng_quit(void);
 
-/* ---- sound: sound.c, and mixer.c for the mixing. A volume of 32768 is the volume of the file ---- */
+/* ---- sound: sound.c, and chip.c for the mixing. A volume of 32768 is the volume of the file ---- */
 
 #define VOICES 48
 
@@ -191,8 +191,6 @@ void eng_sound_mono(int mono);
 int eng_sound_is_mono(void);
 /* The volume of all sounds but the music, and their low-pass in Hz or 0. */
 void eng_all_sounds(int volume, int low_pass);
-/* Whether the sound chip mixes. If not, the processor does. */
-int eng_sound_chip(void);
 /* The longest time that the sound chip needed for a block since the last call, in thousandths of the time that it has. */
 int eng_sound_chip_load(void);
 

@@ -4,11 +4,6 @@ use porpoise::{
     sound::{Samples, Speakers, Tone, Track, chip_load, play_as, set_speakers},
 };
 
-unsafe extern "C" {
-    /// Stops the sound chip.
-    fn DSP_Halt();
-}
-
 const RATE: u32 = 32_000;
 const HALF_WAVE: usize = 40; // samples. The tone has 400 waves a second
 const LEFT: Tone = Tone { left: 0.5, right: 0.25, behind: 0.0, pitch: 1.0, low_pass: 0.0, echo: 0.0, wait: 0.0 };
@@ -67,18 +62,20 @@ impl Sounds {
             }
             690 => {
                 let (load, gaps, error) = (chip_load(), self.track.gaps(), self.track.error());
-                log!("sound ends, chip {}, late {}, gaps {gaps}, {error:?}", load.is_chip, load.late);
+                log!("sound ends, late {}, gaps {gaps}, {error:?}", load.late);
                 log!("busiest {:.2} with {} sounds", load.most, load.voices);
                 self.many.clear();
             }
-            // The echo has died away.
-            1020 => self.hold(LEFT),
-            // The chip stops, and the processor must go on with the tone.
-            1050 if chip_load().is_chip => unsafe { DSP_Halt() },
-            1110 => {
-                self.held = None;
-                log!("without the chip: {}", !chip_load().is_chip);
+            // Together they are far too loud.
+            1020 => {
+                let sound = self.tone.sound();
+                self.many = (0..10).map(|_| LoopingSound::start(sound, 1.0)).collect();
             }
+            1050 => self.many.clear(),
+            1080 => self.hold(Tone { low_pass: 200.0, ..LEFT }),
+            1110 => self.held = None,
+            1140 => play_as(self.tone.sound(), Tone { echo: 1.0, ..LEFT }),
+            1500 => log!("the echo is over"),
             _ => {}
         }
     }
