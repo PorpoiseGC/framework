@@ -20,23 +20,25 @@ bool video_is_drawing(void);
 void video_keep(void *to, u32 bytes, bool copy);
 void sound_start(void);
 void sound_stop(void);
-/* The number of the block of sound that is mixed now. */
+/* Returns the number of the block of sound that is mixed now. */
 u32 sound_block(void);
-/* Stops the voices that play from this place in sound memory. */
+/* Stops the voices that play the samples at this address in sound memory. */
 void sound_stop_place(uint32_t place);
 void sound_memory_start(void);
 
 /* The mixer on the sound chip: chip.c. */
 void chip_start(void);
-/* Mixes one block. `out` gets the right side first. Waits for the chip. */
+/* Mixes one block and waits until the chip has finished. In `out`, the right side of each pair is first. */
 void chip_mix(s16 *out);
 void chip_play(const Start *start);
 void chip_change(const VoiceChange *change);
 void chip_all_sounds(int volume, int low_pass);
 void chip_stop(int voice);
+void chip_pause(int voice, bool paused);
 void chip_stop_place(uint32_t place);
 bool chip_busy(int voice);
 int chip_load(void);
+int chip_room(void);
 
 /* The log uses the same wires as a memory card or SD card, and a line sent meanwhile is lost. So lines wait while this is not 0. */
 extern volatile int cards_in_use;

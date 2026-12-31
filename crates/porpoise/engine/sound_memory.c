@@ -4,13 +4,13 @@
 #include <string.h>
 
 #define PIECES 512
-#define BLOCKS_UNTIL_FREE 4 /* the sound chip may still be reading */
+#define BLOCKS_UNTIL_FREE 4 /* blocks to wait, because the sound chip may still read the memory */
 
-/* The pieces lie behind one another, without holes. */
+/* A part of sound memory, free or taken. The pieces are in the order of their addresses and have no gaps between them. */
 typedef struct {
 	uint32_t place, bytes;
 	bool taken;
-	uint32_t free_from; /* the number of a block of sound */
+	uint32_t free_from; /* the number of the block of sound after which the memory can be reused */
 } Piece;
 
 static Piece pieces[PIECES];

@@ -1,4 +1,4 @@
-/* Music that comes while it plays. Each side is a ring of packed samples in sound memory, which the sound chip unpacks. */
+/* Music that is read while it plays. Each side is a ring of packed samples in sound memory, which the sound chip unpacks. */
 #include "internal.h"
 #include "sound.h"
 #include <string.h>
@@ -7,16 +7,17 @@
 #define SIDE_BYTES 8
 #define AT_ONCE 256 /* packs */
 #define SILENT_PACKS 40
+#define ENOUGH_BLOCKS 8 /* the blocks that a track must have before it plays again after a gap */
 #define RING_BYTES (TRACK_PACKS * SIDE_BYTES)
 
 Track tracks[TRACKS];
 
-bool track_has(Track *track, uint32_t count)
+/* The limit is two blocks: the last one is needed to fade out. */
+bool track_is_low(Track *track, uint32_t count)
 {
-	if (track->pushed - track->heard >= count || track->ending)
-		return true;
-	track->gaps++;
-	return false;
+	uint32_t waiting = track->pushed - track->heard;
+	track->is_low = !track->ending && waiting < count * (track->is_low ? ENOUGH_BLOCKS : 2);
+	return track->is_low;
 }
 
 int eng_track_open(const int16_t *guesses, int rate)
@@ -59,7 +60,7 @@ int eng_track_waiting(int number)
 	return (int)((track->pushed - track->heard + PACK - 1) / PACK);
 }
 
-/* One pack stays free, because the chip may still be inside it. */
+/* One pack always stays unused, because the chip may still read it. */
 int eng_track_free_packs(int number)
 {
 	return TRACK_PACKS - 1 - eng_track_waiting(number);

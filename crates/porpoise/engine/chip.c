@@ -1,4 +1,4 @@
-/* The mixer on the sound chip (DSP). The program is chip/mixer.dsp.s, and this file tells it what to mix. Samples lie in sound memory, so neither the processor nor main memory has work with them. */
+/* The mixer on the sound chip (DSP). The program is chip/mixer.dsp.s, and this file tells it what to mix. The samples are in sound memory, so mixing takes no time from the processor or from main memory. */
 #include "chip_program.h"
 #include "internal.h"
 #include "sound.h"
@@ -11,17 +11,24 @@
 #define COPIES 256 /* sounds from the game's files that were copied to sound memory */
 #define FULL 32767
 #define BLOCK_TICKS (TB_TIMER_CLOCK * SOUND_BLOCK / (SOUND_RATE / 1000))
-#define QUARTER 14 /* the chip adds up at a quarter of the volume: 32768 << 14 is a quarter of 1 << 31 */
-#define LIMIT 27000 /* the limiter lets nothing get louder */
+#define QUARTER 14 /* The chip mixes at a quarter of the volume, so that loud sums do not overflow. 32768 << 14 is a quarter of 1 << 31 */
+#define LIMIT 27000 /* the highest sample that the limiter lets through */
 #define ECHO_LINE 8192 /* samples, a power of two */
 #define ECHO_LASTS 5 /* seconds after the last sound that echoes */
+/* Steps of the chip's program in the time of one block: how many there are, how many Porpoise uses, and how many it needs even without voices. */
+#define STEPS 432000
+#define STEPS_TO_USE (STEPS * 85 / 100)
+#define STEPS_AT_LEAST 11000
+#define STEPS_ECHO 8000
+#define STEPS_IN_A_TICK 2
+#define PACE 1024 /* a chip that takes one cycle for each step */
 enum { FORMAT_PACKED = 0, FORMAT_PLAIN = 10, ONCE = 0, AGAIN = 1, RING = 2, ECHO = 2 };
 
 typedef struct {
 	s32 volume, change; /* change for each sample */
 } __attribute__((packed)) Slide;
 
-/* What the chip needs to know of a channel. The layout matches the V_ names in chip/mixer.dsp.s. The chip changes the first 64 bytes. */
+/* What the chip's program reads for each channel. The layout matches the V_ names in chip/mixer.dsp.s. The chip changes the first 64 bytes. */
 typedef struct {
 	u16 repeats, ended;
 	u32 start, end, now;
@@ -42,7 +49,7 @@ typedef struct {
 } __attribute__((packed, aligned(4))) Record;
 _Static_assert(sizeof(Record) == 128 && offsetof(Record, volumes) == 64, "as in mixer.dsp.s");
 
-/* The layout matches the H_ names there. The chip changes the first 64 bytes. */
+/* What the chip's program reads once for each block. The layout matches the H_ names in chip/mixer.dsp.s. The chip changes the first 64 bytes. */
 typedef struct {
 	u32 out, voices;
 	u16 sounds, music;
@@ -72,21 +79,22 @@ typedef struct {
 
 typedef struct {
 	Start sound;
-	bool on, stopping;
+	bool on, stopping, paused;
+	int cost;
 	int level[3], wanted[3];
 	int share, share_wanted;
 	int wait; /* blocks */
-	Copy *copies[2]; /* what must be in sound memory before it starts */
+	Copy *copies[2]; /* the samples that must be in sound memory before the sound starts */
 	Record channels[2];
-	Record *sent[2]; /* where they are in the list that the chip works on */
+	Record *sent[2]; /* the entries of the two channels in `list`, or 0 */
 } Slot;
 
-/* The echo: two crossed delays that lose their highs. */
+/* The echo: two delay lines that feed each other through a low-pass. */
 typedef struct {
-	int back[4]; /* samples: left, right, and a second time */
-	int keep, near, cross; /* the filter of each delay */
-	int feed, again; /* what goes in: the sounds, and the other side */
-	int wet, wet_again; /* what is heard */
+	int back[4]; /* the delays in samples: left and right, then a shorter one for left and right */
+	int keep, near, cross; /* the low-pass: the shares of the last result, of the same side and of the other side */
+	int feed, again; /* the shares that go into a delay line: from the sounds, and from the other line */
+	int wet, wet_again; /* the volumes of the long and the short delay in the result */
 } Echo;
 
 static Slot slots[VOICES];
@@ -94,7 +102,7 @@ static Copy copies[COPIES];
 static Head head;
 static Record list[MOST] ATTRIBUTE_ALIGN(32);
 static s16 lines[2][ECHO_LINE + SOUND_BLOCK] ATTRIBUTE_ALIGN(32);
-static s16 own[SOUND_BLOCK * 2] ATTRIBUTE_ALIGN(32); /* samples from the processor: the stream */
+static s16 own[SOUND_BLOCK * 2] ATTRIBUTE_ALIGN(32); /* the samples of the stream, which the processor calculates */
 static dsptask_t task;
 static sem_t done;
 static Echo echo;
@@ -102,8 +110,10 @@ static int echo_at, echo_left;
 static int all_level = 32768, all_wanted = 32768;
 static volatile u64 sent_at, done_at;
 static u32 longest;
+static int steps; /* the steps that the voices of this block need */
+static int pace = PACE; /* the measured time of a step, where PACE is one cycle */
 
-/* The share of each new sample that a low-pass lets through, of 32767. 0 is no filter. */
+/* Returns the coefficient of a low-pass, up to 32767. 0 turns the filter off. */
 static int low_pass_share(int hertz)
 {
 	if (hertz <= 0 || hertz >= SOUND_RATE / 2)
@@ -112,14 +122,14 @@ static int low_pass_share(int hertz)
 	return share > 0 ? share : 1;
 }
 
-/* The volume of the limiter, of 32767, may rise to this in `count` samples. */
+/* Returns the highest volume that the limiter may reach after `count` samples. 32767 is full volume. */
 static int limiter_rise(int from, int count)
 {
 	int rise = (int)((int64_t)(32767 - from) * count * 5 / SOUND_RATE);
 	return from + (rise > 0 || from == 32767 ? rise : 1);
 }
 
-/* The delays are counted at 32,000 samples a second. */
+/* The lengths of the delay lines are for 32,000 samples a second. */
 static Echo make_echo(void)
 {
 	static const int back[4] = {2911, 3643, 1277, 1709};
@@ -133,7 +143,7 @@ static Echo make_echo(void)
 	return echo;
 }
 
-/* ---- places. The chip counts packed samples in half bytes, and each pack starts with a byte that is no sample ---- */
+/* ---- positions in sound memory. The chip counts packed samples in half bytes, and the first byte of each pack holds settings and no samples ---- */
 
 static u32 place_of(const Start *sound, int side, int sample)
 {
@@ -150,14 +160,14 @@ static int sample_at(const Start *sound, int side, u32 place)
 	return in_ring / 16 * PACK + in_ring % 16 - 2;
 }
 
-/* ---- sounds from the game's files, which are in main memory at first ---- */
+/* ---- copies of the game's sounds, which are in main memory, to sound memory ---- */
 
 static void copy_is_done(ARQRequest *request)
 {
 	((Copy *)((char *)request - offsetof(Copy, request)))->ready = true;
 }
 
-/* Finds the copy of a packed sound, or starts one. Returns NULL when there is no room. */
+/* Returns the copy of a packed sound in sound memory. If there is none, starts to make it. Returns NULL if there is no room. */
 static Copy *copy_of(const uint8_t *packed, int samples)
 {
 	u32 bytes = ((u32)(samples + PACK - 1) / PACK * 8 + 31) & ~31u;
@@ -178,7 +188,7 @@ static Copy *copy_of(const uint8_t *packed, int samples)
 	return copy;
 }
 
-/* ---- what sound.c asks for ---- */
+/* ---- called by sound.c ---- */
 
 static void set_up_channel(Slot *slot, int side)
 {
@@ -200,7 +210,7 @@ static void set_up_channel(Slot *slot, int side)
 		return;
 	memcpy(channel->guesses, from->guesses, sizeof channel->guesses);
 	if (sound->track)
-		return; /* the first bytes come with the music */
+		return; /* tracks.c sets the first bytes when it gets the music */
 	channel->pack = from->packed[0];
 	channel->loop_pack = from->packed[loop / PACK * 8];
 	channel->loop_yn1 = from->before[0];
@@ -221,9 +231,13 @@ void chip_play(const Start *start)
 		slot->copies[side] = copy;
 		slot->sound.place[side] = copy->place;
 	}
-	slot->level[0] = slot->wanted[0] = start->left;
-	slot->level[1] = slot->wanted[1] = start->right;
-	slot->level[ECHO] = slot->wanted[ECHO] = start->echo;
+	slot->wanted[0] = start->left;
+	slot->wanted[1] = start->right;
+	slot->wanted[ECHO] = start->echo;
+	slot->cost = start->cost;
+	slot->paused = start->is_paused;
+	if (!slot->paused)
+		memcpy(slot->level, slot->wanted, sizeof slot->level);
 	slot->share = slot->share_wanted = low_pass_share(start->low_pass);
 	slot->wait = start->wait * (SOUND_RATE / 1000) / SOUND_BLOCK;
 	for (int side = 0; side < start->channels; side++)
@@ -231,20 +245,14 @@ void chip_play(const Start *start)
 	slot->on = true;
 }
 
-static void volume_of(int voice, int left, int right)
-{
-	if (slots[voice].stopping)
-		return;
-	slots[voice].wanted[0] = left;
-	slots[voice].wanted[1] = right;
-}
-
 void chip_change(const VoiceChange *change)
 {
 	Slot *slot = &slots[change->voice];
 	if (slot->stopping)
 		return;
-	volume_of(change->voice, change->left, change->right);
+	slot->wanted[0] = change->left;
+	slot->wanted[1] = change->right;
+	slot->cost = change->cost;
 	slot->wanted[ECHO] = change->echo;
 	slot->channels[0].step = slot->channels[1].step = change->pitch;
 	slot->share_wanted = low_pass_share(change->low_pass);
@@ -256,7 +264,7 @@ void chip_all_sounds(int volume, int low_pass)
 	head.low_pass = (u16)low_pass_share(low_pass);
 }
 
-/* It fades within one block, because a cut would click. */
+/* Fades a voice out within one block and then stops it. Without the fade, the player would hear a click. */
 void chip_stop(int voice)
 {
 	Slot *slot = &slots[voice];
@@ -264,6 +272,11 @@ void chip_stop(int voice)
 	slot->stopping = true;
 	memset(slot->wanted, 0, sizeof slot->wanted);
 	IRQ_Restore(level);
+}
+
+void chip_pause(int voice, bool paused)
+{
+	slots[voice].paused = paused;
 }
 
 void chip_stop_place(uint32_t place)
@@ -278,7 +291,7 @@ bool chip_busy(int voice)
 	return slots[voice].on && !slots[voice].stopping;
 }
 
-/* ---- one block ---- */
+/* ---- mixing one block ---- */
 
 static int next_share(int share, int wanted)
 {
@@ -288,15 +301,15 @@ static int next_share(int share, int wanted)
 	return from == FULL ? 0 : from;
 }
 
-static bool is_silent(const Slot *slot)
+static bool is_silent(const Slot *slot, const int goal[3])
 {
 	for (int i = 0; i < 3; i++)
-		if (slot->level[i] || slot->wanted[i])
+		if (slot->level[i] || goal[i])
 			return false;
 	return true;
 }
 
-/* A silent sound that repeats moves on without the chip. */
+/* Moves the position of a silent sound that repeats, so that the chip does not have to read it. */
 static void skip_block(Slot *slot)
 {
 	Record *channel = slot->channels;
@@ -307,14 +320,18 @@ static void skip_block(Slot *slot)
 	slot->share = slot->share_wanted;
 }
 
-/* Whether a track can play this block. */
+/* Returns the most samples that one block can read from a sound. */
+static u32 samples_for(const Record *channel)
+{
+	return (u32)((channel->part + (u64)channel->step * SOUND_BLOCK) >> 16) + channel->fresh + 1;
+}
+
+/* Returns whether a track has samples left to play. */
 static bool prepare_track(Slot *slot)
 {
 	Track *track = &tracks[slot->sound.track - 1];
 	Record *channel = slot->channels;
-	u32 most = (u32)((channel->part + (u64)channel->step * SOUND_BLOCK) >> 16) + channel->fresh + 1;
-	if (!track_has(track, most))
-		return false;
+	u32 most = samples_for(channel);
 	u32 left = track->pushed - track->heard;
 	int at = sample_at(&slot->sound, 0, channel->now);
 	bool is_last = left < most && at + (int)left <= TRACK_SAMPLES;
@@ -339,18 +356,27 @@ static void send_slot(Slot *slot, int *count)
 	for (int side = 0; side < channels; side++)
 		if (slot->copies[side] && !slot->copies[side]->ready)
 			return;
-	if (slot->stopping && (is_silent(slot) || slot->wait > 0)) {
+	static const int silence[3];
+	Track *track = slot->sound.track ? &tracks[slot->sound.track - 1] : NULL;
+	bool is_low = track && track_is_low(track, samples_for(slot->channels));
+	const int *goal = slot->paused || is_low ? silence : slot->wanted;
+	bool is_quiet = is_silent(slot, goal);
+	if (slot->stopping && (is_quiet || slot->wait > 0)) {
 		slot->on = false;
 		return;
 	}
+	if (slot->paused && is_quiet)
+		return;
 	if (slot->wait > 0) {
-		slot->wait--;
+		slot->wait -= !slot->paused;
 		return;
 	}
-	if (slot->sound.track) {
-		if (is_silent(slot) || !prepare_track(slot))
+	if (track) {
+		if (is_low && is_quiet && track->heard && !is_silent(slot, slot->wanted))
+			track->gaps++;
+		if (is_quiet || !prepare_track(slot))
 			return;
-	} else if (is_silent(slot) && slot->sound.plain && slot->channels[0].repeats && channels == 1) {
+	} else if (is_quiet && slot->sound.plain && slot->channels[0].repeats && channels == 1) {
 		skip_block(slot);
 		return;
 	}
@@ -360,16 +386,17 @@ static void send_slot(Slot *slot, int *count)
 		channel->low_pass = (u16)slot->share;
 		for (int to = 0; to < 3; to++) {
 			bool is_heard = channels == 1 || to == side || to == ECHO;
-			int from = slot->level[to], change = slot->wanted[to] - from;
+			int from = slot->level[to], change = goal[to] - from;
 			if (to == ECHO && channels == 2)
 				from /= 2, change /= 2;
 			channel->volumes[to] = is_heard ? (Slide){from << QUARTER, change * ((1 << QUARTER) / SOUND_BLOCK)} : (Slide){0};
 		}
 		slot->sent[side] = channel;
 	}
-	if (slot->level[ECHO] || slot->wanted[ECHO])
+	if (slot->level[ECHO] || goal[ECHO])
 		echo_left = ECHO_LASTS * SOUND_RATE;
-	memcpy(slot->level, slot->wanted, sizeof slot->level);
+	memcpy(slot->level, goal, sizeof slot->level);
+	steps += slot->cost;
 	slot->share = next_share(slot->share, slot->share_wanted);
 }
 
@@ -382,7 +409,7 @@ static int send_slots(bool music, int *count)
 	return *count - before;
 }
 
-/* What the chip changed. A slot that got a new sound meanwhile has `sent` 0. */
+/* Reads back the values that the chip changed. If a slot got a new sound during the block, its `sent` is 0. */
 static void take_back(void)
 {
 	for (Slot *slot = slots; slot < slots + VOICES; slot++) {
@@ -447,15 +474,32 @@ static void send(u32 mail)
 	while (DSP_CheckMailTo());
 }
 
+/* Updates `pace` slowly, because a block also takes longer when another program used the chip. */
+static void learn_pace(u32 ticks)
+{
+	int expected = steps + STEPS_AT_LEAST + (head.has_echo ? STEPS_ECHO : 0);
+	if (expected < STEPS / 8)
+		return; /* the block is too short to measure */
+	int now = (int)((u64)ticks * STEPS_IN_A_TICK * PACE / (u32)expected);
+	now = now > PACE * 4 ? PACE * 4 : now;
+	pace += (now - pace) / 32;
+}
+
+int chip_room(void)
+{
+	return STEPS_TO_USE / 16 * PACE / pace * 16 - STEPS_AT_LEAST - STEPS_ECHO;
+}
+
 void chip_mix(s16 *out)
 {
 	int count = 0;
+	steps = 0;
 	u32 level = IRQ_Disable();
 	head.sounds = (u16)send_slots(false, &count);
 	head.music = (u16)send_slots(true, &count);
 	head.volume = (Slide){all_level == 32768 ? 0x7FFFFFFF : all_level << 16, (all_wanted - all_level) * (65536 / SOUND_BLOCK)};
 	if (all_wanted == 32768 && all_level != 32768)
-		head.volume.change -= 1; /* it must not reach 1 << 31 */
+		head.volume.change -= 1; /* the volume must stay below 1 << 31 */
 	all_level = all_wanted;
 	IRQ_Restore(level);
 	prepare_echo();
@@ -474,6 +518,7 @@ void chip_mix(s16 *out)
 
 	u32 took = (u32)(done_at - sent_at);
 	longest = took > longest ? took : longest;
+	learn_pace(took);
 	DCInvalidateRange(&head, sizeof head);
 	DCInvalidateRange(list, (u32)count * sizeof list[0]);
 	level = IRQ_Disable();

@@ -1,13 +1,15 @@
-//! Sounds that the game calculates. Their samples are in sound memory.
+//! Sounds that the game calculates once and keeps in sound memory.
 use super::Sound;
 use crate::sys;
 use alloc::boxed::Box;
 
 const AT_ONCE: usize = 1024; // samples in one copy
 
-/// The samples of a sound that your code calculated. [`Samples::sound`] returns the sound, to play as one from `assets`.
+/// The samples of a sound that your code calculated.
 ///
-/// They are in sound memory, which has 16 MB of its own, so they take nothing from main memory. Keep them in a field: dropping them stops every sound that plays them.
+/// [`Samples::sound`] returns a [`Sound`] that you play like one from `assets`.
+///
+/// The samples are in sound memory, 16 MB that are separate from main memory. Keep the `Samples` in a field. When you drop it, every sound that uses the samples stops.
 ///
 /// # Examples
 /// ```ignore

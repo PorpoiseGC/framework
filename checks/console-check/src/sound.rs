@@ -1,16 +1,46 @@
 //! Plays one sound after the other. tool/check_console.py measures what comes out.
 use porpoise::{
     prelude::*,
-    sound::{Samples, Speakers, Tone, Track, chip_load, play_as, set_speakers},
+    sound::{
+        Samples, Speakers, Tone, Track, chip_load, is_playing, pause_sounds, play_as, resume_sounds, set_speakers,
+        stop_sound,
+    },
 };
 
 const RATE: u32 = 32_000;
 const HALF_WAVE: usize = 40; // samples. The tone has 400 waves a second
-const LEFT: Tone = Tone { left: 0.5, right: 0.25, behind: 0.0, pitch: 1.0, low_pass: 0.0, echo: 0.0, wait: 0.0 };
-const AT_ONCE: usize = 28;
+const LEFT: Tone = Tone {
+    left: 0.5,
+    right: 0.25,
+    behind: 0.0,
+    pitch: 1.0,
+    low_pass: 0.0,
+    echo: 0.0,
+    wait: 0.0,
+    important: false,
+    most: 4,
+};
+const AT_ONCE: usize = 59; // one for each voice, and more than the chip has time for
+
+unsafe extern "C" {
+    fn gettime() -> u64;
+    fn LWP_GetSelf() -> u32;
+    fn LWP_SetThreadPriority(thread: u32, priority: u32);
+}
+
+const TENTH: u64 = 4_050_000; // a tenth of a second
+
+/// Keeps the mixer's thread from running for longer than the finished blocks last. The sound must fade out, and must not click.
+fn be_too_late() {
+    unsafe { LWP_SetThreadPriority(LWP_GetSelf(), 120) };
+    let start = unsafe { gettime() };
+    while unsafe { gettime() } < start + TENTH {}
+    unsafe { LWP_SetThreadPriority(LWP_GetSelf(), 64) };
+}
 
 pub struct Sounds {
     tone: Samples,
+    long: Samples,
     held: Option<LoopingSound>,
     many: Vec<LoopingSound>,
     track: Track,
@@ -23,6 +53,7 @@ impl Sounds {
         sound_volume(1.0);
         Sounds {
             tone: Samples::new(&wave, RATE).expect("room for a tone"),
+            long: Samples::new(&wave.repeat(400), RATE).expect("room for a second"),
             held: None,
             many: Vec::new(),
             track: Track::start("tune.track", 0.0),
@@ -55,18 +86,18 @@ impl Sounds {
             660 => {
                 set_speakers(Speakers::Stereo);
                 let sound = self.tone.sound();
-                self.many = (0..AT_ONCE).map(|_| LoopingSound::start(sound, 0.002)).collect();
-                let busy = Tone { left: 0.002, right: 0.002, pitch: 2.0, low_pass: 5000.0, echo: 0.002, ..LEFT };
+                self.many = (0..AT_ONCE).map(|_| LoopingSound::start(sound, 0.001)).collect();
+                let busy = Tone { left: 0.001, right: 0.001, pitch: 2.0, low_pass: 5000.0, echo: 0.001, ..LEFT };
                 self.many.iter().for_each(|one| one.change(busy));
-                chip_load();
             }
+            670 => _ = chip_load(), // starts a new measurement, while all sounds play
             690 => {
                 let (load, gaps, error) = (chip_load(), self.track.gaps(), self.track.error());
                 log!("sound ends, late {}, gaps {gaps}, {error:?}", load.late);
                 log!("busiest {:.2} with {} sounds", load.most, load.voices);
                 self.many.clear();
             }
-            // Together they are far too loud.
+            // Ten sounds at full volume need the limiter.
             1020 => {
                 let sound = self.tone.sound();
                 self.many = (0..10).map(|_| LoopingSound::start(sound, 1.0)).collect();
@@ -76,6 +107,22 @@ impl Sounds {
             1110 => self.held = None,
             1140 => play_as(self.tone.sound(), Tone { echo: 1.0, ..LEFT }),
             1500 => log!("the echo is over"),
+            // A sound of 1 second pauses after 0.5 seconds, for 0.5 seconds.
+            1530 => play_as(self.long.sound(), LEFT),
+            1560 => pause_sounds(),
+            1590 => resume_sounds(),
+            // The same sound stops after 0.5 seconds.
+            1650 => play_as(self.long.sound(), LEFT),
+            1680 => {
+                stop_sound(self.long.sound());
+                log!("plays after the stop: {}", is_playing(self.long.sound()));
+            }
+            1710 => self.hold(LEFT),
+            1725 => be_too_late(),
+            1770 => {
+                self.held = None;
+                log!("late on purpose {}", chip_load().late > 0);
+            }
             _ => {}
         }
     }

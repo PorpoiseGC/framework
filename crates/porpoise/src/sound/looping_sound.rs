@@ -5,7 +5,7 @@ use core::cell::Cell;
 
 /// A sound that repeats until you drop it, and that you can change while it plays.
 ///
-/// Keep it in a field of your scene. The sound stops when the scene closes. It counts as one of the 28 sounds that play at the same time, and no other sound takes its place. If there is no room when it starts, it is silent, and starts when you change it and there is room again.
+/// Keep it in a field of your scene, and it stops when the scene closes. Sounds that play once never replace a looping sound. If the sound chip has no time for all looping sounds, the quietest ones are silent. They go on from the same position when there is time.
 ///
 /// # Examples
 /// ```ignore
@@ -17,7 +17,7 @@ pub struct LoopingSound {
     sound: Sound,
     /// The voice of the mixer, or `None` if there was no room.
     voice: Cell<Option<i32>>,
-    /// One of several that must stay in step, so it cannot start later.
+    /// A layer of music. It must keep the time of the other layers, so it cannot start later.
     is_layer: bool,
 }
 
@@ -59,7 +59,7 @@ impl LoopingSound {
         self.change(Tone { left: left.clamp(0.0, 1.0), right: right.clamp(0.0, 1.0), ..Tone::default() });
     }
 
-    /// Changes everything about how it is heard, such as its pitch. It gets there without a click.
+    /// Changes the [`Tone`] of the sound, such as its pitch, without a click.
     ///
     /// # Examples
     /// ```ignore

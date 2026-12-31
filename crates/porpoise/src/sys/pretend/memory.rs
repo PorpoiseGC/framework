@@ -11,6 +11,9 @@ pub fn all_sounds(_: i32, _: i32) {}
 pub fn chip_load() -> f32 {
     0.0
 }
+pub fn chip_room() -> u32 {
+    345_000
+}
 pub fn sound_memory_take(_: usize) -> Option<u32> {
     Some(PLACE)
 }

@@ -13,7 +13,7 @@ Run a command in the folder of your game. In a folder with several games, add th
 | `porpoise docs` | Prints the folder with these docs, for the version that you have |
 | `porpoise dev` | Plays the game in a window, and [updates it when you save](#change-the-game-while-it-runs) |
 | `porpoise dev --keyboard` | Makes the keyboard [player 1](controllers.md#play-with-the-keyboard). Works with `play` too |
-| `porpoise dev --fast` | Lets Dolphin take shortcuts, for a computer that is too slow otherwise. It then works less like the console. Works with `play` too |
+| `porpoise dev --fast` | Makes Dolphin faster and less exact, for a slow computer. `porpoise play --fast` does the same |
 | `porpoise samples` | Plays all [sample programs](samples.md), in the folder of the samples. Add `--only-disc` to make the disc image and not play it |
 
 ## Test a game

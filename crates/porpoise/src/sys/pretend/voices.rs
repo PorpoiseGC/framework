@@ -3,7 +3,7 @@ use super::console;
 use crate::sys::{Mix, Start};
 
 const RATE: f32 = 48000.0 / 65536.0 / 60.0; // samples in an update, for each step of the pitch
-const VOICES: usize = 44;
+const VOICES: usize = 60;
 
 /// The sound that a voice plays.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -12,6 +12,7 @@ pub struct Voice {
     pub volume: (i32, i32),
     pub pitch: u32,
     pub repeats: bool,
+    pub paused: bool,
     samples_left: f32,
 }
 
@@ -28,6 +29,9 @@ impl Voices {
     pub fn go_on(&mut self) {
         for place in &mut self.0 {
             *place = place.and_then(|voice| {
+                if voice.paused {
+                    return Some(voice);
+                }
                 let samples_left = voice.samples_left - voice.pitch as f32 * RATE;
                 (voice.repeats || samples_left > 0.0).then_some(Voice { samples_left, ..voice })
             });
@@ -37,7 +41,7 @@ impl Voices {
 
 pub fn play<const N: usize>(starts: [Start; N]) {
     for Start { voice, sound, mix: Mix { volume, pitch, .. }, repeats, .. } in starts {
-        let new = Voice { name: sound.name, volume, pitch, repeats, samples_left: sound.length as f32 };
+        let new = Voice { name: sound.name, volume, pitch, repeats, paused: false, samples_left: sound.length as f32 };
         console(|c| c.voices.0[voice as usize] = Some(new));
     }
 }
@@ -48,6 +52,10 @@ pub fn voice_change(voice: i32, Mix { volume, pitch, .. }: Mix) {
             (voice.volume, voice.pitch) = (volume, pitch);
         }
     });
+}
+
+pub fn voice_pause(voice: i32, paused: bool) {
+    console(|c| c.voices.0[voice as usize].as_mut().map(|voice| voice.paused = paused));
 }
 
 pub fn silence(voice: i32) {

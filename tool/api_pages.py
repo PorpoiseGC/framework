@@ -79,14 +79,14 @@ PAGES = [
         'Do more in a frame': 'overlap_frames spawn Task',
     }),
     Page('sound', 'Sound', ('Sound and music', 'sound.md'), ['sound/mod.rs', 'sound/looping_sound.rs', 'sound/tone.rs', 'sound/track.rs', 'sound/samples.rs', 'sound/stream.rs'], 'Channel Start Voices late silence', {
-        'Play sounds and music': 'play play_with play_music stop_music sound_volume music_volume Sound',
+        'Play sounds and music': 'play play_with play_music stop_music stop_sound is_playing sound_volume music_volume lower_music Sound', 'Pause sounds': 'pause_sounds resume_sounds',
         'Keep a sound playing and change it': 'LoopingSound',
         'Set how a sound is heard, and from where': 'Tone play_as all_sounds',
         'Choose the speakers': 'Speakers speakers set_speakers',
         'Play long music from a file': 'Track',
         'Play sounds that the game made': 'Samples',
         'Make sound while the game runs': 'Stream',
-        'See how the mixing goes': 'chip_load ChipLoad',
+        'See how busy the sound chip is': 'chip_load ChipLoad',
     }),
     Page('saving', 'Saving', ('Save progress', 'saving.md'), ['storage/save.rs', 'storage/saveable.rs'], 'Store Label Setting read match_screenshot tell write', {
         'Save and load a value': 'save load Saved',

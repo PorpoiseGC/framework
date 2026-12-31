@@ -1,4 +1,4 @@
-//! Long sound that is read from a file while it plays: music, speech or the noise of a place.
+//! Long sound that is read from a file while it plays: music, speech or background noise.
 use super::Tone;
 use crate::{
     files::{FileError, Pending, read_part},
@@ -16,11 +16,11 @@ const FRAME_BYTES: usize = 16; // 14 samples for each side, in 8 bytes each
 const PART_BYTES: u32 = 32 * 1024;
 const TOGETHER: usize = 4 * FRAME_BYTES; // a copy to sound memory has a multiple of 32 bytes for each side
 const SPARE: usize = 44 * FRAME_BYTES; // for the end
-const BEFORE_THE_FIRST: i32 = 43; // track 1 has the voice 44
+const BEFORE_THE_FIRST: i32 = 59; // track 1 has the voice 60
 
 /// A long sound that is read from the SD card or the disc while it plays.
 ///
-/// It can be music, speech or the noise of a place. Porpoise reads it in the background, also during a pause. What is read ahead is in sound memory, so a track of any length takes almost nothing from main memory. Four tracks can be open. Dropping it stops the sound. Make the file with `porpoise_build::write_track`.
+/// Use a track for music, speech or background noise. Porpoise reads the file in the background, also while your game is paused. The samples wait in sound memory, so a track of any length takes almost no main memory. Four tracks can be open. A track stops when you drop it. Make the file with `porpoise_build::write_track`.
 ///
 /// # Examples
 /// ```ignore
@@ -31,19 +31,22 @@ const BEFORE_THE_FIRST: i32 = 43; // track 1 has the voice 44
 #[derive(Debug)]
 pub struct Track(u32);
 
-/// The part of a track that goes on without the scene.
+/// Reads a track in the background, also while the scene that owns the `Track` does not update.
 pub(super) struct Reader {
     id: u32,
     path: String,
     reading: Pending,
     head: Option<Head>,
-    /// The number that the engine gave it.
+    /// The number of the track in the engine, or 0 before it is open.
     number: Option<i32>,
-    /// What is read and does not fill 32 bytes yet.
+    /// Bytes that were read, but are too few for one copy to sound memory.
     rest: Vec<u8>,
-    /// The next byte to read, after the head.
+    /// The position in the file of the next byte to read, counted from the end of the head.
     from: u32,
     tone: Tone,
+    /// The share of its volume that `lower_music` leaves.
+    lowered: f32,
+    cost: u32,
     error: Option<FileError>,
 }
 
@@ -55,9 +58,9 @@ struct Head {
 }
 
 impl Track {
-    /// Starts to read a track. It plays as soon as enough is read.
+    /// Opens a track. It starts to play as soon as Porpoise has read enough of it.
     ///
-    /// `path` is as in [`read_file`](crate::files::read_file). `volume` goes from 0.0 (silent) to 1.0 (as loud as the file). At 0.0 the track waits where it is.
+    /// `path` is as in [`read_file`](crate::files::read_file). `volume` goes from 0.0 (silent) to 1.0 (as loud as the file). At 0.0 the track pauses.
     pub fn start(path: &str, volume: f32) -> Track {
         let voices = &mut state().voices;
         voices.next_track += 1;
@@ -71,24 +74,26 @@ impl Track {
             rest: Vec::new(),
             from: 0,
             tone: Tone::default(),
+            lowered: voices.lowered,
+            cost: 0,
             error: None,
         });
         let track = Track(id);
         track.volume(volume);
         track
     }
-    /// Sets the volume, from 0.0 to 1.0. It gets there without a click. At 0.0 the track waits where it is.
+    /// Sets the volume, from 0.0 (silent) to 1.0 (as loud as the file), without a click. At 0.0 the track pauses.
     pub fn volume(&self, volume: f32) {
         self.change(super::plain(volume));
     }
-    /// Changes everything about how it is heard, such as its pitch or its low-pass. A track always comes from the front.
+    /// Changes the [`Tone`] of the track, such as its pitch or low-pass, without a click. `behind` has no effect, because a track always comes from the front. A track that is `important`, such as speech, is not lowered by [`lower_music`](super::lower_music).
     pub fn change(&self, tone: Tone) {
         self.with(|reader| {
             reader.tone = tone;
             reader.tell();
         });
     }
-    /// Returns `true` when enough is read to play without a gap.
+    /// Returns `true` when Porpoise has read enough to play without a gap.
     pub fn is_ready(&self) -> bool {
         self.with(|reader| reader.is_ready())
     }
@@ -96,13 +101,13 @@ impl Track {
     pub fn is_finished(&self) -> bool {
         self.with(|reader| reader.has_read_all() && reader.number.is_some_and(sys::track_has_ended))
     }
-    /// Returns why the track cannot be read, such as `NotFound`, or `None` when all is well.
+    /// Returns why Porpoise cannot read the track, such as `NotFound`, or `None` if there is no error.
     ///
     /// `Failed` also means that the file is no track, or that four are open already.
     pub fn error(&self) -> Option<FileError> {
         self.with(|reader| reader.error)
     }
-    /// Returns how many blocks were silent, because the card or the disc was too slow.
+    /// Returns how many gaps of 5.3 ms the track had, because the card or the disc was too slow.
     pub fn gaps(&self) -> u32 {
         self.with(|reader| reader.number.map_or(0, sys::track_gaps))
     }
@@ -124,7 +129,7 @@ impl Drop for Track {
 }
 
 impl Reader {
-    /// Reads on in the background.
+    /// Reads the next part of the file.
     pub fn update(&mut self) {
         match self.reading.take() {
             Some(Ok(bytes)) if self.head.is_none() => self.begin(&bytes),
@@ -147,10 +152,23 @@ impl Reader {
         self.number.is_some_and(|number| sys::track_waiting(number) * FRAME_BYTES >= PART_BYTES as usize - TOGETHER)
             || self.has_read_all()
     }
-    fn tell(&self) {
+    /// The time that the sound chip needs for one block, in steps of its program.
+    pub fn cost(&self) -> u32 {
+        self.cost
+    }
+    pub fn lower(&mut self, share: f32) {
+        if self.lowered != share {
+            self.lowered = share;
+            self.tell();
+        }
+    }
+    fn tell(&mut self) {
         if let (Some(number), Some(head)) = (self.number, &self.head) {
-            let sides = (self.tone.left, self.tone.right);
-            sys::voice_change(BEFORE_THE_FIRST + number, super::mix_of(self.tone, sides, head.rate));
+            let share = if self.tone.important { 1.0 } else { self.lowered };
+            let tone = Tone { echo: self.tone.echo * share, ..self.tone };
+            let mix = super::mix_of(tone, (tone.left * share, tone.right * share), head.rate, 2);
+            self.cost = mix.cost;
+            sys::voice_change(BEFORE_THE_FIRST + number, mix);
         }
     }
     fn begin(&mut self, bytes: &[u8]) {
@@ -221,7 +239,7 @@ mod tests {
         console(|c| c.tracks[0].as_ref().unwrap().pushed.iter().copied().step_by(FRAME_BYTES).collect())
     }
 
-    it!("reads a whole track while it plays, without a call from the scene", {
+    it!("reads a track to its end while the scene does nothing", {
         const FRAMES: usize = 10_001; // more than fits at once
         with_file("a.track", &file(FRAMES, false));
         start(Quiet);
@@ -234,7 +252,7 @@ mod tests {
         expect(pushed.len()).to_be(FRAMES.next_multiple_of(4));
         expect(pushed[..FRAMES].iter().enumerate().all(|(i, byte)| *byte == i as u8)).to_be(true);
     });
-    it!("goes round without a gap, also when its end does not fill a copy", {
+    it!("repeats without a gap, even when the last copy is not full", {
         with_file("a.track", &file(101, true));
         start(Quiet);
         let _track = Track::start("a.track", 0.5);
@@ -243,7 +261,7 @@ mod tests {
         expect(pushed.len() > 300).to_be(true);
         expect(pushed.iter().enumerate().all(|(i, byte)| *byte == (i % 101) as u8)).to_be(true);
     });
-    it!("opens four tracks, and frees them again", {
+    it!("opens four tracks at most, and reuses one that was dropped", {
         with_file("a.track", &file(100, true));
         start(Quiet);
         let tracks: Vec<Track> = (0..5).map(|_| Track::start("a.track", 1.0)).collect();
@@ -255,7 +273,7 @@ mod tests {
         wait(5);
         expect(again.error()).to_be(None);
     });
-    it!("says why there is no sound", {
+    it!("returns why a track cannot play", {
         with_file("b.track", b"no track");
         start(Quiet);
         let (missing, wrong) = (Track::start("a.track", 1.0), Track::start("b.track", 1.0));
