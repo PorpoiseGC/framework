@@ -1,4 +1,5 @@
 """Assembles the program of the sound chip, engine/chip/mixer.dsp.s, into engine/chip_program.h. Run it after a change, and commit both files."""
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -11,9 +12,10 @@ IN_A_LINE = 16
 
 def main():
     with tempfile.TemporaryDirectory(dir=ENGINE / 'chip') as folder:
-        name = Path(folder).name
-        subprocess.run(['docker', 'run', '--rm', '-v', f'{ENGINE / "chip"}:/chip', IMAGE,
-                        ASSEMBLER, '-c', '/chip/mixer.dsp.s', '-o', f'/chip/{name}/mixer.bin'], check=True)
+        # Docker may still see the old size of a file that just changed, and would cut off its end. A new file has no old size.
+        shutil.copy(ENGINE / 'chip/mixer.dsp.s', folder)
+        subprocess.run(['docker', 'run', '--rm', '-v', f'{folder}:/chip', IMAGE,
+                        ASSEMBLER, '-c', '/chip/mixer.dsp.s', '-o', '/chip/mixer.bin'], check=True)
         program = (Path(folder) / 'mixer.bin').read_bytes()
     program += bytes(-len(program) % 32)
     lines = [', '.join(f'0x{byte:02x}' for byte in program[i:i + IN_A_LINE]) for i in range(0, len(program), IN_A_LINE)]
