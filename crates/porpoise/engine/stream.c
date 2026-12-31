@@ -15,7 +15,7 @@ void stream_open(int rate)
 {
 	running = paused = ending = false;
 	pushed = heard = part = 0;
-	pitch = (uint32_t)((uint64_t)rate * 65536 / MIXER_RATE);
+	pitch = (uint32_t)((uint64_t)rate * 65536 / (uint32_t)mixer_rate);
 	level = wanted = 32768;
 }
 
@@ -93,4 +93,10 @@ void stream_add(int32_t *sum, int count)
 		part &= 65535;
 	}
 	level = wanted;
+}
+
+/* Whether `stream_add` has something to add. */
+bool stream_is_heard(void)
+{
+	return !paused && (running || ending || pushed - heard >= PAIRS_TO_START);
 }

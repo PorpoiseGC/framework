@@ -1,0 +1,100 @@
+/* Music that comes while it plays. Each side is a ring of packed samples in sound memory, which the sound chip unpacks. */
+#include "internal.h"
+#include "mixer.h"
+#include <string.h>
+
+#define PACK 14
+#define SIDE_BYTES 8
+#define AT_ONCE 256 /* packs */
+#define RING_BYTES (TRACK_PACKS * SIDE_BYTES)
+
+Track tracks[TRACKS];
+
+bool track_has(Track *track, uint32_t count)
+{
+	if (track->pushed - track->heard >= count || track->ending)
+		return true;
+	track->gaps++;
+	return false;
+}
+
+int eng_track_open(int voice, const int16_t *guesses, int rate)
+{
+	int number = 0;
+	while (number < TRACKS && tracks[number].open)
+		number++;
+	if (number == TRACKS)
+		return 0;
+	Track *track = &tracks[number];
+	*track = (Track){.open = true, .voice = voice};
+	memcpy(track->guesses, guesses, sizeof track->guesses);
+	for (int side = 0; side < 2; side++)
+		track->place[side] = eng_sound_memory_take(RING_BYTES);
+	if (!track->place[0] || !track->place[1]) {
+		eng_track_close(number + 1);
+		return 0;
+	}
+	Start start = {
+	    .voice = voice, .pitch = (uint32_t)((uint64_t)rate * 65536 / 48000), .length = TRACK_SAMPLES, .channels = 2,
+	    .channel = {{.guesses = track->guesses}, {.guesses = track->guesses + 16}}, .place = {track->place[0], track->place[1]},
+	    .is_music = 1, .track = number + 1,
+	};
+	eng_play(&start, 1);
+	return number + 1;
+}
+
+void eng_track_close(int number)
+{
+	Track *track = &tracks[number - 1];
+	for (int side = 0; side < 2; side++)
+		if (track->place[side])
+			eng_sound_memory_give(track->place[side]);
+	track->open = false;
+}
+
+int eng_track_waiting(int number)
+{
+	Track *track = &tracks[number - 1];
+	return (int)((track->pushed - track->heard + PACK - 1) / PACK);
+}
+
+/* One pack stays free, because the chip may still be inside it. */
+int eng_track_free_packs(int number)
+{
+	return TRACK_PACKS - 1 - eng_track_waiting(number);
+}
+
+/* The copies start and end at multiples of 32 bytes, so the count and the place in the ring must be multiples of 4 packs. */
+void eng_track_push(int number, const uint8_t *packs, int count)
+{
+	static uint8_t sides[2][AT_ONCE * SIDE_BYTES] ATTRIBUTE_ALIGN(32);
+	Track *track = &tracks[number - 1];
+	while (count > 0) {
+		int at = (int)(track->pushed / PACK % TRACK_PACKS);
+		int now = count < AT_ONCE ? count : AT_ONCE;
+		if (now > TRACK_PACKS - at)
+			now = TRACK_PACKS - at;
+		memset(sides, 0, sizeof sides);
+		for (int i = 0; i < now; i++, packs += 2 * SIDE_BYTES) {
+			memcpy(&sides[0][i * SIDE_BYTES], packs, SIDE_BYTES);
+			memcpy(&sides[1][i * SIDE_BYTES], packs + SIDE_BYTES, SIDE_BYTES);
+		}
+		for (int side = 0; side < 2; side++) {
+			if (at == 0)
+				track->first[side] = sides[side][0];
+			eng_sound_memory_write(track->place[side] + (uint32_t)(at * SIDE_BYTES), sides[side], ((uint32_t)(now * SIDE_BYTES) + 31) & ~31u);
+		}
+		track->pushed += (uint32_t)(now * PACK);
+		count -= now;
+	}
+}
+
+void eng_track_finish(int number)
+{
+	tracks[number - 1].ending = true;
+}
+
+int eng_track_gaps(int number)
+{
+	return (int)tracks[number - 1].gaps;
+}

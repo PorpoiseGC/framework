@@ -1,10 +1,14 @@
 //! Play sounds and music.
 mod looping_sound;
+mod recording;
 mod song;
 pub mod stream;
+mod track;
 
 pub use looping_sound::LoopingSound;
+pub use recording::{ChipLoad, HeldSound, Recording, Tone, all_sounds, chip_load, play_recording};
 pub use song::Song;
+pub use track::Track;
 
 use crate::{state::state, sys};
 

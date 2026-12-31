@@ -1,18 +1,32 @@
-/* Gives blocks of sound to the console. The console asks for the next block when it starts one. A thread of its own mixes them, so the sound goes on when the game draws slowly. */
+/* Gives blocks of sound to the console. The console asks for the next block when it starts one. A thread of its own has them mixed, by the sound chip or by the processor, so the sound goes on when the game draws slowly. */
 #include "internal.h"
 #include "mixer.h"
 #include <string.h>
+#include <unistd.h>
 
-#define PAIRS 512 /* 10.7 ms */
-#define BLOCKS 3
+#define PAIRS 512 /* 10.7 ms when the processor mixes */
+#define BLOCKS 4
+#define AHEAD 2 /* blocks that are ready */
 #define MIXER_PRIORITY 100 /* the game's thread has 64 */
+#define REST 5000 /* microseconds between two blocks that nobody hears */
 
 static s16 blocks[BLOCKS][PAIRS * 2] ATTRIBUTE_ALIGN(32);
 static volatile u32 playing, mixed; /* block numbers, counted from the start */
 static volatile u32 late;
 static volatile bool on;
+static bool has_chip;
 static sem_t wake;
 static lwp_t mixer;
+
+static u32 block_bytes(void)
+{
+	return (has_chip ? CHIP_PAIRS : PAIRS) * 2 * sizeof(s16);
+}
+
+u32 sound_block(void)
+{
+	return mixed;
+}
 
 /* The hardware calls this when a block starts, to learn which one comes after it. */
 static void name_next(void)
@@ -21,12 +35,16 @@ static void name_next(void)
 		playing++;
 	else
 		late++;
-	AUDIO_InitDMA((u32)blocks[playing % BLOCKS], sizeof blocks[0]);
+	AUDIO_InitDMA((u32)blocks[playing % BLOCKS], block_bytes());
 	LWP_SemPost(wake);
 }
 
 static void mix_block(s16 *block)
 {
+	if (has_chip) {
+		chip_mix(block);
+		return;
+	}
 	mixer_mix(block, PAIRS);
 	for (int i = 0; i < PAIRS * 2; i += 2) { /* this hardware takes the right side first */
 		s16 left = block[i];
@@ -41,10 +59,15 @@ static void *mix(void *unused)
 	(void)unused;
 	while (on) {
 		LWP_SemWait(wake);
-		while (on && mixed < playing + 1) {
+		while (on && mixed < playing + AHEAD) {
 			mix_block(blocks[(mixed + 1) % BLOCKS]);
 			mixed++;
 		}
+	}
+	/* A memory card needs the chip for a moment. It gets it between two blocks, so blocks must go on, though nobody hears them. */
+	while (has_chip) {
+		chip_mix(blocks[0]);
+		usleep(REST);
 	}
 	return NULL;
 }
@@ -54,12 +77,16 @@ void sound_start(void)
 	DCFlushRange(blocks, sizeof blocks);
 	on = true;
 	mixed = 1; /* block 0 plays first and block 1 is ready, both silent */
+	AUDIO_Init(NULL);
+	sound_memory_start();
+	has_chip = chip_start();
+	mixer_rate = has_chip ? CHIP_RATE : MIXER_RATE;
+	mixer_limits = true;
 	LWP_SemInit(&wake, 0, BLOCKS);
 	LWP_CreateThread(&mixer, mix, NULL, NULL, 16 * 1024, MIXER_PRIORITY);
-	AUDIO_Init(NULL);
-	AUDIO_SetDSPSampleRate(AI_SAMPLERATE_48KHZ);
+	AUDIO_SetDSPSampleRate(has_chip ? AI_SAMPLERATE_32KHZ : AI_SAMPLERATE_48KHZ);
 	AUDIO_RegisterDMACallback(name_next);
-	AUDIO_InitDMA((u32)blocks[0], sizeof blocks[0]);
+	AUDIO_InitDMA((u32)blocks[0], block_bytes());
 	AUDIO_StartDMA();
 }
 
@@ -76,31 +103,60 @@ int eng_sound_late(void)
 	return (int)late;
 }
 
+int eng_sound_chip(void)
+{
+	return has_chip;
+}
+
+int eng_sound_chip_load(void)
+{
+	return has_chip ? chip_load() : 0;
+}
+
 /* The mixer's thread can run at any moment, so turn interrupts off while several values change. */
 
 void eng_play(const Start *starts, int count)
 {
 	u32 level = IRQ_Disable();
 	for (int i = 0; i < count; i++)
-		mixer_play(&starts[i]);
+		(has_chip ? chip_play : mixer_play)(&starts[i]);
 	IRQ_Restore(level);
 }
 
 void eng_voice_volume(int voice, int left, int right)
 {
 	u32 level = IRQ_Disable();
-	mixer_volume(voice, left, right);
+	(has_chip ? chip_volume : mixer_volume)(voice, left, right);
+	IRQ_Restore(level);
+}
+
+void eng_voice_change(const VoiceChange *change)
+{
+	u32 level = IRQ_Disable();
+	(has_chip ? chip_change : mixer_change)(change);
+	IRQ_Restore(level);
+}
+
+void eng_all_sounds(int volume, int low_pass)
+{
+	u32 level = IRQ_Disable();
+	(has_chip ? chip_all_sounds : mixer_all_sounds)(volume, low_pass);
 	IRQ_Restore(level);
 }
 
 void eng_voice_stop(int voice)
 {
-	mixer_stop(voice);
+	(has_chip ? chip_stop : mixer_stop)(voice);
+}
+
+void sound_stop_place(uint32_t place)
+{
+	(has_chip ? chip_stop_place : mixer_stop_place)(place);
 }
 
 int eng_voice_busy(int voice)
 {
-	return mixer_busy(voice);
+	return (has_chip ? chip_busy : mixer_busy)(voice);
 }
 
 void eng_stream_open(int rate)

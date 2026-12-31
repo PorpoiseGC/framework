@@ -45,9 +45,9 @@ pub fn volume(voice: i32, volume: (i32, i32)) {
 }
 
 pub fn silence(voice: i32) {
-    console(|c| c.voices.0[voice as usize] = None);
+    console(|c| c.voices.0.get_mut(voice as usize).map(|voice| *voice = None));
 }
 
 pub fn busy(voice: i32) -> bool {
-    console(|c| c.voices.0[voice as usize].is_some())
+    console(|c| c.voices.0.get(voice as usize).is_some_and(Option::is_some))
 }

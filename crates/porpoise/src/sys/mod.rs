@@ -58,6 +58,17 @@ pub mod part {
     pub const NUMBERED_NORMALS: u32 = 16;
 }
 
+/// A sound whose samples are in sound memory.
+pub struct MemorySound {
+    pub voice: i32,
+    pub place: u32,
+    /// Samples.
+    pub length: u32,
+    pub repeats: bool,
+    /// Milliseconds.
+    pub wait: u32,
+}
+
 /// A job for `engine/files.c`.
 #[repr(i32)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

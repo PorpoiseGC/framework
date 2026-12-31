@@ -147,7 +147,7 @@ _Noreturn void eng_quit(void);
 
 /* ---- sound: sound.c, and mixer.c for the mixing. A volume of 32768 is the volume of the file ---- */
 
-#define VOICES 16
+#define VOICES 48
 
 /* One channel of packed sound (ADPCM): 14 samples in 8 bytes. */
 typedef struct {
@@ -164,13 +164,58 @@ typedef struct {
 	int32_t loop_start; /* in samples, or -1 for a sound that does not loop */
 	int32_t channels; /* 1, or 2 for left and right */
 	SoundChannel channel[2];
+	/* The rest may be 0. */
+	uint32_t place[2]; /* where the samples are in sound memory. With 0, `packed` says where they are in main memory */
+	int32_t plain; /* 1 for 16-bit samples, 0 for packed ones. Plain samples must be in sound memory */
+	int32_t low_pass; /* the frequency in Hz above which the sound gets quieter, or 0 for all of it */
+	int32_t echo; /* how loud it goes into the echo */
+	int32_t wait; /* milliseconds until it starts */
+	int32_t is_music; /* 1: `eng_all_sounds` leaves it alone */
+	int32_t track; /* the number of a track, from 1. Its samples come while it plays */
 } Start;
+
+/* New values for a voice that plays. It gets there without a click. */
+typedef struct {
+	int32_t voice, left, right, echo;
+	uint32_t pitch;
+	int32_t low_pass;
+} VoiceChange;
 
 /* Starts all sounds at the same moment. */
 void eng_play(const Start *starts, int count);
 void eng_voice_volume(int voice, int left, int right);
 void eng_voice_stop(int voice);
 int eng_voice_busy(int voice);
+void eng_voice_change(const VoiceChange *change);
+/* The volume of all sounds but the music, and their low-pass in Hz or 0. */
+void eng_all_sounds(int volume, int low_pass);
+/* Whether the sound chip mixes. If not, the processor does. */
+int eng_sound_chip(void);
+/* The longest time that the sound chip needed for a block since the last call, in thousandths of the time that it has. */
+int eng_sound_chip_load(void);
+
+/* Sound memory (ARAM), 16 MB that the processor cannot read directly: sound_memory.c. Returns 0 when there is no room. */
+uint32_t eng_sound_memory_take(uint32_t bytes);
+/* Stops the voices that use this place. */
+void eng_sound_memory_give(uint32_t place);
+/* Copies samples there and waits for it. `data` and `bytes` must be multiples of 32. */
+void eng_sound_memory_write(uint32_t place, const void *data, uint32_t bytes);
+uint32_t eng_sound_memory_left(void);
+
+/* A track plays packed music that comes while it plays. Each side has a ring of `packs` times 14 samples in sound memory. */
+#define TRACKS 4
+#define TRACK_PACKS 8192 /* 3.6 seconds at 32,000 samples a second */
+/* Returns the number of the track, or 0. It plays at `voice` as soon as a second of music is there. */
+int eng_track_open(int voice, const int16_t *guesses, int rate);
+void eng_track_close(int track);
+/* How many packs fit now. */
+int eng_track_free_packs(int track);
+/* Each pack is 8 bytes for the left side and 8 for the right. */
+void eng_track_push(int track, const uint8_t *packs, int count);
+/* Nothing comes after what was pushed. */
+void eng_track_finish(int track);
+int eng_track_waiting(int track); /* packs that are not heard yet */
+int eng_track_gaps(int track); /* blocks without enough samples */
 /* How many blocks of sound were not ready in time. */
 int eng_sound_late(void);
 
