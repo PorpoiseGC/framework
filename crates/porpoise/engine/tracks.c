@@ -1,6 +1,6 @@
 /* Music that comes while it plays. Each side is a ring of packed samples in sound memory, which the sound chip unpacks. */
 #include "internal.h"
-#include "mixer.h"
+#include "sound.h"
 #include <string.h>
 
 #define PACK 14

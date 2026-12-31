@@ -1,7 +1,8 @@
 /* The mixer on the sound chip (DSP). The program is chip/mixer.dsp.s, and this file tells it what to mix. Samples lie in sound memory, so neither the processor nor main memory has work with them. */
 #include "chip_program.h"
 #include "internal.h"
-#include "mixer.h"
+#include "sound.h"
+#include <math.h>
 #include <ogc/lwp_watchdog.h>
 #include <string.h>
 
@@ -9,10 +10,11 @@
 #define MOST (VOICES * 2) /* channels in one block. A stereo sound needs two */
 #define COPIES 256 /* sounds from the game's files that were copied to sound memory */
 #define FULL 32767
-#define BLOCK_TICKS (TB_TIMER_CLOCK * MIXER_BLOCK / (MIXER_RATE / 1000))
-#define PATIENCE 500 /* milliseconds. A program for memory cards can have the chip for a while */
-#define MAIL_PATIENCE 10 /* it reads its mail within a few steps */
+#define BLOCK_TICKS (TB_TIMER_CLOCK * SOUND_BLOCK / (SOUND_RATE / 1000))
 #define QUARTER 14 /* the chip adds up at a quarter of the volume: 32768 << 14 is a quarter of 1 << 31 */
+#define LIMIT 27000 /* the limiter lets nothing get louder */
+#define ECHO_LINE 8192 /* samples, a power of two */
+#define ECHO_LASTS 5 /* seconds after the last sound that echoes */
 enum { FORMAT_PACKED = 0, FORMAT_PLAIN = 10, ONCE = 0, AGAIN = 1, RING = 2, ECHO = 2 };
 
 typedef struct {
@@ -79,12 +81,20 @@ typedef struct {
 	Record *sent[2]; /* where they are in the list that the chip works on */
 } Slot;
 
+/* The echo: two crossed delays that lose their highs. */
+typedef struct {
+	int back[4]; /* samples: left, right, and a second time */
+	int keep, near, cross; /* the filter of each delay */
+	int feed, again; /* what goes in: the sounds, and the other side */
+	int wet, wet_again; /* what is heard */
+} Echo;
+
 static Slot slots[VOICES];
 static Copy copies[COPIES];
 static Head head;
 static Record list[MOST] ATTRIBUTE_ALIGN(32);
-static s16 lines[2][ECHO_LINE + MIXER_BLOCK] ATTRIBUTE_ALIGN(32);
-static s16 own[MIXER_BLOCK * 2] ATTRIBUTE_ALIGN(32); /* samples from the processor: the stream */
+static s16 lines[2][ECHO_LINE + SOUND_BLOCK] ATTRIBUTE_ALIGN(32);
+static s16 own[SOUND_BLOCK * 2] ATTRIBUTE_ALIGN(32); /* samples from the processor: the stream */
 static dsptask_t task;
 static sem_t done;
 static Echo echo;
@@ -92,6 +102,36 @@ static int echo_at, echo_left;
 static int all_level = 32768, all_wanted = 32768;
 static volatile u64 sent_at, done_at;
 static u32 longest;
+
+/* The share of each new sample that a low-pass lets through, of 32767. 0 is no filter. */
+static int low_pass_share(int hertz)
+{
+	if (hertz <= 0 || hertz >= SOUND_RATE / 2)
+		return 0;
+	int share = (int)(32767.0f * (1.0f - expf(-6.2831853f * (float)hertz / SOUND_RATE)));
+	return share > 0 ? share : 1;
+}
+
+/* The volume of the limiter, of 32767, may rise to this in `count` samples. */
+static int limiter_rise(int from, int count)
+{
+	int rise = (int)((int64_t)(32767 - from) * count * 5 / SOUND_RATE);
+	return from + (rise > 0 || from == 32767 ? rise : 1);
+}
+
+/* The delays are counted at 32,000 samples a second. */
+static Echo make_echo(void)
+{
+	static const int back[4] = {2911, 3643, 1277, 1709};
+	Echo echo = {.feed = 16384, .again = 26214, .wet = 13763, .wet_again = 6881};
+	for (int i = 0; i < 4; i++)
+		echo.back[i] = back[i] * (SOUND_RATE / 1000) / 32;
+	float through = 1.0f - powf(0.58f, 32000.0f / SOUND_RATE);
+	echo.near = (int)(through * 0.6f * 32768);
+	echo.cross = (int)(through * 0.4f * 32768);
+	echo.keep = 32768 - echo.near - echo.cross;
+	return echo;
+}
 
 /* ---- places. The chip counts packed samples in half bytes, and each pack starts with a byte that is no sample ---- */
 
@@ -138,7 +178,7 @@ static Copy *copy_of(const uint8_t *packed, int samples)
 	return copy;
 }
 
-/* ---- the same functions as in mixer.h ---- */
+/* ---- what sound.c asks for ---- */
 
 static void set_up_channel(Slot *slot, int side)
 {
@@ -185,7 +225,7 @@ void chip_play(const Start *start)
 	slot->level[1] = slot->wanted[1] = start->right;
 	slot->level[ECHO] = slot->wanted[ECHO] = start->echo;
 	slot->share = slot->share_wanted = low_pass_share(start->low_pass);
-	slot->wait = start->wait * (MIXER_RATE / 1000) / MIXER_BLOCK;
+	slot->wait = start->wait * (SOUND_RATE / 1000) / SOUND_BLOCK;
 	for (int side = 0; side < start->channels; side++)
 		set_up_channel(slot, side);
 	slot->on = true;
@@ -260,7 +300,7 @@ static bool is_silent(const Slot *slot)
 static void skip_block(Slot *slot)
 {
 	Record *channel = slot->channels;
-	u64 far = channel->part + (u64)channel->step * MIXER_BLOCK;
+	u64 far = channel->part + (u64)channel->step * SOUND_BLOCK;
 	u32 length = channel->end + 1 - channel->start;
 	channel->part = (u16)far;
 	channel->now = channel->start + (channel->now - channel->start + (u32)(far >> 16)) % length;
@@ -272,7 +312,7 @@ static bool prepare_track(Slot *slot)
 {
 	Track *track = &tracks[slot->sound.track - 1];
 	Record *channel = slot->channels;
-	u32 most = (u32)((channel->part + (u64)channel->step * MIXER_BLOCK) >> 16) + channel->fresh + 1;
+	u32 most = (u32)((channel->part + (u64)channel->step * SOUND_BLOCK) >> 16) + channel->fresh + 1;
 	if (!track_has(track, most))
 		return false;
 	u32 left = track->pushed - track->heard;
@@ -323,12 +363,12 @@ static void send_slot(Slot *slot, int *count)
 			int from = slot->level[to], change = slot->wanted[to] - from;
 			if (to == ECHO && channels == 2)
 				from /= 2, change /= 2;
-			channel->volumes[to] = is_heard ? (Slide){from << QUARTER, change * ((1 << QUARTER) / MIXER_BLOCK)} : (Slide){0};
+			channel->volumes[to] = is_heard ? (Slide){from << QUARTER, change * ((1 << QUARTER) / SOUND_BLOCK)} : (Slide){0};
 		}
 		slot->sent[side] = channel;
 	}
 	if (slot->level[ECHO] || slot->wanted[ECHO])
-		echo_left = ECHO_LASTS * MIXER_RATE;
+		echo_left = ECHO_LASTS * SOUND_RATE;
 	memcpy(slot->level, slot->wanted, sizeof slot->level);
 	slot->share = next_share(slot->share, slot->share_wanted);
 }
@@ -378,8 +418,8 @@ static void prepare_echo(void)
 		head.mirrors[side] = MEM_VIRTUAL_TO_PHYSICAL(&lines[side][ECHO_LINE]);
 	}
 	head.mirror = echo_at == 0;
-	echo_at = (echo_at + MIXER_BLOCK) & (ECHO_LINE - 1);
-	echo_left -= MIXER_BLOCK;
+	echo_at = (echo_at + SOUND_BLOCK) & (ECHO_LINE - 1);
+	echo_left -= SOUND_BLOCK;
 	if (echo_left <= 0) {
 		memset(lines, 0, sizeof lines);
 		DCFlushRange(lines, sizeof lines);
@@ -389,35 +429,31 @@ static void prepare_echo(void)
 
 static void prepare_stream(void)
 {
-	static s32 sum[MIXER_BLOCK * 2];
+	static s32 sum[SOUND_BLOCK * 2];
 	head.own = 0;
 	if (!stream_is_heard())
 		return;
 	memset(sum, 0, sizeof sum);
-	stream_add(sum, MIXER_BLOCK);
-	for (int i = 0; i < MIXER_BLOCK * 2; i++)
+	stream_add(sum, SOUND_BLOCK);
+	for (int i = 0; i < SOUND_BLOCK * 2; i++)
 		own[i] = (s16)(sum[i] < -32768 ? -32768 : sum[i] > 32767 ? 32767 : sum[i]);
 	DCFlushRange(own, sizeof own);
 	head.own = MEM_VIRTUAL_TO_PHYSICAL(own);
 }
 
-static bool send(u32 mail)
+static void send(u32 mail)
 {
-	u64 until = gettime() + millisecs_to_ticks(MAIL_PATIENCE);
 	DSP_SendMailTo(mail);
-	while (DSP_CheckMailTo())
-		if (gettime() > until)
-			return false;
-	return true;
+	while (DSP_CheckMailTo());
 }
 
-bool chip_mix(s16 *out)
+void chip_mix(s16 *out)
 {
 	int count = 0;
 	u32 level = IRQ_Disable();
 	head.sounds = (u16)send_slots(false, &count);
 	head.music = (u16)send_slots(true, &count);
-	head.volume = (Slide){all_level == 32768 ? 0x7FFFFFFF : all_level << 16, (all_wanted - all_level) * (65536 / MIXER_BLOCK)};
+	head.volume = (Slide){all_level == 32768 ? 0x7FFFFFFF : all_level << 16, (all_wanted - all_level) * (65536 / SOUND_BLOCK)};
 	if (all_wanted == 32768 && all_level != 32768)
 		head.volume.change -= 1; /* it must not reach 1 << 31 */
 	all_level = all_wanted;
@@ -426,15 +462,15 @@ bool chip_mix(s16 *out)
 	prepare_stream();
 	head.out = MEM_VIRTUAL_TO_PHYSICAL(out);
 	head.voices = MEM_VIRTUAL_TO_PHYSICAL(list);
-	head.rise = (u16)limiter_rise(head.held, MIXER_BLOCK);
+	head.rise = (u16)limiter_rise(head.held, SOUND_BLOCK);
 	DCFlushRange(list, (u32)count * sizeof list[0]);
 	DCFlushRange(&head, sizeof head);
-	DCInvalidateRange(out, MIXER_BLOCK * 4);
+	DCInvalidateRange(out, SOUND_BLOCK * 4);
 
 	sent_at = gettime();
-	struct timespec patience = {.tv_nsec = PATIENCE * 1000000};
-	if (!send(0xFACE0001) || !send(MEM_VIRTUAL_TO_PHYSICAL(&head)) || LWP_SemTimedWait(done, &patience))
-		return false;
+	send(0xFACE0001);
+	send(MEM_VIRTUAL_TO_PHYSICAL(&head));
+	LWP_SemWait(done);
 
 	u32 took = (u32)(done_at - sent_at);
 	longest = took > longest ? took : longest;
@@ -443,28 +479,6 @@ bool chip_mix(s16 *out)
 	level = IRQ_Disable();
 	take_back();
 	IRQ_Restore(level);
-	return true;
-}
-
-/* A short sound is not worth a new start in its middle. */
-void chip_hand_over(void)
-{
-	for (int voice = 0; voice < VOICES; voice++) {
-		Slot *slot = &slots[voice];
-		bool goes_on = slot->on && !slot->stopping && slot->channels[0].repeats;
-		slot->on = false;
-		if (!goes_on)
-			continue;
-		slot->sound.left = slot->wanted[0];
-		slot->sound.right = slot->wanted[1];
-		slot->sound.echo = slot->wanted[ECHO];
-		slot->sound.pitch = slot->channels[0].step;
-		slot->sound.wait = 0;
-		int at = sample_at(&slot->sound, 0, slot->channels[0].now);
-		if (slot->sound.track)
-			tracks[slot->sound.track - 1].heard -= (u32)(at % PACK); /* it goes back to the start of the pack */
-		mixer_play_from(&slot->sound, at);
-	}
 }
 
 int chip_load(void)
@@ -485,26 +499,10 @@ static void is_done(dsptask_t *unused)
 	LWP_SemPost(done);
 }
 
-/* A halted chip cannot take mail. Dolphin's fast sound mode has no chip, and takes it all the same. The mail is the start of a normal request to the chip's own program, which later ones replace. */
-static bool is_there(void)
-{
-	while (!DSP_CheckMailFrom());
-	DSP_Halt();
-	DSP_SendMailTo(0x80F3A001);
-	bool waits = DSP_CheckMailTo() != 0;
-	DSP_Unhalt();
-	while (DSP_CheckMailTo());
-	DSP_SendMailTo(0);
-	while (DSP_CheckMailTo());
-	return waits;
-}
-
-bool chip_start(void)
+void chip_start(void)
 {
 	static u16 data[32] ATTRIBUTE_ALIGN(32);
 	DSP_Init();
-	if (!is_there())
-		return false;
 	echo = make_echo();
 	head = (Head){.held = FULL, .limit = LIMIT / 4, .keep = (u16)echo.keep, .near = (u16)echo.near, .cross = (u16)echo.cross,
 	    .feed = (u16)echo.feed, .again = (u16)echo.again, .wet = (u16)echo.wet, .wet_again = (u16)echo.wet_again};
@@ -518,5 +516,4 @@ bool chip_start(void)
 	};
 	DSP_AddTask(&task);
 	LWP_SemWait(done);
-	return true;
 }

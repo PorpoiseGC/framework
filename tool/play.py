@@ -43,7 +43,7 @@ Triggers/R = W
 # In Dolphin, 12 is a network adapter that Dolphin simulates. The console can call others through it, and nothing can call the console.
 OWN_NETWORK = {'SerialPort1': 12, 'BBA_BUILTIN_DNS': '1.1.1.1'}
 
-# SIDevice 6 is a normal controller. SlotA 8 is a memory card kept as a folder, and 255 is an empty slot.
+# With DSPHLE, Dolphin does not run the sound chip's program, and the game is silent. SIDevice 6 is a normal controller. SlotA 8 is a memory card kept as a folder, and 255 is an empty slot.
 DOLPHIN_SETTINGS = '''[Analytics]
 Enabled = False
 PermissionAsked = True
@@ -56,6 +56,7 @@ UsePanicHandlers = False
 BackgroundInput = False
 [Core]
 MMU = True
+DSPHLE = False
 SIDevice0 = 6
 SIDevice1 = 6
 {network}SlotA = 8

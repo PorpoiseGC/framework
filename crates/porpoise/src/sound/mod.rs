@@ -290,8 +290,6 @@ pub fn set_speakers(speakers: Speakers) {
 /// How the mixing goes.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ChipLoad {
-    /// Whether the sound chip mixes. In Dolphin's fast sound mode the processor does.
-    pub is_chip: bool,
     /// The longest time for a block since the last call, where 1.0 is all the time there is.
     pub most: f32,
     /// Blocks that came too late since the start. They were silent.
@@ -304,9 +302,8 @@ pub struct ChipLoad {
 
 /// Returns how the mixing goes.
 pub fn chip_load() -> ChipLoad {
-    let (is_chip, most) = sys::chip_load();
     let voices = state().voices.plays().count() as u32;
-    ChipLoad { is_chip, most, late: sys::sound_late(), voices, memory_left: sys::sound_memory_left() }
+    ChipLoad { most: sys::chip_load(), late: sys::sound_late(), voices, memory_left: sys::sound_memory_left() }
 }
 
 /// Reads on in every track.

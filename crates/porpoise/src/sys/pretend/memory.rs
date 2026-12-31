@@ -8,8 +8,8 @@ pub fn is_mono() -> bool {
 }
 pub fn set_mono(_: bool) {}
 pub fn all_sounds(_: i32, _: i32) {}
-pub fn chip_load() -> (bool, f32) {
-    (false, 0.0)
+pub fn chip_load() -> f32 {
+    0.0
 }
 pub fn sound_memory_take(_: usize) -> Option<u32> {
     Some(PLACE)

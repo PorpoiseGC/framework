@@ -1,5 +1,5 @@
-/* Samples that the game makes while they play. They wait in a ring until the mixer takes them. */
-#include "mixer.h"
+/* Samples that the game makes while they play. They wait in a ring until the next block of sound takes them. */
+#include "sound.h"
 #include <string.h>
 
 #define RING_SIZE 8192 /* pairs of samples, a power of two */
@@ -15,7 +15,7 @@ void stream_open(int rate)
 {
 	running = paused = ending = false;
 	pushed = heard = part = 0;
-	pitch = (uint32_t)((uint64_t)rate * 65536 / MIXER_RATE);
+	pitch = (uint32_t)((uint64_t)rate * 65536 / SOUND_RATE);
 	level = wanted = 32768;
 }
 

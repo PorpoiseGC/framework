@@ -26,13 +26,10 @@ u32 sound_block(void);
 void sound_stop_place(uint32_t place);
 void sound_memory_start(void);
 
-/* The mixer on the sound chip: chip.c. It has the same functions as mixer.h. */
-/* Returns false when there is no chip: in Dolphin's fast sound mode. */
-bool chip_start(void);
-/* Mixes one block. `out` gets the right side first. Waits for the chip, and returns false when it does not answer. */
-bool chip_mix(s16 *out);
-/* Gives the sounds that repeat to the processor's mixer. */
-void chip_hand_over(void);
+/* The mixer on the sound chip: chip.c. */
+void chip_start(void);
+/* Mixes one block. `out` gets the right side first. Waits for the chip. */
+void chip_mix(s16 *out);
 void chip_play(const Start *start);
 void chip_change(const VoiceChange *change);
 void chip_all_sounds(int volume, int low_pass);

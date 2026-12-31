@@ -27,7 +27,7 @@ To run only one check, use its own command:
 | `python3 tool/check_tests.py` | a test that breaks [the rules](testing.md#rules-that-a-script-checks). Add `--samples FOLDER` to check the samples too |
 | `python3 tool/check_docs.py` | an example in the docs that does not compile, a first game that does not work, and missing links below an example |
 | `python3 tool/api_docs.py --check` | an [API reference](../api/README.md) that is older than the comments. Without `--check`, it writes the pages |
-| `python3 tool/check_mixer.py` | wrong sound from `mixer.c` and `stream.c`, when the processor mixes |
+| `python3 tool/check_stream.py` | wrong samples from `stream.c` |
 | `python3 tool/check_views.py` | a mistake in a view that gets the wrong line or message |
 | `python3 tool/check_test_command.py` | `porpoise test --only` that runs the wrong tests, or passes when it finds none |
 | `python3 tool/check_prose.py` | wording in the docs that breaks [the rules](../writing.md) |
