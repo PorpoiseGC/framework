@@ -78,11 +78,13 @@ PAGES = [
         'Find what is slow': 'zone zones Zone count_pixels log_slow_frames slow_frames',
         'Do more in a frame': 'overlap_frames spawn Task',
     }),
-    Page('sound', 'Sound', ('Sound and music', 'sound.md'), ['sound/mod.rs', 'sound/looping_sound.rs', 'sound/song.rs', 'sound/stream.rs'], 'Channel Start Voices late silence', {
+    Page('sound', 'Sound', ('Sound and music', 'sound.md'), ['sound/mod.rs', 'sound/looping_sound.rs', 'sound/song.rs', 'sound/track.rs', 'sound/recording.rs', 'sound/stream.rs'], 'Channel Start Voices late silence', {
         'Play sounds and music': 'play play_with play_music stop_music sound_volume music_volume Sound',
         'Keep a sound playing and change it': 'LoopingSound',
-        'Read long music from a file': 'Song',
+        'Play long music from a file': 'Track Song',
+        'Play sounds that the game made': 'Recording play_recording Tone HeldSound all_sounds',
         'Make sound while the game runs': 'Stream',
+        'See how the mixing goes': 'chip_load ChipLoad',
     }),
     Page('saving', 'Saving', ('Save progress', 'saving.md'), ['storage/save.rs', 'storage/saveable.rs'], 'Store Label Setting read match_screenshot tell write', {
         'Save and load a value': 'save load Saved',

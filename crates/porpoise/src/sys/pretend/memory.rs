@@ -20,7 +20,7 @@ pub fn sound_memory_left() -> u32 {
 }
 pub fn sound_memory_give(_: u32) {}
 pub fn sound_memory_write<const N: usize>(_: u32, _: &Aligned<[i16; N]>, _: usize) {}
-pub fn track_open(_: i32, _: &[[i16; 16]; 2], _: u32) -> Option<i32> {
+pub fn track_open(_: &[[i16; 16]; 2], _: u32) -> Option<i32> {
     Some(1)
 }
 pub fn track_close(_: i32) {}

@@ -24,8 +24,15 @@ Included in `porpoise::prelude`, except for the entries that show a `use` line. 
 | [`LoopingSound::volume`](#loopingsoundvolume) | Sets the volume, from 0.0 (silent) to 1.0 (as loud as the file). |
 | [`LoopingSound::stereo_volume`](#loopingsoundstereo_volume) | Sets the volume of the left and the right speaker, each from 0.0 to 1.0. |
 
-| Read long music from a file |  |
+| Play long music from a file |  |
 | --- | --- |
+| [`Track`](#track) | Music that is read from the SD card or the disc while it plays. |
+| [`Track::open`](#trackopen) | Opens a song file and starts to read it. |
+| [`Track::update`](#trackupdate) | Reads on in the background. |
+| [`Track::change`](#trackchange) | Sets the volume, and the low-pass in Hz or 0.0. |
+| [`Track::is_ready`](#trackis_ready) | Returns `true` when enough is read to start without a gap. |
+| [`Track::error`](#trackerror) | Returns why the music cannot be read, or `None` when all is well. |
+| [`Track::gaps`](#trackgaps) | Returns how many blocks were silent, because the card or the disc was too slow. |
 | [`Song`](#song) | Music that is read from the SD card or the disc while it plays, with its left and right side. |
 | [`Song::open`](#songopen) | Opens a song and starts to read it. |
 | [`Song::read`](#songread) | Fills `pairs` with the next samples, and reads on in the background. |
@@ -33,6 +40,17 @@ Included in `porpoise::prelude`, except for the entries that show a `use` line. 
 | [`Song::is_ready`](#songis_ready) | Returns `true` when enough is read to start without a gap. |
 | [`Song::is_finished`](#songis_finished) | Returns `true` after the last sample of a song that does not repeat. |
 | [`Song::error`](#songerror) | Returns why the song cannot be read, such as `NotFound`, or `None` when all is well. |
+
+| Play sounds that the game made |  |
+| --- | --- |
+| [`Recording`](#recording) | Samples that the game calculated. |
+| [`Recording::new`](#recordingnew) | Copies samples into sound memory. |
+| [`play_recording`](#play_recording) | Plays a recording after `wait` milliseconds. |
+| [`Tone`](#tone) | How a recording sounds. |
+| [`HeldSound`](#heldsound) | A recording that you can change while it plays, for example its pitch. |
+| [`HeldSound::start`](#heldsoundstart) | Starts a recording. |
+| [`HeldSound::change`](#heldsoundchange) | Changes how it sounds. |
+| [`all_sounds`](#all_sounds) | Sets the volume of all sounds together, and their low-pass in Hz or 0.0. |
 
 | Make sound while the game runs |  |
 | --- | --- |
@@ -48,6 +66,11 @@ Included in `porpoise::prelude`, except for the entries that show a `use` line. 
 | [`Stream::pause`](#streampause) | Pauses the sound with `true`, and continues it with `false`. |
 | [`Stream::volume`](#streamvolume) | Sets the volume, from 0.0 (silent) to 1.0. |
 | [`Stream::clear`](#streamclear) | Drops the samples that were not played yet, for example after a jump in a song. |
+
+| See how the mixing goes |  |
+| --- | --- |
+| [`chip_load`](#chip_load) | Returns how the mixing goes. |
+| [`ChipLoad`](#chipload) | How the mixing goes. |
 
 ## Play sounds and music
 
@@ -197,7 +220,67 @@ fn stereo_volume(&self, left: f32, right: f32)
 
 Sets the volume of the left and the right speaker, each from 0.0 to 1.0.
 
-## Read long music from a file
+## Play long music from a file
+
+### `Track`
+
+```rust,ignore
+use porpoise::sound::Track;
+
+struct Track
+```
+
+Music that is read from the SD card or the disc while it plays. Unlike a [`Song`](#song), it goes to the speakers by itself: the sound chip unpacks it, and what is read ahead is in sound memory.
+
+Four tracks can be open. At volume 0.0 a track waits where it is. Make the file with `porpoise_build::write_song`.
+
+#### `Track::open`
+
+```rust,ignore
+fn open(path: &str, rate: u32) -> Track
+```
+
+Opens a song file and starts to read it. `rate` is its number of samples per second. It is silent until [`Track::change`](#trackchange).
+
+#### `Track::update`
+
+```rust,ignore
+fn update(&mut self)
+```
+
+Reads on in the background. Call it in every update.
+
+#### `Track::change`
+
+```rust,ignore
+fn change(&mut self, volume: f32, low_pass: f32)
+```
+
+Sets the volume, and the low-pass in Hz or 0.0. It gets there without a click.
+
+#### `Track::is_ready`
+
+```rust,ignore
+fn is_ready(&self) -> bool
+```
+
+Returns `true` when enough is read to start without a gap.
+
+#### `Track::error`
+
+```rust,ignore
+fn error(&self) -> Option<FileError>
+```
+
+Returns why the music cannot be read, or `None` when all is well.
+
+#### `Track::gaps`
+
+```rust,ignore
+fn gaps(&self) -> u32
+```
+
+Returns how many blocks were silent, because the card or the disc was too slow.
 
 ### `Song`
 
@@ -274,6 +357,116 @@ fn error(&self) -> Option<FileError>
 Returns why the song cannot be read, such as `NotFound`, or `None` when all is well.
 
 After an error the song gives no more samples.
+
+## Play sounds that the game made
+
+### `Recording`
+
+```rust,ignore
+use porpoise::sound::Recording;
+
+struct Recording
+```
+
+Samples that the game calculated. They are in sound memory, which has 16 MB of its own, so they take nothing from main memory.
+
+Dropping it stops every sound that plays it.
+
+**Example**
+
+```rust
+use porpoise::sound::{Recording, Tone, play_recording};
+
+let samples: Vec<i16> = (0..3200).map(|i| (sin(i as f32 * 0.1) * 8000.0) as i16).collect();
+let beep = Recording::new(&samples, 32_000, false).expect("there is room");
+play_recording(&beep, Tone::default(), 0);
+```
+
+#### `Recording::new`
+
+```rust,ignore
+fn new(samples: &[i16], rate: u32, repeats: bool) -> Option<Recording>
+```
+
+Copies samples into sound memory. Returns `None` when there is no room.
+
+`rate` is the number of samples per second. With `repeats`, the sound starts again at its end.
+
+### `play_recording`
+
+```rust,ignore
+use porpoise::sound::play_recording;
+
+fn play_recording(recording: &Recording, tone: Tone, wait: u32)
+```
+
+Plays a recording after `wait` milliseconds. If 28 recordings play already, it does nothing.
+
+A recording that repeats goes on until it is dropped. To change it while it plays, use [`HeldSound`](#heldsound).
+
+### `Tone`
+
+```rust,ignore
+use porpoise::sound::Tone;
+
+struct Tone
+```
+
+How a recording sounds.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `left` | `f32` | The volume of the left speaker, from 0.0 to 2.0. |
+| `right` | `f32` | The volume of the right speaker, from 0.0 to 2.0. |
+| `pitch` | `f32` | A factor above 0: 2.0 is one octave higher. |
+| `low_pass` | `f32` | The frequency in Hz above which the sound gets quieter, or 0.0 to leave it as it is. |
+| `echo` | `f32` | How loud it goes into the echo, from 0.0 to 2.0. |
+
+### `HeldSound`
+
+```rust,ignore
+use porpoise::sound::HeldSound;
+
+struct HeldSound
+```
+
+A recording that you can change while it plays, for example its pitch. It stops when you drop this.
+
+**Example**
+
+```rust
+use porpoise::sound::{HeldSound, Recording, Tone};
+
+let hum = Recording::new(&vec![4000; 100], 32_000, true).expect("there is room");
+let mut engine = HeldSound::start(&hum, Tone::default());
+engine.change(Tone { pitch: 1.5, ..Tone::default() });
+```
+
+#### `HeldSound::start`
+
+```rust,ignore
+fn start(recording: &Recording, tone: Tone) -> HeldSound
+```
+
+Starts a recording. If no voice is free, it stays silent.
+
+#### `HeldSound::change`
+
+```rust,ignore
+fn change(&mut self, tone: Tone)
+```
+
+Changes how it sounds. It gets there without a click.
+
+### `all_sounds`
+
+```rust,ignore
+use porpoise::sound::all_sounds;
+
+fn all_sounds(volume: f32, low_pass: f32)
+```
+
+Sets the volume of all sounds together, and their low-pass in Hz or 0.0. Music, a [`Track`](#track) and a [`Stream`](#stream) do not change.
 
 ## Make sound while the game runs
 
@@ -399,4 +592,34 @@ Drops the samples that were not played yet, for example after a jump in a song.
 
 The stream then runs, also if it was paused or finished, and [`Stream::samples_played`](#streamsamples_played) starts at 0. The volume stays.
 
-Made from [`crates/porpoise/src/sound/mod.rs`](../../crates/porpoise/src/sound/mod.rs), [`crates/porpoise/src/sound/looping_sound.rs`](../../crates/porpoise/src/sound/looping_sound.rs), [`crates/porpoise/src/sound/song.rs`](../../crates/porpoise/src/sound/song.rs), [`crates/porpoise/src/sound/stream.rs`](../../crates/porpoise/src/sound/stream.rs).
+## See how the mixing goes
+
+### `chip_load`
+
+```rust,ignore
+use porpoise::sound::chip_load;
+
+fn chip_load() -> ChipLoad
+```
+
+Returns how the mixing goes.
+
+### `ChipLoad`
+
+```rust,ignore
+use porpoise::sound::ChipLoad;
+
+struct ChipLoad
+```
+
+How the mixing goes.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `is_chip` | `bool` | Whether the sound chip mixes. In Dolphin's fast sound mode the processor does. |
+| `most` | `f32` | The longest time for a block since the last call, where 1.0 is all the time there is. |
+| `late` | `u32` | Blocks that came too late since the start. |
+| `voices` | `u32` | Recordings that play. |
+| `memory_left` | `u32` | Bytes of sound memory that are free. |
+
+Made from [`crates/porpoise/src/sound/mod.rs`](../../crates/porpoise/src/sound/mod.rs), [`crates/porpoise/src/sound/looping_sound.rs`](../../crates/porpoise/src/sound/looping_sound.rs), [`crates/porpoise/src/sound/song.rs`](../../crates/porpoise/src/sound/song.rs), [`crates/porpoise/src/sound/track.rs`](../../crates/porpoise/src/sound/track.rs), [`crates/porpoise/src/sound/recording.rs`](../../crates/porpoise/src/sound/recording.rs), [`crates/porpoise/src/sound/stream.rs`](../../crates/porpoise/src/sound/stream.rs).

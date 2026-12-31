@@ -57,7 +57,7 @@ unsafe extern "C" {
     fn eng_sound_memory_take(bytes: u32) -> u32;
     fn eng_sound_memory_give(place: u32);
     fn eng_sound_memory_write(place: u32, data: *const i16, bytes: u32);
-    fn eng_track_open(voice: i32, guesses: *const i16, rate: i32) -> i32;
+    fn eng_track_open(guesses: *const i16, rate: i32) -> i32;
     fn eng_track_close(track: i32);
     fn eng_track_free_packs(track: i32) -> i32;
     fn eng_track_push(track: i32, packs: *const u8, count: i32);
@@ -229,8 +229,8 @@ pub fn sound_memory_write<const N: usize>(place: u32, samples: &Aligned<[i16; N]
     unsafe { eng_sound_memory_write(place, samples.0.as_ptr(), bytes as u32) }
 }
 
-pub fn track_open(voice: i32, guesses: &[[i16; 16]; 2], rate: u32) -> Option<i32> {
-    let number = unsafe { eng_track_open(voice, guesses.as_ptr().cast(), rate as i32) };
+pub fn track_open(guesses: &[[i16; 16]; 2], rate: u32) -> Option<i32> {
+    let number = unsafe { eng_track_open(guesses.as_ptr().cast(), rate as i32) };
     (number > 0).then_some(number)
 }
 
@@ -242,11 +242,12 @@ pub fn track_free_packs(number: i32) -> usize {
     unsafe { eng_track_free_packs(number) as usize }
 }
 
-/// Adds packs of 16 bytes. The caller must check that they fit.
+/// Adds packs of 16 bytes, a multiple of 4. The caller must check that they fit.
 pub fn track_push(number: i32, packs: &[u8]) {
     unsafe { eng_track_push(number, packs.as_ptr(), (packs.len() / 16) as i32) }
 }
 
+/// Needs 40 free packs.
 pub fn track_finish(number: i32) {
     unsafe { eng_track_finish(number) }
 }

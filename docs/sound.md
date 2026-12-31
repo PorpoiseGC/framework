@@ -185,31 +185,102 @@ Reference: [`Stream::open`](api/sound.md#streamopen), [`Stream::free_samples`](a
 
 Only one stream can be open. It does not use one of the 15 sounds.
 
+## Sounds that you calculate once
+
+A `Recording` keeps samples that your code calculated. They are in sound memory (ARAM), 16 MB beside main memory, so they take nothing from the memory of your game. This scene makes a short tone and plays it with an echo:
+
+```rust,scene
+use porpoise::sound::{Recording, Tone, play_recording};
+
+struct Cave {
+    drip: Recording,
+}
+
+impl Default for Cave {
+    fn default() -> Self {
+        let samples: Vec<i16> = (0..3200)
+            .map(|i| ((i as f32 * 9.9).sin_degrees() * (3200 - i) as f32 * 4.0) as i16)
+            .collect();
+        Cave { drip: Recording::new(&samples, 32_000, false).expect("sound memory has room") }
+    }
+}
+
+impl Scene for Cave {
+    fn update(&mut self) {
+        if just_pressed(A) {
+            let far = Tone { left: 0.3, right: 0.6, echo: 0.5, low_pass: 3000.0, ..Tone::default() };
+            play_recording(&self.drip, far, 0);
+        }
+    }
+}
+```
+
+Reference: [`FloatExt::sin_degrees`](api/numbers.md#floatextsin_degrees), [`Recording::new`](api/sound.md#recordingnew), [`just_pressed`](api/controllers.md#just_pressed), [`play_recording`](api/sound.md#play_recording)
+
+- **Volume:** `left` and `right` set each speaker.
+- **Echo:** `echo` is how loud the sound goes into the echo. All recordings share one echo.
+- **Low-pass:** `low_pass` makes a sound dull, as from behind a wall. It is the frequency in Hz above which the sound gets quieter, and 0 leaves the sound as it is.
+- **Wait:** the last number of `play_recording` delays the sound, in milliseconds.
+
+Up to 28 recordings play at the same time, in addition to the 15 other sounds. If all 28 are in use, `play_recording` does nothing. The sounds stop when you drop the `Recording`, so keep it in a field.
+
+**To change a recording while it plays,** start it as a `HeldSound` and call `change` with a new `Tone`. Give `true` to `Recording::new` for a sound that repeats, such as wind.
+
+**To make all sounds quiet or dull at once,** as in a pause or under water, call `all_sounds(0.5, 800.0)`. Music does not change.
+
 ## Long music from a file
 
-A `Song` is read from an [SD card](files-and-network.md) or the disc while it plays, so it can be longer than the memory. It needs 130 KB, for a song of any length. Pack a WAV file with stereo sound into a song in your [`build.rs`](making-assets.md), or in a small program on your computer:
+A `Track` is read from an [SD card](files-and-network.md) or the disc while it plays, so it can be longer than the memory. Pack a WAV file with stereo sound into a song in your [`build.rs`](making-assets.md), or in a small program on your computer:
 
 ```rust,ignore
 porpoise_build::write_song("music/road.wav", "card/music/road.song", true)?; // true: starts again at the end
 ```
 
-A song gives you samples, and you push them into a [`Stream`](#sound-that-you-make):
+Open the track with the rate of the WAV file, set its volume, and call `update` in every update:
 
 ```rust,scene
-use porpoise::{sound::Song, stream::Stream};
+use porpoise::sound::Track;
 
 struct Drive {
-    stream: Stream,
-    road: Song,
+    road: Track,
 }
 
 impl Default for Drive {
     fn default() -> Self {
-        Drive { stream: Stream::open(32_000), road: Song::open("music/road.song") }
+        let mut road = Track::open("music/road.song", 32_000);
+        road.change(0.5, 0.0);
+        Drive { road }
     }
 }
 
 impl Scene for Drive {
+    fn update(&mut self) {
+        self.road.update();
+    }
+}
+```
+
+Reference: [`Track::open`](api/sound.md#trackopen), [`Track::change`](api/sound.md#trackchange), [`Track::update`](api/sound.md#trackupdate)
+
+Four tracks can be open. To fade from one to another, change both volumes a little in every update. A track at volume 0 waits where it is. If the file is missing, `error()` says why, and the game goes on without music.
+
+**To work with the samples yourself,** open the file as a `Song`. It needs 130 KB of main memory. `read` gives you samples, and you push them into a [`Stream`](#sound-that-you-make):
+
+```rust,scene
+use porpoise::{sound::Song, stream::Stream};
+
+struct Radio {
+    stream: Stream,
+    road: Song,
+}
+
+impl Default for Radio {
+    fn default() -> Self {
+        Radio { stream: Stream::open(32_000), road: Song::open("music/road.song") }
+    }
+}
+
+impl Scene for Radio {
     fn update(&mut self) {
         let mut pairs = vec![[0; 2]; self.stream.free_samples()];
         let count = self.road.read(&mut pairs);
@@ -220,7 +291,11 @@ impl Scene for Drive {
 
 Reference: [`Song::open`](api/sound.md#songopen), [`Stream::open`](api/sound.md#streamopen), [`Song::read`](api/sound.md#songread), [`Stream::push_stereo`](api/sound.md#streampush_stereo)
 
-Open the stream with the rate of the WAV file. To fade from one song to another, read both and add their samples. If the file is missing, `error()` says why, and the game goes on without music.
+## Hear in Dolphin what the console plays
+
+The console's sound chip mixes all sounds at 32,000 samples a second. Dolphin's normal sound mode cannot run Porpoise's program for that chip. Porpoise notices it, and the processor mixes instead, at 48,000. The game sounds nearly the same, but each frame takes longer.
+
+To hear the chip, open Config > Audio in Dolphin and choose an LLE engine. `chip_load()` says which of the two mixes, and how busy the chip is.
 
 ## Test a sound
 

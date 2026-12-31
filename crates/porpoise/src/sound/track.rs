@@ -10,8 +10,9 @@ use alloc::{
 };
 
 const PART_BYTES: u32 = 32 * 1024;
-const TOGETHER: usize = 4; // frames. A copy to sound memory has a multiple of 32 bytes for each side
-const VOICES: core::ops::Range<i32> = 44..48;
+const TOGETHER: usize = 4 * FRAME_BYTES; // a copy to sound memory has a multiple of 32 bytes for each side
+const SPARE: usize = 44 * FRAME_BYTES; // for the end
+const BEFORE_THE_FIRST: i32 = 43; // track 1 has the voice 44
 
 /// Music that is read from the SD card or the disc while it plays. Unlike a [`Song`](super::Song), it goes to the speakers by itself: the sound chip unpacks it, and what is read ahead is in sound memory.
 ///
@@ -23,7 +24,6 @@ pub struct Track {
     head: Option<Head>,
     /// The number that the engine gave it.
     number: Option<i32>,
-    voice: i32,
     /// What is read and does not fill 32 bytes yet.
     rest: Vec<u8>,
     /// The next byte to read, after the head.
@@ -42,7 +42,6 @@ impl Track {
             reading: read_part(path, 0, HEAD_BYTES),
             head: None,
             number: None,
-            voice: 0,
             rest: Vec::new(),
             from: 0,
             volume: 0.0,
@@ -60,7 +59,7 @@ impl Track {
             None => {}
         }
         let (Some(head), Some(number)) = (&self.head, self.number) else { return };
-        let has_room = sys::track_free_packs(number) * FRAME_BYTES >= PART_BYTES as usize + self.rest.len();
+        let has_room = sys::track_free_packs(number) * FRAME_BYTES >= PART_BYTES as usize + self.rest.len() + SPARE;
         if self.error.is_some() || self.reading.is_busy() || !has_room || self.from >= head.bytes {
             return;
         }
@@ -69,16 +68,15 @@ impl Track {
     /// Sets the volume, and the low-pass in Hz or 0.0. It gets there without a click.
     pub fn change(&mut self, volume: f32, low_pass: f32) {
         (self.volume, self.low_pass) = (volume, low_pass);
-        if self.number.is_some() {
+        if let Some(number) = self.number {
             let tone = super::Tone { left: volume, right: volume, low_pass, ..Default::default() };
-            sys::voice_change(self.voice, tone, self.rate);
+            sys::voice_change(BEFORE_THE_FIRST + number, tone, self.rate);
         }
     }
     /// Returns `true` when enough is read to start without a gap.
     pub fn is_ready(&self) -> bool {
-        self.number.is_some_and(|number| {
-            sys::track_waiting(number) * FRAME_BYTES >= PART_BYTES as usize - TOGETHER * FRAME_BYTES
-        }) || self.head.as_ref().is_some_and(|head| self.from >= head.bytes)
+        self.number.is_some_and(|number| sys::track_waiting(number) * FRAME_BYTES >= PART_BYTES as usize - TOGETHER)
+            || self.head.as_ref().is_some_and(|head| self.from >= head.bytes)
     }
     /// Returns why the music cannot be read, or `None` when all is well.
     pub fn error(&self) -> Option<FileError> {
@@ -94,8 +92,7 @@ impl Track {
             self.error = Some(FileError::Failed);
             return;
         };
-        self.voice = VOICES.into_iter().find(|voice| !sys::busy(*voice)).unwrap_or(VOICES.start);
-        self.number = sys::track_open(self.voice, &head.guesses, self.rate);
+        self.number = sys::track_open(&head.guesses, self.rate);
         self.head = Some(head);
         if self.number.is_none() {
             self.error = Some(FileError::Failed);
@@ -106,15 +103,17 @@ impl Track {
         let (Some(head), Some(number)) = (&self.head, self.number) else { return };
         self.from += bytes.len() as u32;
         let is_end = self.from >= head.bytes;
-        let bytes = if self.rest.is_empty() {
+        let mut bytes = if self.rest.is_empty() {
             bytes
         } else {
             let mut all = core::mem::take(&mut self.rest);
             all.extend(bytes);
             all
         };
-        let whole = if is_end && !head.repeats { FRAME_BYTES } else { TOGETHER * FRAME_BYTES };
-        let (now, rest) = bytes.split_at(bytes.len() / whole * whole);
+        if is_end && !head.repeats {
+            bytes.resize(bytes.len().next_multiple_of(TOGETHER), 0); // silence
+        }
+        let (now, rest) = bytes.split_at(bytes.len() / TOGETHER * TOGETHER);
         sys::track_push(number, now);
         self.rest = rest.to_vec();
         if is_end && head.repeats {
@@ -128,7 +127,7 @@ impl Track {
 impl Drop for Track {
     fn drop(&mut self) {
         if let Some(number) = self.number {
-            sys::silence(self.voice);
+            sys::silence(BEFORE_THE_FIRST + number);
             sys::track_close(number);
         }
     }

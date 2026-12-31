@@ -4,6 +4,7 @@ The program checks/console-check does one of these at a time and logs what it se
 import argparse
 import re
 import shutil
+import struct
 import sys
 import tempfile
 import time
@@ -11,8 +12,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from builder import build
+from film import change
 from game_session import GameDolphin
 from samples import Disc
+from sd_card import MEGABYTES, Card
 from workspace import ROOT, home, output, use_project
 
 from gcdev import pack
@@ -27,7 +30,45 @@ BACK_BUTTONS_LIMIT = 8  # seconds of the Mac. A program that has START and Z end
 FROZEN_LIMIT = 40       # seconds of the Mac for three seconds of holding, two of waiting, and a save
 SLOWER_THAN_A_PRESS = 1500   # Dolphin holds Reset down for half a second
 DOLPHINS_AT_ONCE = 6    # without --jobs
+QUIET = 40              # of 32768
 NUMBERS = ['check_updates', 'check_real_presses', 'check_presses', 'check_files', 'check_bytes', 'check_save', 'check_kept', 'check_later', 'check_frozen', 'check_reset_presses']
+
+
+TUNE_SECONDS = 5        # longer than a track reads ahead, so it goes round its ring
+
+
+class Listening(GameDolphin):
+    """Records the sound."""
+
+    def before_dolphin_starts(self):
+        super().before_dolphin_starts()
+        change(self.tmp / 'Config/Dolphin.ini', '[DSP]\n', '[DSP]\nDumpAudio = True\nDumpAudioSilent = True\n')
+
+    def heard(self):
+        """Returns each sound between two silences: its seconds, and its peak on the left and on the right."""
+        file = max((self.tmp / 'Dump/Audio').glob('*_dspdump*.wav'), key=lambda file: file.stat().st_size)
+        data = file.read_bytes()
+        rate = struct.unpack_from('<I', data, 24)[0]
+        step = rate // 50
+        sounds, was_silent = [], True
+        for at in range(44, len(data) - step * 4, step * 4):
+            samples = struct.unpack_from(f'<{step * 2}h', data, at)
+            peaks = max(map(abs, samples[::2])), max(map(abs, samples[1::2]))
+            is_silent = max(peaks) < QUIET
+            if not is_silent and was_silent:
+                sounds.append([0, 0, 0])
+            if not is_silent:
+                sounds[-1] = [sounds[-1][0] + step / rate, max(sounds[-1][1], peaks[0]), max(sounds[-1][2], peaks[1])]
+            was_silent = is_silent
+        return sounds
+
+
+def tune():
+    """Returns a song file with a triangle wave that goes up to 7168. Each sample is predicted from the one before it, so a mistake with the predictors changes the wave."""
+    packs = TUNE_SECONDS * 32000 // 14
+    predictors = struct.pack('>16h', 0, 0, 2048, 0, *[0] * 12)
+    pack = bytes([0x18, 0x44, 0x44, 0x44, 0x4C, 0xCC, 0xCC, 0xCC])   # the second predictor, 7 steps up and 7 down
+    return (b'MUS1' + struct.pack('>3I', packs * 16, 0, packs * 14) + predictors * 2).ljust(96, b'\0') + pack * 2 * packs
 
 
 class ConsoleCheck:
@@ -35,6 +76,9 @@ class ConsoleCheck:
         self.elf, _ = build(GAME)
         self.banner = self.make_banner()
         self.cards = {}
+        self.tune = output(GAME) / 'tune.img'
+        card = Card(MEGABYTES)
+        card.save(self.tune, card.folder({'tune.song': tune()}, is_root=True))
 
     def all(self):
         """Returns the name of each check, its function, the milliseconds that a frame takes, and whether it starts from a disc."""
@@ -61,6 +105,8 @@ class ConsoleCheck:
             ('log', self.no_slow_frames, 0, False),
             ('log, slow', self.slow_frames, SLOW, False),
             ('failed_work', self.failed_work, 0, False),
+            ('sound', self.sound, 0, False),
+            ('sound, chip', self.sound, 0, False),
             ('lid', self.lid, 0, True),
             ('lid closes', self.lid_closes, 0, True),
         ]
@@ -82,9 +128,14 @@ class ConsoleCheck:
 
     def start(self, label, what, flow, slow, from_disc, card):
         """Starts the program once, and runs `flow` with it."""
-        dolphin = GameDolphin(
+        settings = {'SlotA': '8', 'GCIFolderAPath': card, 'GCIFolderAPathOverride': card, 'AutoDiscChange': 'True'}
+        kind = GameDolphin
+        if flow == self.sound:
+            kind = Listening
+            settings['DSPHLE'] = str(label == 'sound')  # False is Dolphin's exact sound chip, which runs Porpoise's own mixer
+        dolphin = kind(
             Project(home(GAME)), self.elf, label=label, args={'what': what, 'slow': slow}, watch=NUMBERS, video=False, quiet=True,
-            settings={'SlotA': '8', 'GCIFolderAPath': card, 'GCIFolderAPathOverride': card, 'AutoDiscChange': 'True'},
+            settings=settings, sd=self.tune if kind is Listening else None,
         )
         dolphin.approved = home(GAME) / 'approved'
         if from_disc:
@@ -229,6 +280,17 @@ class ConsoleCheck:
     def slow_frames(self, gc):
         """Each frame takes 25 ms, so the TV shows it twice."""
         gc.wait_log(r'SLOW \d+ s: 30 frames, missed 30, longest 33\.3 ms .*; update \d+', timeout=20)
+
+    def sound(self, gc):
+        """Measures a short sound, a tone of one second and a track. A track that repeats old music at its end is too long."""
+        words = gc.wait_log(r'sound ends, (.*)', 60)[1]
+        gc.expect(words == f'chip {str(gc.label == "sound-chip").lower()}, late 0, gaps 0, None', words)
+        heard = gc.heard()
+        right = [(.02, 800, 800), (1, 4000, 2000), (TUNE_SECONDS, 3584, 3584)]
+        gc.expect(len(heard) == len(right), f'heard {heard}, and {right} were right')
+        for (seconds, *peaks), (right_seconds, *right_peaks) in zip(heard, right):
+            gc.expect(abs(seconds - right_seconds) < .06, f'a sound took {seconds:.2f} s, and {right_seconds} were right')
+            gc.expect(all(abs(peak - level) < level * .1 for peak, level in zip(peaks, right_peaks)), f'a sound was as loud as {peaks}, and {right_peaks} were right')
 
     def lid(self, gc):
         """The lid stays open. The player must see a message, and the memory card must still work."""
