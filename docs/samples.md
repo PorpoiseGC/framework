@@ -22,6 +22,16 @@ porpoise samples
 
 Lines are lines of Rust code without tests.
 
+## Showcases
+
+These three show what a GameCube can do. Each has a repository of its own, so `porpoise samples` does not play them. You can also [try Cubeaway in your browser](https://gamecube.guide/explore/).
+
+| | What it is | Read it to learn | Lines |
+|---|---|---|---|
+| [![A manta over an island world that is rolled up into a tube](pictures/samples/sunfold.png)](https://github.com/PorpoiseGC/demo-sunfold) | <a id="sunfold"></a>**[Sunfold](https://github.com/PorpoiseGC/demo-sunfold)**<br>Fly as a manta over a world that rolls up around you | [Custom graphics](graphics-chip.md), a large world, sounds with a place. Its page has a small sample for each technique | 17000 |
+| [![A GameCube with an open lid](pictures/samples/console-explorer.png)](https://github.com/PorpoiseGC/cubeaway/tree/main/console-rust) | <a id="cubeaway"></a>**[Cubeaway](https://github.com/PorpoiseGC/cubeaway/tree/main/console-rust)**<br>Turn a GameCube, open its lid and take it apart | A model with more than 80 parts, showing less detail at a distance, menus of its own | 2900 |
+| [![A ruined garden at night, and a round glass that shows it in the sun of 1902](pictures/samples/keepers-glass.png)](https://github.com/PorpoiseGC/demo-keepers-glass) | <a id="keepers-glass"></a>**[The Keeper's Glass](https://github.com/PorpoiseGC/demo-keepers-glass)**<br>Solve puzzles in two times, and go back to help yourself | Two worlds in one frame, going back in time, baked light. Its page has a small sample for each technique | 10600 |
+
 ## Small programs
 
 | | What it is | Read it to learn | Lines |
@@ -42,7 +52,6 @@ Lines are lines of Rust code without tests.
 | [![A dark cellar seen from the eyes of the player](pictures/samples/maze-shooter.png)](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/maze-shooter) | **[Maze Shooter](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/maze-shooter)**<br>Find the key in a cellar full of slimes, and get out | [3D](3d.md) walls from a text file, fog, flat images in a 3D world | 730 |
 | [![Hills made of blocks](pictures/samples/block-world.png)](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/block-world) | **[Block World](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/block-world)**<br>Walk through a world of blocks, dig and build | Meshes that the game makes, a large world in little memory | 870 |
 | [![A pinball table with a harbor](pictures/samples/pinball.png)](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/pinball) | **[Storm Harbour](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/pinball)**<br>Bring six ships home on a pinball table | A [package](rust.md#use-a-package-from-cratesio) for physics, and rules with many parts | 1400 |
-| [![A manta over an island world that is rolled up into a tube](pictures/samples/sunfold.png)](https://github.com/PorpoiseGC/demo-sunfold) | <a id="sunfold"></a>**[Sunfold](https://github.com/PorpoiseGC/demo-sunfold)**<br>Fly as a manta over a world that rolls up around you | [Custom graphics](graphics-chip.md), a large world, sounds with a place. Its page has a small sample for each technique | 17000 |
 
 ## Tools
 
@@ -51,8 +60,5 @@ Lines are lines of Rust code without tests.
 | [![A list of saves on two memory cards](pictures/samples/card-manager.png)](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/card-manager) | **[Card Manager](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/card-manager)**<br>Copy and delete the saves on both memory cards | Long lists, asking before a delete, tests with a broken card | 350 |
 | [![A green pattern of large pixels](pictures/samples/chip-8.png)](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/chip-8) | **[CHIP-8](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/chip-8)**<br>Run programs for a small imaginary computer from the 1970s | An image that the game paints, choosing a file, an emulator | 600 |
 | [![A song that plays, with its loudness](pictures/samples/music-player.png)](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/music-player) | **[Music Player](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/music-player)**<br>Play WAV files from an SD card | Large files, folders, [sound that you make](sound.md#sound-that-you-make) | 640 |
-| [![A GameCube with an open lid](pictures/samples/console-explorer.png)](https://github.com/PorpoiseGC/cubeaway/tree/main/console-rust) | <a id="cubeaway"></a>**[Cubeaway](https://github.com/PorpoiseGC/cubeaway/tree/main/console-rust)**<br>Turn a GameCube, open its lid and take it apart | A model with more than 80 parts, showing less detail at a distance, menus of its own | 2900 |
-
-Sunfold and Cubeaway are in repositories of their own, so `porpoise samples` does not play them. You can also [try Cubeaway in your browser](https://gamecube.guide/explore/).
 
 Each folder has a `README.md` with the controls and things to try. Most also have a `NOTES.md`, which says what was hard to build and what is untested.
