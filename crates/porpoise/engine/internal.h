@@ -39,6 +39,7 @@ void chip_stop_place(uint32_t place);
 bool chip_busy(int voice);
 int chip_load(void);
 int chip_room(void);
+int chip_without_room(void);
 
 /* The log uses the same wires as a memory card or SD card, and a line sent meanwhile is lost. So lines wait while this is not 0. */
 extern volatile int cards_in_use;

@@ -70,6 +70,7 @@ pub struct Voices {
     tracks: Vec<track::Reader>,
     next_track: u32,
     late: u32,
+    without_room: u32,
     started: u32,
     music_cost: u32,
     /// The share of its volume that the music has now, because of `lower_music`.
@@ -123,6 +124,7 @@ impl Default for Voices {
             tracks: Vec::new(),
             next_track: 0,
             late: 0,
+            without_room: 0,
             started: 0,
             music_cost: 0,
             lowered: 1.0,
@@ -535,6 +537,12 @@ pub(crate) fn update() {
     }
     voices.make_room(0, 0, TOP);
     voices.wake();
+    let without_room = sys::sounds_without_room();
+    if core::mem::replace(&mut voices.without_room, without_room) != without_room {
+        crate::log!(
+            "A sound did not play, because sound memory is full. Drop `Samples` and tracks that you do not need."
+        );
+    }
     if lowered != before {
         tell_music();
     }

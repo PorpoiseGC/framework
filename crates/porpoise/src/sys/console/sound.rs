@@ -61,6 +61,7 @@ unsafe extern "C" {
     fn eng_sound_chip_load() -> i32;
     fn eng_sound_chip_room() -> i32;
     fn eng_sound_memory_left() -> u32;
+    fn eng_sound_without_room() -> i32;
     fn eng_sound_memory_take(bytes: u32) -> u32;
     fn eng_sound_memory_give(place: u32);
     fn eng_sound_memory_write(place: u32, data: *const i16, bytes: u32);
@@ -197,6 +198,11 @@ pub fn chip_load() -> f32 {
 /// Returns how many steps of the sound chip's program are left for voices in each block.
 pub fn chip_room() -> u32 {
     unsafe { eng_sound_chip_room().max(0) as u32 }
+}
+
+/// Returns how many sounds did not play since the start, because sound memory was full.
+pub fn sounds_without_room() -> u32 {
+    unsafe { eng_sound_without_room() as u32 }
 }
 
 pub fn sound_memory_take(bytes: usize) -> Option<u32> {

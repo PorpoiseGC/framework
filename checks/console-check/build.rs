@@ -1,11 +1,29 @@
-use porpoise_build::{Geometry, Triangle};
+use porpoise_build::{Geometry, Sound, Triangle, pack_samples};
 use std::f32::consts::{PI, TAU};
+use std::path::Path;
 
 const ROUND: usize = 24;
 const HIGH: usize = 12;
+const MANY: usize = 270; // more than the 256 copies that Porpoise keeps in sound memory
+const RATE: usize = 32_000;
 
 fn main() {
-    porpoise_build::assets_with(|assets| assets.model("BALL", ball()));
+    porpoise_build::assets_with(|assets| {
+        for number in 0..MANY {
+            assets.sound(&format!("MANY_{number}"), short_tone(number))?;
+        }
+        assets.model("BALL", ball())
+    });
+    let names: Vec<String> = (0..MANY).map(|number| format!("MANY_{number}")).collect();
+    let file = Path::new(&std::env::var("OUT_DIR").unwrap()).join("many.rs");
+    std::fs::write(file, format!("static MANY: [Sound; {MANY}] = [{}];", names.join(", "))).unwrap();
+}
+
+/// Returns a tone of 40 milliseconds. Each number has another pitch.
+fn short_tone(number: usize) -> Sound {
+    let wave = |i: usize| ((i as f32 * (300 + number) as f32 / RATE as f32 * TAU).sin() * 8000.0) as i16;
+    let samples: Vec<i16> = (0..RATE / 25).map(wave).collect();
+    Sound { length: samples.len(), rate: RATE as u32, loop_start: None, channels: vec![pack_samples(&samples, 0)] }
 }
 
 /// Returns a ball with a dent, in patches of four colors. It has more than 500 faces, so Porpoise cuts it into pieces and leaves out the pieces that face away from the camera.

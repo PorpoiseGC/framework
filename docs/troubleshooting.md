@@ -144,6 +144,7 @@ If the game is slow only on a console, [show the times there](performance.md).
 
 **Cause:** one of these:
 
+- [Sound memory](glossary.md#sound-memory) is full. Then the log says so. Drop `Samples` and tracks that you do not need.
 - [Too many sounds](sound.md#when-there-are-too-many-sounds) play, and the others are louder or important.
 - Four louder copies of the same sound play.
 - The volume is 0.

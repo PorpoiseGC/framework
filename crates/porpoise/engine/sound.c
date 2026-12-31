@@ -154,6 +154,11 @@ int eng_sound_chip_room(void)
 	return chip_room();
 }
 
+int eng_sound_without_room(void)
+{
+	return chip_without_room();
+}
+
 /* The mixer's thread can run at any moment, so turn interrupts off while several values change. */
 
 static void stop(int voice)

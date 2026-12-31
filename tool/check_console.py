@@ -33,8 +33,10 @@ SLOWER_THAN_A_PRESS = 1500   # Dolphin holds Reset down for half a second
 ROOM_FOR_SETTINGS = 128 # bytes. The path of the program follows them
 PATH_FOLLOWS = 0x5F617267   # "_arg", which a loader writes before the address of the path
 DOLPHINS_AT_ONCE = 6    # without --jobs
-QUIET_CROWD = 700     # of 32768. The tones that keep the chip busy stay below this peak
+QUIET_CROWD = 1200    # of 32768. Echoes, and the tones that keep the chip busy, stay below this peak
 QUIET = 40              # of 32768
+SMOOTH = 700            # of 32768. A tone of the check `edges` never changes by more between two samples, and a click does
+LIMIT = 27000           # of 32768. The limiter lets nothing louder through
 SETTLED = .3            # seconds
 NUMBERS = ['check_updates', 'check_real_presses', 'check_presses', 'check_files', 'check_bytes', 'check_save', 'check_kept', 'check_later', 'check_frozen', 'check_reset_presses']
 
@@ -72,6 +74,20 @@ class Listening(GameDolphin):
                 sounds[-1] = [sounds[-1][0] + step / rate, max(sounds[-1][1], peaks[0]), max(sounds[-1][2], peaks[1]), sounds[-1][3] + sum(map(mul, samples[::2], samples[1::2]))]
             was_silent = is_silent
         return [[seconds, left, right, together < 0] for seconds, left, right, together in sounds]
+
+
+def pieces(samples, gap):
+    """Splits samples at each silence that is longer than `gap`."""
+    found, quiet = [], gap + 1
+    for i, sample in enumerate(samples):
+        if abs(sample) < QUIET:
+            quiet += 1
+            continue
+        if quiet > gap:
+            found.append([i, i])
+        found[-1][1] = i + 1
+        quiet = 0
+    return [samples[start:end] for start, end in found]
 
 
 def tune():
@@ -125,6 +141,7 @@ class ConsoleCheck:
             ('log, slow', self.slow_frames, SLOW, False),
             ('failed_work', self.failed_work, 0, False),
             ('sound', self.sound, 0, False),
+            ('edges', self.edges, 0, False),
             ('beside', self.beside, 0, False),
             ('lid', self.lid, 0, True),
             ('lid closes', self.lid_closes, 0, True),
@@ -149,7 +166,7 @@ class ConsoleCheck:
         """Starts the program once, and runs `flow` with it."""
         settings = {'SlotA': '8', 'GCIFolderAPath': card, 'GCIFolderAPathOverride': card, 'AutoDiscChange': 'True'}
         kind = GameDolphin
-        if flow == self.sound:
+        if flow in (self.sound, self.edges):
             kind = Listening
         dolphin = kind(
             Project(home(GAME)), self.elf, label=label, args={'what': what, 'slow': slow}, watch=NUMBERS, video=False, quiet=True,
@@ -313,7 +330,7 @@ class ConsoleCheck:
         everything = gc.heard()
         heard = [sound for sound in everything if max(sound[1:3]) > QUIET_CROWD]
         right = [
-            (.02, 800, 800, False), (1, 4000, 2000, False), (TUNE_SECONDS, 3584, 3584, False), (.5, 4935, 2768, True), (.5, 3000, 3000, False),
+            (.02, 1600, 1600, False), (1, 4000, 2000, False), (TUNE_SECONDS, 3584, 3584, False), (.5, 4935, 2768, True), (.5, 3000, 3000, False),
             (.5, 27000, 27000, False),      # the limiter
             (.5, 2624, 1312, False),        # the low-pass
             (.02, 4000, 2000, False),       # what is echoed
@@ -333,6 +350,19 @@ class ConsoleCheck:
         gc.expect(len(lengths) == 5 and all(abs(seconds - right) < .06 for seconds, right in zip(lengths, halves, strict=True)), f'the paused, the stopped and the late sound took {lengths} seconds, and {halves} were right')
         cuts = self.cuts(gc)
         gc.expect(cuts == 1, f'{cuts} sounds ended with a click, and only the last one may, because the recording ends there')
+
+    def edges(self, gc):
+        """Measures the moments where a sound could click: a low-pass that starts or ends, a loud start, and more different sounds than Porpoise keeps copies of."""
+        silent, count = map(int, gc.wait_log(r'edges end, (\d+) of (\d+) sounds were silent', 90).groups())
+        data, rate = gc.recording()
+        left = struct.unpack_from(f'<{(len(data) - 44) // 2}h', data, 44)[::2]
+        tone, loud, *many = pieces(left, rate // 50)
+        step = max(abs(after - before) for before, after in zip(tone, tone[1:]))
+        peak = max(map(abs, loud))
+        print('  ', gc.label, f'largest step {step}, highest peak {peak}, {len(many)} short sounds')
+        gc.expect(step < SMOOTH, f'the tone jumped by {step} between two samples, so a low-pass clicked')
+        gc.expect(peak <= LIMIT, f'a loud start went up to {peak}, and the limiter must keep it below {LIMIT}')
+        gc.expect(silent == 0 and len(many) == count, f'{count} short sounds were right, {len(many)} were heard and {silent} did not start')
 
     def cuts(self, gc):
         """Returns how often a loud sound became silent within one millisecond, in the last five seconds. A fade takes longer."""

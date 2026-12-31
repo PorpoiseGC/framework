@@ -58,7 +58,7 @@ impl Sounds {
     pub fn update(&mut self) {
         self.updates += 1;
         match self.updates {
-            60 => play_as(self.tone.sound(), Tone::new().volume(0.1)),
+            60 => play_as(self.tone.sound(), Tone::new().volume(0.2)),
             90 => self.hold(LEFT),
             150 => self.held = None,
             180 => self.track.volume(0.5),

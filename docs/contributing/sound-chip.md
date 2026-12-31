@@ -21,11 +21,12 @@ A block is 256 samples for each side, or 5.3 ms at 48,000 samples a second. Up t
 1. `chip_mix` writes a `Record` for each channel and one `Head`, and sends the chip two mails: `0xFACE0001` and the address of the `Head`.
 2. The program copies the `Head` and one `Record` at a time into its data memory.
 3. For each channel, it reads the samples, changes the pitch and applies the low-pass. It adds the result to the left side, the right side and the echo.
-4. It adds the echo, and applies the volume and the low-pass of `all_sounds`. Then it adds the music and the [stream](../sound.md#sound-that-you-make). At the end, the limiter lowers peaks.
-5. It writes the block to main memory. It also writes the changed half of each `Record` and of the `Head` back, such as the position in a sound.
-6. It sends the mail `0xDCD10002`. The library [libogc2](../glossary.md#libogc2) then calls `is_done`, and answers whether another program needs the chip.
+4. It adds the echo, and applies the volume and the low-pass of `all_sounds`. Then it adds the music and the [stream](../sound.md#sound-that-you-make).
+5. The limiter lowers the volume before a peak. For this, each block waits in main memory until the next block is mixed, which delays all sound by 5.3 ms.
+6. It writes the finished block to main memory. It also writes the changed half of each `Record` and of the `Head` back, such as the position in a sound.
+7. It sends the mail `0xDCD10002`. The library [libogc2](../glossary.md#libogc2) then calls `is_done`, and answers whether another program needs the chip.
 
-The program keeps nothing between two blocks. So another program can use the chip in between, for example the one that unlocks a memory card.
+The program keeps nothing in the chip between two blocks. So another program can use the chip in between, for example the one that unlocks a memory card.
 
 ## Change the program
 

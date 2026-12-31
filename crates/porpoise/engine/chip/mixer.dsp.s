@@ -34,6 +34,7 @@ SOUND:	equ	0x0300	/* the samples of one voice, before its volumes are applied */
 VOICE:	equ	0x0400	/* the voice that is mixed now: `Record` in chip.c */
 HEAD:	equ	0x0480	/* `Head` in chip.c */
 TAPS:	equ	0x0800	/* four pieces of the echo's lines, 272 words each. Later the CPU's samples, then the finished block */
+BEFORE:	equ	0x0a00	/* the block before this one, which is finished now. Until then, the echo needs these words */
 LINES:	equ	0x0c40	/* what goes into the two lines, 256 words each */
 WORK:	equ	0x0f00
 
@@ -80,7 +81,7 @@ H_SOUNDS:	equ	HEAD+4
 H_MUSIC:	equ	HEAD+5
 H_ECHO_LAST:	equ	HEAD+6	/* both sides */
 H_MUFFLED:	equ	HEAD+8	/* both sides */
-H_PEAK:	equ	HEAD+10
+H_NEEDED:	equ	HEAD+10	/* the gain that the waiting block needs */
 H_HELD:	equ	HEAD+11	/* the limiter's gain */
 H_RISE:	equ	HEAD+12	/* the highest gain that the limiter may reach in this block */
 H_LIMIT:	equ	HEAD+13
@@ -100,6 +101,7 @@ H_FEED:	equ	HEAD+56
 H_AGAIN:	equ	HEAD+57
 H_WET:	equ	HEAD+58
 H_WET2:	equ	HEAD+59
+H_WAITING:	equ	HEAD+60	/* where the waiting block is in main memory */
 
 _start:
 	jmp	begin
@@ -317,13 +319,17 @@ pitch_end:
 	clr	$acc1
 	lr	$acc1.m,@V_LOW_PASS
 	tst	$acc1
-	jeq	is_filtered
+	jeq	no_filter
 	clr	$acc0
 	lr	$acc0.m,@V_FILTERED
 	lri	$ar0,#SOUND
 	call	low_pass
-	sr	@V_FILTERED,$acc0.m
+	jmp	is_filtered
+/* A low-pass that starts later goes on from the last sample. From another value, it would click. */
+no_filter:
+	lr	$acc0.m,@SOUND+255
 is_filtered:
+	sr	@V_FILTERED,$acc0.m
 
 	lri	$ar3,#V_VOLUMES
 	lri	$ar1,#LEFT
@@ -424,7 +430,7 @@ all_sounds:
 	clr	$acc1
 	lr	$acc1.m,@H_MUFFLE
 	tst	$acc1
-	jeq	set_volume
+	jeq	no_low_pass
 	clr	$acc0
 	lr	$acc0.m,@H_MUFFLED
 	lri	$ar0,#LEFT
@@ -436,6 +442,12 @@ all_sounds:
 	lr	$acc0.m,@H_MUFFLED+1
 	lri	$ar0,#RIGHT
 	call	low_pass
+	sr	@H_MUFFLED+1,$acc0.m
+	jmp	set_volume
+no_low_pass:
+	lr	$acc0.m,@LEFT+255
+	sr	@H_MUFFLED,$acc0.m
+	lr	$acc0.m,@RIGHT+255
 	sr	@H_MUFFLED+1,$acc0.m
 set_volume:
 	lri	$ar0,#LEFT
@@ -487,8 +499,14 @@ add_side_end:
 	s16
 	ret
 
-/* The limiter. When the sum is too loud, it lowers both sides within 64 samples, and raises them again slowly. */
+/* The limiter. Each block waits in main memory until the next one is mixed. So the volume goes down in the 64 samples before a loud block, and not after it began. It goes up again slowly. */
 limit:
+	si	@DMACR,#0
+	lri	$acc1.m,#BEFORE
+	call	waiting_block
+	si	@DMACR,#1
+	lri	$acc1.m,#LEFT
+	call	waiting_block
 	s40
 	clr	$acc1
 	lri	$ar0,#LEFT
@@ -501,7 +519,6 @@ limit:
 	mrr	$acc1.m,$acc0.m
 peak_end:
 	nop
-	sr	@H_PEAK,$acc1.m
 	clr	$acc0
 	lr	$acc0.m,@H_LIMIT
 	cmp
@@ -524,6 +541,12 @@ is_quiet:
 	lri	$acc0.m,#0x7fff
 has_fit:
 	clr	$acc1
+	lr	$acc1.m,@H_NEEDED
+	sr	@H_NEEDED,$acc0.m
+	cmp
+	ifgt
+	mrr	$acc0.m,$acc1.m
+	clr	$acc1
 	lr	$acc1.m,@H_RISE
 	cmp
 	ifgt
@@ -538,10 +561,10 @@ has_fit:
 	mrr	$acx1.h,$acc0.m
 	mrr	$acx1.l,$acc0.l
 	lri	$ix2,#2
-	lri	$ar0,#LEFT
+	lri	$ar0,#BEFORE
 	lri	$ar2,#TAPS+1
 	call	finish_side
-	lri	$ar0,#RIGHT
+	lri	$ar0,#BEFORE+256
 	lri	$ar2,#TAPS
 	call	finish_side
 	s16
@@ -549,6 +572,12 @@ has_fit:
 	lr	$acc0.m,@H_OUT
 	lr	$acc0.l,@H_OUT+1
 	lri	$acc1.m,#TAPS
+	lri	$acc1.l,#1024
+	jmp	dma
+
+waiting_block:
+	lr	$acc0.m,@H_WAITING
+	lr	$acc0.l,@H_WAITING+1
 	lri	$acc1.l,#1024
 	jmp	dma
 

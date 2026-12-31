@@ -45,6 +45,9 @@ pub fn pixels() -> u32 {
 pub fn sound_late() -> u32 {
     0
 }
+pub fn sounds_without_room() -> u32 {
+    0
+}
 pub fn memory_left() -> usize {
     16 << 20
 }

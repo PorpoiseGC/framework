@@ -9,6 +9,8 @@
 #define PACK 14
 #define MOST (VOICES * 2) /* channels in one block. A stereo sound needs two */
 #define COPIES 256 /* sounds from the game's files that were copied to sound memory */
+#define TRIES 20 /* blocks, about 0.1 seconds, until a sound without room in sound memory is given up */
+#define TRIES_FOR_ONE 5 /* blocks until the room of a dropped copy is free */
 #define FULL 32767
 #define BLOCK_TICKS (TB_TIMER_CLOCK * SOUND_BLOCK / (SOUND_RATE / 1000))
 #define QUARTER 14 /* The chip mixes at a quarter of the volume, so that loud sums do not overflow. 32768 << 14 is a quarter of 1 << 31 */
@@ -54,7 +56,7 @@ typedef struct {
 	u32 out, voices;
 	u16 sounds, music;
 	s16 echo_last[2], filtered[2];
-	u16 peak, held, rise, limit, low_pass, has_echo;
+	u16 needed, held, rise, limit, low_pass, has_echo;
 	Slide volume;
 	u32 own;
 	u16 none[10];
@@ -66,20 +68,23 @@ typedef struct {
 	u16 mirror;
 	u32 mirrors[2];
 	u16 keep, near, cross, feed, again, wet, wet_again;
-	u16 none_either[4];
+	u32 waiting;
+	u16 none_either[2];
 } __attribute__((packed, aligned(32))) Head;
 _Static_assert(sizeof(Head) == 128 && offsetof(Head, taps) == 64, "as in mixer.dsp.s");
 
 typedef struct {
 	const uint8_t *packed;
-	uint32_t place;
+	uint32_t place, bytes;
 	volatile bool ready;
+	u32 used; /* the number of the block in which it was last needed */
 	ARQRequest request;
 } Copy;
 
 typedef struct {
 	Start sound;
-	bool on, stopping, paused;
+	bool on, stopping, paused, is_placed; /* is_placed: its samples have a place in sound memory */
+	int tries; /* blocks in which there was no room */
 	int cost;
 	int level[3], wanted[3];
 	int share, share_wanted;
@@ -103,11 +108,14 @@ static Head head;
 static Record list[MOST] ATTRIBUTE_ALIGN(32);
 static s16 lines[2][ECHO_LINE + SOUND_BLOCK] ATTRIBUTE_ALIGN(32);
 static s16 own[SOUND_BLOCK * 2] ATTRIBUTE_ALIGN(32); /* the samples of the stream, which the processor calculates */
+static s16 waiting[SOUND_BLOCK * 2] ATTRIBUTE_ALIGN(32); /* a mixed block that the limiter has not finished */
 static dsptask_t task;
 static sem_t done;
 static Echo echo;
 static int echo_at, echo_left;
 static int all_level = 32768, all_wanted = 32768;
+static int all_share, all_share_wanted; /* the low-pass of all sounds */
+static volatile int without_room; /* sounds that did not play */
 static volatile u64 sent_at, done_at;
 static u32 longest;
 static int steps; /* the steps that the voices of this block need */
@@ -167,21 +175,58 @@ static void copy_is_done(ARQRequest *request)
 	((Copy *)((char *)request - offsetof(Copy, request)))->ready = true;
 }
 
-/* Returns the copy of a packed sound in sound memory. If there is none, starts to make it. Returns NULL if there is no room. */
-static Copy *copy_of(const uint8_t *packed, int samples)
+static bool is_in_use(const Copy *copy)
 {
-	u32 bytes = ((u32)(samples + PACK - 1) / PACK * 8 + 31) & ~31u;
-	Copy *copy = copies;
-	while (copy < copies + COPIES && copy->packed && copy->packed != packed)
-		copy++;
-	if (copy == copies + COPIES)
+	for (const Slot *slot = slots; slot < slots + VOICES; slot++)
+		if (slot->on && (slot->copies[0] == copy || slot->copies[1] == copy))
+			return true;
+	return !copy->ready;
+}
+
+static u32 bytes_of(int samples)
+{
+	return ((u32)(samples + PACK - 1) / PACK * 8 + 31) & ~31u;
+}
+
+/* Drops the copies that were not needed for the longest time, until they had `bytes` together. */
+static void drop_copies(u32 bytes)
+{
+	for (u32 dropped = 0; dropped < bytes;) {
+		Copy *oldest = NULL;
+		for (Copy *copy = copies; copy < copies + COPIES; copy++)
+			if (copy->packed && !is_in_use(copy) && (!oldest || (s32)(copy->used - oldest->used) < 0))
+				oldest = copy;
+		if (!oldest)
+			return;
+		dropped += oldest->bytes;
+		oldest->packed = NULL;
+		eng_sound_memory_give(oldest->place);
+	}
+}
+
+/* Returns the copy of a packed sound in sound memory. If there is none, starts to make it. Returns NULL if there is no room yet. With `may_drop`, it makes room, which is free a few blocks later. */
+static Copy *copy_of(const uint8_t *packed, int samples, bool may_drop)
+{
+	u32 bytes = bytes_of(samples);
+	Copy *copy = NULL;
+	for (Copy *one = copies; one < copies + COPIES; one++) {
+		if (one->packed == packed) {
+			one->used = sound_block();
+			return one;
+		}
+		if (!one->packed && !copy)
+			copy = one;
+	}
+	if (copy)
+		copy->place = eng_sound_memory_take(bytes);
+	if (!copy || !copy->place) {
+		if (may_drop)
+			drop_copies(bytes);
 		return NULL;
-	if (copy->packed)
-		return copy;
-	copy->place = eng_sound_memory_take(bytes);
-	if (!copy->place)
-		return NULL;
+	}
 	copy->packed = packed;
+	copy->bytes = bytes;
+	copy->used = sound_block();
 	copy->ready = false;
 	DCStoreRange((void *)packed, bytes);
 	ARQ_PostRequestAsync(&copy->request, 0, ARQ_MRAMTOARAM, ARQ_PRIO_LO, copy->place, MEM_VIRTUAL_TO_PHYSICAL(packed), bytes, copy_is_done);
@@ -217,6 +262,34 @@ static void set_up_channel(Slot *slot, int side)
 	channel->loop_yn2 = from->before[1];
 }
 
+/* Finds or makes a place in sound memory for the samples of a slot. If there is no room, `send_slot` tries again in the next block. */
+static void place_sound(Slot *slot)
+{
+	Start *sound = &slot->sound;
+	for (int side = 0; side < sound->channels; side++) {
+		if (sound->place[side])
+			continue;
+		Copy *copy = copy_of(sound->channel[side].packed, sound->length, slot->tries % TRIES_FOR_ONE == 0);
+		if (!copy) {
+			if (++slot->tries > TRIES) {
+				slot->on = false;
+				without_room++;
+			}
+			return;
+		}
+		slot->copies[side] = copy;
+		sound->place[side] = copy->place;
+	}
+	for (int side = 0; side < sound->channels; side++)
+		set_up_channel(slot, side);
+	slot->is_placed = true;
+}
+
+int chip_without_room(void)
+{
+	return without_room;
+}
+
 void chip_play(const Start *start)
 {
 	Slot *slot = &slots[start->voice];
@@ -224,13 +297,6 @@ void chip_play(const Start *start)
 	slot->sound = *start;
 	if (start->length <= 0)
 		return;
-	for (int side = 0; side < start->channels && !start->place[side]; side++) {
-		Copy *copy = copy_of(start->channel[side].packed, start->length);
-		if (!copy)
-			return;
-		slot->copies[side] = copy;
-		slot->sound.place[side] = copy->place;
-	}
 	slot->wanted[0] = start->left;
 	slot->wanted[1] = start->right;
 	slot->wanted[ECHO] = start->echo;
@@ -240,9 +306,8 @@ void chip_play(const Start *start)
 		memcpy(slot->level, slot->wanted, sizeof slot->level);
 	slot->share = slot->share_wanted = low_pass_share(start->low_pass);
 	slot->wait = start->wait * (SOUND_RATE / 1000) / SOUND_BLOCK;
-	for (int side = 0; side < start->channels; side++)
-		set_up_channel(slot, side);
 	slot->on = true;
+	place_sound(slot);
 }
 
 void chip_change(const VoiceChange *change)
@@ -254,14 +319,14 @@ void chip_change(const VoiceChange *change)
 	slot->wanted[1] = change->right;
 	slot->cost = change->cost;
 	slot->wanted[ECHO] = change->echo;
-	slot->channels[0].step = slot->channels[1].step = change->pitch;
+	slot->sound.pitch = slot->channels[0].step = slot->channels[1].step = change->pitch;
 	slot->share_wanted = low_pass_share(change->low_pass);
 }
 
 void chip_all_sounds(int volume, int low_pass)
 {
 	all_wanted = volume;
-	head.low_pass = (u16)low_pass_share(low_pass);
+	all_share_wanted = low_pass_share(low_pass);
 }
 
 /* Fades a voice out within one block and then stops it. Without the fade, the player would hear a click. */
@@ -353,6 +418,13 @@ static void send_slot(Slot *slot, int *count)
 {
 	slot->sent[0] = slot->sent[1] = NULL;
 	int channels = slot->sound.channels;
+	if (!slot->is_placed) {
+		if (slot->stopping)
+			slot->on = false;
+		else
+			place_sound(slot);
+		return;
+	}
 	for (int side = 0; side < channels; side++)
 		if (slot->copies[side] && !slot->copies[side]->ready)
 			return;
@@ -501,6 +573,8 @@ void chip_mix(s16 *out)
 	if (all_wanted == 32768 && all_level != 32768)
 		head.volume.change -= 1; /* the volume must stay below 1 << 31 */
 	all_level = all_wanted;
+	head.low_pass = (u16)all_share;
+	all_share = next_share(all_share, all_share_wanted);
 	IRQ_Restore(level);
 	prepare_echo();
 	prepare_stream();
@@ -549,11 +623,12 @@ void chip_start(void)
 	static u16 data[32] ATTRIBUTE_ALIGN(32);
 	DSP_Init();
 	echo = make_echo();
-	head = (Head){.held = FULL, .limit = LIMIT / 4, .keep = (u16)echo.keep, .near = (u16)echo.near, .cross = (u16)echo.cross,
+	head = (Head){.needed = FULL, .held = FULL, .waiting = MEM_VIRTUAL_TO_PHYSICAL(waiting), .limit = LIMIT / 4, .keep = (u16)echo.keep, .near = (u16)echo.near, .cross = (u16)echo.cross,
 	    .feed = (u16)echo.feed, .again = (u16)echo.again, .wet = (u16)echo.wet, .wet_again = (u16)echo.wet_again};
 	DCFlushRange(chip_program, sizeof chip_program);
 	DCFlushRange(data, sizeof data);
 	DCFlushRange(lines, sizeof lines);
+	DCFlushRange(waiting, sizeof waiting);
 	LWP_SemInit(&done, 0, 1);
 	task = (dsptask_t){
 	    .prio = 255, .iram_maddr = (void *)MEM_VIRTUAL_TO_PHYSICAL(chip_program), .iram_len = sizeof chip_program,

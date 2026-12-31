@@ -199,6 +199,8 @@ void eng_all_sounds(int volume, int low_pass);
 int eng_sound_chip_load(void);
 /* Returns how many steps of the chip's program are left for voices in each block. The number follows how long the chip really takes. */
 int eng_sound_chip_room(void);
+/* Returns how many sounds did not play since the start, because sound memory was full. */
+int eng_sound_without_room(void);
 
 /* Sound memory (ARAM), 16 MB that the processor cannot read directly: sound_memory.c. */
 /* Returns the address of `bytes` free bytes, or 0 if there is no room. */
