@@ -108,6 +108,7 @@ def add_dolphin_commands(commands):
     play = add_command(commands, 'play', play_command, 'play the release build in a window')
     for command in (dev, play):
         command.add_argument('--keyboard', action='store_true', help='the keyboard is controller 1')
+        command.add_argument('--fast', action='store_true', help='for a slow computer: Dolphin works less like the console')
 
     samples = commands.add_parser('samples', help='play all samples from one disc, with a launcher')
     samples.add_argument('--only-disc', action='store_true', help='make the disc, and do not play it')

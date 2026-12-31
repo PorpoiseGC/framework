@@ -11,6 +11,7 @@ import threading
 import time
 from pathlib import Path
 
+from accuracy import make_accurate
 from builder import RELEASE, build
 from gateway import gateway, port_for_visitors
 from live import Live, PatchFailed, short_error
@@ -84,7 +85,7 @@ def dev_command(arguments):
     dolphin = None
     try:
         with network as (settings, mac):
-            write_settings(folder, live.game, arguments.keyboard, settings)
+            write_settings(folder, live.game, arguments.keyboard, settings, arguments.fast)
             dolphin = start_dolphin(folder, live.elf, mac or my_ip(None), server.getsockname()[1])
             connection, _ = server.accept()
             RunningGame(live, connection).follow(dolphin)
@@ -106,7 +107,7 @@ def play_command(arguments):
     elf, _ = build(game, RELEASE)
     port = port_for_visitors(game)
     with tempfile.TemporaryDirectory(prefix='porpoise', dir='/tmp') as folder, gateway(Path(folder), port) if port else contextlib.nullcontext(({}, None)) as (settings, _):
-        write_settings(Path(folder), game, arguments.keyboard, settings)
+        write_settings(Path(folder), game, arguments.keyboard, settings, arguments.fast)
         say('\nPlay with your controller, or the arrow keys, X for A and Return for START.\nClose the game window to end.\n')
         play_in_window(folder, elf.with_suffix('.dol'))
 
@@ -176,8 +177,8 @@ class RunningGame:
             say('  ' + line.rstrip())
 
 
-def write_settings(folder, game, keyboard, network=None):
-    """Writes the settings of a separate Dolphin profile, so the user's own settings stay as they are. `network` has the settings from gateway.py."""
+def write_settings(folder, game, keyboard, network=None, fast=False):
+    """Writes the settings of a separate Dolphin profile, so the user's own settings stay as they are. `network` has the settings from gateway.py. With `fast`, Dolphin takes its shortcuts."""
     lines = ''.join(f'{name} = {value}\n' for name, value in (network or OWN_NETWORK).items())
     card = output(game) / 'card'
     card.mkdir(exist_ok=True)
@@ -186,6 +187,8 @@ def write_settings(folder, game, keyboard, network=None):
     (config / 'GCPadNew.ini').write_text(controllers(keyboard))
     (config / 'Dolphin.ini').write_text(DOLPHIN_SETTINGS.format(card=card, network=lines))
     (config / 'GFX.ini').write_text(PICTURE_SETTINGS)
+    if not fast:
+        make_accurate(config)
 
 
 def controllers(keyboard):
