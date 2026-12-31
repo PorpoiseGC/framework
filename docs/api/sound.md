@@ -36,6 +36,16 @@ Included in `porpoise::prelude`, except for the entries that show a `use` line. 
 | Set how a sound is heard, and from where |  |
 | --- | --- |
 | [`Tone`](#tone) | The settings of a sound: its volumes, its pitch and its effects. |
+| [`Tone::new`](#tonenew) | Returns a tone that plays the sound as it is in the file. |
+| [`Tone::volume`](#tonevolume) | Sets the volume of the whole sound and its echo, from 0.0 (silent) to 2.0. |
+| [`Tone::stereo_volume`](#tonestereo_volume) | Sets the volume of the left and the right speaker, each from 0.0 to 2.0. |
+| [`Tone::behind`](#tonebehind) | Sets how far behind the player the sound is, from 0.0 (in front, the default) to 1.0 (directly behind). |
+| [`Tone::pitch`](#tonepitch) | Sets the factor for the playback speed, above 0.0. 2.0 is one octave higher, and takes half the time. |
+| [`Tone::low_pass`](#tonelow_pass) | Makes the sound dull: everything above this frequency in Hz gets quieter. |
+| [`Tone::echo`](#toneecho) | Sets the volume of the echo, from 0.0 (none, the default) to 2.0. |
+| [`Tone::wait`](#tonewait) | Delays the start of the sound by this many seconds. |
+| [`Tone::important`](#toneimportant) | Lets the sound replace louder ones that are not important. |
+| [`Tone::max_copies`](#tonemax_copies) | Sets how many copies of the sound may play at the same time. |
 | [`Tone::from_place`](#tonefrom_place) | Returns the tone of a sound at a position in the world, as the camera hears it. |
 | [`Tone::from_direction`](#tonefrom_direction) | Returns the tone of a sound at a position relative to the player. |
 | [`play_as`](#play_as) | Plays a sound once, with everything that a [`Tone`](#tone) sets. |
@@ -198,7 +208,7 @@ Lowers the music for this update, so that speech or a warning is easy to hear.
 
 `share` is the part of its volume that the music keeps, from 0.0 (silent) to 1.0 (no change). Call this function in every update while the music should be low. The volume falls in about a quarter of a second, and rises in about a second after the last call. If several calls in one update differ, the lowest `share` counts.
 
-A [`Track`](#track) is lowered too, unless its [`Tone`](#tone) is `important`.
+A [`Track`](#track) is lowered too, unless its [`Tone`](#tone) is [`important`](#toneimportant).
 
 **Example**
 
@@ -336,7 +346,7 @@ Sets the volume of the left and the right speaker, each from 0.0 to 1.0.
 fn change(&self, tone: Tone)
 ```
 
-Changes the [`Tone`](#tone) of the sound, such as its pitch, without a click.
+Changes the [`Tone`](#tone) of the sound, such as its pitch, without a click. The new tone replaces every setting of the old one.
 
 **Example**
 
@@ -344,7 +354,7 @@ Changes the [`Tone`](#tone) of the sound, such as its pitch, without a click.
 use porpoise::sound::Tone;
 
 let engine = LoopingSound::start(ENGINE, 0.5);
-engine.change(Tone { pitch: 1.5, ..Tone::default() });
+engine.change(Tone::new().volume(0.5).pitch(1.5));
 ```
 
 ## Set how a sound is heard, and from where
@@ -359,27 +369,124 @@ struct Tone
 
 The settings of a sound: its volumes, its pitch and its effects.
 
-Start from `Tone::default`, or from a position in the world with [`Tone::from_place`](#tonefrom_place).
+Start from [`Tone::new`](#tonenew), or from a position in the world with [`Tone::from_place`](#tonefrom_place). Then chain the settings that you need, in any order.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `left` | `f32` | The volume of the left speaker, from 0.0 to 2.0. |
-| `right` | `f32` | The volume of the right speaker, from 0.0 to 2.0. |
-| `behind` | `f32` | How far behind the player the sound is, from 0.0 (in front) to 1.0 (directly behind). It has an effect only with `Speakers::Surround`, and only for a sound with one channel. |
-| `pitch` | `f32` | The factor for the playback speed, above 0. 2.0 is one octave higher, and takes half the time. |
-| `low_pass` | `f32` | The frequency in Hz above which the sound gets quieter. 0.0 turns the filter off. |
-| `echo` | `f32` | The volume of the echo, from 0.0 to 2.0. |
-| `wait` | `f32` | The delay in seconds before the sound starts. It has no effect on a sound that already plays. |
-| `important` | `bool` | Whether the sound may replace louder ones that are not important. Use it for speech, or for a warning that the player must hear. |
-| `most` | `u32` | How many copies of this sound may play at once, 4 by default. One more replaces the quietest copy. If several copies are the quietest, it replaces the oldest of them. A [`LoopingSound`](#loopingsound) does not count. |
+| `left` | `f32` | The volume of the left speaker, before `volume` multiplies it. |
+| `right` | `f32` | The volume of the right speaker, before `volume` multiplies it. |
+| `volume` | `f32` | The volume of the whole sound and its echo. |
+| `behind` | `f32` | How far behind the player the sound is, from 0.0 to 1.0. |
+| `pitch` | `f32` | The factor for the playback speed. |
+| `low_pass` | `f32` | The frequency in Hz above which the sound gets quieter, or 0.0 for no filter. |
+| `echo` | `f32` | The volume of the echo, before `volume` multiplies it. |
+| `wait` | `f32` | The delay in seconds before the sound starts. |
+| `is_important` | `bool` | Whether the sound may replace louder ones that are not important. |
+| `max_copies` | `u32` | How many copies of the sound may play at the same time. |
 
 **Example**
 
 ```rust
 use porpoise::sound::{Tone, play_as};
 
-play_as(COIN, Tone { left: 0.3, right: 0.8, echo: 0.4, ..Tone::default() });
+play_as(COIN, Tone::new().volume(0.5).pitch(1.2).echo(0.4));
 ```
+
+#### `Tone::new`
+
+```rust,ignore
+const fn new() -> Tone
+```
+
+Returns a tone that plays the sound as it is in the file.
+
+The function is `const`, and so are the settings. So a tone can be a constant of your game.
+
+**Example**
+
+```rust
+use porpoise::sound::Tone;
+
+const FAR_AWAY: Tone = Tone::new().volume(0.3).low_pass(2000.0);
+```
+
+#### `Tone::volume`
+
+```rust,ignore
+const fn volume(mut self, volume: f32) -> Tone
+```
+
+Sets the volume of the whole sound and its echo, from 0.0 (silent) to 2.0. The default is 1.0, as loud as the file.
+
+The volumes from [`stereo_volume`](#tonestereo_volume), [`echo`](#toneecho) and [`from_place`](#tonefrom_place) are multiplied by this one.
+
+#### `Tone::stereo_volume`
+
+```rust,ignore
+const fn stereo_volume(mut self, left: f32, right: f32) -> Tone
+```
+
+Sets the volume of the left and the right speaker, each from 0.0 to 2.0. The default is 1.0.
+
+#### `Tone::behind`
+
+```rust,ignore
+const fn behind(mut self, behind: f32) -> Tone
+```
+
+Sets how far behind the player the sound is, from 0.0 (in front, the default) to 1.0 (directly behind).
+
+The setting has an effect only with `Speakers::Surround`, and only for a sound with one channel. [`from_place`](#tonefrom_place) sets it for you.
+
+#### `Tone::pitch`
+
+```rust,ignore
+const fn pitch(mut self, pitch: f32) -> Tone
+```
+
+Sets the factor for the playback speed, above 0.0. 2.0 is one octave higher, and takes half the time. The default is 1.0.
+
+#### `Tone::low_pass`
+
+```rust,ignore
+const fn low_pass(mut self, hertz: f32) -> Tone
+```
+
+Makes the sound dull: everything above this frequency in Hz gets quieter. The default is 0.0, which turns the filter off.
+
+#### `Tone::echo`
+
+```rust,ignore
+const fn echo(mut self, volume: f32) -> Tone
+```
+
+Sets the volume of the echo, from 0.0 (none, the default) to 2.0. All sounds share one echo.
+
+#### `Tone::wait`
+
+```rust,ignore
+const fn wait(mut self, seconds: f32) -> Tone
+```
+
+Delays the start of the sound by this many seconds. The setting has no effect on a sound that already plays.
+
+#### `Tone::important`
+
+```rust,ignore
+const fn important(mut self) -> Tone
+```
+
+Lets the sound replace louder ones that are not important. Use it for speech, or for a warning that the player must hear.
+
+#### `Tone::max_copies`
+
+```rust,ignore
+const fn max_copies(mut self, count: u32) -> Tone
+```
+
+Sets how many copies of the sound may play at the same time. The default is 4.
+
+One more replaces the quietest copy. If several copies are the quietest, it replaces the oldest of them. A [`LoopingSound`](#loopingsound) does not count.
 
 #### `Tone::from_place`
 
@@ -537,7 +644,7 @@ Sets the volume, from 0.0 (silent) to 1.0 (as loud as the file), without a click
 fn change(&self, tone: Tone)
 ```
 
-Changes the [`Tone`](#tone) of the track, such as its pitch or low-pass, without a click. `behind` has no effect, because a track always comes from the front. A track that is `important`, such as speech, is not lowered by [`lower_music`](#lower_music).
+Changes the [`Tone`](#tone) of the track, such as its pitch or low-pass, without a click. The new tone replaces every setting of the old one. `behind` has no effect, because a track always comes from the front. A track that is [`important`](#toneimportant), such as speech, is not lowered by [`lower_music`](#lower_music).
 
 #### `Track::is_ready`
 

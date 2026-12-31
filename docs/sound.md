@@ -142,21 +142,28 @@ To change the pitch, the echo or the speakers of a sound that plays, call `chang
 
 ## Set how a sound is heard
 
-A `Tone` holds the settings of a sound: the volume of each speaker, the pitch, a low-pass filter and an echo. `play_as` plays a sound with a `Tone`:
+A `Tone` holds the settings of a sound. Start with `Tone::new()`, chain the settings that you need, and give the result to `play_as`:
 
 ```rust
 use porpoise::sound::{Tone, play_as};
 
-let far = Tone { left: 0.3, right: 0.6, echo: 0.5, low_pass: 3000.0, ..Tone::default() };
-play_as(COIN, far);
+play_as(COIN, Tone::new().volume(0.6).echo(0.5).low_pass(3000.0));
 ```
 
-Reference: [`play_as`](api/sound.md#play_as)
+Reference: [`play_as`](api/sound.md#play_as), [`Tone::new`](api/sound.md#tonenew), [`Tone::volume`](api/sound.md#tonevolume), [`Tone::echo`](api/sound.md#toneecho), [`Tone::low_pass`](api/sound.md#tonelow_pass)
 
-- **Volume:** `left` and `right` are the volumes of the two speakers, from 0 to 2.
-- **Echo:** `echo` is the volume of the sound's echo, from 0 to 2. All sounds share one echo.
-- **Low-pass:** `low_pass` makes a sound dull, as if it came from behind a wall. The value is a frequency in Hz. Everything above that frequency gets quieter. 0 turns the filter off.
-- **Wait:** `wait` is the number of seconds until the sound starts.
+| Setting | What it does |
+|---|---|
+| `volume(0.5)` | Sets the volume of the sound and its echo, from 0 to 2. 1 is as loud as the file. |
+| `stereo_volume(0.3, 0.8)` | Sets the left and the right speaker, each from 0 to 2. |
+| `pitch(2.0)` | Plays the sound faster and higher. 2 is one octave higher. |
+| `low_pass(3000.0)` | Makes the sound dull, as if it came from behind a wall. Everything above this frequency in Hz gets quieter. |
+| `echo(0.5)` | Adds an echo with this volume, from 0 to 2. All sounds share one echo. |
+| `wait(0.2)` | Starts the sound after this many seconds. |
+| `important()` | Lets the sound [replace louder ones](#when-there-are-too-many-sounds). |
+| `max_copies(8)` | Sets how many copies may play at the same time. |
+
+**To use the same settings in several places,** keep them in a constant: `const FAR_AWAY: Tone = Tone::new().volume(0.3).low_pass(2000.0);`
 
 **To make all sounds quiet or dull at once,** as in a pause or under water, call `all_sounds(0.5, 800.0)`. Music does not change.
 
@@ -165,18 +172,18 @@ Reference: [`play_as`](api/sound.md#play_as)
 The sound chip has time for 59 sounds without effects. A sound with a high pitch, a low-pass, an echo or two channels takes more time. With all of them, about 40 sounds fit. When you start a sound and the chip has no time for it:
 
 - **The quietest sound stops,** and the new one plays. If the new sound is the quietest, it does not play.
-- **Important sounds play first,** even when they are quiet. Mark speech and warnings with `Tone { important: true, ..Tone::default() }`.
+- **Important sounds play first,** even when they are quiet. Mark speech and warnings with `Tone::new().important()`.
 - **Looping sounds never stop for a new sound.** If looping sounds alone are too many, the quietest ones become silent. They continue when the chip has time again.
 
-At most four copies of one sound play at the same time, so that twenty hits at once do not become noise. A fifth copy replaces the quietest one. To allow more or fewer copies, set `most`:
+At most four copies of one sound play at the same time, so that twenty hits at once do not become noise. A fifth copy replaces the quietest one. To allow more or fewer copies, set `max_copies`:
 
 ```rust
 use porpoise::sound::{Tone, play_as};
 
-play_as(COIN, Tone { most: 8, ..Tone::default() });
+play_as(COIN, Tone::new().max_copies(8));
 ```
 
-Reference: [`play_as`](api/sound.md#play_as)
+Reference: [`play_as`](api/sound.md#play_as), [`Tone::new`](api/sound.md#tonenew), [`Tone::max_copies`](api/sound.md#tonemax_copies)
 
 ## Pause and stop sounds
 
@@ -241,7 +248,7 @@ Reference: [`is_playing`](api/sound.md#is_playing), [`lower_music`](api/sound.md
 
 The volume falls in about a quarter of a second. After your last call, it rises again in about a second.
 
-`lower_music` also lowers every [`Track`](#long-music-from-a-file). If a track contains the speech, set `important` in its `Tone`, and its volume stays the same.
+`lower_music` also lowers every [`Track`](#long-music-from-a-file). If a track contains the speech, change it to a `Tone` with `important()`, and its volume stays the same.
 
 ## Place a sound in the world
 
@@ -393,15 +400,53 @@ Keep the `Samples` in a field. When you drop it, its sounds stop.
 
 ## Long music from a file
 
-A `Track` plays a file from the [SD card](files-and-network.md) or the disc and reads it piece by piece, so the music can be larger than the memory. The build does not make tracks from the folder `assets`.
+A `Track` reads music from the [SD card](files-and-network.md) or the disc while it plays, so the music can be larger than the memory.
 
-Keep the WAV file in another folder, and pack it in your [`build.rs`](making-assets.md):
+### Choose between an asset and a track
 
-```rust,ignore
-porpoise_build::write_track("music/road.wav", "card/music/road.track", true)?; // true: starts again at the end
-```
+| | WAV file in `assets`, with `play_music` | `Track` |
+|---|---|---|
+| **Use it for** | sound effects and short tunes | long music and long speech |
+| **Main memory** for a minute in stereo, at 32,000 samples a second | 2.2 MB | almost none |
+| **Files to give to the player** | only the `.dol` file | the `.dol` file and each track |
+| **Starts** | at once | after the first part is read |
+| **Loop point** | from the WAV file | always repeats from the beginning |
+| **In `porpoise dev`** | plays | silent, because there is no SD card |
 
-The folder `card/music` must exist. Copy `music/road.track` [into the folder of your `.dol` file](files-and-network.md#where-to-put-the-files) on the SD card. The path in your code is text that the build does not check, so change it when you move or rename the file.
+Start with an asset. Change to a track when the music makes the [memory](rust.md#mind-the-memory) too small, or the `.dol` file too large.
+
+### Make a track
+
+You make tracks yourself. Porpoise does not make them from the folder `assets`, does not copy them to the SD card, and does not check their paths in your code.
+
+1. Make a folder `music` beside `Cargo.toml`, and put `road.wav` in it. Do not put it in `assets`, or the whole song also goes into your game.
+2. Pack the file in your [`build.rs`](making-assets.md). `true` repeats the track at its end:
+
+   ```rust,ignore
+   use porpoise_build::write_track;
+
+   fn main() {
+       porpoise_build::assets();
+       println!("cargo::rerun-if-changed=music/road.wav"); // packs the file again when you change it
+       std::fs::create_dir_all("card/music").expect("card/music can be made");
+       write_track("music/road.wav", "card/music/road.track", true).expect("road.wav can be packed");
+   }
+   ```
+
+3. Run `porpoise build`. The file `card/music/road.track` appears, about a quarter as large as the WAV file.
+4. Start the track in your game with the path below `card`: `Track::start("music/road.track", 0.5)`. If you rename or move the file, change this path too.
+5. For the console, copy everything in `card` [into the folder of your `.dol` file](files-and-network.md#where-to-put-the-files). With `moon-lander/moon-lander.dol`, the track is `moon-lander/music/road.track`.
+6. To hear the track in Dolphin, [give a script an SD card](scripts.md#settings-for-a-script) with this `card.py`:
+
+   ```python
+   from pathlib import Path
+
+   def files():
+       music = Path(__file__).parent / 'card/music'
+       return {'music': {track.name: track.read_bytes() for track in music.glob('*.track')}}
+   ```
+
+### Play a track
 
 Start the track, and keep it in a field. It stops when you drop it:
 

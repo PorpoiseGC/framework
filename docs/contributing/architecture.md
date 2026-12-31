@@ -67,6 +67,7 @@ framework/
 - **Start with the game's code.** Write the line that a game should contain, and then make it work.
 - **Add only what a real program needs.** Two programs with the same helper are a good reason.
 - **Use the name that people search for,** such as `sqrt` or `raycast`. [Write docs, comments and messages](../writing.md) has the rules for wording.
+- **Chain optional settings.** If a type has settings with defaults, give it a method for each setting that returns the changed value: `Tone::new().pitch(1.5).echo(0.4)`, or `SHIP.scale(2.0).tint(RED)`. Mark the type `#[non_exhaustive]`, so that a new setting breaks no game. Use a struct with public fields for plain data, such as `Vec3`, and for results, such as `ChipLoad`. The module `gx` keeps the shape of the graphics chip's own settings.
 - **Make a feature free for games that do not use it.** For example, `net.c` gives `job_start` the function to run. The linker then leaves the network out of a game that never uses it.
 - **Write errors that help.** Say what is wrong, where, and what to do: "hero.png is 1300×200. The graphics chip takes at most 1024×1024".
 

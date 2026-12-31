@@ -56,17 +56,17 @@ impl LoopingSound {
 
     /// Sets the volume of the left and the right speaker, each from 0.0 to 1.0.
     pub fn stereo_volume(&self, left: f32, right: f32) {
-        self.change(Tone { left: left.clamp(0.0, 1.0), right: right.clamp(0.0, 1.0), ..Tone::default() });
+        self.change(Tone::new().stereo_volume(left.min(1.0), right.min(1.0)));
     }
 
-    /// Changes the [`Tone`] of the sound, such as its pitch, without a click.
+    /// Changes the [`Tone`] of the sound, such as its pitch, without a click. The new tone replaces every setting of the old one.
     ///
     /// # Examples
     /// ```ignore
     /// use porpoise::sound::Tone;
     ///
     /// let engine = LoopingSound::start(ENGINE, 0.5);
-    /// engine.change(Tone { pitch: 1.5, ..Tone::default() });
+    /// engine.change(Tone::new().volume(0.5).pitch(1.5));
     /// ```
     pub fn change(&self, tone: Tone) {
         match self.voice.get() {

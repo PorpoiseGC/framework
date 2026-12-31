@@ -230,7 +230,7 @@ fn begin<const N: usize>(sounds: [Sound; N], tone: Tone, repeats: bool) -> Optio
     let mixes = sounds.map(|sound| mix(sound, tone));
     // Layers of music are only right together, so they replace any sound that plays once.
     let rank = if N > 1 { TOP } else { rank(tone) };
-    let is_wanted = repeats || voices.replace_copy(sounds[0], tone.most, rank);
+    let is_wanted = repeats || voices.replace_copy(sounds[0], tone.max_copies, rank);
     if !is_wanted || !voices.make_room(mixes.iter().map(|mix| mix.cost).sum(), N, rank) {
         return None;
     }
@@ -270,10 +270,12 @@ fn change(number: i32, sound: Sound, tone: Tone) {
 }
 
 fn rank(tone: Tone) -> Rank {
-    (tone.important, tone.left.max(tone.right).max(tone.echo))
+    let tone = tone.at(1.0);
+    (tone.is_important, tone.left.max(tone.right).max(tone.echo))
 }
 
 fn mix(sound: Sound, tone: Tone) -> sys::Mix {
+    let tone = tone.at(1.0);
     mix_of(tone, tone::sides(tone, speakers(), sound.sides() > 1), sound.rate, sound.sides())
 }
 
@@ -298,8 +300,7 @@ fn cost(sides: usize, speed: f32, filters: bool, [left, right, echo]: [bool; 3])
 }
 
 fn plain(volume: f32) -> Tone {
-    let volume = volume.clamp(0.0, 1.0);
-    Tone { left: volume, right: volume, ..Tone::default() }
+    Tone::new().volume(volume.min(1.0))
 }
 
 /// Plays a sound once.
@@ -320,7 +321,7 @@ pub fn play(sound: Sound) {
 /// play_with(COIN, 0.8, random(0.9, 1.1)); // a little different each time
 /// ```
 pub fn play_with(sound: Sound, volume: f32, pitch: f32) {
-    once(sound, Tone { pitch, ..plain(state().voices.sound * volume) });
+    once(sound, plain(state().voices.sound * volume).pitch(pitch).at(1.0));
 }
 
 /// Plays a sound once, with everything that a [`Tone`] sets.
@@ -335,8 +336,7 @@ pub fn play_with(sound: Sound, volume: f32, pitch: f32) {
 /// play_as(COIN, Tone::from_place(&camera, vec3(3, 0, 0), 10));
 /// ```
 pub fn play_as(sound: Sound, tone: Tone) {
-    let volume = state().voices.sound;
-    once(sound, Tone { left: tone.left * volume, right: tone.right * volume, echo: tone.echo * volume, ..tone });
+    once(sound, tone.at(state().voices.sound));
 }
 
 fn once(sound: Sound, tone: Tone) {
@@ -461,7 +461,7 @@ fn tell_music() {
 ///
 /// `share` is the part of its volume that the music keeps, from 0.0 (silent) to 1.0 (no change). Call this function in every update while the music should be low. The volume falls in about a quarter of a second, and rises in about a second after the last call. If several calls in one update differ, the lowest `share` counts.
 ///
-/// A [`Track`] is lowered too, unless its [`Tone`] is `important`.
+/// A [`Track`] is lowered too, unless its [`Tone`] is [`important`](Tone::important).
 ///
 /// # Examples
 /// ```ignore
@@ -601,7 +601,7 @@ mod tests {
 
     /// Starts sounds with every effect. Each needs 8336 steps of the chip, so 41 fit.
     fn crowd(count: u32) {
-        let busy = Tone { pitch: 4.0, low_pass: 5000.0, echo: 0.1, most: 99, ..Tone::default() };
+        let busy = Tone::new().pitch(4.0).low_pass(5000.0).echo(0.1).max_copies(99);
         (0..count).for_each(|_| play_as(SHOT, busy));
     }
     fn plays(sound: Sound) -> bool {
@@ -619,10 +619,10 @@ mod tests {
     it!("plays more sounds when each needs less time, up to the number of voices", {
         start(Quiet);
         play_music(TUNE);
-        (0..70).for_each(|_| play_as(SHOT, Tone { most: 99, ..Tone::default() }));
+        (0..70).for_each(|_| play_as(SHOT, Tone::new().max_copies(99)));
         expect(playing().len()).to_be(60);
         expect(voices()[0].unwrap().name).to_be("TUNE");
-        play_as(WIND, Tone { left: 2.0, ..Tone::default() }); // louder than the others, so it replaces one
+        play_as(WIND, Tone::new().stereo_volume(2.0, 1.0)); // louder than the others, so it replaces one
         expect((playing().len(), plays(WIND))).to_be((60, true));
     });
 
@@ -631,20 +631,13 @@ mod tests {
         let held: Vec<_> = (0..10).map(|_| LoopingSound::start(WIND, 1.0)).collect();
         crowd(34);
         let before = playing().len();
-        held.iter().for_each(|one| one.change(Tone { pitch: 8.0, ..Tone::default() }));
+        held.iter().for_each(|one| one.change(Tone::new().pitch(8.0)));
         expect((playing().len() < before, playing().iter().filter(|name| **name == "WIND").count())).to_be((true, 10));
     });
 
     it!("silences the quietest looping sounds when there are too many, and continues them when there is time", {
         start(Quiet);
-        let busy = |volume: f32| Tone {
-            left: volume,
-            right: volume,
-            pitch: 4.0,
-            low_pass: 5000.0,
-            echo: 0.01,
-            ..Tone::default()
-        };
+        let busy = |volume: f32| Tone::new().volume(volume).pitch(4.0).low_pass(5000.0).echo(0.01);
         let mut held: Vec<_> = (0..50).map(|_| LoopingSound::start(WIND, 0.0)).collect();
         held.iter().enumerate().for_each(|(i, one)| one.change(busy(0.1 + i as f32 * 0.01)));
         let rests =
@@ -666,7 +659,7 @@ mod tests {
         start(Quiet);
         crowd(40);
         play_with(WIND, 0.2, 4.0);
-        play_as(ENGINE, Tone { left: 0.1, right: 0.1, pitch: 8.0, ..Tone::default() }); // the quietest, so it does not play
+        play_as(ENGINE, Tone::new().volume(0.1).pitch(8.0)); // the quietest, so it does not play
         expect((plays(ENGINE), plays(WIND))).to_be((false, true));
         play_with(ENGINE, 0.5, 4.0);
         expect((plays(ENGINE), plays(WIND))).to_be((true, false));
@@ -675,10 +668,10 @@ mod tests {
     it!("plays an important sound before all others, however quiet it is", {
         start(Quiet);
         crowd(41);
-        play_as(WIND, Tone { left: 0.1, right: 0.1, important: true, ..Tone::default() });
+        play_as(WIND, Tone::new().volume(0.1).important());
         expect((plays(WIND), playing().len())).to_be((true, 41));
         crowd(41);
-        play_as(ENGINE, Tone { left: 2.0, right: 2.0, ..Tone::default() });
+        play_as(ENGINE, Tone::new().volume(2.0));
         expect((plays(WIND), plays(ENGINE))).to_be((true, true));
     });
 
@@ -693,7 +686,7 @@ mod tests {
         expect((playing().len(), voices().iter().flatten().any(|voice| voice.volume.0 < 4000))).to_be((4, false));
         play(WIND);
         expect(playing().len()).to_be(5);
-        play_as(WIND, Tone { most: 1, ..Tone::default() });
+        play_as(WIND, Tone::new().max_copies(1));
         expect(playing().len()).to_be(5);
     });
 
@@ -701,7 +694,7 @@ mod tests {
         const SIDE: Channel = Channel { packed: &[], guesses: [0; 16], before: [0; 2] };
         const WIDE: Sound = Sound { channels: &[SIDE, SIDE], ..beep("WIDE") };
         start(Quiet);
-        let wide = Tone { pitch: 4.0, low_pass: 5000.0, echo: 0.1, most: 99, ..Tone::default() }; // 15136 steps, so 22 fit
+        let wide = Tone::new().pitch(4.0).low_pass(5000.0).echo(0.1).max_copies(99); // 15136 steps, so 22 fit
         (0..30).for_each(|_| play_as(WIDE, wide));
         expect(playing().len()).to_be(22);
         stop_sound(WIDE);
@@ -709,7 +702,7 @@ mod tests {
         held.iter().for_each(|one| one.change(wide));
         crowd(5);
         let before = playing();
-        play_as(WIDE, Tone { left: 2.0, pitch: 80.0, ..wide }); // needs more time than all sounds that may stop
+        play_as(WIDE, wide.stereo_volume(2.0, 1.0).pitch(80.0)); // needs more time than all sounds that may stop
         expect(playing()).to_be(before);
     });
 
@@ -797,7 +790,7 @@ mod tests {
     it!("plays samples that the game calculated", {
         start(Quiet);
         let samples = Samples::new(&[1; 6000], 24_000).unwrap();
-        play_as(samples.sound(), Tone { left: 0.5, right: 1.0, pitch: 2.0, ..Tone::default() });
+        play_as(samples.sound(), Tone::new().stereo_volume(0.5, 1.0).pitch(2.0));
         let voice = voice(samples.sound());
         expect((voice.volume, voice.pitch, voice.repeats)).to_be(((13107, 26214), 65536, false));
     });
@@ -817,7 +810,7 @@ mod tests {
         drop(engine);
         wait(20);
         expect(playing()).to_be(NONE);
-        (0..70).for_each(|_| play_as(SHOT, Tone { most: 99, ..Tone::default() }));
+        (0..70).for_each(|_| play_as(SHOT, Tone::new().max_copies(99)));
         expect(playing().len()).to_be(59); // all voices are free, also the one of the engine
     });
 

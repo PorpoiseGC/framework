@@ -6,53 +6,127 @@ use crate::{
 
 /// The settings of a sound: its volumes, its pitch and its effects.
 ///
-/// Start from [`Tone::default`], or from a position in the world with [`Tone::from_place`].
+/// Start from [`Tone::new`], or from a position in the world with [`Tone::from_place`]. Then chain the settings that you need, in any order.
 ///
 /// # Examples
 /// ```ignore
 /// use porpoise::sound::{Tone, play_as};
 ///
-/// play_as(COIN, Tone { left: 0.3, right: 0.8, echo: 0.4, ..Tone::default() });
+/// play_as(COIN, Tone::new().volume(0.5).pitch(1.2).echo(0.4));
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive] // so that a new setting breaks no game
 pub struct Tone {
-    /// The volume of the left speaker, from 0.0 to 2.0.
+    /// The volume of the left speaker, before `volume` multiplies it.
     pub left: f32,
-    /// The volume of the right speaker, from 0.0 to 2.0.
+    /// The volume of the right speaker, before `volume` multiplies it.
     pub right: f32,
-    /// How far behind the player the sound is, from 0.0 (in front) to 1.0 (directly behind). It has an effect only with [`Speakers::Surround`], and only for a sound with one channel.
+    /// The volume of the whole sound and its echo.
+    pub volume: f32,
+    /// How far behind the player the sound is, from 0.0 to 1.0.
     pub behind: f32,
-    /// The factor for the playback speed, above 0. 2.0 is one octave higher, and takes half the time.
+    /// The factor for the playback speed.
     pub pitch: f32,
-    /// The frequency in Hz above which the sound gets quieter. 0.0 turns the filter off.
+    /// The frequency in Hz above which the sound gets quieter, or 0.0 for no filter.
     pub low_pass: f32,
-    /// The volume of the echo, from 0.0 to 2.0.
+    /// The volume of the echo, before `volume` multiplies it.
     pub echo: f32,
-    /// The delay in seconds before the sound starts. It has no effect on a sound that already plays.
+    /// The delay in seconds before the sound starts.
     pub wait: f32,
-    /// Whether the sound may replace louder ones that are not important. Use it for speech, or for a warning that the player must hear.
-    pub important: bool,
-    /// How many copies of this sound may play at once, 4 by default. One more replaces the quietest copy. If several copies are the quietest, it replaces the oldest of them. A [`LoopingSound`](super::LoopingSound) does not count.
-    pub most: u32,
+    /// Whether the sound may replace louder ones that are not important.
+    pub is_important: bool,
+    /// How many copies of the sound may play at the same time.
+    pub max_copies: u32,
 }
 
 impl Default for Tone {
     fn default() -> Tone {
+        Tone::new()
+    }
+}
+
+impl Tone {
+    /// Returns a tone that plays the sound as it is in the file.
+    ///
+    /// The function is `const`, and so are the settings. So a tone can be a constant of your game.
+    ///
+    /// # Examples
+    /// ```ignore
+    /// use porpoise::sound::Tone;
+    ///
+    /// const FAR_AWAY: Tone = Tone::new().volume(0.3).low_pass(2000.0);
+    /// ```
+    pub const fn new() -> Tone {
         Tone {
             left: 1.0,
             right: 1.0,
+            volume: 1.0,
             behind: 0.0,
             pitch: 1.0,
             low_pass: 0.0,
             echo: 0.0,
             wait: 0.0,
-            important: false,
-            most: 4,
+            is_important: false,
+            max_copies: 4,
         }
     }
-}
+    /// Sets the volume of the whole sound and its echo, from 0.0 (silent) to 2.0. The default is 1.0, as loud as the file.
+    ///
+    /// The volumes from [`stereo_volume`](Tone::stereo_volume), [`echo`](Tone::echo) and [`from_place`](Tone::from_place) are multiplied by this one.
+    pub const fn volume(mut self, volume: f32) -> Tone {
+        self.volume = volume.clamp(0.0, 2.0);
+        self
+    }
+    /// Sets the volume of the left and the right speaker, each from 0.0 to 2.0. The default is 1.0.
+    pub const fn stereo_volume(mut self, left: f32, right: f32) -> Tone {
+        (self.left, self.right) = (left.clamp(0.0, 2.0), right.clamp(0.0, 2.0));
+        self
+    }
+    /// Sets how far behind the player the sound is, from 0.0 (in front, the default) to 1.0 (directly behind).
+    ///
+    /// The setting has an effect only with [`Speakers::Surround`], and only for a sound with one channel. [`from_place`](Tone::from_place) sets it for you.
+    pub const fn behind(mut self, behind: f32) -> Tone {
+        self.behind = behind.clamp(0.0, 1.0);
+        self
+    }
+    /// Sets the factor for the playback speed, above 0.0. 2.0 is one octave higher, and takes half the time. The default is 1.0.
+    pub const fn pitch(mut self, pitch: f32) -> Tone {
+        self.pitch = pitch;
+        self
+    }
+    /// Makes the sound dull: everything above this frequency in Hz gets quieter. The default is 0.0, which turns the filter off.
+    pub const fn low_pass(mut self, hertz: f32) -> Tone {
+        self.low_pass = hertz;
+        self
+    }
+    /// Sets the volume of the echo, from 0.0 (none, the default) to 2.0. All sounds share one echo.
+    pub const fn echo(mut self, volume: f32) -> Tone {
+        self.echo = volume.clamp(0.0, 2.0);
+        self
+    }
+    /// Delays the start of the sound by this many seconds. The setting has no effect on a sound that already plays.
+    pub const fn wait(mut self, seconds: f32) -> Tone {
+        self.wait = seconds;
+        self
+    }
+    /// Lets the sound replace louder ones that are not important. Use it for speech, or for a warning that the player must hear.
+    pub const fn important(mut self) -> Tone {
+        self.is_important = true;
+        self
+    }
+    /// Sets how many copies of the sound may play at the same time. The default is 4.
+    ///
+    /// One more replaces the quietest copy. If several copies are the quietest, it replaces the oldest of them. A [`LoopingSound`](super::LoopingSound) does not count.
+    pub const fn max_copies(mut self, count: u32) -> Tone {
+        self.max_copies = count;
+        self
+    }
+    /// Returns the tone with every volume multiplied by `share` and by the volume of the whole sound.
+    pub(super) fn at(self, share: f32) -> Tone {
+        let share = share * self.volume;
+        Tone { left: self.left * share, right: self.right * share, echo: self.echo * share, volume: 1.0, ..self }
+    }
 
-impl Tone {
     /// Returns the tone of a sound at a position in the world, as the camera hears it.
     ///
     /// The farther away the sound is, the quieter and duller it gets. It is louder in the speaker on its side, and duller behind the camera. `near` is the distance at which the sound has half its volume. From 14 times that distance, it is silent.
@@ -88,7 +162,7 @@ impl Tone {
             right: share(side),
             behind: ((turn - FRONT) / (180.0 - FRONT)).clamp(0.0, 1.0) * wide,
             low_pass: if clear > 0.99 { 0.0 } else { 18_000.0 * clear },
-            ..Tone::default()
+            ..Tone::new()
         }
     }
 }
@@ -179,6 +253,13 @@ mod tests {
             expect((turn, (a.0 - b.0).abs() < 0.06 && (a.1 - b.1).abs() < 0.06)).to_be((turn, true));
             expect((turn, (a.0.hypot(a.1) - one.left.hypot(one.right)).abs() < 0.001)).to_be((turn, true));
         }
+    });
+
+    it!("multiplies every volume by the volume of the sound, in any order", {
+        let tone = Tone::new().volume(0.5).stereo_volume(1.0, 0.5).echo(0.4).at(0.5);
+        expect((tone.left, tone.right, tone.echo)).to_be((0.25, 0.125, 0.1));
+        expect(Tone::new().echo(0.4).stereo_volume(1.0, 0.5).volume(0.5).at(0.5)).to_be(tone);
+        expect(Tone::new().volume(7.0).stereo_volume(-1.0, 1.0).at(1.0)).to_be(Tone::new().stereo_volume(0.0, 2.0));
     });
 
     it!("ignores `behind` in stereo, and for a sound with two channels", {
