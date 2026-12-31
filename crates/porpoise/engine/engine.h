@@ -205,14 +205,14 @@ uint32_t eng_sound_memory_left(void);
 /* A track plays packed music that comes while it plays. Each side has a ring of `packs` times 14 samples in sound memory. */
 #define TRACKS 4
 #define TRACK_PACKS 8192 /* 3.6 seconds at 32,000 samples a second */
-/* Returns the number of the track, or 0. It plays at `voice` as soon as a second of music is there. */
-int eng_track_open(int voice, const int16_t *guesses, int rate);
+/* Returns the number of the track, or 0. Track 1 has the voice VOICES - TRACKS, and so on. */
+int eng_track_open(const int16_t *guesses, int rate);
 void eng_track_close(int track);
 /* How many packs fit now. */
 int eng_track_free_packs(int track);
 /* Each pack is 8 bytes for the left side and 8 for the right. */
 void eng_track_push(int track, const uint8_t *packs, int count);
-/* Nothing comes after what was pushed. */
+/* Nothing comes after what was pushed. Needs 40 free packs, for silence. */
 void eng_track_finish(int track);
 int eng_track_waiting(int track); /* packs that are not heard yet */
 int eng_track_gaps(int track); /* blocks without enough samples */

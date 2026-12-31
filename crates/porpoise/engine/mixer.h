@@ -48,7 +48,6 @@ const void *sound_memory_read(int side, uint32_t place, int bytes);
 /* What waits in a track, in samples of one side: tracks.c. */
 typedef struct {
 	bool open, ending;
-	int voice;
 	uint32_t place[2];
 	volatile uint32_t pushed, heard;
 	uint8_t first[2]; /* the first byte of each ring */

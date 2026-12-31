@@ -6,6 +6,7 @@
 #define PACK 14
 #define SIDE_BYTES 8
 #define AT_ONCE 256 /* packs */
+#define SILENT_PACKS 40
 #define RING_BYTES (TRACK_PACKS * SIDE_BYTES)
 
 Track tracks[TRACKS];
@@ -18,7 +19,7 @@ bool track_has(Track *track, uint32_t count)
 	return false;
 }
 
-int eng_track_open(int voice, const int16_t *guesses, int rate)
+int eng_track_open(const int16_t *guesses, int rate)
 {
 	int number = 0;
 	while (number < TRACKS && tracks[number].open)
@@ -26,7 +27,7 @@ int eng_track_open(int voice, const int16_t *guesses, int rate)
 	if (number == TRACKS)
 		return 0;
 	Track *track = &tracks[number];
-	*track = (Track){.open = true, .voice = voice};
+	*track = (Track){.open = true};
 	memcpy(track->guesses, guesses, sizeof track->guesses);
 	for (int side = 0; side < 2; side++)
 		track->place[side] = eng_sound_memory_take(RING_BYTES);
@@ -35,7 +36,7 @@ int eng_track_open(int voice, const int16_t *guesses, int rate)
 		return 0;
 	}
 	Start start = {
-	    .voice = voice, .pitch = (uint32_t)((uint64_t)rate * 65536 / 48000), .length = TRACK_SAMPLES, .channels = 2,
+	    .voice = VOICES - TRACKS + number, .pitch = (uint32_t)((uint64_t)rate * 65536 / 48000), .length = TRACK_SAMPLES, .channels = 2,
 	    .channel = {{.guesses = track->guesses}, {.guesses = track->guesses + 16}}, .place = {track->place[0], track->place[1]},
 	    .is_music = 1, .track = number + 1,
 	};
@@ -64,13 +65,12 @@ int eng_track_free_packs(int number)
 	return TRACK_PACKS - 1 - eng_track_waiting(number);
 }
 
-/* The copies start and end at multiples of 32 bytes, so the count and the place in the ring must be multiples of 4 packs. */
-void eng_track_push(int number, const uint8_t *packs, int count)
+/* Copies packs into the ring, from the pack `to`. The copies start and end at multiples of 32 bytes, so `to` and `count` must be multiples of 4. */
+static void write_packs(Track *track, uint32_t to, const uint8_t *packs, int count)
 {
 	static uint8_t sides[2][AT_ONCE * SIDE_BYTES] ATTRIBUTE_ALIGN(32);
-	Track *track = &tracks[number - 1];
 	while (count > 0) {
-		int at = (int)(track->pushed / PACK % TRACK_PACKS);
+		int at = (int)(to % TRACK_PACKS);
 		int now = count < AT_ONCE ? count : AT_ONCE;
 		if (now > TRACK_PACKS - at)
 			now = TRACK_PACKS - at;
@@ -84,14 +84,25 @@ void eng_track_push(int number, const uint8_t *packs, int count)
 				track->first[side] = sides[side][0];
 			eng_sound_memory_write(track->place[side] + (uint32_t)(at * SIDE_BYTES), sides[side], ((uint32_t)(now * SIDE_BYTES) + 31) & ~31u);
 		}
-		track->pushed += (uint32_t)(now * PACK);
+		to += (uint32_t)now;
 		count -= now;
 	}
 }
 
+void eng_track_push(int number, const uint8_t *packs, int count)
+{
+	Track *track = &tracks[number - 1];
+	write_packs(track, track->pushed / PACK, packs, count);
+	track->pushed += (uint32_t)(count * PACK);
+}
+
+/* The last block of sound can go a little past the end, where old music would be. */
 void eng_track_finish(int number)
 {
-	tracks[number - 1].ending = true;
+	static const uint8_t silence[SILENT_PACKS * 2 * SIDE_BYTES];
+	Track *track = &tracks[number - 1];
+	write_packs(track, track->pushed / PACK, silence, SILENT_PACKS);
+	track->ending = true;
 }
 
 int eng_track_gaps(int number)

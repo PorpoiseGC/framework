@@ -1,5 +1,6 @@
 //! Shows what a real console does to a game: slow frames, the Reset button, an open disc lid, a model with many faces. tool/check_console.py runs this program, presses the buttons and reads the results.
 mod chip;
+mod sound;
 
 use chip::Chip;
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
@@ -11,6 +12,7 @@ use porpoise::{
     sys::argument,
     task::spawn,
 };
+use sound::Sounds;
 
 assets!();
 scenes!(Check);
@@ -91,6 +93,7 @@ struct Check {
     file: Pending,
     is_behind: bool,
     chip: Option<Chip>,
+    sounds: Option<Sounds>,
     resets: u32,
     reset_at: Option<u32>,
 }
@@ -112,6 +115,7 @@ impl Scene for Check {
             atexit(tell_the_exit);
         }
         self.chip = self.what.starts_with("chip").then(Chip::new);
+        self.sounds = (self.what == "sound").then(Sounds::new);
         overlap_frames(self.what.ends_with("overlap"));
         log_slow_frames(self.what == "log");
         log!("check begins");
@@ -127,6 +131,7 @@ impl Scene for Check {
             "presses" if just_pressed(A) => add_one(&check_presses),
             "lid" => self.lid(),
             "chip" | "chip_overlap" => self.chip.iter_mut().for_each(Chip::update),
+            "sound" => self.sounds.iter_mut().for_each(Sounds::update),
             "log" if self.updates == 180 => {
                 let stats = frame_stats();
                 log!("{} frames in a second, missed {}", stats.fps, stats.missed);

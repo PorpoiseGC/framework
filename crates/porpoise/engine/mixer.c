@@ -53,7 +53,7 @@ int limiter_rise(int from, int count)
 	return from + (rise > 0 || from == 32767 ? rise : 1);
 }
 
-/* The times are from Sunfold, whose rate is 32000. */
+/* The delays are counted at 32,000 samples a second. */
 Echo echo_for(int rate)
 {
 	static const int back[4] = {2911, 3643, 1277, 1709};
@@ -145,27 +145,75 @@ static int take(Voice *voice, int16_t *const out[SIDES], int count)
 	return taken;
 }
 
-/* Unpacks samples at a higher or lower pitch, in a straight line between two samples. Returns how many there were. */
+/* How many samples after `at` are unpacked and can be used without a look at the end of a pack, a sound or a track. */
+static int ready_samples(const Voice *voice)
+{
+	const Start *sound = &voice->sound;
+	if (!voice->unpacked)
+		return 0;
+	int ready = PACK - voice->at % PACK;
+	if (ready > sound->length - voice->at)
+		ready = sound->length - voice->at;
+	if (sound->track) {
+		const Track *track = &tracks[sound->track - 1];
+		uint32_t waiting = track->pushed - track->heard;
+		if ((uint32_t)ready > waiting)
+			ready = (int)waiting;
+	}
+	return ready - 1; /* `take` does the last one */
+}
+
+/* Unpacks samples at a higher or lower pitch, in a straight line between two samples. Returns how many there were.
+   It runs for every sample of every voice, so it calls `take` only at the end of a pack. */
 static int take_with_pitch(Voice *voice, int16_t *const out[SIDES], int count)
 {
-	for (int i = 0; i < count; i++) {
-		while (voice->part >= PLAIN_PITCH) {
-			int16_t *const next[SIDES] = {&voice->next[0], &voice->next[1]};
-			voice->part -= PLAIN_PITCH;
-			voice->last[0] = voice->next[0];
-			voice->last[1] = voice->next[1];
-			if (!voice->on || !take(voice, next, 1)) {
-				voice->on = false;
-				return i;
+	bool is_stereo = voice->sound.channels == SIDES;
+	Track *track = voice->sound.track ? &tracks[voice->sound.track - 1] : NULL;
+	uint32_t part = voice->part, step = voice->step;
+	int16_t *left = out[0], *right = out[1];
+	int i = 0;
+	while (i < count) {
+		int ready = ready_samples(voice), used = 0;
+		const int16_t *from = voice->channels[0].now + voice->at % PACK, *from_right = voice->channels[1].now + voice->at % PACK;
+		int last = voice->last[0], next = voice->next[0], last_right = voice->last[1], next_right = voice->next[1];
+		while (i < count) {
+			if (part >= PLAIN_PITCH) {
+				if (used >= ready)
+					break;
+				part -= PLAIN_PITCH;
+				last = next;
+				next = from[used];
+				last_right = next_right;
+				next_right = from_right[used++];
+				continue;
 			}
+			int along = (int)(part >> 1);
+			left[i] = (int16_t)(last + (((next - last) * along) >> 15));
+			if (is_stereo)
+				right[i] = (int16_t)(last_right + (((next_right - last_right) * along) >> 15));
+			i++;
+			part += step;
 		}
-		for (int side = 0; side < voice->sound.channels; side++) {
-			int far = voice->next[side] - voice->last[side];
-			out[side][i] = (int16_t)(voice->last[side] + ((far * (int)(voice->part >> 1)) >> 15));
+		voice->at += used;
+		if (track)
+			track->heard += (uint32_t)used;
+		voice->last[0] = (int16_t)last;
+		voice->next[0] = (int16_t)next;
+		voice->last[1] = (int16_t)last_right;
+		voice->next[1] = (int16_t)next_right;
+		if (i == count)
+			break;
+		int16_t *const one[SIDES] = {&voice->next[0], &voice->next[1]};
+		part -= PLAIN_PITCH;
+		voice->last[0] = voice->next[0];
+		voice->last[1] = voice->next[1];
+		if (!voice->on || !take(voice, one, 1)) {
+			voice->on = false;
+			break;
 		}
-		voice->part += voice->step;
 	}
-	return count;
+	voice->part = part;
+	return i;
 }
 
 /* The volume changes in a straight line, because a jump would click. */
@@ -177,12 +225,12 @@ static void add_side(int32_t *sum, const int16_t *samples, int taken, int count,
 		sum[i * SIDES] += samples[i] * (level >> 15) >> 15;
 }
 
-static void low_pass(int16_t *samples, int step, int count, int share, int *last)
+static void low_pass(int16_t *samples, int count, int share, int *last)
 {
 	int now = *last;
-	for (int i = 0; i < count; i++) {
-		now += ((samples[i * step] - now) * share + 16384) >> 15;
-		samples[i * step] = (int16_t)now;
+	for (const int16_t *end = samples + count; samples < end; samples++) {
+		now += ((*samples - now) * share + 16384) >> 15;
+		*samples = (int16_t)now;
 	}
 	*last = now;
 }
@@ -216,7 +264,7 @@ static void add_voice(Voice *voice, int32_t *sum, int32_t *echo, int count)
 	int taken = plain ? take(voice, out, count) : take_with_pitch(voice, out, count);
 	if (voice->share)
 		for (int side = 0; side < sound->channels; side++)
-			low_pass(out[side], 1, taken, voice->share, &voice->filtered[side]);
+			low_pass(out[side], taken, voice->share, &voice->filtered[side]);
 	voice->share = next_share(voice->share, voice->share_wanted);
 	for (int side = 0; side < SIDES; side++) {
 		int from = voice->level[side], to = voice->wanted[side];
@@ -235,7 +283,10 @@ static void add_voice(Voice *voice, int32_t *sum, int32_t *echo, int count)
 
 static void add_echo(int32_t *sum, const int32_t *sent, int count)
 {
-	Echo echo = echo_for(mixer_rate);
+	static Echo echo;
+	static int rate;
+	if (rate != mixer_rate)
+		echo = echo_for(rate = mixer_rate);
 	int a = echo_last[0], b = echo_last[1];
 	for (int i = 0; i < count; i++) {
 		int back[4];

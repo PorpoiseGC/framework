@@ -27,7 +27,7 @@ To run only one check, use its own command:
 | `python3 tool/check_tests.py` | a test that breaks [the rules](testing.md#rules-that-a-script-checks). Add `--samples FOLDER` to check the samples too |
 | `python3 tool/check_docs.py` | an example in the docs that does not compile, a first game that does not work, and missing links below an example |
 | `python3 tool/api_docs.py --check` | an [API reference](../api/README.md) that is older than the comments. Without `--check`, it writes the pages |
-| `python3 tool/check_mixer.py` | wrong sound from `mixer.c` and `stream.c` |
+| `python3 tool/check_mixer.py` | wrong sound from `mixer.c` and `stream.c`, when the processor mixes |
 | `python3 tool/check_views.py` | a mistake in a view that gets the wrong line or message |
 | `python3 tool/check_test_command.py` | `porpoise test --only` that runs the wrong tests, or passes when it finds none |
 | `python3 tool/check_prose.py` | wording in the docs that breaks [the rules](../writing.md) |
@@ -41,7 +41,7 @@ The checks in Dolphin need [gcdev](https://github.com/PorpoiseGC/gcdev) and Dock
 | After a change in | Run | What it finds |
 |---|---|---|
 | `save.c`, `card_slot.c`, `cards.c` or `src/storage` | `python3 tool/check_card.py` | lost or damaged saves, a save of an older version that does not load, and a save that is replaced without asking |
-| `engine`, `sys`, `input.rs` or the main loop | `python3 tool/check_console.py` | wrong timing in a slow game, a lost button press, a hole in a large model, a wrong drawing with `gx`, and problems with Reset, the disc lid or `quit()` |
+| `engine`, `sys`, `input.rs` or the main loop | `python3 tool/check_console.py` | wrong timing in a slow game, a lost button press, a hole in a large model, a wrong drawing with `gx`, wrong sound from both mixers, and problems with Reset, the disc lid or `quit()` |
 | `reload.rs`, `development.c`, `tool/live.py` or `template` | `python3 tool/check_live.py` | live changes that lose values or crash the game |
 
 `check_console.py` runs one check when you name it, such as `python3 tool/check_console.py rumble`. It starts 6 Dolphins at once. On a busy Mac, use fewer with `--jobs 2`. Other commands start 3, or the number in the environment variable `PORPOISE_DOLPHINS`.

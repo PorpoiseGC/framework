@@ -1,8 +1,11 @@
 //! Sounds that the game makes while it runs. Their samples are in sound memory.
 use crate::sys;
 use alloc::boxed::Box;
+use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
 const AT_ONCE: usize = 1024; // samples in one copy
+/// How often each of these voices was started. A voice is used again when its sound has ended, and must then not listen to the sound before.
+static STARTS: [AtomicU32; 28] = [const { AtomicU32::new(0) }; 28];
 const VOICES: core::ops::Range<i32> = 16..44; // the first 16 are for `play` and music, the last 4 for tracks
 
 /// Samples that the game calculated. They are in sound memory, which has 16 MB of its own, so they take nothing from main memory.
@@ -74,10 +77,15 @@ fn free_voice() -> Option<i32> {
     VOICES.into_iter().find(|voice| !sys::busy(*voice))
 }
 
+fn starts(voice: i32) -> &'static AtomicU32 {
+    &STARTS[(voice - VOICES.start) as usize]
+}
+
 fn start(recording: &Recording, tone: Tone, wait: u32) -> Option<i32> {
     let voice = free_voice()?;
     let Recording { place, length, rate, repeats } = *recording;
     sys::play_from_memory(sys::MemorySound { voice, place, length, repeats, wait }, tone, rate);
+    starts(voice).store(starts(voice).load(Relaxed).wrapping_add(1), Relaxed);
     Some(voice)
 }
 
@@ -88,21 +96,36 @@ pub fn play_recording(recording: &Recording, tone: Tone, wait: u32) {
     start(recording, tone, wait);
 }
 
-/// A recording that repeats until you drop this, and that you can change.
+/// A recording that you can change while it plays, for example its pitch. It stops when you drop this.
+///
+/// # Examples
+/// ```ignore
+/// use porpoise::sound::{HeldSound, Recording, Tone};
+///
+/// let hum = Recording::new(&vec![4000; 100], 32_000, true).expect("there is room");
+/// let mut engine = HeldSound::start(&hum, Tone::default());
+/// engine.change(Tone { pitch: 1.5, ..Tone::default() });
+/// ```
 #[derive(Debug)]
 pub struct HeldSound {
     voice: Option<i32>,
+    /// The number of this start.
+    start: u32,
     rate: u32,
 }
 
 impl HeldSound {
     /// Starts a recording. If no voice is free, it stays silent.
     pub fn start(recording: &Recording, tone: Tone) -> HeldSound {
-        HeldSound { voice: start(recording, tone, 0), rate: recording.rate }
+        let voice = start(recording, tone, 0);
+        HeldSound { voice, start: voice.map_or(0, |voice| starts(voice).load(Relaxed)), rate: recording.rate }
+    }
+    fn voice(&self) -> Option<i32> {
+        self.voice.filter(|voice| starts(*voice).load(Relaxed) == self.start)
     }
     /// Changes how it sounds. It gets there without a click.
     pub fn change(&mut self, tone: Tone) {
-        if let Some(voice) = self.voice {
+        if let Some(voice) = self.voice() {
             sys::voice_change(voice, tone, self.rate);
         }
     }
@@ -110,7 +133,7 @@ impl HeldSound {
 
 impl Drop for HeldSound {
     fn drop(&mut self) {
-        if let Some(voice) = self.voice {
+        if let Some(voice) = self.voice() {
             sys::silence(voice);
         }
     }
