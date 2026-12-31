@@ -1,8 +1,8 @@
-/* The mixer that runs on the sound chip (DSP). `tool/chip_program.py` turns it into `../chip_program.h`, and `../chip.c` gives it work.
+/* The mixer that runs on the sound chip (DSP). `tool/chip_program.py` assembles it into `../chip_program.h`, and `../chip.c` tells it what to mix. docs/contributing/sound-chip.md explains both.
 
    For each block, the CPU sends 0xFACE0001 and then the address of a head. The head leads to the voices, and says where the finished block goes. The chip keeps nothing between two blocks: what the next block needs goes back into the head and the voices. So another program, such as the one for memory cards, can have the chip in between.
 
-   Order: sounds, echo, low-pass and volume of all sounds, music, the CPU's own samples, limiter. While it adds up, everything is a quarter as loud, so that many voices fit. */
+   Order: sounds, echo, low-pass and volume of all sounds, music, the CPU's own samples, limiter. The program mixes at a quarter of the volume, so that loud sums do not overflow. */
 
 DMACR:	equ	0xffc9
 DMABLEN:	equ	0xffcb
@@ -26,11 +26,11 @@ CMBL:	equ	0xffff
 
 BLOCK:	equ	256
 
-/* Data memory. The left and the right side lie behind one another. The assembler ignores case, so no label may have one of these names. */
+/* Data memory. The right side follows the left side. The assembler ignores case, so no label may have one of these names. */
 LEFT:	equ	0x0000
 RIGHT:	equ	0x0100
 SEND:	equ	0x0200	/* what goes into the echo */
-SOUND:	equ	0x0300	/* one voice before its volumes */
+SOUND:	equ	0x0300	/* the samples of one voice, before its volumes are applied */
 VOICE:	equ	0x0400	/* the voice that is mixed now: `Record` in chip.c */
 HEAD:	equ	0x0480	/* `Head` in chip.c */
 TAPS:	equ	0x0800	/* four pieces of the echo's lines, 272 words each. Later the CPU's samples, then the finished block */
@@ -47,7 +47,7 @@ TAP1:	equ	WORK+6
 TAP2:	equ	WORK+7
 TAP3:	equ	WORK+8
 
-/* A voice. The first 32 words go back. */
+/* A voice. The program writes the first 32 words back to main memory. */
 V_REPEATS:	equ	VOICE	/* 0 no, 1 from its loop start, 2 a ring that is refilled */
 V_ENDED:	equ	VOICE+1
 V_PLACES:	equ	VOICE+2	/* start, end, now: 32 bits each */
@@ -72,7 +72,7 @@ V_FRESH:	equ	VOICE+23	/* samples to read before the first */
 V_VOLUMES:	equ	VOICE+32	/* left, right and echo: volume and change for each sample, 32 bits each */
 V_GUESSES:	equ	VOICE+44
 
-/* The head. The first 32 words go back. */
+/* The head. The program writes the first 32 words back to main memory. */
 H_OUT:	equ	HEAD
 H_VOICESH:	equ	HEAD+2
 H_VOICESL:	equ	HEAD+3
@@ -82,7 +82,7 @@ H_ECHO_LAST:	equ	HEAD+6	/* both sides */
 H_MUFFLED:	equ	HEAD+8	/* both sides */
 H_PEAK:	equ	HEAD+10
 H_HELD:	equ	HEAD+11	/* the limiter's gain */
-H_RISE:	equ	HEAD+12	/* the most it may rise to */
+H_RISE:	equ	HEAD+12	/* the highest gain that the limiter may reach in this block */
 H_LIMIT:	equ	HEAD+13
 H_MUFFLE:	equ	HEAD+14	/* 0 none */
 H_HAS_ECHO:	equ	HEAD+15
@@ -93,7 +93,7 @@ H_TAPS:	equ	HEAD+32	/* for each of four: address, words to skip */
 H_LINES:	equ	HEAD+44	/* two addresses */
 H_MIRROR:	equ	HEAD+48	/* 1: also write both lines behind their ends */
 H_MIRRORS:	equ	HEAD+49	/* two addresses */
-H_KEEP:	equ	HEAD+53	/* the echo's numbers */
+H_KEEP:	equ	HEAD+53	/* the coefficients of the echo */
 H_NEAR:	equ	HEAD+54
 H_CROSS:	equ	HEAD+55
 H_FEED:	equ	HEAD+56
@@ -333,7 +333,7 @@ is_filtered:
 	lri	$ar1,#SEND
 /* falls through */
 
-/* Three steps for each sample. A side that is silent is left out. */
+/* Adds a voice to one side, in three steps for each sample. Silent sides are skipped. */
 add_to_bus:
 	clr	$acc1
 	clr	$acc0
@@ -487,7 +487,7 @@ add_side_end:
 	s16
 	ret
 
-/* When it all gets too loud at once, everything is turned down together within 64 samples, and comes back slowly. */
+/* The limiter. When the sum is too loud, it lowers both sides within 64 samples, and raises them again slowly. */
 limit:
 	s40
 	clr	$acc1
@@ -720,7 +720,7 @@ wait_dma:
 	jlnz	wait_dma
 	ret
 
-/* The CPU says in ten mails what to keep of this program and what runs next. The chip's own ROM then loads it and jumps there. */
+/* The CPU sends ten mails that say what to save of this program, and which program runs next. The chip's own ROM then loads it and jumps there. */
 hand_over:
 	call	receive
 	mrr	$acx0.h,$acc0.m
