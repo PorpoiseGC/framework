@@ -55,7 +55,7 @@ framework/
 - `performance.rs` counts frames and zones. `engine/video.c` measures the times.
 - `graphics/queue.rs` joins flat drawings that follow each other and share a texture.
 - In `porpoise-macros`, `tags.rs` and `blade.rs` each read one way to write a view. `code.rs` and `element.rs` write the Rust code for both.
-- `engine/chip/mixer.dsp.s` is Porpoise's own program for the sound chip. After a change, `python3 tool/chip_program.py` assembles it to `chip_program.h`. `chip.c` gives it work.
+- `engine/chip/mixer.dsp.s` is the program that mixes all sounds on the sound chip, and `chip.c` tells it which sounds to mix. After you change the program, run `python3 tool/chip_program.py` to assemble it into `chip_program.h`.
 - `engine/loader` is a program of about 2 KB. It stays in memory, and draws while the next program loads.
 
 `porpoise`, `porpoise-build` and `porpoise-macros` are packages on crates.io. A game names the first two. The command, the docs and `checks` are only in this repository. The samples are in [porpoise-samples](https://github.com/PorpoiseGC/porpoise-samples).

@@ -142,9 +142,13 @@ If the game is slow only on a console, [show the times there](performance.md).
 
 ### A sound does not play
 
-**Cause:** 28 louder sounds play already, or the volume is 0. A `LoopingSound` keeps one of the 28 until you drop it.
+**Cause:** one of these:
 
-**Fix:** drop each `LoopingSound` that you do not need. Do not call `play` in every update, but once when something happens. Music does not use one of the 15.
+- [Too many sounds](sound.md#when-there-are-too-many-sounds) play, and the others are louder or important.
+- Four louder copies of the same sound play.
+- The volume is 0.
+
+**Fix:** drop each `LoopingSound` that you do not need. Call `play` once when something happens, and not in every update. If the player must hear the sound, set `important` in its `Tone`.
 
 ### The player falls out of the level, or walks through a wall
 

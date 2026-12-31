@@ -147,7 +147,7 @@ _Noreturn void eng_quit(void);
 
 /* ---- sound: sound.c, and chip.c for the mixing. A volume of 32768 is the volume of the file ---- */
 
-#define VOICES 48
+#define VOICES 64
 
 /* One channel of packed sound (ADPCM): 14 samples in 8 bytes. */
 typedef struct {
@@ -158,27 +158,29 @@ typedef struct {
 
 typedef struct {
 	int32_t voice;
-	int32_t left, right; /* one below 0 turns the wave over, which a surround receiver plays behind the player */
+	int32_t left, right; /* 32768 is the volume of the file. A negative volume inverts the phase, which a surround receiver plays from behind */
 	uint32_t pitch; /* 65536 is 48000 samples a second */
 	int32_t length; /* samples */
 	int32_t loop_start; /* in samples, or -1 for a sound that does not loop */
 	int32_t channels; /* 1, or 2 for left and right */
 	SoundChannel channel[2];
-	/* The rest may be 0. */
-	uint32_t place[2]; /* where the samples are in sound memory. With 0, `packed` says where they are in main memory */
+	/* The fields below may be 0. */
+	uint32_t place[2]; /* the address of the samples in sound memory. If it is 0, the samples are in main memory, at `packed` */
 	int32_t plain; /* 1 for 16-bit samples, 0 for packed ones. Plain samples must be in sound memory */
-	int32_t low_pass; /* the frequency in Hz above which the sound gets quieter, or 0 for all of it */
-	int32_t echo; /* how loud it goes into the echo */
+	int32_t low_pass; /* the frequency in Hz above which the sound gets quieter. 0 turns the filter off */
+	int32_t echo; /* the volume of the echo. 32768 is the volume of the file */
 	int32_t wait; /* milliseconds until it starts */
-	int32_t is_music; /* 1: `eng_all_sounds` leaves it alone */
+	int32_t is_music; /* 1 for music, which `eng_all_sounds` does not change */
 	int32_t track; /* the number of a track, from 1. Its samples come while it plays */
+	int32_t cost; /* the steps that the sound chip needs for one block of this sound */
+	int32_t is_paused;
 } Start;
 
-/* New values for a voice that plays. It gets there without a click. */
+/* New settings for a voice that plays. They change gradually within one block, so there is no click. */
 typedef struct {
 	int32_t voice, left, right, echo;
 	uint32_t pitch;
-	int32_t low_pass;
+	int32_t low_pass, cost;
 } VoiceChange;
 
 /* Starts all sounds at the same moment. A voice that still plays fades first. */
@@ -186,37 +188,42 @@ void eng_play(const Start *starts, int count);
 void eng_voice_stop(int voice);
 int eng_voice_busy(int voice);
 void eng_voice_change(const VoiceChange *change);
-/* With 1, both speakers play the same. It starts as the console's own setting says. */
+/* Fades a voice out and keeps its position in the sound, or fades it in from there. */
+void eng_voice_pause(int voice, int paused);
+/* With 1, both speakers play the same. The default is the player's choice in the console's menu. */
 void eng_sound_mono(int mono);
 int eng_sound_is_mono(void);
-/* The volume of all sounds but the music, and their low-pass in Hz or 0. */
+/* Sets the volume of all sounds except music, and their low-pass in Hz. 0 turns the filter off. */
 void eng_all_sounds(int volume, int low_pass);
-/* The longest time that the sound chip needed for a block since the last call, in thousandths of the time that it has. */
+/* Returns the longest time that the sound chip needed for a block since the last call, in thousandths of the time of a block. */
 int eng_sound_chip_load(void);
+/* Returns how many steps of the chip's program are left for voices in each block. The number follows how long the chip really takes. */
+int eng_sound_chip_room(void);
 
-/* Sound memory (ARAM), 16 MB that the processor cannot read directly: sound_memory.c. Returns 0 when there is no room. */
+/* Sound memory (ARAM), 16 MB that the processor cannot read directly: sound_memory.c. */
+/* Returns the address of `bytes` free bytes, or 0 if there is no room. */
 uint32_t eng_sound_memory_take(uint32_t bytes);
-/* Stops the voices that use this place. */
+/* Frees the memory at `place`, and stops the voices that play it. */
 void eng_sound_memory_give(uint32_t place);
-/* Copies samples there and waits for it. `data` and `bytes` must be multiples of 32. */
+/* Copies samples to `place` and waits until the copy is complete. `data` and `bytes` must be multiples of 32. */
 void eng_sound_memory_write(uint32_t place, const void *data, uint32_t bytes);
 uint32_t eng_sound_memory_left(void);
 
-/* A track plays packed music that comes while it plays. Each side has a ring of `packs` times 14 samples in sound memory. */
+/* A track plays packed music while the caller still reads it: tracks.c. Each side has a ring of TRACK_PACKS packs in sound memory. A pack has 14 samples. */
 #define TRACKS 4
 #define TRACK_PACKS 8192 /* 2.4 seconds at 48,000 samples a second */
-/* Returns the number of the track, or 0. Track 1 has the voice VOICES - TRACKS, and so on. */
+/* Returns the number of the new track, from 1, or 0 if all are open. Track 1 uses the voice VOICES - TRACKS, track 2 the next one. */
 int eng_track_open(const int16_t *guesses, int rate);
 void eng_track_close(int track);
-/* How many packs fit now. */
+/* Returns how many packs `eng_track_push` can take. */
 int eng_track_free_packs(int track);
 /* Each pack is 8 bytes for the left side and 8 for the right. */
 void eng_track_push(int track, const uint8_t *packs, int count);
-/* Nothing comes after what was pushed. Needs 40 free packs, for silence. */
+/* Marks the end of the music. Needs 40 free packs, because it adds silence. */
 void eng_track_finish(int track);
-int eng_track_waiting(int track); /* packs that are not heard yet */
-int eng_track_gaps(int track); /* blocks without enough samples */
-/* How many blocks of sound were not ready in time. They are silent. */
+int eng_track_waiting(int track); /* packs that did not play yet */
+int eng_track_gaps(int track); /* blocks that were silent, because too few samples were pushed */
+/* Returns how many blocks of sound were not ready in time. The sound fades out and in at each. */
 int eng_sound_late(void);
 
 /* One stream of samples that the game makes while they play: stream.c. */

@@ -1,4 +1,4 @@
-"""Makes Dolphin work as much like the console as it can at full speed. By default it takes shortcuts, which can hide a mistake or play other sound.
+"""Makes Dolphin as exact as it can be at full speed. Its default settings are faster and less exact, which can hide a mistake or change the sound.
 
 Left out are settings that make it too slow, `SafeTextureCacheColorSamples = 0` and `AccurateCPUCache`, which `porpoise check` adds. `FPRF` and `AccurateNaNs` cost a tenth and change only results that a game does not read."""
 from configparser import RawConfigParser

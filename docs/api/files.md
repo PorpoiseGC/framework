@@ -33,7 +33,11 @@ fn read_file(path: &str) -> Pending
 
 Starts to read a whole file from the SD card.
 
-`path` starts at the folder of the game's `.dol` file, such as `"levels/one.txt"`. If the file is not there, `path` starts at the root of the card. If the card does not have the file and the game started from a disc, it is read from the disc. For a file that is too large for the memory, use `porpoise::files::read_part`.
+`path` starts at the folder of the game's `.dol` file. `"levels/one.txt"` is the file `one.txt` in the folder `levels`, next to the `.dol` file.
+
+If that file does not exist, Porpoise tries the same path from the root of the SD card, and then on the disc if the game was started from one.
+
+For a file that is too large for the memory, use `porpoise::files::read_part`.
 
 **Errors**
 
@@ -63,7 +67,7 @@ fn read_folder(path: &str) -> Pending<Vec<String>>
 
 Starts to read the names in a folder of the SD card, or of the disc.
 
-It is looked for as in [`read_file`](#read_file). The path `""` is the folder of the game.
+`path` starts at the folder of the game's `.dol` file, as in [`read_file`](#read_file). `""` is that folder itself.
 
 The name of a folder inside ends with `/`. Names that start with a dot are left out on the SD card.
 
@@ -79,7 +83,9 @@ fn write_file(path: &str, data: &[u8]) -> Pending<()>
 
 Starts to write a file on the SD card, and replaces a file with the same name.
 
-`path` starts at the folder of the game's `.dol` file, or at the root of the card if the folder in `path` is only there. Porpoise writes the new file completely before it removes the old one. The folder must exist. A disc cannot be written.
+`path` starts at the folder of the game's `.dol` file. For `"notes/today.txt"`, the folder `notes` must exist next to the `.dol` file, or else at the root of the SD card. Porpoise does not create folders, and cannot write to a disc.
+
+The old file stays until the new one is complete.
 
 **Errors**
 

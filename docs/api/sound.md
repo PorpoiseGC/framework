@@ -12,9 +12,17 @@ Included in `porpoise::prelude`, except for the entries that show a `use` line. 
 | [`play_with`](#play_with) | Plays a sound once, with a volume and a pitch. |
 | [`play_music`](#play_music) | Plays music, and repeats it until [`stop_music`](#stop_music). |
 | [`stop_music`](#stop_music) | Stops the music at once. |
+| [`stop_sound`](#stop_sound) | Stops every copy of a sound that [`play`](#play), [`play_with`](#play_with) or [`play_as`](#play_as) started, for example speech that the player skips. |
+| [`is_playing`](#is_playing) | Returns `true` while a sound plays, waits to start or is paused. |
 | [`sound_volume`](#sound_volume) | Sets the volume of all sounds that [`play`](#play), [`play_with`](#play_with) and [`play_as`](#play_as) start after this call. |
 | [`music_volume`](#music_volume) | Sets the volume of the music, also of music that already plays. |
+| [`lower_music`](#lower_music) | Lowers the music for this update, so that speech or a warning is easy to hear. |
 | [`Sound`](#sound-1) | A sound from the folder `assets`, where `coin.wav` is `COIN`, or from [`Samples`](#samples) that your code calculated. |
+
+| Pause sounds |  |
+| --- | --- |
+| [`pause_sounds`](#pause_sounds) | Pauses every sound that plays, and every [`LoopingSound`](#loopingsound). [`resume_sounds`](#resume_sounds) continues them from the same position. |
+| [`resume_sounds`](#resume_sounds) | Continues all sounds that [`pause_sounds`](#pause_sounds) paused. |
 
 | Keep a sound playing and change it |  |
 | --- | --- |
@@ -23,15 +31,15 @@ Included in `porpoise::prelude`, except for the entries that show a `use` line. 
 | [`LoopingSound::start_together`](#loopingsoundstart_together) | Starts several sounds at the same moment and keeps them in step, for music in layers. |
 | [`LoopingSound::volume`](#loopingsoundvolume) | Sets the volume, from 0.0 (silent) to 1.0 (as loud as the file). |
 | [`LoopingSound::stereo_volume`](#loopingsoundstereo_volume) | Sets the volume of the left and the right speaker, each from 0.0 to 1.0. |
-| [`LoopingSound::change`](#loopingsoundchange) | Changes everything about how it is heard, such as its pitch. |
+| [`LoopingSound::change`](#loopingsoundchange) | Changes the [`Tone`](#tone) of the sound, such as its pitch, without a click. |
 
 | Set how a sound is heard, and from where |  |
 | --- | --- |
-| [`Tone`](#tone) | How a sound is heard. |
-| [`Tone::from_place`](#tonefrom_place) | Returns how the camera hears a sound at a place in the world. |
-| [`Tone::from_direction`](#tonefrom_direction) | Returns how a sound at a place is heard, as seen by the player. |
+| [`Tone`](#tone) | The settings of a sound: its volumes, its pitch and its effects. |
+| [`Tone::from_place`](#tonefrom_place) | Returns the tone of a sound at a position in the world, as the camera hears it. |
+| [`Tone::from_direction`](#tonefrom_direction) | Returns the tone of a sound at a position relative to the player. |
 | [`play_as`](#play_as) | Plays a sound once, with everything that a [`Tone`](#tone) sets. |
-| [`all_sounds`](#all_sounds) | Sets the volume and the low-pass of all sounds together, as in a pause or under water. |
+| [`all_sounds`](#all_sounds) | Sets the volume and the low-pass of all sounds together, for example under water. |
 
 | Choose the speakers |  |
 | --- | --- |
@@ -42,17 +50,17 @@ Included in `porpoise::prelude`, except for the entries that show a `use` line. 
 | Play long music from a file |  |
 | --- | --- |
 | [`Track`](#track) | A long sound that is read from the SD card or the disc while it plays. |
-| [`Track::start`](#trackstart) | Starts to read a track. |
-| [`Track::volume`](#trackvolume) | Sets the volume, from 0.0 to 1.0. |
-| [`Track::change`](#trackchange) | Changes everything about how it is heard, such as its pitch or its low-pass. |
-| [`Track::is_ready`](#trackis_ready) | Returns `true` when enough is read to play without a gap. |
+| [`Track::start`](#trackstart) | Opens a track. |
+| [`Track::volume`](#trackvolume) | Sets the volume, from 0.0 (silent) to 1.0 (as loud as the file), without a click. |
+| [`Track::change`](#trackchange) | Changes the [`Tone`](#tone) of the track, such as its pitch or low-pass, without a click. |
+| [`Track::is_ready`](#trackis_ready) | Returns `true` when Porpoise has read enough to play without a gap. |
 | [`Track::is_finished`](#trackis_finished) | Returns `true` after the last sample of a track that does not repeat. |
-| [`Track::error`](#trackerror) | Returns why the track cannot be read, such as `NotFound`, or `None` when all is well. |
-| [`Track::gaps`](#trackgaps) | Returns how many blocks were silent, because the card or the disc was too slow. |
+| [`Track::error`](#trackerror) | Returns why Porpoise cannot read the track, such as `NotFound`, or `None` if there is no error. |
+| [`Track::gaps`](#trackgaps) | Returns how many gaps of 5.3 ms the track had, because the card or the disc was too slow. |
 
 | Play sounds that the game made |  |
 | --- | --- |
-| [`Samples`](#samples) | The samples of a sound that your code calculated. [`Samples::sound`](#samplessound) returns the sound, to play as one from `assets`. |
+| [`Samples`](#samples) | The samples of a sound that your code calculated. |
 | [`Samples::new`](#samplesnew) | Copies samples into sound memory. |
 | [`Samples::sound`](#samplessound) | Returns the sound, for `play`, `play_as` or a `LoopingSound`. |
 
@@ -71,10 +79,10 @@ Included in `porpoise::prelude`, except for the entries that show a `use` line. 
 | [`Stream::volume`](#streamvolume) | Sets the volume, from 0.0 (silent) to 1.0. |
 | [`Stream::clear`](#streamclear) | Drops the samples that were not played yet, for example after a jump in a song. |
 
-| See how the mixing goes |  |
+| See how busy the sound chip is |  |
 | --- | --- |
-| [`chip_load`](#chip_load) | Returns how the mixing goes. |
-| [`ChipLoad`](#chipload) | How the mixing goes. |
+| [`chip_load`](#chip_load) | Returns how busy the sound chip is, and what it mixes. |
+| [`ChipLoad`](#chipload) | How busy the sound chip is, and what it mixes. |
 
 ## Play sounds and music
 
@@ -86,7 +94,9 @@ fn play(sound: Sound)
 
 Plays a sound once.
 
-Up to 28 sounds play at the same time, and a sound with two channels counts as two. If there are more, the loudest are heard: a new sound takes the place of the quietest one, or is left out if it is the quietest itself. To change the volume or the pitch, use [`play_with`](#play_with).
+Up to 59 sounds can play at the same time, or fewer with a high pitch, a low-pass or an echo. If you start more, the quietest sound stops. If the new sound is the quietest, it does not play.
+
+At most four copies of the same sound play at once. A fifth copy replaces the quietest one. To allow more copies, or to mark a sound as important, use [`play_as`](#play_as).
 
 ### `play_with`
 
@@ -122,6 +132,40 @@ fn stop_music()
 
 Stops the music at once.
 
+### `stop_sound`
+
+```rust,ignore
+use porpoise::sound::stop_sound;
+
+fn stop_sound(sound: Sound)
+```
+
+Stops every copy of a sound that [`play`](#play), [`play_with`](#play_with) or [`play_as`](#play_as) started, for example speech that the player skips.
+
+It fades out without a click. A [`LoopingSound`](#loopingsound) stops when you drop it.
+
+### `is_playing`
+
+```rust,ignore
+use porpoise::sound::is_playing;
+
+fn is_playing(sound: Sound) -> bool
+```
+
+Returns `true` while a sound plays, waits to start or is paused.
+
+For music from [`play_music`](#play_music), the result is always `false`.
+
+**Example**
+
+```rust
+use porpoise::sound::{is_playing, lower_music};
+
+if is_playing(SPEECH) {
+    lower_music(0.4);
+}
+```
+
 ### `sound_volume`
 
 ```rust,ignore
@@ -142,6 +186,30 @@ Sets the volume of the music, also of music that already plays.
 
 `volume` goes from 0.0 (silent) to 1.0 (as loud as the file), and values outside are moved to the nearest end. At the start it is 0.5. A [`Track`](#track) has a volume of its own.
 
+### `lower_music`
+
+```rust,ignore
+use porpoise::sound::lower_music;
+
+fn lower_music(share: f32)
+```
+
+Lowers the music for this update, so that speech or a warning is easy to hear.
+
+`share` is the part of its volume that the music keeps, from 0.0 (silent) to 1.0 (no change). Call this function in every update while the music should be low. The volume falls in about a quarter of a second, and rises in about a second after the last call. If several calls in one update differ, the lowest `share` counts.
+
+A [`Track`](#track) is lowered too, unless its [`Tone`](#tone) is `important`.
+
+**Example**
+
+```rust
+use porpoise::sound::{is_playing, lower_music};
+
+if is_playing(SPEECH) {
+    lower_music(0.4);
+}
+```
+
 ### `Sound`
 
 ```rust,ignore
@@ -159,7 +227,44 @@ Use it with [`play`](#play), [`play_music`](#play_music) or [`LoopingSound`](#lo
 | `rate` | `u32` | The number of samples per second. |
 | `loop_start` | `Option<u32>` | The sample where each repeat starts, or `None` for the beginning. It comes from the loop point of the WAV file. |
 | `name` | `&'static str` | The name of the file in lower case, without its ending. |
-| `place` | `u32` | Where [`Samples`](#samples) are in sound memory, or 0 for a sound from `assets`. |
+| `place` | `u32` | The address of [`Samples`](#samples) in sound memory, or 0 for a sound from `assets`. |
+
+## Pause sounds
+
+### `pause_sounds`
+
+```rust,ignore
+use porpoise::sound::pause_sounds;
+
+fn pause_sounds()
+```
+
+Pauses every sound that plays, and every [`LoopingSound`](#loopingsound). [`resume_sounds`](#resume_sounds) continues them from the same position.
+
+Sounds that you start during the pause play normally, so a pause menu can have sounds. Music, a [`Track`](#track) and a [`Stream`](#stream) do not pause. If [`go`](scenes.md#go) closes the scene, its paused sounds stop.
+
+**Example**
+
+```rust
+use porpoise::sound::{pause_sounds, resume_sounds};
+
+if just_pressed(START) {
+    pause_sounds();
+}
+if just_pressed(B) {
+    resume_sounds();
+}
+```
+
+### `resume_sounds`
+
+```rust,ignore
+use porpoise::sound::resume_sounds;
+
+fn resume_sounds()
+```
+
+Continues all sounds that [`pause_sounds`](#pause_sounds) paused.
 
 ## Keep a sound playing and change it
 
@@ -171,7 +276,7 @@ struct LoopingSound
 
 A sound that repeats until you drop it, and that you can change while it plays.
 
-Keep it in a field of your scene. The sound stops when the scene closes. It counts as one of the 28 sounds that play at the same time, and no other sound takes its place. If there is no room when it starts, it is silent, and starts when you change it and there is room again.
+Keep it in a field of your scene, and it stops when the scene closes. Sounds that play once never replace a looping sound. If the sound chip has no time for all looping sounds, the quietest ones are silent. They go on from the same position when there is time.
 
 **Example**
 
@@ -231,7 +336,7 @@ Sets the volume of the left and the right speaker, each from 0.0 to 1.0.
 fn change(&self, tone: Tone)
 ```
 
-Changes everything about how it is heard, such as its pitch. It gets there without a click.
+Changes the [`Tone`](#tone) of the sound, such as its pitch, without a click.
 
 **Example**
 
@@ -252,17 +357,21 @@ use porpoise::sound::Tone;
 struct Tone
 ```
 
-How a sound is heard. Start from the default, or from a place in the world with [`Tone::from_place`](#tonefrom_place).
+The settings of a sound: its volumes, its pitch and its effects.
+
+Start from `Tone::default`, or from a position in the world with [`Tone::from_place`](#tonefrom_place).
 
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `left` | `f32` | The volume of the left speaker, from 0.0 to 2.0. |
 | `right` | `f32` | The volume of the right speaker, from 0.0 to 2.0. |
-| `behind` | `f32` | How far behind the player it is, from 0.0 (between the speakers in front) to 1.0 (right behind). Only `Speakers::Surround` plays it from there. A sound with two channels always comes from the front. |
-| `pitch` | `f32` | A factor above 0: 2.0 is one octave higher. |
-| `low_pass` | `f32` | The frequency in Hz above which the sound gets quieter, or 0.0 to leave it as it is. |
-| `echo` | `f32` | How loud it goes into the echo, from 0.0 to 2.0. |
-| `wait` | `f32` | The seconds until it starts. A sound that already plays ignores it. |
+| `behind` | `f32` | How far behind the player the sound is, from 0.0 (in front) to 1.0 (directly behind). It has an effect only with `Speakers::Surround`, and only for a sound with one channel. |
+| `pitch` | `f32` | The factor for the playback speed, above 0. 2.0 is one octave higher, and takes half the time. |
+| `low_pass` | `f32` | The frequency in Hz above which the sound gets quieter. 0.0 turns the filter off. |
+| `echo` | `f32` | The volume of the echo, from 0.0 to 2.0. |
+| `wait` | `f32` | The delay in seconds before the sound starts. It has no effect on a sound that already plays. |
+| `important` | `bool` | Whether the sound may replace louder ones that are not important. Use it for speech, or for a warning that the player must hear. |
+| `most` | `u32` | How many copies of this sound may play at once, 4 by default. One more replaces the quietest copy. If several copies are the quietest, it replaces the oldest of them. A [`LoopingSound`](#loopingsound) does not count. |
 
 **Example**
 
@@ -278,9 +387,9 @@ play_as(COIN, Tone { left: 0.3, right: 0.8, echo: 0.4, ..Tone::default() });
 fn from_place(camera: &Camera, place: Vec3, near: impl Number) -> Tone
 ```
 
-Returns how the camera hears a sound at a place in the world.
+Returns the tone of a sound at a position in the world, as the camera hears it.
 
-The sound is quieter with distance, louder on its side, and duller far away and behind you. `near` is the distance at which it has half its volume. At 14 times that distance it is silent.
+The farther away the sound is, the quieter and duller it gets. It is louder in the speaker on its side, and duller behind the camera. `near` is the distance at which the sound has half its volume. From 14 times that distance, it is silent.
 
 **Example**
 
@@ -297,9 +406,9 @@ play_as(COIN, Tone::from_place(&camera, vec3(3, 0, 0), 10));
 fn from_direction(there: Vec3, near: impl Number) -> Tone
 ```
 
-Returns how a sound at a place is heard, as seen by the player.
+Returns the tone of a sound at a position relative to the player.
 
-In `there`, `x` goes to the right, `y` up and `z` ahead. Use it when your game does not draw with a [`Camera`](camera.md#camera-1). The rest is as in [`Tone::from_place`](#tonefrom_place).
+Use this function when your game does not draw with a [`Camera`](camera.md#camera-1). In `there`, `x` is the distance to the right, `y` up and `z` ahead. `near` is the distance at which the sound has half its volume. From 14 times that distance, it is silent.
 
 ### `play_as`
 
@@ -311,7 +420,7 @@ fn play_as(sound: Sound, tone: Tone)
 
 Plays a sound once, with everything that a [`Tone`](#tone) sets.
 
-That is the volume of each speaker, a place in the world, the pitch, a low-pass, an echo and a wait. The volumes are multiplied by the volume from [`sound_volume`](#sound_volume).
+The volumes are multiplied by the volume from [`sound_volume`](#sound_volume).
 
 **Example**
 
@@ -330,9 +439,9 @@ use porpoise::sound::all_sounds;
 fn all_sounds(volume: f32, low_pass: f32)
 ```
 
-Sets the volume and the low-pass of all sounds together, as in a pause or under water.
+Sets the volume and the low-pass of all sounds together, for example under water.
 
-The low-pass is in Hz, and 0.0 leaves the sounds as they are. Music, a [`Track`](#track) and a [`Stream`](#stream) do not change.
+`volume` goes from 0.0 (silent) to 1.0 (no change). `low_pass` is the frequency in Hz above which sounds get quieter, and 0.0 turns the filter off. Music, a [`Track`](#track) and a [`Stream`](#stream) do not change.
 
 ## Choose the speakers
 
@@ -348,9 +457,9 @@ The speakers that the player has.
 
 | Value | Meaning |
 | --- | --- |
-| `Mono` | One speaker, or a player who hears with one ear. Both sides play the same. |
+| `Mono` | Both speakers play the same. For a TV with one speaker, or a player who hears with one ear. |
 | `Stereo` | Two speakers or headphones. |
-| `Surround` | A receiver with Dolby Pro Logic II and speakers behind the player. Without such a receiver, sounds from behind seem to have no clear place. |
+| `Surround` | A receiver with Dolby Pro Logic II and speakers behind the player. Without such a receiver, the player cannot tell where a sound from behind comes from. |
 
 ### `speakers`
 
@@ -370,7 +479,9 @@ use porpoise::sound::set_speakers;
 fn set_speakers(speakers: Speakers)
 ```
 
-Sets the speakers that the player has. Sounds that already play move to their new place when you change them.
+Sets the speakers that the player has.
+
+A sound that already plays uses them after its next [`LoopingSound::change`](#loopingsoundchange).
 
 **Example**
 
@@ -392,7 +503,7 @@ struct Track(u32)
 
 A long sound that is read from the SD card or the disc while it plays.
 
-It can be music, speech or the noise of a place. Porpoise reads it in the background, also during a pause. What is read ahead is in sound memory, so a track of any length takes almost nothing from main memory. Four tracks can be open. Dropping it stops the sound. Make the file with `porpoise_build::write_track`.
+Use a track for music, speech or background noise. Porpoise reads the file in the background, also while your game is paused. The samples wait in sound memory, so a track of any length takes almost no main memory. Four tracks can be open. A track stops when you drop it. Make the file with `porpoise_build::write_track`.
 
 **Example**
 
@@ -408,9 +519,9 @@ let road = Track::start("music/road.track", 0.5);
 fn start(path: &str, volume: f32) -> Track
 ```
 
-Starts to read a track. It plays as soon as enough is read.
+Opens a track. It starts to play as soon as Porpoise has read enough of it.
 
-`path` is as in [`read_file`](files.md#read_file). `volume` goes from 0.0 (silent) to 1.0 (as loud as the file). At 0.0 the track waits where it is.
+`path` is as in [`read_file`](files.md#read_file). `volume` goes from 0.0 (silent) to 1.0 (as loud as the file). At 0.0 the track pauses.
 
 #### `Track::volume`
 
@@ -418,7 +529,7 @@ Starts to read a track. It plays as soon as enough is read.
 fn volume(&self, volume: f32)
 ```
 
-Sets the volume, from 0.0 to 1.0. It gets there without a click. At 0.0 the track waits where it is.
+Sets the volume, from 0.0 (silent) to 1.0 (as loud as the file), without a click. At 0.0 the track pauses.
 
 #### `Track::change`
 
@@ -426,7 +537,7 @@ Sets the volume, from 0.0 to 1.0. It gets there without a click. At 0.0 the trac
 fn change(&self, tone: Tone)
 ```
 
-Changes everything about how it is heard, such as its pitch or its low-pass. A track always comes from the front.
+Changes the [`Tone`](#tone) of the track, such as its pitch or low-pass, without a click. `behind` has no effect, because a track always comes from the front. A track that is `important`, such as speech, is not lowered by [`lower_music`](#lower_music).
 
 #### `Track::is_ready`
 
@@ -434,7 +545,7 @@ Changes everything about how it is heard, such as its pitch or its low-pass. A t
 fn is_ready(&self) -> bool
 ```
 
-Returns `true` when enough is read to play without a gap.
+Returns `true` when Porpoise has read enough to play without a gap.
 
 #### `Track::is_finished`
 
@@ -450,7 +561,7 @@ Returns `true` after the last sample of a track that does not repeat.
 fn error(&self) -> Option<FileError>
 ```
 
-Returns why the track cannot be read, such as `NotFound`, or `None` when all is well.
+Returns why Porpoise cannot read the track, such as `NotFound`, or `None` if there is no error.
 
 `Failed` also means that the file is no track, or that four are open already.
 
@@ -460,7 +571,7 @@ Returns why the track cannot be read, such as `NotFound`, or `None` when all is 
 fn gaps(&self) -> u32
 ```
 
-Returns how many blocks were silent, because the card or the disc was too slow.
+Returns how many gaps of 5.3 ms the track had, because the card or the disc was too slow.
 
 ## Play sounds that the game made
 
@@ -472,9 +583,11 @@ use porpoise::sound::Samples;
 struct Samples(Sound)
 ```
 
-The samples of a sound that your code calculated. [`Samples::sound`](#samplessound) returns the sound, to play as one from `assets`.
+The samples of a sound that your code calculated.
 
-They are in sound memory, which has 16 MB of its own, so they take nothing from main memory. Keep them in a field: dropping them stops every sound that plays them.
+[`Samples::sound`](#samplessound) returns a [`Sound`](#sound-1) that you play like one from `assets`.
+
+The samples are in sound memory, 16 MB that are separate from main memory. Keep the `Samples` in a field. When you drop it, every sound that uses the samples stops.
 
 **Example**
 
@@ -628,7 +741,7 @@ Drops the samples that were not played yet, for example after a jump in a song.
 
 The stream then runs, also if it was paused or finished, and [`Stream::samples_played`](#streamsamples_played) starts at 0. The volume stays.
 
-## See how the mixing goes
+## See how busy the sound chip is
 
 ### `chip_load`
 
@@ -638,7 +751,7 @@ use porpoise::sound::chip_load;
 fn chip_load() -> ChipLoad
 ```
 
-Returns how the mixing goes.
+Returns how busy the sound chip is, and what it mixes.
 
 ### `ChipLoad`
 
@@ -648,13 +761,13 @@ use porpoise::sound::ChipLoad;
 struct ChipLoad
 ```
 
-How the mixing goes.
+How busy the sound chip is, and what it mixes.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `most` | `f32` | The longest time for a block since the last call, where 1.0 is all the time there is. |
-| `late` | `u32` | Blocks that came too late since the start. They were silent. |
-| `voices` | `u32` | Sounds that play, without the music and the tracks. |
+| `late` | `u32` | How many blocks of sound were not ready in time since the game started. The player hears a short gap for each. |
+| `voices` | `u32` | The number of sounds that the chip mixes, without music and tracks. |
 | `memory_left` | `u32` | Bytes of sound memory that are free. |
 
 Made from [`crates/porpoise/src/sound/mod.rs`](../../crates/porpoise/src/sound/mod.rs), [`crates/porpoise/src/sound/looping_sound.rs`](../../crates/porpoise/src/sound/looping_sound.rs), [`crates/porpoise/src/sound/tone.rs`](../../crates/porpoise/src/sound/tone.rs), [`crates/porpoise/src/sound/track.rs`](../../crates/porpoise/src/sound/track.rs), [`crates/porpoise/src/sound/samples.rs`](../../crates/porpoise/src/sound/samples.rs), [`crates/porpoise/src/sound/stream.rs`](../../crates/porpoise/src/sound/stream.rs).

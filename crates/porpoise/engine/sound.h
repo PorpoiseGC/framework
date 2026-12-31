@@ -1,14 +1,14 @@
-/* What the files for sound share: sound.c, chip.c, tracks.c and stream.c. */
+/* Shared by the files for sound: sound.c, chip.c, tracks.c and stream.c. */
 #ifndef SOUND_H
 #define SOUND_H
 #include <stdbool.h>
 #include <stdint.h>
 #include "engine.h"
 
-#define SOUND_RATE 48000 /* samples a second that come out */
+#define SOUND_RATE 48000 /* samples a second that the console plays */
 #define SOUND_BLOCK 256 /* pairs of samples: 5.3 ms */
 
-/* What waits in a track, in samples of one side: tracks.c. */
+/* A track: tracks.c. `pushed` and `heard` count the samples of one side. */
 typedef struct {
 	bool open, ending;
 	uint32_t place[2];
@@ -16,11 +16,12 @@ typedef struct {
 	uint8_t first[2]; /* the first byte of each ring */
 	int16_t guesses[32]; /* a copy, because the caller may move its own */
 	uint32_t gaps;
+	bool is_low; /* silent until enough samples are pushed */
 } Track;
 extern Track tracks[TRACKS];
 #define TRACK_SAMPLES (TRACK_PACKS * 14)
-/* Whether a track has `count` samples more, or is at its last ones. Counts a gap if not. */
-bool track_has(Track *track, uint32_t count);
+/* Returns whether a track must be silent, because it has too few samples left. One block uses `count` samples. */
+bool track_is_low(Track *track, uint32_t count);
 
 /* The stream, in stream.c. The processor resamples it, and the chip adds it to the mix. */
 void stream_add(int32_t *sum, int count);

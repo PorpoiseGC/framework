@@ -95,7 +95,7 @@ void stream_add(int32_t *sum, int count)
 	level = wanted;
 }
 
-/* Whether `stream_add` has something to add. */
+/* Returns whether the stream has samples to add. */
 bool stream_is_heard(void)
 {
 	return !paused && (running || ending || pushed - heard >= PAIRS_TO_START);

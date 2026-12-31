@@ -33,13 +33,13 @@ SLOWER_THAN_A_PRESS = 1500   # Dolphin holds Reset down for half a second
 ROOM_FOR_SETTINGS = 128 # bytes. The path of the program follows them
 PATH_FOLLOWS = 0x5F617267   # "_arg", which a loader writes before the address of the path
 DOLPHINS_AT_ONCE = 6    # without --jobs
-QUIET_CROWD = 700     # the 28 tones that keep the chip busy are not louder
+QUIET_CROWD = 700     # of 32768. The tones that keep the chip busy stay below this peak
 QUIET = 40              # of 32768
 SETTLED = .3            # seconds
 NUMBERS = ['check_updates', 'check_real_presses', 'check_presses', 'check_files', 'check_bytes', 'check_save', 'check_kept', 'check_later', 'check_frozen', 'check_reset_presses']
 
 
-TUNE_SECONDS = 5        # longer than a track reads ahead, so it goes round its ring
+TUNE_SECONDS = 5        # longer than the ring of a track, so the ring is filled more than once
 
 
 class Listening(GameDolphin):
@@ -49,11 +49,15 @@ class Listening(GameDolphin):
         super().before_dolphin_starts()
         change(self.tmp / 'Config/Dolphin.ini', '[DSP]\n', '[DSP]\nDumpAudio = True\nDumpAudioSilent = True\n')
 
-    def heard(self):
-        """Returns each sound between two silences: its seconds, its peak on the left and on the right, and whether the two sides go opposite ways. The peaks of a long sound are those after its first 0.3 seconds, when the limiter and a low-pass have settled."""
+    def recording(self):
+        """Returns the bytes of the WAV file, and its samples a second."""
         file = max((self.tmp / 'Dump/Audio').glob('*_dspdump*.wav'), key=lambda file: file.stat().st_size)
         data = file.read_bytes()
-        rate = struct.unpack_from('<I', data, 24)[0]
+        return data, struct.unpack_from('<I', data, 24)[0]
+
+    def heard(self):
+        """Returns each sound between two silences: its seconds, its peak on the left and on the right, and whether the two sides have opposite phases. The peaks of a long sound are those after its first 0.3 seconds, when the limiter and a low-pass have settled."""
+        data, rate = self.recording()
         step = rate // 50
         sounds, was_silent = [], True
         for at in range(44, len(data) - step * 4, step * 4):
@@ -302,7 +306,9 @@ class ConsoleCheck:
         """Measures what the sound chip plays, one sound after the other. A track that repeats old music at its end is too long."""
         words = gc.wait_log(r'sound ends, (.*)', 60)[1]
         gc.expect(words == 'late 0, gaps 0, None', words)
-        print('  ', gc.label, gc.wait_log(r'(busiest .*)', 5)[1])
+        load, count = re.match(r'busiest ([\d.]+) with (\d+)', gc.wait_log(r'(busiest .*)', 5)[1]).groups()
+        print('  ', gc.label, f'{count} sounds with every effect keep the chip {float(load):.0%} busy')
+        gc.expect(.75 < float(load) < .9 and int(count) > 35, f'the chip was {load} busy with {count} sounds, but it should be between 0.75 and 0.9 with more than 35')
         gc.wait_log('the echo is over', 40)
         everything = gc.heard()
         heard = [sound for sound in everything if max(sound[1:3]) > QUIET_CROWD]
@@ -316,12 +322,31 @@ class ConsoleCheck:
         for (seconds, *peaks, is_turned), (right_seconds, *right_peaks, turned_right) in zip(heard, right, strict=True):
             gc.expect(abs(seconds - right_seconds) < .06, f'a sound took {seconds:.2f} s, and {right_seconds} were right')
             gc.expect(all(abs(peak - level) < level * .1 for peak, level in zip(peaks, right_peaks)), f'a sound was as loud as {peaks}, and {right_peaks} were right')
-            gc.expect(is_turned == turned_right, 'only a sound from behind has sides that go opposite ways')
+            gc.expect(is_turned == turned_right, 'only a sound from behind may have opposite phases on the two sides')
         echo = sum(seconds for seconds, *_ in everything[everything.index(heard[-1]) + 1:])
         gc.expect(echo > .3, f'the echo took {echo:.2f} s')
+        gc.wait_log('plays after the stop: false', 15)
+        gc.wait_log('late on purpose true', 15)
+        paused = [sound for sound in gc.heard() if max(sound[1:3]) > QUIET_CROWD][len(right):]
+        lengths = [seconds for seconds, *_ in paused]
+        halves = [.5, .5, .5, .26, .68]     # seconds: a sound before and after its pause, one that is stopped, and one before and after a late block
+        gc.expect(len(lengths) == 5 and all(abs(seconds - right) < .06 for seconds, right in zip(lengths, halves, strict=True)), f'the paused, the stopped and the late sound took {lengths} seconds, and {halves} were right')
+        cuts = self.cuts(gc)
+        gc.expect(cuts == 1, f'{cuts} sounds ended with a click, and only the last one may, because the recording ends there')
+
+    def cuts(self, gc):
+        """Returns how often a loud sound became silent within one millisecond, in the last five seconds. A fade takes longer."""
+        data, rate = gc.recording()
+        step = rate // 1000
+        cuts, before = 0, 0
+        for at in range(max(len(data) - rate * 5 * 4, 44) // 4 * 4, len(data) - step * 4, step * 4):
+            peak = max(map(abs, struct.unpack_from(f'<{step * 2}h', data, at)))
+            cuts += before > 2500 and peak < QUIET
+            before = peak
+        return cuts
 
     def beside(self, gc):
-        """Files are looked for in the folder of the program, and then at the root of the card."""
+        """Checks that a path starts at the folder of the program, and then at the root of the card."""
         gc.wait_log(r'wrote Err\(Failed\)', 30)
         said = re.findall(r'(?:read|wrote|names) (?:Ok|Err).*', gc.text)
         right = ['read Ok(3)', 'read Ok(7)', 'wrote Ok(())', 'names Ok(["check.dol", "one.bin", "new.txt"])', 'wrote Ok(())', 'read Ok(3)', 'wrote Err(Failed)']

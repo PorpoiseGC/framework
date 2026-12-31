@@ -1,4 +1,4 @@
-/* Files on an SD card, or else on the disc that started the program. A path is looked for beside the program first, and then at the root of the card. The first SD card found is used: serial port 2, then slot B. If the program came from slot B, that is tried first. */
+/* Files on an SD card, or else on the disc that started the program. A path starts at the folder of the program. If nothing is there, it starts at the root of the card. The first SD card found is used: serial port 2, then slot B. If the program came from slot B, that is tried first. */
 #include "internal.h"
 #include <dirent.h>
 #include <errno.h>
@@ -13,7 +13,7 @@
 
 typedef char Path[600];
 
-static char beside[256]; /* the folder of the program, such as "games/". Empty at the root, and when nobody told us */
+static char beside[256]; /* the folder of the program, such as "games/". Empty if the program is at the root, or if the launcher did not say */
 
 /* A loader such as Swiss gives the path of the program, and calls the card in serial port 2 "sd" and the one in slot B "cardb". Returns whether it came from slot B. */
 static bool find_program(void)

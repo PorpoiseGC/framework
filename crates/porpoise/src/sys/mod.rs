@@ -70,13 +70,19 @@ pub struct Start {
     pub repeats: bool,
 }
 
-/// How the mixer plays a voice, in its own numbers. A volume of 32768 is as loud as the file, and one below 0 turns the wave over.
+/// The settings of one voice, in the units of `engine/engine.h`.
 #[derive(Clone, Copy, Debug)]
 pub struct Mix {
+    /// Left and right. 32768 is the volume of the file. A negative volume inverts the phase, which a surround receiver plays from behind.
     pub volume: (i32, i32),
+    /// The volume in the echo. 32768 is the volume of the file.
     pub echo: i32,
+    /// The playback rate. 65536 is 48,000 samples a second.
     pub pitch: u32,
+    /// The cutoff frequency in Hz, or 0 for no filter.
     pub low_pass: i32,
+    /// The time that the sound chip needs for one block, in steps of its program.
+    pub cost: u32,
 }
 
 /// A job for `engine/files.c`.

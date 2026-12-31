@@ -197,6 +197,7 @@ fn make_changes() {
             Change::Go(next) => {
                 let old = (core::mem::take(&mut stage.layers), stage.fade.take());
                 drop(old); // can run the game's own code too
+                crate::sound::drop_paused();
                 push(next);
             }
             Change::Open(next) => push(next),

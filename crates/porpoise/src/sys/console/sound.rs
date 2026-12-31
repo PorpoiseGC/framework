@@ -5,7 +5,7 @@ use crate::{
 };
 use core::ptr;
 
-const TRACK_1: i32 = 44; // its voice
+const TRACK_1: i32 = 60; // the voice of track 1
 
 /// The layout matches `engine/engine.h`.
 #[repr(C)]
@@ -33,6 +33,8 @@ struct EngineStart {
     wait: i32,
     is_music: i32,
     track: i32,
+    cost: i32,
+    is_paused: i32,
 }
 
 #[repr(C)]
@@ -43,6 +45,7 @@ struct EngineChange {
     echo: i32,
     pitch: u32,
     low_pass: i32,
+    cost: i32,
 }
 
 unsafe extern "C" {
@@ -51,10 +54,12 @@ unsafe extern "C" {
     fn eng_voice_busy(voice: i32) -> i32;
     fn eng_sound_late() -> i32;
     fn eng_voice_change(change: *const EngineChange);
+    fn eng_voice_pause(voice: i32, paused: i32);
     fn eng_sound_mono(mono: i32);
     fn eng_sound_is_mono() -> i32;
     fn eng_all_sounds(volume: i32, low_pass: i32);
     fn eng_sound_chip_load() -> i32;
+    fn eng_sound_chip_room() -> i32;
     fn eng_sound_memory_left() -> u32;
     fn eng_sound_memory_take(bytes: u32) -> u32;
     fn eng_sound_memory_give(place: u32);
@@ -79,7 +84,7 @@ unsafe extern "C" {
 
 fn for_engine(start: &Start) -> EngineStart {
     let Sound { channels, length, loop_start, place, .. } = start.sound;
-    let Mix { volume: (left, right), echo, pitch, low_pass } = start.mix;
+    let Mix { volume: (left, right), echo, pitch, low_pass, cost } = start.mix;
     let channel = |side: usize| match channels.get(side) {
         Some(channel) => {
             EngineChannel { packed: channel.packed.as_ptr(), guesses: channel.guesses.as_ptr(), before: channel.before }
@@ -102,6 +107,8 @@ fn for_engine(start: &Start) -> EngineStart {
         wait: start.wait as i32,
         is_music: (start.voice == 0) as i32,
         track: 0,
+        cost: cost as i32,
+        is_paused: 0,
     }
 }
 
@@ -161,8 +168,13 @@ pub fn stream_volume(volume: i32) {
     unsafe { eng_stream_volume(volume) }
 }
 
-pub fn voice_change(voice: i32, Mix { volume: (left, right), echo, pitch, low_pass }: Mix) {
-    unsafe { eng_voice_change(&EngineChange { voice, left, right, echo, pitch, low_pass }) }
+pub fn voice_change(voice: i32, Mix { volume: (left, right), echo, pitch, low_pass, cost }: Mix) {
+    unsafe { eng_voice_change(&EngineChange { voice, left, right, echo, pitch, low_pass, cost: cost as i32 }) }
+}
+
+/// Fades a voice out and keeps its position in the sound, or fades it in from there.
+pub fn voice_pause(voice: i32, paused: bool) {
+    unsafe { eng_voice_pause(voice, paused as i32) }
 }
 
 pub fn is_mono() -> bool {
@@ -180,6 +192,11 @@ pub fn all_sounds(volume: i32, low_pass: i32) {
 /// The longest block since the last call as a share of its time.
 pub fn chip_load() -> f32 {
     unsafe { eng_sound_chip_load() as f32 / 1000.0 }
+}
+
+/// Returns how many steps of the sound chip's program are left for voices in each block.
+pub fn chip_room() -> u32 {
+    unsafe { eng_sound_chip_room().max(0) as u32 }
 }
 
 pub fn sound_memory_take(bytes: usize) -> Option<u32> {

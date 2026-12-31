@@ -577,7 +577,7 @@ rest_end:
 	srrn	@$ar2,$acc0.m
 	ret
 
-/* Two crossed delays that lose their highs. */
+/* Two delay lines that feed each other through a low-pass. */
 add_echo:
 	si	@DMACR,#0
 	lri	$ar0,#H_TAPS

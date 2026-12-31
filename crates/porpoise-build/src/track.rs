@@ -7,9 +7,11 @@ const SAMPLES: usize = 14; // in a block of 8 bytes
 const BLOCK: usize = 8;
 const HEAD: usize = 96;
 
-/// Packs a WAV file into a track of about a quarter of its size: music, speech or the noise of a place. `repeats` says whether it starts again at its end.
+/// Packs a WAV file into a track of about a quarter of its size.
 ///
-/// The track has the sample rate of the WAV file. A track that repeats is cut to a multiple of 14 samples, so that it goes round without a gap.
+/// `wav` is the file to read, and `track` the file to write. Its folder must exist. With `repeats`, the track starts again at its end.
+///
+/// The track has the sample rate of the WAV file. A track that repeats is cut to a multiple of 14 samples, so that it repeats without a gap.
 ///
 /// # Errors
 /// Returns an error if the WAV file cannot be read, or the track cannot be written.

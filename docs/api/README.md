@@ -21,7 +21,7 @@ Most names are ready after `use porpoise::prelude::*;`. An entry that needs anot
 | [Camera and light](camera.md) | set the camera and the lights, find what is at a point on the screen, smooth the edges |
 | [The graphics chip](graphics-chip.md) | draw with your own settings, send vertices, keep data for the chip, set the light, make the color of a pixel, move a texture with another, finish a pixel, count pixels |
 | [Performance](performance.md) | see how long a frame takes, find what is slow, do more in a frame |
-| [Sound](sound.md) | play sounds and music, keep a sound playing and change it, set how a sound is heard, and from where, choose the speakers, play long music from a file, play sounds that the game made, make sound while the game runs, see how the mixing goes |
+| [Sound](sound.md) | play sounds and music, pause sounds, keep a sound playing and change it, set how a sound is heard, and from where, choose the speakers, play long music from a file, play sounds that the game made, make sound while the game runs, see how busy the sound chip is |
 | [Saving](saving.md) | save and load a value, show problems with the memory card yourself, save a type of your own |
 | [Files on an SD card](files.md) | read and write files, wait for the result |
 | [Memory cards](memory-cards.md) | manage the files of a memory card |

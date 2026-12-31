@@ -1,4 +1,4 @@
-/* Gives blocks of sound to the console. The console asks for the next block when it starts one. A thread of its own has the sound chip mix them, so the sound goes on when the game draws slowly. */
+/* Plays blocks of sound. The console asks for the next block each time it starts one. A separate thread makes the sound chip mix them, so the sound continues when the game draws slowly. */
 #include "internal.h"
 #include "sound.h"
 #include <string.h>
@@ -7,24 +7,27 @@
 #define BLOCKS 8
 #define AHEAD 4 /* blocks that are ready: 21 ms */
 #define MIXER_PRIORITY 100 /* the game's thread has 64 */
-#define REST 5000 /* microseconds between two blocks that nobody hears */
-#define BLOCKS_TO_FADE 2 /* one may be half done, and the next one fades */
+#define REST 5000 /* microseconds between two blocks after the end of all sound */
+#define FADE_IN 64 /* samples after a gap */
+#define BLOCKS_TO_FADE 2 /* the current block may be mixed already, so the fade is in the next one */
 
-/* A sound that waits until the one before it has faded on the same voice. */
+/* A sound that waits until the previous sound of its voice has faded out. */
 typedef struct {
 	Start sound;
 	bool waits;
-	u32 from; /* the number of a block */
+	u32 from; /* the number of the block in which the sound starts */
 } Next;
 
 static s16 blocks[BLOCKS][SOUND_BLOCK * 2] ATTRIBUTE_ALIGN(32);
 static s16 silence[SOUND_BLOCK * 2] ATTRIBUTE_ALIGN(32);
+static s16 fading[SOUND_BLOCK * 2] ATTRIBUTE_ALIGN(32);
 static volatile u32 playing, mixed; /* block numbers, counted from the start */
 static volatile u32 late;
+static bool was_late;
 static volatile bool on;
 static bool is_mono;
 static Next nexts[VOICES];
-static u32 silent_from[VOICES]; /* the block in which each voice is free of its last sound */
+static u32 silent_from[VOICES]; /* the block in which the previous sound of each voice has faded out */
 static sem_t wake;
 static lwp_t mixer;
 
@@ -33,14 +36,38 @@ u32 sound_block(void)
 	return mixed;
 }
 
-/* The hardware calls this when a block starts, to learn which one comes after it. A block that is not ready is silent: the last one again would rattle. */
+/* Returns a block that fades from the last samples of `block` to silence. */
+static s16 *fade_after(const s16 *block)
+{
+	for (int i = 0; i < SOUND_BLOCK; i++)
+		for (int side = 0; side < 2; side++)
+			fading[i * 2 + side] = (s16)(block[(SOUND_BLOCK - 1) * 2 + side] * (SOUND_BLOCK - 1 - i) / SOUND_BLOCK);
+	DCFlushRange(fading, sizeof fading);
+	return fading;
+}
+
+static void fade_in(s16 *block)
+{
+	for (int i = 0; i < FADE_IN * 2; i++)
+		block[i] = (s16)(block[i] * (i / 2) / FADE_IN);
+	DCFlushRange(block, FADE_IN * 4);
+}
+
+/* The hardware calls this when a block starts, to get the block after it. If no block is ready, the sound fades out, and fades in again with the next block. Repeating the last block would rattle, and stopping at once would click. */
 static void name_next(void)
 {
 	s16 *next = silence;
-	if (mixed > playing)
+	if (mixed > playing) {
 		next = blocks[++playing % BLOCKS];
-	else
+		if (was_late)
+			fade_in(next);
+		was_late = false;
+	} else {
+		if (!was_late)
+			next = fade_after(blocks[playing % BLOCKS]);
+		was_late = true;
 		late++;
+	}
 	AUDIO_InitDMA((u32)next, sizeof blocks[0]);
 	LWP_SemPost(wake);
 }
@@ -78,7 +105,7 @@ static void *mix(void *unused)
 			mixed++;
 		}
 	}
-	/* A memory card needs the chip for a moment. It gets it between two blocks, so blocks must go on, though nobody hears them. */
+	/* The program is ending, and a save may still be written. To unlock a memory card, the library needs the chip, and gets it only between two blocks. So keep mixing blocks, which do not play. */
 	while (true) {
 		chip_mix(blocks[0]);
 		usleep(REST);
@@ -122,6 +149,11 @@ int eng_sound_chip_load(void)
 	return chip_load();
 }
 
+int eng_sound_chip_room(void)
+{
+	return chip_room();
+}
+
 /* The mixer's thread can run at any moment, so turn interrupts off while several values change. */
 
 static void stop(int voice)
@@ -161,9 +193,20 @@ void eng_voice_change(const VoiceChange *change)
 		next->sound.echo = change->echo;
 		next->sound.pitch = change->pitch;
 		next->sound.low_pass = change->low_pass;
+		next->sound.cost = change->cost;
 	} else {
 		chip_change(change);
 	}
+	IRQ_Restore(level);
+}
+
+void eng_voice_pause(int voice, int paused)
+{
+	u32 level = IRQ_Disable();
+	if (nexts[voice].waits)
+		nexts[voice].sound.is_paused = paused;
+	else
+		chip_pause(voice, paused);
 	IRQ_Restore(level);
 }
 
