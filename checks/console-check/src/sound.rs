@@ -9,17 +9,7 @@ use porpoise::{
 
 const RATE: u32 = 32_000;
 const HALF_WAVE: usize = 40; // samples. The tone has 400 waves a second
-const LEFT: Tone = Tone {
-    left: 0.5,
-    right: 0.25,
-    behind: 0.0,
-    pitch: 1.0,
-    low_pass: 0.0,
-    echo: 0.0,
-    wait: 0.0,
-    important: false,
-    most: 4,
-};
+const LEFT: Tone = Tone::new().stereo_volume(0.5, 0.25);
 const AT_ONCE: usize = 59; // one for each voice, and more than the chip has time for
 
 unsafe extern "C" {
@@ -68,14 +58,14 @@ impl Sounds {
     pub fn update(&mut self) {
         self.updates += 1;
         match self.updates {
-            60 => play_as(self.tone.sound(), Tone { left: 0.1, right: 0.1, ..LEFT }),
+            60 => play_as(self.tone.sound(), Tone::new().volume(0.1)),
             90 => self.hold(LEFT),
             150 => self.held = None,
             180 => self.track.volume(0.5),
             540 => {
                 set_speakers(Speakers::Surround);
                 let behind = Tone::from_direction(vec3(-9.397, 0, -3.42), 10); // at the speaker behind on the left
-                self.hold(Tone { low_pass: 0.0, ..behind });
+                self.hold(behind.low_pass(0.0));
             }
             570 => self.held = None,
             600 => {
@@ -87,7 +77,7 @@ impl Sounds {
                 set_speakers(Speakers::Stereo);
                 let sound = self.tone.sound();
                 self.many = (0..AT_ONCE).map(|_| LoopingSound::start(sound, 0.001)).collect();
-                let busy = Tone { left: 0.001, right: 0.001, pitch: 2.0, low_pass: 5000.0, echo: 0.001, ..LEFT };
+                let busy = Tone::new().volume(0.001).pitch(2.0).low_pass(5000.0).echo(1.0);
                 self.many.iter().for_each(|one| one.change(busy));
             }
             670 => _ = chip_load(), // starts a new measurement, while all sounds play
@@ -103,9 +93,9 @@ impl Sounds {
                 self.many = (0..10).map(|_| LoopingSound::start(sound, 1.0)).collect();
             }
             1050 => self.many.clear(),
-            1080 => self.hold(Tone { low_pass: 200.0, ..LEFT }),
+            1080 => self.hold(LEFT.low_pass(200.0)),
             1110 => self.held = None,
-            1140 => play_as(self.tone.sound(), Tone { echo: 1.0, ..LEFT }),
+            1140 => play_as(self.tone.sound(), LEFT.echo(1.0)),
             1500 => log!("the echo is over"),
             // A sound of 1 second pauses after 0.5 seconds, for 0.5 seconds.
             1530 => play_as(self.long.sound(), LEFT),

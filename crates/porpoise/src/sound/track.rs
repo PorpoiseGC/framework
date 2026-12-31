@@ -73,7 +73,7 @@ impl Track {
             number: None,
             rest: Vec::new(),
             from: 0,
-            tone: Tone::default(),
+            tone: Tone::new(),
             lowered: voices.lowered,
             cost: 0,
             error: None,
@@ -86,7 +86,7 @@ impl Track {
     pub fn volume(&self, volume: f32) {
         self.change(super::plain(volume));
     }
-    /// Changes the [`Tone`] of the track, such as its pitch or low-pass, without a click. `behind` has no effect, because a track always comes from the front. A track that is `important`, such as speech, is not lowered by [`lower_music`](super::lower_music).
+    /// Changes the [`Tone`] of the track, such as its pitch or low-pass, without a click. The new tone replaces every setting of the old one. `behind` has no effect, because a track always comes from the front. A track that is [`important`](Tone::important), such as speech, is not lowered by [`lower_music`](super::lower_music).
     pub fn change(&self, tone: Tone) {
         self.with(|reader| {
             reader.tone = tone;
@@ -164,9 +164,8 @@ impl Reader {
     }
     fn tell(&mut self) {
         if let (Some(number), Some(head)) = (self.number, &self.head) {
-            let share = if self.tone.important { 1.0 } else { self.lowered };
-            let tone = Tone { echo: self.tone.echo * share, ..self.tone };
-            let mix = super::mix_of(tone, (tone.left * share, tone.right * share), head.rate, 2);
+            let tone = self.tone.at(if self.tone.is_important { 1.0 } else { self.lowered });
+            let mix = super::mix_of(tone, (tone.left, tone.right), head.rate, 2);
             self.cost = mix.cost;
             sys::voice_change(BEFORE_THE_FIRST + number, mix);
         }

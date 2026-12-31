@@ -148,7 +148,7 @@ If the game is slow only on a console, [show the times there](performance.md).
 - Four louder copies of the same sound play.
 - The volume is 0.
 
-**Fix:** drop each `LoopingSound` that you do not need. Call `play` once when something happens, and not in every update. If the player must hear the sound, set `important` in its `Tone`.
+**Fix:** drop each `LoopingSound` that you do not need. Call `play` once when something happens, and not in every update. If the player must hear the sound, play it with `Tone::new().important()`.
 
 ### The player falls out of the level, or walks through a wall
 
