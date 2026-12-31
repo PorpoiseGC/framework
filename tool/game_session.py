@@ -3,6 +3,7 @@ import dataclasses
 import os
 
 import workspace  # noqa: F401, first because it tells Python where gcdev is
+from accuracy import make_accurate
 from rust_names import readable
 
 from gcdev import session
@@ -186,6 +187,7 @@ class GameDolphin(GameSession, session.Dolphin):
         super().start()
 
     def before_dolphin_starts(self):
+        make_accurate(self.tmp / 'Config', chosen=self.settings)
         for controller in self.others.values():
             controller.plug_in()
 
