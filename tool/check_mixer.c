@@ -11,6 +11,24 @@
 static int failed;
 static int16_t out[PAIRS * 2];
 
+/* Sound memory, and one track. The console has these in sound_memory.c and tracks.c. */
+static _Alignas(32) uint8_t sound_memory[1 << 18];
+Track tracks[TRACKS];
+
+const void *sound_memory_read(int side, uint32_t place, int bytes)
+{
+	(void)side;
+	(void)bytes;
+	return sound_memory + place;
+}
+
+bool track_has(Track *track, uint32_t count)
+{
+	bool has = track->pushed - track->heard >= count || track->ending;
+	track->gaps += !has;
+	return has;
+}
+
 static void check(bool right, const char *what)
 {
 	printf("%s %s\n", right ? "ok  " : "FAIL", what);
@@ -199,6 +217,142 @@ static void check_stream(void)
 	stream_close();
 }
 
+/* 16-bit samples in sound memory: a square wave of 100 samples, 50 up and 50 down. */
+static Start square(int voice, int volume)
+{
+	int16_t *samples = (int16_t *)(sound_memory + 32);
+	for (int i = 0; i < 100; i++)
+		samples[i] = i < 50 ? 8000 : -8000;
+	return (Start){.voice = voice, .left = volume, .right = volume, .pitch = 65536, .length = 100, .channels = 1, .place = {32}, .plain = 1};
+}
+
+static int loudest(void)
+{
+	int most = 0;
+	for (int i = 0; i < PAIRS * 2; i++)
+		most = abs(out[i]) > most ? abs(out[i]) : most;
+	return most;
+}
+
+static void check_sound_memory(void)
+{
+	Start start = square(20, FULL);
+	mixer_play(&start);
+	mixer_mix(out, PAIRS);
+	check(out[0] == 8000 && out[2 * 50] == -8000 && out[2 * 149] == 8000 && out[2 * 150] == -8000, "plain samples come from sound memory, and repeat");
+
+	VoiceChange dull = {20, FULL, FULL, 0, 65536, 200};
+	mixer_change(&dull);
+	for (int i = 0; i < 60; i++)
+		mixer_mix(out, PAIRS);
+	check(loudest() > 500 && loudest() < 6000, "a low-pass takes the highs, and leaves the lows");
+	mixer_stop_place(32);
+	mixer_mix(out, PAIRS);
+	check(!mixer_busy(20) && loudest() == 0, "a sound stops when its memory is given back");
+
+	start.wait = 5; /* 240 samples */
+	mixer_play(&start);
+	mixer_mix(out, PAIRS);
+	check(out[0] == 8000, "a wait of less than a block starts at once");
+	start.wait = 15;
+	mixer_play(&start);
+	mixer_mix(out, PAIRS);
+	bool waits = loudest() == 0;
+	mixer_mix(out, PAIRS);
+	check(waits && out[0] == 8000, "a longer one starts a block later");
+	mixer_stop(20);
+}
+
+static void check_echo(void)
+{
+	Start start = square(20, 0);
+	start.loop_start = -1;
+	start.echo = FULL;
+	mixer_play(&start);
+	int first = 0, late = 0;
+	for (int block = 0; block < 510; block++) {
+		mixer_mix(out, PAIRS);
+		if (block < 3)
+			check(loudest() == 0, "an echo comes later");
+		first = block < 20 && loudest() > first ? loudest() : first;
+		late = block > 400 && loudest() > late ? loudest() : late;
+	}
+	printf("     first %d, late %d\n", first, late);
+	check(first > 500 && late <= 8, "it is heard, and dies away");
+}
+
+static void check_all_sounds(void)
+{
+	Start sound = square(20, FULL), music = square(21, FULL);
+	music.is_music = 1;
+	mixer_all_sounds(FULL / 2, 0);
+	mixer_play(&sound);
+	mixer_mix(out, PAIRS);
+	mixer_mix(out, PAIRS);
+	int half = loudest();
+	mixer_stop(20);
+	mixer_play(&music);
+	mixer_mix(out, PAIRS);
+	check(half == 4000 && loudest() == 8000, "the volume of all sounds leaves the music alone");
+	mixer_stop(21);
+	mixer_all_sounds(FULL, 0);
+	mixer_mix(out, PAIRS);
+}
+
+static void check_limiter(void)
+{
+	mixer_limits = true;
+	uint32_t before = mixer_cut;
+	for (int voice = 20; voice < 30; voice++) {
+		Start start = square(voice, FULL);
+		mixer_play(&start);
+	}
+	mixer_mix(out, PAIRS);
+	mixer_mix(out, PAIRS);
+	int loud = loudest();
+	uint32_t cut = mixer_cut;
+	mixer_mix(out, PAIRS);
+	for (int voice = 21; voice < 30; voice++)
+		mixer_stop(voice);
+	mixer_mix(out, PAIRS);
+	int soon = loudest();
+	for (int i = 0; i < 300; i++)
+		mixer_mix(out, PAIRS);
+	check(loud > LIMIT - 200 && loud <= LIMIT && mixer_cut == cut && cut >= before, "ten loud sounds are turned down together, and nothing is cut");
+	check(soon < 4000 && loudest() >= 7990, "afterwards the volume comes back slowly");
+	mixer_stop(20);
+	mixer_limits = false;
+}
+
+/* A ring that starts again goes on with its prediction, and stops when nothing is left. */
+static void check_track(void)
+{
+	uint8_t *ring = sound_memory + 1024;
+	for (int pack = 0; pack < TRACK_PACKS; pack++) {
+		ring[pack * 8] = 8;
+		memset(ring + pack * 8 + 1, pack == 0 ? 0x22 : 0x33, 7);
+	}
+	tracks[0] = (Track){.open = true, .pushed = 14 * 40};
+	Start start = {.voice = 20, .left = FULL, .right = FULL, .pitch = 65536, .length = TRACK_SAMPLES, .channels = 2,
+	    .channel = {{.guesses = no_guesses}, {.guesses = no_guesses}}, .place = {1024, 1024}, .is_music = 1, .track = 1};
+	mixer_play(&start);
+	mixer_mix(out, PAIRS);
+	bool plays = out[2 * 100] == 3 * 256;
+	mixer_mix(out, PAIRS);
+	check(plays && loudest() == 0 && tracks[0].gaps == 1 && mixer_busy(20), "a track waits when its samples do not come in time");
+	tracks[0].pushed += TRACK_SAMPLES - 14 * 40 + 28;
+	int seconds = 0;
+	while (tracks[0].heard < TRACK_SAMPLES - PAIRS && seconds++ < 1000)
+		mixer_mix(out, PAIRS);
+	tracks[0].ending = true;
+	mixer_mix(out, PAIRS);
+	bool goes_round = false;
+	for (int i = 0; i < PAIRS; i++)
+		goes_round |= out[2 * i] == 2 * 256;
+	mixer_mix(out, PAIRS);
+	check(goes_round && !mixer_busy(20), "it goes round its ring, and ends after the last sample");
+}
+
 int main(void)
 {
 	make_steps();
@@ -210,5 +364,10 @@ int main(void)
 	check_loudest();
 	check_too_loud();
 	check_stream();
+	check_sound_memory();
+	check_echo();
+	check_all_sounds();
+	check_limiter();
+	check_track();
 	return failed != 0;
 }

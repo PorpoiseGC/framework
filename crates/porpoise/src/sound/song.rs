@@ -5,10 +5,10 @@ use alloc::{
     string::{String, ToString},
 };
 
-const HEAD_BYTES: u32 = 96;
+pub(super) const HEAD_BYTES: u32 = 96;
 const NAME: u32 = 0x4D55_5331; // "MUS1", the first four bytes of a song
 const FRAME: usize = 14; // pairs of samples that are packed together
-const FRAME_BYTES: usize = 16; // 8 for each side
+pub(super) const FRAME_BYTES: usize = 16; // 8 for each side
 const PART_BYTES: u32 = 32 * 1024; // 0.9 seconds
 const AHEAD_BYTES: usize = 128 * 1024; // 3.6 seconds at 32,000 samples a second, for a card that takes long to answer
 const ONE: u32 = 11; // the predictors are whole numbers, and 1 << 11 is 1.0
@@ -42,10 +42,10 @@ pub struct Song {
     error: Option<FileError>,
 }
 
-struct Head {
-    bytes: u32,
-    repeats: bool,
-    guesses: [[i16; 16]; 2],
+pub(super) struct Head {
+    pub bytes: u32,
+    pub repeats: bool,
+    pub guesses: [[i16; 16]; 2],
 }
 
 #[derive(Clone, Copy, Default)]
@@ -163,7 +163,7 @@ impl Song {
 }
 
 impl Head {
-    fn from(bytes: &[u8]) -> Option<Head> {
+    pub fn from(bytes: &[u8]) -> Option<Head> {
         let number = |at: usize| Some(u32::from_be_bytes(bytes.get(at..at + 4)?.try_into().ok()?));
         let half = |at: usize| Some(i16::from_be_bytes(bytes.get(at..at + 2)?.try_into().ok()?));
         if number(0)? != NAME {

@@ -1,11 +1,13 @@
 //! A simulated console. Each test thread has its own, which records what a player would see and hear.
 
 mod listening;
+mod memory;
 mod still;
 mod storage;
 mod voices;
 
 pub use listening::*;
+pub use memory::*;
 pub use still::*;
 pub use storage::*;
 pub use voices::*;

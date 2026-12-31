@@ -20,6 +20,27 @@ bool video_is_drawing(void);
 void video_keep(void *to, u32 bytes, bool copy);
 void sound_start(void);
 void sound_stop(void);
+/* The number of the block of sound that is mixed now. */
+u32 sound_block(void);
+/* Stops the voices that play from this place in sound memory. */
+void sound_stop_place(uint32_t place);
+void sound_memory_start(void);
+
+/* The mixer on the sound chip: chip.c. It has the same functions as mixer.h. */
+#define CHIP_RATE 32000
+#define CHIP_PAIRS 256
+/* Returns false when there is no chip: in Dolphin's fast sound mode. */
+bool chip_start(void);
+/* Mixes one block. `out` gets the right side first. Waits for the chip. */
+void chip_mix(s16 *out);
+void chip_play(const Start *start);
+void chip_volume(int voice, int left, int right);
+void chip_change(const VoiceChange *change);
+void chip_all_sounds(int volume, int low_pass);
+void chip_stop(int voice);
+void chip_stop_place(uint32_t place);
+bool chip_busy(int voice);
+int chip_load(void);
 
 /* The log uses the same wires as a memory card or SD card, and a line sent meanwhile is lost. So lines wait while this is not 0. */
 extern volatile int cards_in_use;
