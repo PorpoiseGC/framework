@@ -4,12 +4,14 @@ mod listening;
 mod memory;
 mod still;
 mod storage;
+mod tracks;
 mod voices;
 
 pub use listening::*;
 pub use memory::*;
 pub use still::*;
 pub use storage::*;
+pub use tracks::*;
 pub use voices::*;
 
 use super::{Pad, Pretend};

@@ -18,7 +18,15 @@ Reference: [`play`](api/sound.md#play), [`play_with`](api/sound.md#play_with)
 - **Volume:** 0 is silent, and 1 is the full volume of sounds, which [starts at 0.8](#set-the-volume).
 - **Pitch:** 2 is one octave higher and takes half the time. 0.5 is one octave lower.
 
-Up to 15 sounds play at the same time, and the music in addition. If all 15 are in use, `play` does nothing, so no sound is cut off.
+Up to 28 sounds play at the same time, and the music in addition. A sound with two channels counts as two. If all are in use, a new sound replaces the quietest one that `play` started. When every other sound is louder than the new one, the new one is left out.
+
+**To make sound effects less tiring,** record two or three takes of a step or a hit, and play a random one:
+
+```rust
+play_with([STEP_1, STEP_2, STEP_3][random(0, 2)], 1.0, random(0.95, 1.05));
+```
+
+Reference: [`random`](api/numbers.md#random)
 
 ## Play music
 
@@ -53,7 +61,7 @@ sound_volume(0.8);
 
 Reference: [`music_volume`](api/sound.md#music_volume), [`sound_volume`](api/sound.md#sound_volume)
 
-The game starts with these values. `play_with` multiplies its own volume by the one for sounds. `music_volume` also changes the music that plays. `sound_volume` changes only the sounds that `play` and `play_with` start afterwards, and no `LoopingSound`.
+The game starts with these values. `play_with` multiplies its own volume by the one for sounds. `music_volume` also changes the music that plays. `sound_volume` changes only the sounds that start afterwards.
 
 Porpoise does not save these volumes. The game below has an options screen with a slider. The slider changes `VOLUME`, a [`Saved`](saving.md) value from 0 to 10 on the memory card, and `apply_volume` makes the music follow it:
 
@@ -130,7 +138,89 @@ Reference: [`LoopingSound::start`](api/sound.md#loopingsoundstart), [`held`](api
 
 The engine stops when the scene closes, because its field is dropped then. If you open a pause menu on top, the engine goes on. Call `volume(0.0)` before you open the menu, and set the volume again in `resume`.
 
-`stereo_volume(1.0, 0.4)` sets the left and the right speaker. A `LoopingSound` uses one of the 15 sounds, and music does not. If none is free, it stays silent.
+`change` sets everything else about it, with a [`Tone`](#set-how-a-sound-is-heard). A `LoopingSound` counts as one of the 28 sounds, and no other sound replaces it. If none is free, it stays silent until one is.
+
+## Set how a sound is heard
+
+`play_as` plays a sound with a `Tone`. It sets each speaker, the pitch, how clear the sound is, and its echo:
+
+```rust
+use porpoise::sound::{Tone, play_as};
+
+let far = Tone { left: 0.3, right: 0.6, echo: 0.5, low_pass: 3000.0, ..Tone::default() };
+play_as(COIN, far);
+```
+
+Reference: [`play_as`](api/sound.md#play_as)
+
+- **Volume:** `left` and `right` set each speaker.
+- **Echo:** `echo` is how loud the sound goes into the echo. All sounds share one echo.
+- **Low-pass:** `low_pass` makes a sound dull, as from behind a wall. It is the frequency in Hz above which the sound gets quieter, and 0 leaves the sound as it is.
+- **Wait:** `wait` delays the sound, in seconds.
+
+**To make all sounds quiet or dull at once,** as in a pause or under water, call `all_sounds(0.5, 800.0)`. Music does not change.
+
+## Place a sound in the world
+
+`Tone::from_place` works out how your camera hears a sound at a place. In this scene, a fire burns while the camera turns:
+
+```rust,scene
+use porpoise::sound::Tone;
+
+const FIREPLACE: Vec3 = Vec3 { x: 3.0, y: 0.0, z: 0.0 };
+
+struct Camp {
+    camera: Camera,
+    fire: LoopingSound,
+}
+
+impl Default for Camp {
+    fn default() -> Self {
+        Camp { camera: Camera::new(vec3(0, 2, 6), vec3(0, 2, 0)), fire: LoopingSound::start(ENGINE, 0.0) }
+    }
+}
+
+impl Scene for Camp {
+    fn update(&mut self) {
+        self.camera.at.x += stick().x; // look around
+        self.fire.change(Tone::from_place(&self.camera, FIREPLACE, 4));
+    }
+}
+```
+
+Reference: [`Camera::new`](api/camera.md#cameranew), [`vec3`](api/numbers.md#vec3), [`LoopingSound::start`](api/sound.md#loopingsoundstart), [`stick`](api/controllers.md#stick), [`LoopingSound::change`](api/sound.md#loopingsoundchange), [`Tone::from_place`](api/sound.md#tonefrom_place)
+
+The last number is the distance at which the sound has half its volume. Farther away it gets quieter and duller, and at 14 times that distance it is silent. A sound behind the camera is duller than one in front.
+
+For a sound that plays once, use `play_as(COIN, Tone::from_place(&self.camera, place, 4))`. It keeps the place where it started.
+
+## Mono, stereo and surround
+
+The player can choose the speakers. Porpoise starts with mono or stereo, as set in the console's own menu. Surround is for a receiver with Dolby Pro Logic II, which plays [placed sounds](#place-a-sound-in-the-world) from the speakers behind the player. It works through the normal stereo cable, and takes no time from your game.
+
+Add a row to the [menu](menus.md) with the options:
+
+```rust,scene
+use porpoise::sound::{Speakers, set_speakers, speakers};
+
+#[derive(Default)]
+struct SoundOptions;
+
+impl Scene for SoundOptions {
+    fn menu(&mut self, menu: &mut Menu) {
+        let mut chosen = speakers() as usize;
+        if menu.select("Speakers", &mut chosen, &Speakers::NAMES) {
+            set_speakers(chosen.into());
+        }
+    }
+}
+```
+
+Reference: [`speakers`](api/sound.md#speakers-1), [`Menu::select`](api/menus.md#menuselect), [`set_speakers`](api/sound.md#set_speakers)
+
+To keep the choice, save its number, and call `set_speakers` with it when the game starts.
+
+Offer surround only as a choice. Without such a receiver, sounds from behind are hard to place. In Dolphin, choose Config > Audio > Dolby Pro Logic II Decoder to hear it on a computer with surround speakers.
 
 ## Music in layers
 
@@ -183,17 +273,17 @@ Reference: [`Stream::open`](api/sound.md#streamopen), [`Stream::free_samples`](a
 - **At the end of a song,** call `finish()`. The stream plays what is left, and then `is_finished()` returns true.
 - **After a jump,** `clear()` drops what the player has not heard yet.
 
-Only one stream can be open. It does not use one of the 15 sounds.
+Only one stream can be open. It does not count as one of the 28 sounds.
 
 ## Sounds that you calculate once
 
-A `Recording` keeps samples that your code calculated. They are in sound memory (ARAM), 16 MB beside main memory, so they take nothing from the memory of your game. This scene makes a short tone and plays it with an echo:
+`Samples` keeps a sound that your code calculated. It is in sound memory (ARAM), 16 MB beside main memory, so it takes nothing from the memory of your game. `sound()` gives you a `Sound` that you play like one from a file:
 
 ```rust,scene
-use porpoise::sound::{Recording, Tone, play_recording};
+use porpoise::sound::Samples;
 
 struct Cave {
-    drip: Recording,
+    drip: Samples,
 }
 
 impl Default for Cave {
@@ -201,42 +291,32 @@ impl Default for Cave {
         let samples: Vec<i16> = (0..3200)
             .map(|i| ((i as f32 * 9.9).sin_degrees() * (3200 - i) as f32 * 4.0) as i16)
             .collect();
-        Cave { drip: Recording::new(&samples, 32_000, false).expect("sound memory has room") }
+        Cave { drip: Samples::new(&samples, 32_000).expect("sound memory has room") }
     }
 }
 
 impl Scene for Cave {
     fn update(&mut self) {
         if just_pressed(A) {
-            let far = Tone { left: 0.3, right: 0.6, echo: 0.5, low_pass: 3000.0, ..Tone::default() };
-            play_recording(&self.drip, far, 0);
+            play(self.drip.sound());
         }
     }
 }
 ```
 
-Reference: [`FloatExt::sin_degrees`](api/numbers.md#floatextsin_degrees), [`Recording::new`](api/sound.md#recordingnew), [`just_pressed`](api/controllers.md#just_pressed), [`play_recording`](api/sound.md#play_recording)
+Reference: [`FloatExt::sin_degrees`](api/numbers.md#floatextsin_degrees), [`Samples::new`](api/sound.md#samplesnew), [`just_pressed`](api/controllers.md#just_pressed), [`play`](api/sound.md#play), [`Samples::sound`](api/sound.md#samplessound)
 
-- **Volume:** `left` and `right` set each speaker.
-- **Echo:** `echo` is how loud the sound goes into the echo. All recordings share one echo.
-- **Low-pass:** `low_pass` makes a sound dull, as from behind a wall. It is the frequency in Hz above which the sound gets quieter, and 0 leaves the sound as it is.
-- **Wait:** the last number of `play_recording` delays the sound, in milliseconds.
-
-Up to 28 recordings play at the same time, in addition to the 15 other sounds. If all 28 are in use, `play_recording` does nothing. The sounds stop when you drop the `Recording`, so keep it in a field.
-
-**To change a recording while it plays,** start it as a `HeldSound` and call `change` with a new `Tone`. Give `true` to `Recording::new` for a sound that repeats, such as wind.
-
-**To make all sounds quiet or dull at once,** as in a pause or under water, call `all_sounds(0.5, 800.0)`. Music does not change.
+The sounds stop when you drop the `Samples`, so keep it in a field.
 
 ## Long music from a file
 
-A `Track` is read from an [SD card](files-and-network.md) or the disc while it plays, so it can be longer than the memory. Pack a WAV file with stereo sound into a song in your [`build.rs`](making-assets.md), or in a small program on your computer:
+A `Track` is read from an [SD card](files-and-network.md) or the disc while it plays, so it can be longer than the memory. Pack a WAV file with stereo sound into a track in your [`build.rs`](making-assets.md), or in a small program on your computer:
 
 ```rust,ignore
-porpoise_build::write_song("music/road.wav", "card/music/road.song", true)?; // true: starts again at the end
+porpoise_build::write_track("music/road.wav", "card/music/road.track", true)?; // true: starts again at the end
 ```
 
-Open the track with the rate of the WAV file, set its volume, and call `update` in every update:
+Start the track, and keep it in a field. It stops when you drop it:
 
 ```rust,scene
 use porpoise::sound::Track;
@@ -247,53 +327,24 @@ struct Drive {
 
 impl Default for Drive {
     fn default() -> Self {
-        let mut road = Track::open("music/road.song", 32_000);
-        road.change(0.5, 0.0);
-        Drive { road }
+        Drive { road: Track::start("music/road.track", 0.5) }
     }
 }
 
 impl Scene for Drive {
     fn update(&mut self) {
-        self.road.update();
+        self.road.volume(if held(A) { 0.5 } else { 0.2 });
     }
 }
 ```
 
-Reference: [`Track::open`](api/sound.md#trackopen), [`Track::change`](api/sound.md#trackchange), [`Track::update`](api/sound.md#trackupdate)
+Reference: [`Track::start`](api/sound.md#trackstart), [`Track::volume`](api/sound.md#trackvolume), [`held`](api/controllers.md#held)
 
 Four tracks can be open. To fade from one to another, change both volumes a little in every update. A track at volume 0 waits where it is. If the file is missing, `error()` says why, and the game goes on without music.
 
-**To work with the samples yourself,** open the file as a `Song`. It needs 130 KB of main memory. `read` gives you samples, and you push them into a [`Stream`](#sound-that-you-make):
-
-```rust,scene
-use porpoise::{sound::Song, stream::Stream};
-
-struct Radio {
-    stream: Stream,
-    road: Song,
-}
-
-impl Default for Radio {
-    fn default() -> Self {
-        Radio { stream: Stream::open(32_000), road: Song::open("music/road.song") }
-    }
-}
-
-impl Scene for Radio {
-    fn update(&mut self) {
-        let mut pairs = vec![[0; 2]; self.stream.free_samples()];
-        let count = self.road.read(&mut pairs);
-        self.stream.push_stereo(&pairs[..count]);
-    }
-}
-```
-
-Reference: [`Song::open`](api/sound.md#songopen), [`Stream::open`](api/sound.md#streamopen), [`Song::read`](api/sound.md#songread), [`Stream::push_stereo`](api/sound.md#streampush_stereo)
-
 ## Hear in Dolphin what the console plays
 
-The console's sound chip mixes all sounds at 32,000 samples a second. Dolphin's normal sound mode cannot run Porpoise's program for that chip. Porpoise notices it, and the processor mixes instead, at 48,000. The game sounds nearly the same, but each frame takes longer.
+Porpoise mixes on the console's sound chip, so the processor is free for your game. Dolphin's normal sound mode cannot run Porpoise's program for that chip. Porpoise notices it, and the processor mixes instead. The game sounds the same, but each frame takes longer.
 
 To hear the chip, open Config > Audio in Dolphin and choose an LLE engine. `chip_load()` says which of the two mixes, and how busy the chip is.
 

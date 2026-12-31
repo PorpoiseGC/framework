@@ -51,8 +51,9 @@ Look up a word from these docs. The first table has common words of consoles and
 | <a id="see"></a>`see`, `hear` | Fail a test when a text is not on the screen, or a sound was not played. | `assertSee` in Laravel | [Tests](testing.md) |
 | <a id="still"></a>`pause_after` | A setting for a flow: the game pauses after each press, so that every run gives the same screenshots. | | [Scripts](scripts.md) |
 | <a id="sound-memory"></a>sound memory | 16 MB of memory beside main memory. The sound chip reads samples from it, and the processor can only copy to and from it. | ARAM | [Sound](sound.md#sounds-that-you-calculate-once) |
-| <a id="song"></a>`Song` | Music that is read from the SD card or the disc while it plays. | streamed music | [Sound](sound.md#long-music-from-a-file) |
 | <a id="task"></a>`Task` | The result of a calculation in the background, from `spawn`. Call `take` on it in each update. | promise, future | [Performance](performance.md#calculate-something-large-in-the-background) |
+| <a id="tone"></a>`Tone` | How a sound is heard: how loud on each side, how high, how clear, and from where. | | [Sound](sound.md#set-how-a-sound-is-heard) |
+| <a id="track"></a>`Track` | Long music that is read from the SD card or the disc while it plays. | streamed music | [Sound](sound.md#long-music-from-a-file) |
 | <a id="update"></a>update | One step of game time, 1/60 of a second. Porpoise calls `update` of the open scene for each step, even when the TV shows fewer frames. | tick, fixed timestep | [Scenes](scenes.md) |
 | <a id="view"></a>view | A screen described with tags and classes. | Blade template with Tailwind classes | [Views](views.md) |
 | <a id="zone"></a>zone | A part of your drawing or your update that is measured under a name. | profiler scope, marker | [Performance](performance.md#name-the-parts-of-a-frame) |

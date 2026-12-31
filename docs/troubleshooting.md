@@ -142,7 +142,7 @@ If the game is slow only on a console, [show the times there](performance.md).
 
 ### A sound does not play
 
-**Cause:** all 15 sounds are in use, or the volume is 0. A `LoopingSound` keeps one of them until you drop it.
+**Cause:** 28 louder sounds play already, or the volume is 0. A `LoopingSound` keeps one of the 28 until you drop it.
 
 **Fix:** drop each `LoopingSound` that you do not need. Do not call `play` in every update, but once when something happens. Music does not use one of the 15.
 

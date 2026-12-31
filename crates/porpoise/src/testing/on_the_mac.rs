@@ -78,6 +78,7 @@ fn frame(updates: u32) {
         console(|c| {
             c.listening.go_on();
             c.voices.go_on();
+            c.tracks.iter_mut().flatten().for_each(sys::Track::go_on);
         });
         scene::update_once();
     }

@@ -52,6 +52,12 @@ static Start start(int voice, int volume, uint32_t pitch, int loop_start)
 	return (Start){voice, volume, volume, pitch, 56, loop_start, 1, {{steps, no_guesses, {0, 0}}}};
 }
 
+/* Everything that was stopped fades in one block. */
+static void fade(void)
+{
+	mixer_mix(out, PAIRS);
+}
+
 static void check_voices(void)
 {
 	Start once = start(3, FULL, 65536, -1);
@@ -155,6 +161,46 @@ static void check_volume(void)
 	mixer_stop(3);
 }
 
+static void check_stop(void)
+{
+	static uint8_t flat[8];
+	memset(flat, 0x77, sizeof flat);
+	flat[0] = 8;
+	Start level = {3, FULL, -FULL, 65536, 14, 0, 1, {{flat, no_guesses, {0, 0}}}};
+	mixer_play(&level);
+	mixer_mix(out, PAIRS);
+	int last = out[2 * PAIRS - 2];
+	check(last == 1792 && out[2 * PAIRS - 1] == -1792, "a volume below 0 turns the wave over");
+	mixer_stop(3);
+	VoiceChange louder = {3, FULL, FULL, 0, 65536, 0};
+	mixer_change(&louder);
+	mixer_volume(3, FULL, FULL);
+	bool is_free = !mixer_busy(3);
+	mixer_mix(out, PAIRS);
+	bool fades = out[PAIRS] > 800 && out[PAIRS] < 1000 && largest_step(last) <= 5;
+	mixer_mix(out, PAIRS);
+	check(is_free && fades && out[0] == 0, "a stop fades within one block, and nothing brings it back");
+
+	level.wait = 100;
+	mixer_play(&level);
+	mixer_stop(3);
+	for (int block = 0; block < 20; block++) {
+		mixer_mix(out, PAIRS);
+		check(out[0] == 0 && out[PAIRS] == 0, "a stop before the start leaves it silent");
+	}
+}
+
+/* When the sound chip stops, a tone goes on where it was. */
+static void check_play_from(void)
+{
+	Start round = start(3, FULL, 65536, 0);
+	mixer_play_from(&round, 14 * 2 + 5);
+	mixer_mix(out, PAIRS);
+	check(out[0] == 28 % 8 * 256 && out[2 * 28] == 0 && out[2 * 29] == 256, "a sound can go on in its middle, at a pack");
+	mixer_stop(3);
+	fade();
+}
+
 static void check_too_loud(void)
 {
 	uint32_t before = mixer_cut;
@@ -171,6 +217,7 @@ static void check_too_loud(void)
 	check(most == 32767 && mixer_cut > before, "what is too loud is cut, and counted");
 	for (int voice = 0; voice < VOICES; voice++)
 		mixer_stop(voice);
+	fade();
 }
 
 static void check_stream(void)
@@ -248,7 +295,9 @@ static void check_sound_memory(void)
 	check(loudest() > 500 && loudest() < 6000, "a low-pass takes the highs, and leaves the lows");
 	mixer_stop_place(32);
 	mixer_mix(out, PAIRS);
-	check(!mixer_busy(20) && loudest() == 0, "a sound stops when its memory is given back");
+	bool fades = loudest() > 0;
+	mixer_mix(out, PAIRS);
+	check(fades && !mixer_busy(20) && loudest() == 0, "a sound fades within a block when its memory is given back");
 
 	start.wait = 5; /* 240 samples */
 	mixer_play(&start);
@@ -291,6 +340,7 @@ static void check_all_sounds(void)
 	mixer_mix(out, PAIRS);
 	int half = loudest();
 	mixer_stop(20);
+	fade();
 	mixer_play(&music);
 	mixer_mix(out, PAIRS);
 	check(half == 4000 && loudest() == 8000, "the volume of all sounds leaves the music alone");
@@ -314,6 +364,7 @@ static void check_limiter(void)
 	mixer_mix(out, PAIRS);
 	for (int voice = 21; voice < 30; voice++)
 		mixer_stop(voice);
+	fade();
 	mixer_mix(out, PAIRS);
 	int soon = loudest();
 	for (int i = 0; i < 300; i++)
@@ -361,6 +412,9 @@ int main(void)
 	check_voices();
 	check_packed();
 	check_volume();
+	fade();
+	check_stop();
+	check_play_from();
 	check_loudest();
 	check_too_loud();
 	check_stream();

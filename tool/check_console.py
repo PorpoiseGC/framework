@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
+from operator import mul
 from pathlib import Path
 
 from builder import build
@@ -30,6 +31,7 @@ BACK_BUTTONS_LIMIT = 8  # seconds of the Mac. A program that has START and Z end
 FROZEN_LIMIT = 40       # seconds of the Mac for three seconds of holding, two of waiting, and a save
 SLOWER_THAN_A_PRESS = 1500   # Dolphin holds Reset down for half a second
 DOLPHINS_AT_ONCE = 6    # without --jobs
+QUIET_CROWD = 700     # the 28 tones that keep the chip busy are not louder
 QUIET = 40              # of 32768
 NUMBERS = ['check_updates', 'check_real_presses', 'check_presses', 'check_files', 'check_bytes', 'check_save', 'check_kept', 'check_later', 'check_frozen', 'check_reset_presses']
 
@@ -45,7 +47,7 @@ class Listening(GameDolphin):
         change(self.tmp / 'Config/Dolphin.ini', '[DSP]\n', '[DSP]\nDumpAudio = True\nDumpAudioSilent = True\n')
 
     def heard(self):
-        """Returns each sound between two silences: its seconds, and its peak on the left and on the right."""
+        """Returns each sound between two silences: its seconds, its peak on the left and on the right, and whether the two sides go opposite ways."""
         file = max((self.tmp / 'Dump/Audio').glob('*_dspdump*.wav'), key=lambda file: file.stat().st_size)
         data = file.read_bytes()
         rate = struct.unpack_from('<I', data, 24)[0]
@@ -56,19 +58,19 @@ class Listening(GameDolphin):
             peaks = max(map(abs, samples[::2])), max(map(abs, samples[1::2]))
             is_silent = max(peaks) < QUIET
             if not is_silent and was_silent:
-                sounds.append([0, 0, 0])
+                sounds.append([0, 0, 0, 0])
             if not is_silent:
-                sounds[-1] = [sounds[-1][0] + step / rate, max(sounds[-1][1], peaks[0]), max(sounds[-1][2], peaks[1])]
+                sounds[-1] = [sounds[-1][0] + step / rate, max(sounds[-1][1], peaks[0]), max(sounds[-1][2], peaks[1]), sounds[-1][3] + sum(map(mul, samples[::2], samples[1::2]))]
             was_silent = is_silent
-        return sounds
+        return [[seconds, left, right, together < 0] for seconds, left, right, together in sounds]
 
 
 def tune():
-    """Returns a song file with a triangle wave that goes up to 7168. Each sample is predicted from the one before it, so a mistake with the predictors changes the wave."""
+    """Returns a track with a triangle wave that goes up to 7168. Each sample is predicted from the one before it, so a mistake with the predictors changes the wave."""
     packs = TUNE_SECONDS * 32000 // 14
     predictors = struct.pack('>16h', 0, 0, 2048, 0, *[0] * 12)
     pack = bytes([0x18, 0x44, 0x44, 0x44, 0x4C, 0xCC, 0xCC, 0xCC])   # the second predictor, 7 steps up and 7 down
-    return (b'MUS1' + struct.pack('>3I', packs * 16, 0, packs * 14) + predictors * 2).ljust(96, b'\0') + pack * 2 * packs
+    return (b'TRK1' + struct.pack('>3I', packs * 16, 0, 32000) + predictors * 2).ljust(96, b'\0') + pack * 2 * packs
 
 
 class ConsoleCheck:
@@ -78,7 +80,7 @@ class ConsoleCheck:
         self.cards = {}
         self.tune = output(GAME) / 'tune.img'
         card = Card(MEGABYTES)
-        card.save(self.tune, card.folder({'tune.song': tune()}, is_root=True))
+        card.save(self.tune, card.folder({'tune.track': tune()}, is_root=True))
 
     def all(self):
         """Returns the name of each check, its function, the milliseconds that a frame takes, and whether it starts from a disc."""
@@ -282,15 +284,22 @@ class ConsoleCheck:
         gc.wait_log(r'SLOW \d+ s: 30 frames, missed 30, longest 33\.3 ms .*; update \d+', timeout=20)
 
     def sound(self, gc):
-        """Measures a short sound, a tone of one second and a track. A track that repeats old music at its end is too long."""
+        """Measures a short sound, a tone of one second, a track, a tone behind the player, a tone in mono and a tone that goes on when the sound chip stops. A track that repeats old music at its end is too long."""
+        has_chip = gc.label == 'sound-chip'
         words = gc.wait_log(r'sound ends, (.*)', 60)[1]
-        gc.expect(words == f'chip {str(gc.label == "sound-chip").lower()}, late 0, gaps 0, None', words)
-        heard = gc.heard()
-        right = [(.02, 800, 800), (1, 4000, 2000), (TUNE_SECONDS, 3584, 3584)]
-        gc.expect(len(heard) == len(right), f'heard {heard}, and {right} were right')
-        for (seconds, *peaks), (right_seconds, *right_peaks) in zip(heard, right):
+        gc.expect(words == f'chip {str(has_chip).lower()}, late 0, gaps 0, None', words)
+        print('  ', gc.label, gc.wait_log(r'(busiest .*)', 5)[1])
+        gc.expect(gc.wait_log(r'without the chip: (.*)', 30)[1] == 'true', 'the processor mixes after the chip stopped')
+        heard = [sound for sound in gc.heard() if max(sound[1:3]) > QUIET_CROWD]
+        right = [(.02, 800, 800, False), (1, 4000, 2000, False), (TUNE_SECONDS, 3584, 3584, False), (.5, 4935, 2768, True), (.5, 3000, 3000, False)]
+        after = heard[len(right):]
+        for (seconds, *peaks, is_turned), (right_seconds, *right_peaks, turned_right) in zip(heard, right, strict=False):
             gc.expect(abs(seconds - right_seconds) < .06, f'a sound took {seconds:.2f} s, and {right_seconds} were right')
             gc.expect(all(abs(peak - level) < level * .1 for peak, level in zip(peaks, right_peaks)), f'a sound was as loud as {peaks}, and {right_peaks} were right')
+            gc.expect(is_turned == turned_right, 'only a sound from behind has sides that go opposite ways')
+        gc.expect(len(after) == (2 if has_chip else 1), f'after the first {len(right)} sounds came {after}')
+        lasted = sum(seconds for seconds, *_ in after)
+        gc.expect(lasted > .85, f'the tone was heard for {lasted:.2f} s of 1.5, and the chip gets half a second to answer')
 
     def lid(self, gc):
         """The lid stays open. The player must see a message, and the memory card must still work."""

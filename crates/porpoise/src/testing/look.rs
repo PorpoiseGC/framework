@@ -72,8 +72,8 @@ pub fn times_heard(sound: Sound) -> usize {
 #[track_caller]
 pub fn hear_music(tune: Sound) {
     let playing = state().voices.playing;
-    let now = playing.unwrap_or("nothing");
-    assert!(playing == Some(tune.name), "\nExpected the music \"{}\". Playing: {now}\n", tune.name);
+    let now = playing.map_or("nothing", |playing| playing.name);
+    assert!(now == tune.name, "\nExpected the music \"{}\". Playing: {now}\n", tune.name);
 }
 
 /// Returns every sample that the program pushed into a stream, only the left side. Does not work in Dolphin.

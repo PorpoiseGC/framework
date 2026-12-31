@@ -5,15 +5,17 @@
 #include <stdint.h>
 #include "engine.h"
 
-#define MIXER_RATE 48000
+#define MIXER_RATE 48000 /* samples a second that come out */
+#define MIXER_BLOCK 256 /* pairs of samples: 5.3 ms */
 #define MIXER_MOST 1024 /* pairs of samples in one go */
 
-extern int mixer_rate; /* samples a second that come out. A pitch of 65536 is always 48000 */
-
 void mixer_play(const Start *start);
+/* Goes on in the middle, at a pack. The first samples can be a little wrong. */
+void mixer_play_from(const Start *start, int at);
 void mixer_change(const VoiceChange *change);
 void mixer_all_sounds(int volume, int low_pass);
 void mixer_volume(int voice, int left, int right);
+/* It fades within one block, because a cut would click. */
 void mixer_stop(int voice);
 void mixer_stop_place(uint32_t place);
 bool mixer_busy(int voice);
@@ -40,7 +42,7 @@ typedef struct {
 } Echo;
 #define ECHO_LINE 8192 /* samples, a power of two */
 #define ECHO_LASTS 5 /* seconds after the last sound that echoes */
-Echo echo_for(int rate);
+Echo make_echo(void);
 
 /* Some bytes of sound memory. They stay there until the next call for the same side. */
 const void *sound_memory_read(int side, uint32_t place, int bytes);

@@ -15,7 +15,7 @@ void stream_open(int rate)
 {
 	running = paused = ending = false;
 	pushed = heard = part = 0;
-	pitch = (uint32_t)((uint64_t)rate * 65536 / (uint32_t)mixer_rate);
+	pitch = (uint32_t)((uint64_t)rate * 65536 / MIXER_RATE);
 	level = wanted = 32768;
 }
 

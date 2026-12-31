@@ -13,6 +13,8 @@ mod watched;
 #[cfg(watched)]
 pub use watched::*;
 
+use crate::sound::Sound;
+
 /// Work for a thread in the background.
 pub type Work = alloc::boxed::Box<dyn FnOnce() + Send>;
 
@@ -58,15 +60,23 @@ pub mod part {
     pub const NUMBERED_NORMALS: u32 = 16;
 }
 
-/// A sound whose samples are in sound memory.
-pub struct MemorySound {
+/// What the mixer needs to start a sound.
+pub struct Start {
     pub voice: i32,
-    pub place: u32,
-    /// Samples.
-    pub length: u32,
-    pub repeats: bool,
+    pub sound: Sound,
+    pub mix: Mix,
     /// Milliseconds.
     pub wait: u32,
+    pub repeats: bool,
+}
+
+/// How the mixer plays a voice, in its own numbers. A volume of 32768 is as loud as the file, and one below 0 turns the wave over.
+#[derive(Clone, Copy, Debug)]
+pub struct Mix {
+    pub volume: (i32, i32),
+    pub echo: i32,
+    pub pitch: u32,
+    pub low_pass: i32,
 }
 
 /// A job for `engine/files.c`.
