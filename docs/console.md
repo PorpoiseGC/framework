@@ -46,7 +46,7 @@ It writes `out/moon-lander-release.dol`. A [`.dol`](glossary.md#dol) file is a G
 2. Start Swiss, and open the SD card.
 3. Choose the file, and press A.
 
-The game contains everything from `assets`. Files that it reads while it plays, with `read_file` or `Track`, must be on the SD card too.
+The game contains everything from `assets`. Files that it reads while it plays, with `read_file` or `Track`, must be on the SD card too. Put them beside the `.dol` file, in the folders that the paths name.
 
 A disc image that Swiss starts from an SD card cannot give your game its files. Swiss [stands in for the disc drive only for games made with Nintendo's tools](https://github.com/emukidid/swiss-gc/issues/807). Copy the `.dol` file and the files themselves instead.
 

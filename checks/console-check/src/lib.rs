@@ -91,6 +91,8 @@ struct Check {
     began: u64,
     shook: Option<u32>,
     file: Pending,
+    written: Pending<()>,
+    names: Pending<Vec<String>>,
     is_behind: bool,
     chip: Option<Chip>,
     sounds: Option<Sounds>,
@@ -129,6 +131,7 @@ impl Scene for Check {
             "rumble" => self.rumble(),
             "repeat" => self.repeat(),
             "presses" if just_pressed(A) => add_one(&check_presses),
+            "beside" => self.beside(),
             "lid" => self.lid(),
             "chip" | "chip_overlap" => self.chip.iter_mut().for_each(Chip::update),
             "sound" => self.sounds.iter_mut().for_each(Sounds::update),
@@ -236,6 +239,29 @@ impl Check {
     fn repeat(&mut self) {
         if menu_x() != 0 {
             log!("menu step at {}", self.updates);
+        }
+    }
+
+    /// One file is beside the program and at the root, and the other only at the root.
+    fn beside(&mut self) {
+        match self.updates {
+            60 => self.file = read_file("one.bin"),
+            90 => self.file = read_file("two.bin"),
+            120 => self.written = write_file("new.txt", b"new"),
+            150 => self.names = read_folder(""),
+            180 => self.written = write_file("notes/new.txt", b"new"),
+            210 => self.file = read_file("notes/new.txt"),
+            240 => self.written = write_file("nowhere/new.txt", b"new"),
+            _ => {}
+        }
+        if let Some(result) = self.file.take() {
+            log!("read {:?}", result.map(|bytes| bytes.len()));
+        }
+        if let Some(result) = self.written.take() {
+            log!("wrote {result:?}");
+        }
+        if let Some(result) = self.names.take() {
+            log!("names {result:?}");
         }
     }
 

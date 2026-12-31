@@ -1,4 +1,4 @@
-/* Files on an SD card, or else on the disc that started the program. The first SD card found is used: serial port 2, then slot B. */
+/* Files on an SD card, or else on the disc that started the program. A path is looked for beside the program first, and then at the root of the card. The first SD card found is used: serial port 2, then slot B. If the program came from slot B, that is tried first. */
 #include "internal.h"
 #include <dirent.h>
 #include <errno.h>
@@ -11,13 +11,31 @@
 
 #define AT_ONCE 32768
 
-typedef char Path[300];
+typedef char Path[600];
+
+static char beside[256]; /* the folder of the program, such as "games/". Empty at the root, and when nobody told us */
+
+/* A loader such as Swiss gives the path of the program, and calls the card in serial port 2 "sd" and the one in slot B "cardb". Returns whether it came from slot B. */
+static bool find_program(void)
+{
+	const char *path = __system_argv->argc > 0 ? __system_argv->argv[0] : "";
+	bool slot_b = !strncmp(path, "cardb:/", 7);
+	if (!slot_b && strncmp(path, "sd:/", 4))
+		return false;
+	const char *folder = strchr(path, '/') + 1, *name = strrchr(path, '/') + 1;
+	if ((size_t)(name - folder) < sizeof beside)
+		memcpy(beside, folder, (size_t)(name - folder));
+	return slot_b;
+}
 
 static bool mount(void)
 {
 	static bool mounted;
-	if (!mounted)
-		mounted = fatMountSimple("sd", get_io_gcsd2()) || fatMountSimple("sd", get_io_gcsdb());
+	if (mounted)
+		return true;
+	DISC_INTERFACE *ports[] = {get_io_gcsd2(), get_io_gcsdb()};
+	int first = find_program();
+	mounted = fatMountSimple("sd", ports[first]) || fatMountSimple("sd", ports[1 - first]);
 	return mounted;
 }
 
@@ -76,11 +94,11 @@ static int list_folder(Work *work, const char *path)
 /* Writes a new file beside the old one and then renames it, so a power cut never leaves half a file under the right name. */
 static int write_file(const Work *work, const char *path)
 {
-	char beside[sizeof(Path) + 8];
-	snprintf(beside, sizeof beside, "%s.new", path);
-	FILE *file = fopen(beside, "wb");
+	char new[sizeof(Path) + 8];
+	snprintf(new, sizeof new, "%s.new", path);
+	FILE *file = fopen(new, "wb");
 	if (!file)
-		return JOB_FAILED;
+		return errno == ENOENT || errno == ENOTDIR ? JOB_NOT_FOUND : JOB_FAILED;
 	bool good = fwrite(work->input, 1, work->input_bytes, file) == work->input_bytes;
 	bool full = !good && errno == ENOSPC;
 	if (fclose(file) != 0) {
@@ -88,17 +106,17 @@ static int write_file(const Work *work, const char *path)
 		good = false;
 	}
 	if (!good) {
-		remove(beside);
+		remove(new);
 		return full ? JOB_STORAGE_FULL : JOB_FAILED;
 	}
 	remove(path);
-	return rename(beside, path) == 0 ? JOB_FINE : JOB_FAILED;
+	return rename(new, path) == 0 ? JOB_FINE : JOB_FAILED;
 }
 
-static int work_on_card(Work *work)
+static int work_in(const char *folder, Work *work)
 {
 	Path path;
-	snprintf(path, sizeof path, "sd:/%s", work->what);
+	snprintf(path, sizeof path, "sd:/%s%s", folder, work->what);
 	switch (work->kind) {
 		case FILE_LIST:
 			return list_folder(work, path);
@@ -111,6 +129,14 @@ static int work_on_card(Work *work)
 		default:
 			return read_file(work, path, 0, -1);
 	}
+}
+
+static int work_on_card(Work *work)
+{
+	int answer = work_in(beside, work);
+	if (answer == JOB_NOT_FOUND && *beside)
+		answer = work_in("", work);
+	return answer == JOB_NOT_FOUND && work->kind == FILE_WRITE ? JOB_FAILED : answer;
 }
 
 static int work_on_disc(Work *work)

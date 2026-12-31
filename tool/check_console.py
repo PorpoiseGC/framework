@@ -20,7 +20,7 @@ from sd_card import MEGABYTES, Card
 from workspace import ROOT, home, output, use_project
 
 from gcdev import pack
-from gcdev.elf import ARGS_MARK
+from gcdev.elf import ARGS_MARK, Elf
 from gcdev.project import Project
 
 GAME = 'console-check'
@@ -30,6 +30,8 @@ PRESSES = 8
 BACK_BUTTONS_LIMIT = 8  # seconds of the Mac. A program that has START and Z ends after about three
 FROZEN_LIMIT = 40       # seconds of the Mac for three seconds of holding, two of waiting, and a save
 SLOWER_THAN_A_PRESS = 1500   # Dolphin holds Reset down for half a second
+ROOM_FOR_SETTINGS = 128 # bytes. The path of the program follows them
+PATH_FOLLOWS = 0x5F617267   # "_arg", which a loader writes before the address of the path
 DOLPHINS_AT_ONCE = 6    # without --jobs
 QUIET_CROWD = 700     # the 28 tones that keep the chip busy are not louder
 QUIET = 40              # of 32768
@@ -73,6 +75,14 @@ def tune():
     return (b'TRK1' + struct.pack('>3I', packs * 16, 0, 32000) + predictors * 2).ljust(96, b'\0') + pack * 2 * packs
 
 
+def place_in_dol(program, address):
+    """Returns where the byte with this address is in the file. A .dol has 18 sections at most."""
+    for start, first, size in zip(*(struct.unpack_from('>18I', program, at) for at in (0, 0x48, 0x90)), strict=True):
+        if first <= address < first + size:
+            return start + address - first
+    raise SystemExit(f'the program has nothing at {address:#x}')
+
+
 class ConsoleCheck:
     def __init__(self):
         self.elf, _ = build(GAME)
@@ -109,6 +119,7 @@ class ConsoleCheck:
             ('failed_work', self.failed_work, 0, False),
             ('sound', self.sound, 0, False),
             ('sound, chip', self.sound, 0, False),
+            ('beside', self.beside, 0, False),
             ('lid', self.lid, 0, True),
             ('lid closes', self.lid_closes, 0, True),
         ]
@@ -140,6 +151,9 @@ class ConsoleCheck:
             settings=settings, sd=self.tune if kind is Listening else None,
         )
         dolphin.approved = home(GAME) / 'approved'
+        if flow == self.beside:
+            dolphin.sd = self.card_with_folder()
+            dolphin.program = self.started_from('sd:/games/check.dol', 'what=beside')
         if from_disc:
             dolphin.program = self.disc(label, f'what={what}', twice=flow == self.lid_closes)
         return dolphin.run(flow)
@@ -301,6 +315,13 @@ class ConsoleCheck:
         lasted = sum(seconds for seconds, *_ in after)
         gc.expect(lasted > .85, f'the tone was heard for {lasted:.2f} s of 1.5, and the chip gets half a second to answer')
 
+    def beside(self, gc):
+        """Files are looked for in the folder of the program, and then at the root of the card."""
+        gc.wait_log(r'wrote Err\(Failed\)', 30)
+        said = re.findall(r'(?:read|wrote|names) (?:Ok|Err).*', gc.text)
+        right = ['read Ok(3)', 'read Ok(7)', 'wrote Ok(())', 'names Ok(["check.dol", "one.bin", "new.txt"])', 'wrote Ok(())', 'read Ok(3)', 'wrote Err(Failed)']
+        gc.expect(said == right, f'the files were {said}')
+
     def lid(self, gc):
         """The lid stays open. The player must see a message, and the memory card must still work."""
         gc.wait_value('check_updates', lambda updates: updates > 500, timeout=20)
@@ -329,6 +350,25 @@ class ConsoleCheck:
         at = program.index(ARGS_MARK)
         program[at:at + 256] = f'{args};see=1'.encode().ljust(256, b'\0')
         return bytes(program)
+
+    def card_with_folder(self):
+        image = output(GAME) / 'beside.img'
+        card = Card(MEGABYTES)
+        card.save(image, card.folder({'games': {'check.dol': b'x', 'one.bin': bytes(3)}, 'notes': {'old.txt': b'x'}, 'one.bin': bytes(5), 'two.bin': bytes(7)}, is_root=True))
+        return image
+
+    def started_from(self, path, args):
+        """Returns a file with the program, which knows where it was started from. A loader such as Swiss writes the path behind the first instruction in the same way."""
+        program = bytearray(self.program_with(args))
+        words = path.encode() + b'\0'
+        words_at = Elf(self.elf).address('gcdev_args') + ROOM_FOR_SETTINGS
+        at = place_in_dol(program, words_at)
+        program[at:at + len(words)] = words
+        first, = struct.unpack_from('>I', program, 0xE0)
+        struct.pack_into('>3I', program, place_in_dol(program, first + 8), PATH_FOLLOWS, words_at, len(words))
+        file = output(GAME) / 'beside.dol'
+        file.write_bytes(program)
+        return file
 
     def disc(self, label, args, twice):
         """Makes a disc with this program, two files, and the same program once more as one that freezes."""

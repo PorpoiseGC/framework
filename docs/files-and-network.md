@@ -54,7 +54,9 @@ The last part is a [test](testing.md) and belongs in `src/tests.rs`. `with_file`
 
 If something goes wrong, the result is a [`FileError`](api/files.md), such as `NotFound` or `NoCard`. `message()` returns a sentence for the player.
 
-Porpoise uses the first card that it finds, in Serial Port 2 or else in memory card slot B. If the game was started from a disc, files that are not on the card are read from the disc.
+A path starts at the folder of your `.dol` file. If nothing is there, Porpoise looks at the root of the card. So a player can keep your game and its files in any folder. A program that starts yours has to say where it is, as Swiss does. If it does not, paths start at the root.
+
+Porpoise uses the first card that it finds, in Serial Port 2 or else in memory card slot B. If your game was started from slot B, it looks there first. If the game was started from a disc, files that are not on the card are read from the disc.
 
 `porpoise dev` and `porpoise play` have no SD card. To try your files in [Dolphin](glossary.md#dolphin), [give a script an SD card](scripts.md#settings-for-a-script).
 
