@@ -41,6 +41,8 @@ pub struct Pretend {
     pub listening: super::Listening,
     #[cfg(not(target_os = "none"))]
     pub voices: super::Voices,
+    #[cfg(not(target_os = "none"))]
+    pub tracks: [Option<super::Track>; 4],
     pub log: Vec<String>,
     pub times: super::FrameTimes,
     /// The message of the panic, in Dolphin.

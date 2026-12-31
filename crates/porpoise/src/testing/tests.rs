@@ -22,7 +22,7 @@ fn expect_words(message: String, words: impl Display) {
 }
 
 const fn sound(name: &'static str) -> Sound {
-    Sound { channels: &[], length: 1, rate: 48_000, loop_start: None, name }
+    Sound { channels: &[], length: 1, rate: 48_000, loop_start: None, name, place: 0 }
 }
 const BEEP: Sound = sound("BEEP");
 const BOOM: Sound = sound("BOOM");

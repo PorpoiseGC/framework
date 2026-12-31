@@ -29,7 +29,7 @@ from tutorial import PAGE, Stuck, follow
 ROOT = Path(__file__).resolve().parent.parent
 HOME = ROOT / 'target' / 'docs-check'
 ASSETS = ROOT / 'docs/assets'
-MORE_NAMES = {'walk.png': 'star.png', 'tune.wav': 'coin.wav', 'boulder.obj': 'rock.obj'}      # that the examples use
+MORE_NAMES = {'walk.png': 'star.png', 'tune.wav': 'coin.wav', 'step_1.wav': 'coin.wav', 'step_2.wav': 'coin.wav', 'step_3.wav': 'coin.wav', 'boulder.obj': 'rock.obj'}      # that the examples use
 RECIPES = [ROOT / 'README.md', *sorted(set((ROOT / 'docs').rglob('*.md')) - {PAGE})]
 VIEW_SCENE = '''#[derive(Default)]
 struct Shown {{ lives: u32, music: bool, volume: i32, level: usize }}

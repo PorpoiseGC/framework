@@ -1,8 +1,9 @@
 //! The voices of the simulated console. Each plays for as long as on a real one, so all of them can be in use.
 use super::console;
-use crate::sound::Start;
+use crate::sys::{Mix, Start};
 
 const RATE: f32 = 48000.0 / 65536.0 / 60.0; // samples in an update, for each step of the pitch
+const VOICES: usize = 44;
 
 /// The sound that a voice plays.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -14,8 +15,13 @@ pub struct Voice {
     samples_left: f32,
 }
 
-#[derive(Default)]
-pub struct Voices(pub [Option<Voice>; 16]);
+pub struct Voices(pub [Option<Voice>; VOICES]);
+
+impl Default for Voices {
+    fn default() -> Voices {
+        Voices([None; VOICES])
+    }
+}
 
 impl Voices {
     /// Plays all voices for one update.
@@ -30,16 +36,16 @@ impl Voices {
 }
 
 pub fn play<const N: usize>(starts: [Start; N]) {
-    for Start { voice, sound, volume, pitch, repeats } in starts {
+    for Start { voice, sound, mix: Mix { volume, pitch, .. }, repeats, .. } in starts {
         let new = Voice { name: sound.name, volume, pitch, repeats, samples_left: sound.length as f32 };
         console(|c| c.voices.0[voice as usize] = Some(new));
     }
 }
 
-pub fn volume(voice: i32, volume: (i32, i32)) {
+pub fn voice_change(voice: i32, Mix { volume, pitch, .. }: Mix) {
     console(|c| {
-        if let Some(voice) = &mut c.voices.0[voice as usize] {
-            voice.volume = volume;
+        if let Some(Some(voice)) = c.voices.0.get_mut(voice as usize) {
+            (voice.volume, voice.pitch) = (volume, pitch);
         }
     });
 }

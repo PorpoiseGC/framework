@@ -16,7 +16,7 @@ typedef struct {
 
 typedef struct {
 	Start sound;
-	bool on;
+	bool on, stopping;
 	int at; /* the next sample to play */
 	bool unpacked; /* `now` holds the samples around `at` */
 	Channel channels[SIDES];
@@ -35,41 +35,35 @@ static int32_t echo_line[SIDES][ECHO_LINE];
 static int echo_at, echo_last[SIDES], echo_left; /* samples until the echo has died away */
 static int all_level = 32768, all_wanted = 32768, all_share, all_filtered[SIDES];
 static int held = 32767; /* the limiter's volume */
-int mixer_rate = MIXER_RATE;
 bool mixer_limits;
 uint32_t mixer_cut;
 
 int low_pass_share(int hertz)
 {
-	if (hertz <= 0 || hertz >= mixer_rate / 2)
+	if (hertz <= 0 || hertz >= MIXER_RATE / 2)
 		return 0;
-	int share = (int)(32767.0f * (1.0f - expf(-6.2831853f * (float)hertz / (float)mixer_rate)));
+	int share = (int)(32767.0f * (1.0f - expf(-6.2831853f * (float)hertz / MIXER_RATE)));
 	return share > 0 ? share : 1;
 }
 
 int limiter_rise(int from, int count)
 {
-	int rise = (int)((int64_t)(32767 - from) * count * 5 / mixer_rate);
+	int rise = (int)((int64_t)(32767 - from) * count * 5 / MIXER_RATE);
 	return from + (rise > 0 || from == 32767 ? rise : 1);
 }
 
 /* The delays are counted at 32,000 samples a second. */
-Echo echo_for(int rate)
+Echo make_echo(void)
 {
 	static const int back[4] = {2911, 3643, 1277, 1709};
 	Echo echo = {.feed = 16384, .again = 26214, .wet = 13763, .wet_again = 6881};
 	for (int i = 0; i < 4; i++)
-		echo.back[i] = back[i] * (rate / 1000) / 32;
-	float through = 1.0f - powf(0.58f, 32000.0f / (float)rate);
+		echo.back[i] = back[i] * (MIXER_RATE / 1000) / 32;
+	float through = 1.0f - powf(0.58f, 32000.0f / MIXER_RATE);
 	echo.near = (int)(through * 0.6f * 32768);
 	echo.cross = (int)(through * 0.4f * 32768);
 	echo.keep = 32768 - echo.near - echo.cross;
 	return echo;
-}
-
-static uint32_t step_for(uint32_t pitch)
-{
-	return (uint32_t)((uint64_t)pitch * MIXER_RATE / (uint32_t)mixer_rate);
 }
 
 static int16_t in_range(int value)
@@ -247,6 +241,10 @@ static int next_share(int share, int wanted)
 static void add_voice(Voice *voice, int32_t *sum, int32_t *echo, int count)
 {
 	static int16_t left[MIXER_MOST], right[MIXER_MOST];
+	if (voice->stopping && voice->wait) {
+		voice->on = false;
+		return;
+	}
 	if (voice->wait >= count) {
 		voice->wait -= count;
 		return;
@@ -256,6 +254,10 @@ static void add_voice(Voice *voice, int32_t *sum, int32_t *echo, int count)
 	for (int side = 0; side < SIDES; side++)
 		is_silent &= !voice->level[side] && !voice->wanted[side];
 	const Start *sound = &voice->sound;
+	if (voice->stopping && is_silent) {
+		voice->on = false;
+		return;
+	}
 	if (sound->track && (is_silent || !track_has(&tracks[sound->track - 1], (uint32_t)((uint64_t)voice->step * (uint32_t)count >> 16) + 3)))
 		return; /* it waits where it is */
 
@@ -276,17 +278,18 @@ static void add_voice(Voice *voice, int32_t *sum, int32_t *echo, int count)
 	if (from || to) {
 		for (int side = 0; side < sound->channels; side++)
 			add_side(echo, out[side], taken, count, from, to);
-		echo_left = ECHO_LASTS * mixer_rate;
+		echo_left = ECHO_LASTS * MIXER_RATE;
 	}
 	voice->level[ECHO] = voice->wanted[ECHO];
+	if (voice->stopping)
+		voice->on = false;
 }
 
 static void add_echo(int32_t *sum, const int32_t *sent, int count)
 {
 	static Echo echo;
-	static int rate;
-	if (rate != mixer_rate)
-		echo = echo_for(rate = mixer_rate);
+	if (!echo.keep)
+		echo = make_echo();
 	int a = echo_last[0], b = echo_last[1];
 	for (int i = 0; i < count; i++) {
 		int back[4];
@@ -385,34 +388,45 @@ void mixer_play(const Start *start)
 	voice->level[1] = voice->wanted[1] = start->right;
 	voice->level[ECHO] = voice->wanted[ECHO] = start->echo;
 	voice->share = voice->share_wanted = low_pass_share(start->low_pass);
-	voice->wait = start->wait * (mixer_rate / 1000);
-	voice->step = step_for(start->pitch);
+	voice->wait = start->wait * (MIXER_RATE / 1000);
+	voice->step = start->pitch;
 	voice->part = 2 * PLAIN_PITCH; /* takes the first two samples at once */
 	voice->on = start->length > 0;
 }
 
 void mixer_volume(int voice, int left, int right)
 {
+	if (voices[voice].stopping)
+		return;
 	voices[voice].wanted[0] = left;
 	voices[voice].wanted[1] = right;
 }
 
+void mixer_play_from(const Start *start, int at)
+{
+	mixer_play(start);
+	voices[start->voice].at = at / PACK * PACK;
+}
+
 void mixer_stop(int voice)
 {
-	voices[voice].on = false;
+	voices[voice].stopping = true;
+	memset(voices[voice].wanted, 0, sizeof voices[voice].wanted);
 }
 
 bool mixer_busy(int voice)
 {
-	return voices[voice].on;
+	return voices[voice].on && !voices[voice].stopping;
 }
 
 void mixer_change(const VoiceChange *change)
 {
 	Voice *voice = &voices[change->voice];
+	if (voice->stopping)
+		return;
 	mixer_volume(change->voice, change->left, change->right);
 	voice->wanted[ECHO] = change->echo;
-	voice->step = step_for(change->pitch);
+	voice->step = change->pitch;
 	voice->share_wanted = low_pass_share(change->low_pass);
 }
 
@@ -424,7 +438,7 @@ void mixer_all_sounds(int volume, int low_pass)
 
 void mixer_stop_place(uint32_t place)
 {
-	for (Voice *voice = voices; voice < voices + VOICES; voice++)
-		if (voice->sound.place[0] == place || voice->sound.place[1] == place)
-			voice->on = false;
+	for (int voice = 0; voice < VOICES; voice++)
+		if (voices[voice].sound.place[0] == place || voices[voice].sound.place[1] == place)
+			mixer_stop(voice);
 }

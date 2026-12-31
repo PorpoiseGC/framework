@@ -1,9 +1,11 @@
 //! The mixer: `engine/sound.c`.
 use crate::{
-    sound::{Sound, Start, Tone},
-    sys::{Aligned, MemorySound},
+    sound::Sound,
+    sys::{Aligned, Mix, Start},
 };
 use core::ptr;
+
+const TRACK_1: i32 = 44; // its voice
 
 /// The layout matches `engine/engine.h`.
 #[repr(C)]
@@ -45,11 +47,12 @@ struct EngineChange {
 
 unsafe extern "C" {
     fn eng_play(starts: *const EngineStart, count: i32);
-    fn eng_voice_volume(voice: i32, left: i32, right: i32);
     fn eng_voice_stop(voice: i32);
     fn eng_voice_busy(voice: i32) -> i32;
     fn eng_sound_late() -> i32;
     fn eng_voice_change(change: *const EngineChange);
+    fn eng_sound_mono(mono: i32);
+    fn eng_sound_is_mono() -> i32;
     fn eng_all_sounds(volume: i32, low_pass: i32);
     fn eng_sound_chip() -> i32;
     fn eng_sound_chip_load() -> i32;
@@ -76,7 +79,8 @@ unsafe extern "C" {
 }
 
 fn for_engine(start: &Start) -> EngineStart {
-    let Sound { channels, length, loop_start, .. } = start.sound;
+    let Sound { channels, length, loop_start, place, .. } = start.sound;
+    let Mix { volume: (left, right), echo, pitch, low_pass } = start.mix;
     let channel = |side: usize| match channels.get(side) {
         Some(channel) => {
             EngineChannel { packed: channel.packed.as_ptr(), guesses: channel.guesses.as_ptr(), before: channel.before }
@@ -85,18 +89,18 @@ fn for_engine(start: &Start) -> EngineStart {
     };
     EngineStart {
         voice: start.voice,
-        left: start.volume.0,
-        right: start.volume.1,
-        pitch: start.pitch,
+        left,
+        right,
+        pitch,
         length: length as i32,
         loop_start: if start.repeats { loop_start.unwrap_or(0) as i32 } else { -1 },
-        channels: channels.len() as i32,
+        channels: channels.len().max(1) as i32,
         channel: [channel(0), channel(1)],
-        place: [0; 2],
-        plain: 0,
-        low_pass: 0,
-        echo: 0,
-        wait: 0,
+        place: [place, 0],
+        plain: (place != 0) as i32,
+        low_pass,
+        echo,
+        wait: start.wait as i32,
         is_music: (start.voice == 0) as i32,
         track: 0,
     }
@@ -106,10 +110,6 @@ fn for_engine(start: &Start) -> EngineStart {
 pub fn play<const N: usize>(starts: [Start; N]) {
     let starts = starts.each_ref().map(for_engine);
     unsafe { eng_play(starts.as_ptr(), N as i32) }
-}
-
-pub fn volume(voice: i32, (left, right): (i32, i32)) {
-    unsafe { eng_voice_volume(voice, left, right) }
 }
 
 pub fn silence(voice: i32) {
@@ -162,43 +162,16 @@ pub fn stream_volume(volume: i32) {
     unsafe { eng_stream_volume(volume) }
 }
 
-fn change_for(voice: i32, tone: Tone, rate: u32) -> EngineChange {
-    let whole = |volume: f32| (volume.clamp(0.0, 2.0) * 32768.0) as i32;
-    EngineChange {
-        voice,
-        left: whole(tone.left),
-        right: whole(tone.right),
-        echo: whole(tone.echo),
-        pitch: (rate as f32 * tone.pitch * (65536.0 / 48000.0)) as u32,
-        low_pass: tone.low_pass as i32,
-    }
+pub fn voice_change(voice: i32, Mix { volume: (left, right), echo, pitch, low_pass }: Mix) {
+    unsafe { eng_voice_change(&EngineChange { voice, left, right, echo, pitch, low_pass }) }
 }
 
-pub fn play_from_memory(sound: MemorySound, tone: Tone, rate: u32) {
-    let EngineChange { voice, left, right, echo, pitch, low_pass } = change_for(sound.voice, tone, rate);
-    let none = EngineChannel { packed: ptr::null(), guesses: ptr::null(), before: [0; 2] };
-    let start = EngineStart {
-        voice,
-        left,
-        right,
-        pitch,
-        length: sound.length as i32,
-        loop_start: if sound.repeats { 0 } else { -1 },
-        channels: 1,
-        channel: [none; 2],
-        place: [sound.place, 0],
-        plain: 1,
-        low_pass,
-        echo,
-        wait: sound.wait as i32,
-        is_music: 0,
-        track: 0,
-    };
-    unsafe { eng_play(&start, 1) }
+pub fn is_mono() -> bool {
+    unsafe { eng_sound_is_mono() != 0 }
 }
 
-pub fn voice_change(voice: i32, tone: Tone, rate: u32) {
-    unsafe { eng_voice_change(&change_for(voice, tone, rate)) }
+pub fn set_mono(mono: bool) {
+    unsafe { eng_sound_mono(mono as i32) }
 }
 
 pub fn all_sounds(volume: i32, low_pass: i32) {
@@ -254,6 +227,11 @@ pub fn track_finish(number: i32) {
 
 pub fn track_waiting(number: i32) -> usize {
     unsafe { eng_track_waiting(number) as usize }
+}
+
+/// Whether the last sample of a finished track was played.
+pub fn track_has_ended(number: i32) -> bool {
+    unsafe { eng_voice_busy(TRACK_1 - 1 + number) == 0 }
 }
 
 pub fn track_gaps(number: i32) -> u32 {

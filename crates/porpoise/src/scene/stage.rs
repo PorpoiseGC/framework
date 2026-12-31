@@ -166,6 +166,7 @@ fn tell_reset() -> bool {
 
 /// Runs one update: 1/60 of a second of the game.
 pub(crate) fn update_once() {
+    crate::sound::update();
     state().inputs.step();
     let is_leaving = tell_reset();
     if !is_leaving && save::ask() {

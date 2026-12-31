@@ -50,7 +50,7 @@ pub fn write(code: &mut String, name: &str, sound: &Sound) -> Result<()> {
     writeln!(
         code,
         "pub static {name}: ::porpoise::sound::Sound = ::porpoise::sound::Sound {{ channels: &[{channels}], \
-         length: {length}, rate: {rate}, loop_start: {loop_start:?}, name: {called:?} }};"
+         length: {length}, rate: {rate}, loop_start: {loop_start:?}, name: {called:?}, place: 0 }};"
     )?;
     Ok(())
 }

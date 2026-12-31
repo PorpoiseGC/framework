@@ -158,7 +158,7 @@ typedef struct {
 
 typedef struct {
 	int32_t voice;
-	int32_t left, right;
+	int32_t left, right; /* one below 0 turns the wave over, which a surround receiver plays behind the player */
 	uint32_t pitch; /* 65536 is 48000 samples a second */
 	int32_t length; /* samples */
 	int32_t loop_start; /* in samples, or -1 for a sound that does not loop */
@@ -181,12 +181,14 @@ typedef struct {
 	int32_t low_pass;
 } VoiceChange;
 
-/* Starts all sounds at the same moment. */
+/* Starts all sounds at the same moment. A voice that still plays fades first. */
 void eng_play(const Start *starts, int count);
-void eng_voice_volume(int voice, int left, int right);
 void eng_voice_stop(int voice);
 int eng_voice_busy(int voice);
 void eng_voice_change(const VoiceChange *change);
+/* With 1, both speakers play the same. It starts as the console's own setting says. */
+void eng_sound_mono(int mono);
+int eng_sound_is_mono(void);
 /* The volume of all sounds but the music, and their low-pass in Hz or 0. */
 void eng_all_sounds(int volume, int low_pass);
 /* Whether the sound chip mixes. If not, the processor does. */
@@ -204,7 +206,7 @@ uint32_t eng_sound_memory_left(void);
 
 /* A track plays packed music that comes while it plays. Each side has a ring of `packs` times 14 samples in sound memory. */
 #define TRACKS 4
-#define TRACK_PACKS 8192 /* 3.6 seconds at 32,000 samples a second */
+#define TRACK_PACKS 8192 /* 2.4 seconds at 48,000 samples a second */
 /* Returns the number of the track, or 0. Track 1 has the voice VOICES - TRACKS, and so on. */
 int eng_track_open(const int16_t *guesses, int rate);
 void eng_track_close(int track);
@@ -216,7 +218,7 @@ void eng_track_push(int track, const uint8_t *packs, int count);
 void eng_track_finish(int track);
 int eng_track_waiting(int track); /* packs that are not heard yet */
 int eng_track_gaps(int track); /* blocks without enough samples */
-/* How many blocks of sound were not ready in time. */
+/* How many blocks of sound were not ready in time. They are silent. */
 int eng_sound_late(void);
 
 /* One stream of samples that the game makes while they play: stream.c. */
