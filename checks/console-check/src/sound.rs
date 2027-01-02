@@ -13,9 +13,16 @@ const LEFT: Tone = Tone::new().stereo_volume(0.5, 0.25);
 const AT_ONCE: usize = 59; // one for each voice, and more than the chip has time for
 
 unsafe extern "C" {
+    fn AUDIO_StopDMA();
+    fn DSP_RegisterCallback(callback: Option<extern "C" fn()>) -> Option<extern "C" fn()>;
     fn gettime() -> u64;
     fn LWP_GetSelf() -> u32;
     fn LWP_SetThreadPriority(thread: u32, priority: u32);
+}
+
+// Leave one message unread and restore the usual handler for the next interrupt.
+extern "C" fn miss_one_reply() {
+    unsafe { DSP_RegisterCallback(None) };
 }
 
 const TENTH: u64 = 4_050_000; // a tenth of a second
@@ -54,6 +61,19 @@ impl Sounds {
         let held = LoopingSound::start(self.tone.sound(), 0.0);
         held.change(tone);
         self.held = Some(held);
+    }
+    pub fn recovery(&mut self) {
+        self.updates += 1;
+        match self.updates {
+            30 | 150 | 270 => self.hold(LEFT),
+            60 | 180 | 300 => self.held = None,
+            90 => unsafe { AUDIO_StopDMA() },
+            210 => {
+                unsafe { DSP_RegisterCallback(Some(miss_one_reply)) };
+            }
+            330 => log!("finished three tones {:?}", porpoise::sound::recoveries()),
+            _ => {}
+        }
     }
     pub fn update(&mut self) {
         self.updates += 1;

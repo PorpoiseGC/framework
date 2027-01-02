@@ -518,6 +518,11 @@ pub struct ChipLoad {
     pub memory_left: u32,
 }
 
+/// Returns two counts since the game started. The first counts restarts of the sound output. The second counts replies from the sound chip that the mixer found after missing an interrupt.
+pub fn recoveries() -> (u32, u32) {
+    sys::sound_recoveries()
+}
+
 /// Returns how busy the sound chip is, and what it mixes.
 pub fn chip_load() -> ChipLoad {
     let voices = state().voices.plays().filter(|(_, voice)| voice.costs_now() > 0).count() as u32;

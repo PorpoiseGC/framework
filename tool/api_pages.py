@@ -86,7 +86,7 @@ PAGES = [
         'Play long music from a file': 'Track',
         'Play sounds that the game made': 'Samples',
         'Make sound while the game runs': 'Stream',
-        'See how busy the sound chip is': 'chip_load ChipLoad',
+        'See how busy the sound chip is': 'chip_load ChipLoad recoveries',
     }),
     Page('saving', 'Saving', ('Save progress', 'saving.md'), ['storage/save.rs', 'storage/saveable.rs'], 'Store Label Setting read match_screenshot tell write', {
         'Save and load a value': 'save load Saved',

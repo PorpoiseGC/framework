@@ -227,6 +227,9 @@ int eng_track_waiting(int track); /* packs that did not play yet */
 int eng_track_gaps(int track); /* blocks that were silent, because too few samples were pushed */
 /* Returns how many blocks of sound were not ready in time. The sound fades out and in at each. */
 int eng_sound_late(void);
+/* Output restarts and missed replies from the sound chip since the program started. */
+uint32_t eng_sound_restarts(void);
+uint32_t eng_sound_replies(void);
 
 /* One stream of samples that the game makes while they play: stream.c. */
 void eng_stream_open(int rate);

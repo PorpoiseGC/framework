@@ -1,5 +1,6 @@
 /* Tests `stream.c` on the Mac. `check_stream.py` runs it. */
 #include "sound.h"
+#include "read_retry.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -22,6 +23,9 @@ static void mix(void)
 
 int main(void)
 {
+	unsigned int failures = 0;
+	check(retry_read(&failures) && retry_read(&failures) && retry_read(&failures), "a reader may retry three times");
+	check(!retry_read(&failures), "a broken card cannot keep a reader busy forever");
 	static int16_t line[4096][2];
 	for (int i = 0; i < 4096; i++)
 		line[i][0] = line[i][1] = (int16_t)(i * 4);

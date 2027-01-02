@@ -28,6 +28,7 @@ static volatile bool on;
 static bool is_mono;
 static Next nexts[VOICES];
 static u32 silent_from[VOICES]; /* the block in which the previous sound of each voice has faded out */
+static volatile u32 output_restarts;
 static sem_t wake;
 static lwp_t mixer;
 
@@ -95,11 +96,31 @@ static void mix_block(s16 *block)
 	DCFlushRange(block, sizeof blocks[0]);
 }
 
+u32 eng_sound_restarts(void)
+{
+	return output_restarts;
+}
+
+/* An underrun still wakes the mixer. Restart only if the output callback itself stopped. */
+static void wait_for_output(void)
+{
+	if (LWP_SemTimedWait(wake, SOUND_TIMEOUT) != ETIMEDOUT)
+		return;
+	u32 level = IRQ_Disable();
+	if (on && LWP_SemTryWait(wake) != 0) {
+		__UnmaskIrq(IM_DSP_AI);
+		AUDIO_StopDMA();
+		AUDIO_StartDMA();
+		output_restarts++;
+	}
+	IRQ_Restore(level);
+}
+
 static void *mix(void *unused)
 {
 	(void)unused;
 	while (on) {
-		LWP_SemWait(wake);
+		wait_for_output();
 		while (on && mixed < playing + AHEAD) {
 			mix_block(blocks[(mixed + 1) % BLOCKS]);
 			mixed++;
@@ -133,9 +154,9 @@ void sound_start(void)
 
 void sound_stop(void)
 {
+	on = false;
 	AUDIO_StopDMA();
 	AUDIO_RegisterDMACallback(NULL);
-	on = false;
 	LWP_SemPost(wake);
 }
 

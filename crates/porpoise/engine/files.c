@@ -1,5 +1,6 @@
 /* Files on an SD card, or else on the disc that started the program. A path starts at the folder of the program. If nothing is there, it starts at the root of the card. The first SD card found is used: serial port 2, then slot B. If the program came from slot B, that is tried first. */
 #include "internal.h"
+#include "read_retry.h"
 #include <dirent.h>
 #include <errno.h>
 #include <fat.h>
@@ -41,11 +42,22 @@ static bool mount(void)
 
 static bool fill(u8 *data, long size, FILE *file)
 {
+	long start = ftell(file);
+	unsigned int failures = 0;
 	for (long at = 0; at < size;) {
 		size_t want = size - at < AT_ONCE ? (size_t)(size - at) : AT_ONCE;
 		size_t got = fread(data + at, 1, want, file);
-		if (got == 0)
+		if (ferror(file)) {
+			if (start < 0 || !retry_read(&failures))
+				return false;
+			clearerr(file);
+			if (fseek(file, start + at, SEEK_SET))
+				return false;
+			continue;
+		}
+		if (!got)
 			return false;
+		failures = 0;
 		at += (long)got;
 	}
 	return true;

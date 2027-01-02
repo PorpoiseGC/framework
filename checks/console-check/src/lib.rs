@@ -120,7 +120,7 @@ impl Scene for Check {
             atexit(tell_the_exit);
         }
         self.chip = self.what.starts_with("chip").then(Chip::new);
-        self.sounds = (self.what == "sound").then(Sounds::new);
+        self.sounds = matches!(&*self.what, "sound" | "recovery").then(Sounds::new);
         self.edges = (self.what == "edges").then(Edges::new);
         overlap_frames(self.what.ends_with("overlap"));
         log_slow_frames(self.what == "log");
@@ -139,6 +139,7 @@ impl Scene for Check {
             "lid" => self.lid(),
             "chip" | "chip_overlap" => self.chip.iter_mut().for_each(Chip::update),
             "sound" => self.sounds.iter_mut().for_each(Sounds::update),
+            "recovery" => self.sounds.iter_mut().for_each(Sounds::recovery),
             "edges" => self.edges.iter_mut().for_each(Edges::update),
             "log" if self.updates == 180 => {
                 let stats = frame_stats();
