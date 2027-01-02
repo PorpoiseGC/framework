@@ -70,7 +70,7 @@ This game reads the file with `read_file("levels/one.txt")`. The path starts at 
 If the file is not there, Porpoise tries:
 
 1. `levels/one.txt` from the root of the card.
-2. `levels/one.txt` on the disc, if the game was started from a disc.
+2. `levels/one.txt` on the disc, if the game was started from a disc. This also works when [Swiss](glossary.md#swiss) started a disc image from the SD card.
 
 The program that starts your game must tell Porpoise the folder, as [Swiss](glossary.md#swiss) does. If it does not, Porpoise uses only the root of the card and the disc.
 

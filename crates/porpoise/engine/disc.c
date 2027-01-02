@@ -8,6 +8,7 @@
 #include <string.h>
 
 #define DISC_MARK 0xC2339F3D /* the console leaves this in memory when it started from a disc */
+#define DISC_MARK_AT 0x1C
 #define DISC_OFFSETS 0x420 /* on the disc: where the program and the list of files are */
 #define DISC_UNIT 32 /* the drive reads multiples of 32 bytes, to an address that is a multiple of 32 */
 #define FIRST_TRY_PRIORITY 2
@@ -22,6 +23,7 @@ typedef struct {
 
 static Entry *entries;
 static const char *names;
+static FILE *image; /* the disc image on the SD card that started the program, or NULL for a disc in the drive */
 static u32 launcher_offset; /* of the program that the disc starts with */
 
 static bool is_folder(const Entry *entry)
@@ -38,6 +40,8 @@ static bool read_disc(void *to, u32 bytes, u32 from)
 {
 	static dvdcmdblk command;
 	bytes = (bytes + DISC_UNIT - 1) & ~(u32)(DISC_UNIT - 1);
+	if (image)
+		return !fseek(image, (long)from, SEEK_SET) && read_all(to, (long)bytes, image);
 	DCInvalidateRange(to, bytes);
 	return DVD_ReadAbsPrio(&command, to, bytes, from, FIRST_TRY_PRIORITY) > 0;
 }
@@ -60,7 +64,23 @@ int eng_disc_trouble(void)
 
 static bool started_from_disc(void)
 {
-	return *(const u32 *)0x8000001C == DISC_MARK;
+	return *(const u32 *)(0x80000000 + DISC_MARK_AT) == DISC_MARK;
+}
+
+/* Does nothing if the file is not a disc image, such as a program that was started on its own. */
+void disc_use_image(const char *path)
+{
+	u32 mark = 0;
+	image = fopen(path, "rb");
+	if (image && (fseek(image, DISC_MARK_AT, SEEK_SET) || fread(&mark, sizeof mark, 1, image) != 1 || mark != DISC_MARK)) {
+		fclose(image);
+		image = NULL;
+	}
+}
+
+bool disc_is_image(void)
+{
+	return image != NULL;
 }
 
 bool disc_open(void)
@@ -68,9 +88,11 @@ bool disc_open(void)
 	static u32 places[8] ATTRIBUTE_ALIGN(DISC_UNIT);
 	if (entries)
 		return true;
-	if (!started_from_disc())
-		return false;
-	DVD_Init();
+	if (!image) {
+		if (!started_from_disc())
+			return false;
+		DVD_Init();
+	}
 	if (!read_disc(places, sizeof places, DISC_OFFSETS))
 		return false;
 	launcher_offset = places[0];
@@ -156,7 +178,7 @@ static void put_loader_in_place(void)
 
 int eng_start_program(const char *path, int back_buttons)
 {
-	const Entry *file = disc_open() ? find(path) : NULL;
+	const Entry *file = !image && disc_open() ? find(path) : NULL; /* the loader reads only the drive */
 	if (!file || is_folder(file))
 		return 0;
 	put_loader_in_place();

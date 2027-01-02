@@ -1,4 +1,4 @@
-/* Files on an SD card, or else on the disc that started the program. A path starts at the folder of the program. If nothing is there, it starts at the root of the card. The first SD card found is used: serial port 2, then slot B. If the program came from slot B, that is tried first. */
+/* Files on an SD card, or else on the disc that started the program. Swiss can start a disc image from the SD card, and then that image is the disc. A path starts at the folder of the program. If nothing is there, it starts at the root of the card. The first SD card found is used: serial port 2, then slot B. If the program came from slot B, that is tried first. */
 #include "internal.h"
 #include "read_retry.h"
 #include <dirent.h>
@@ -29,6 +29,15 @@ static bool find_program(void)
 	return slot_b;
 }
 
+/* If the program came from a disc image on this card, its files are read from there. Swiss does not pass the disc reads of homebrew on to the card. */
+static void open_image(void)
+{
+	const char *path = __system_argv->argc > 0 ? strchr(__system_argv->argv[0], '/') : NULL;
+	char image[1024];
+	if (path && snprintf(image, sizeof image, "sd:%s", path) < (int)sizeof image)
+		disc_use_image(image);
+}
+
 static bool mount(void)
 {
 	static bool mounted;
@@ -37,10 +46,12 @@ static bool mount(void)
 	DISC_INTERFACE *ports[] = {get_io_gcsd2(), get_io_gcsdb()};
 	int first = find_program();
 	mounted = fatMountSimple("sd", ports[first]) || fatMountSimple("sd", ports[1 - first]);
+	if (mounted)
+		open_image();
 	return mounted;
 }
 
-static bool fill(u8 *data, long size, FILE *file)
+bool read_all(u8 *data, long size, FILE *file)
 {
 	long start = ftell(file);
 	unsigned int failures = 0;
@@ -77,7 +88,7 @@ static int read_file(Work *work, const char *path, long from, long most)
 		size = most;
 	fseek(file, from, SEEK_SET);
 	work->data = memalign(32, (size + 63) & ~31); /* aligned, so the graphics and sound chips can read it as it is */
-	bool good = work->data && fill(work->data, size, file);
+	bool good = work->data && read_all(work->data, size, file);
 	fclose(file);
 	if (!good)
 		return JOB_FAILED;
@@ -170,9 +181,13 @@ static int file_work(Work *work)
 {
 	cards_take();
 	int answer = mount() ? work_on_card(work) : JOB_NO_CARD;
-	cards_give_back();
 	bool found = answer != JOB_NO_CARD && answer != JOB_NOT_FOUND;
-	if (found || work->kind == FILE_WRITE)
+	bool done = found || work->kind == FILE_WRITE;
+	bool has_image = disc_is_image();
+	if (!done && has_image && disc_open())
+		answer = work_on_disc(work);
+	cards_give_back();
+	if (done || has_image)
 		return answer;
 	drive_take();
 	if (disc_open())

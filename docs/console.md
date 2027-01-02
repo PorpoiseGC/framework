@@ -48,7 +48,7 @@ It writes `out/moon-lander-release.dol`. A [`.dol`](glossary.md#dol) file is a G
 
 The game contains everything from `assets`. Files that it reads while it plays, with `read_file` or `Track`, must be on the SD card too. Copy them [into the folder of the `.dol` file](files-and-network.md#where-to-put-the-files).
 
-Do not use a disc image on an SD card for such a game. Swiss [replaces the disc drive only for games made with Nintendo's tools](https://github.com/emukidid/swiss-gc/issues/807), so your game could not read its files. Copy the `.dol` file and the other files to the card instead.
+Or copy one disc image that contains the program and the files. Swiss [replaces the disc drive only for games made with Nintendo's tools](https://github.com/emukidid/swiss-gc/issues/807), so Porpoise reads the files from the image on the card itself. The card must be in Serial Port 2 or in memory card slot B.
 
 ## What can differ from Dolphin
 
