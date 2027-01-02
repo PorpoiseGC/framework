@@ -39,7 +39,7 @@ Run a command in the folder of your game. In a folder with several games, add th
 
 | Command | What it does |
 |---|---|
-| `porpoise release` | Makes the small, fast build for players: `out/moon-lander-release.dol`. See [On the console](console.md) |
+| `porpoise release` | Makes the small, fast build for players: a disc image `out/moon-lander.iso` with all files, and the program alone. See [On the console](console.md) |
 | `porpoise play` | Makes the release build and plays it in a window |
 | `porpoise build` | Makes the debug build that `dev` plays: `out/moon-lander.dol` |
 | `porpoise run art.py` | Does not build. Runs a Python script of your game. The script can import the modules in Porpoise's folder `tool` |

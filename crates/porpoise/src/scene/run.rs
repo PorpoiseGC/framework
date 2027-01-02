@@ -29,6 +29,7 @@ pub fn run(mut scenes: &'static Scenes) -> ! {
     roll_dice();
     screen_words::begin();
     still::begin();
+    sys::name_game(scenes.label.file);
     save::read(&scenes.label);
     adopt(scenes, true);
     sys::tv(); // resets its count of frames, or the first update would catch up on the loading time

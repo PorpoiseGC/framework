@@ -49,30 +49,49 @@ The last part is a [test](testing.md) and belongs in `src/tests.rs`. `with_file`
 |---|---|
 | `read_file("notes/today.txt")` | the bytes of the file |
 | `read_folder("music")` | the names in the folder. The name of a folder ends with `/`. |
-| `write_file("notes/today.txt", bytes)` | `()`, which means that it worked. The folder must exist. Porpoise replaces the old file only after the new one is complete. |
+| `write_file("notes/today.txt", bytes)` | `()`, which means that it worked. Porpoise creates the folders that are missing, and replaces the old file only after the new one is complete. |
 | `porpoise::files::read_part(path, from, count)` | `count` bytes, from the byte `from` |
 
 If something goes wrong, the result is a [`FileError`](api/files.md), such as `NotFound` or `NoCard`. `message()` returns a sentence for the player.
 
 ### Where to put the files
 
-Put the files in the same folder as your `.dol` file. For example, on the SD card:
+Make a folder `card` beside `Cargo.toml`, and put the files into it:
 
 ```text
 moon-lander/
-├── moon-lander.dol
-└── levels/
-    └── one.txt
+├── Cargo.toml
+└── card/
+    └── levels/
+        └── one.txt
 ```
 
-This game reads the file with `read_file("levels/one.txt")`. The path starts at the folder of the `.dol` file, so it stays the same when the player moves or renames `moon-lander`.
+This game reads the file with `read_file("levels/one.txt")`. [`porpoise release`](console.md#make-the-file) puts everything from `card` into the disc image.
 
-If the file is not there, Porpoise tries:
+If you give players the `.dol` file instead, they need the files in a folder with the name of the game, beside the `.dol` file:
 
-1. `levels/one.txt` from the root of the card.
-2. `levels/one.txt` on the disc, if the game was started from a disc.
+```text
+games/
+├── moon-lander.dol
+└── moon-lander/
+    └── levels/
+        └── one.txt
+```
 
-The program that starts your game must tell Porpoise the folder, as [Swiss](glossary.md#swiss) does. If it does not, Porpoise uses only the root of the card and the disc.
+The folder `moon-lander` is the game's own folder. It has the `name` from `Cargo.toml`, so a player can rename the `.dol` file, but not the folder. The player can also put `moon-lander.dol` into `moon-lander`.
+
+If the file is not there, Porpoise tries these places in order:
+
+1. `levels/one.txt` in the disc image, if [Swiss](glossary.md#swiss) started one from the SD card.
+2. `levels/one.txt` beside the `.dol` or `.iso` file.
+3. `levels/one.txt` from the root of the card.
+4. `levels/one.txt` on the disc in the drive, if the game was started from it.
+
+Other games can have files in places 2 and 3. The game's own folder comes before the disc image. A player can therefore replace a level or a song without a new image.
+
+`write_file` always writes to the game's own folder. `read_folder` lists only the first folder that it finds.
+
+The program that starts your game must tell Porpoise where it is, as Swiss does. If it does not, the game's own folder is at the root of the card.
 
 Porpoise uses the SD card in Serial Port 2. If there is none, it uses the one in memory card slot B. A game that was started from slot B tries slot B first.
 

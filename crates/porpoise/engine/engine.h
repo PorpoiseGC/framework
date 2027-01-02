@@ -286,6 +286,8 @@ enum { CARD_WORK_LIST, CARD_WORK_COPY, CARD_WORK_DELETE };
 
 typedef struct Job Job;
 
+/* Names the game's own folder on an SD card: files.c. Call it before the first file job. */
+void eng_name_game(const char *name);
 /* Files on an SD card or a disc: files.c. For FILE_READ_PART, `data` is two numbers: the first byte, and how many. */
 Job *eng_file_start(int work, const char *path, const void *data, uint32_t bytes);
 /* Whole memory cards: cards.c. `what` is the slot, A or B. To copy or delete a file, its game code, company code and name follow. */

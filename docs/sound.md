@@ -435,16 +435,7 @@ You make tracks yourself. Porpoise does not make them from the folder `assets`, 
 
 3. Run `porpoise build`. The file `card/music/road.track` appears, about a quarter as large as the WAV file.
 4. Start the track in your game with the path below `card`: `Track::start("music/road.track", 0.5)`. If you rename or move the file, change this path too.
-5. For the console, copy everything in `card` [into the folder of your `.dol` file](files-and-network.md#where-to-put-the-files). With `moon-lander/moon-lander.dol`, the track is `moon-lander/music/road.track`.
-6. To hear the track in Dolphin, [give a script an SD card](scripts.md#settings-for-a-script) with this `card.py`:
-
-   ```python
-   from pathlib import Path
-
-   def files():
-       music = Path(__file__).parent / 'card/music'
-       return {'music': {track.name: track.read_bytes() for track in music.glob('*.track')}}
-   ```
+5. To hear the track in Dolphin, [give a script an SD card](scripts.md#settings-for-a-script). For the console, [`porpoise release`](console.md#make-the-file) puts the track into the disc image.
 
 ### Play a track
 

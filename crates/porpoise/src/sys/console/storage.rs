@@ -20,6 +20,7 @@ unsafe extern "C" {
     fn eng_card_finish();
     fn eng_card_reject();
     fn eng_disc_trouble() -> Disc;
+    fn eng_name_game(name: *const c_char);
     fn eng_file_start(work: FileWork, path: *const c_char, data: *const u8, bytes: u32) -> *mut c_void;
     fn eng_card_start(work: CardWork, what: *const c_char) -> *mut c_void;
     fn eng_busy_jobs() -> i32;
@@ -120,6 +121,10 @@ impl Drop for Job {
 
 pub fn card_start(work: CardWork, what: &str) -> Job {
     Job(unsafe { eng_card_start(work, CText::of(what).c()) })
+}
+/// Names the game's own folder on the SD card.
+pub fn name_game(name: &str) {
+    unsafe { eng_name_game(CText::of(name).c()) }
 }
 pub fn file_start(work: FileWork, path: &str, data: &[u8]) -> Job {
     Job(unsafe { eng_file_start(work, CText::of(path).c(), data.as_ptr(), data.len() as u32) })

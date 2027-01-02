@@ -44,10 +44,9 @@ DOLPHIN = {'SIDevice1': '6'}    # plugs in controller 2. SIDevice2 is controller
 
 `gc.player(2).press('A')` presses a button of the second controller.
 
-To give the game an SD card, add two things:
+To give the game an SD card, add the line `sd = "out/sd.img"` to `gcdev.toml`, below the line that starts with `build`. The card then has everything from the folder [`card`](files-and-network.md#where-to-put-the-files).
 
-1. In `gcdev.toml`, add the line `sd = "out/sd.img"` below the line that starts with `build`.
-2. Beside `Cargo.toml`, make a file `card.py`. Its function `files` returns the content of the card. A dictionary inside it is a folder, which can have folders of its own:
+For other content, make a file `card.py` beside `Cargo.toml`. Porpoise then uses it in place of the folder, also for the disc image. Its function `files` returns the content of the card. A dictionary inside it is a folder, which can have folders of its own:
 
 ```python
 from pathlib import Path

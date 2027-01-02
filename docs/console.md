@@ -38,17 +38,43 @@ This command makes the version for players:
 porpoise release
 ```
 
-It writes `out/moon-lander-release.dol`. A [`.dol`](glossary.md#dol) file is a GameCube program. The release has no development tools, and is smaller and faster than what `porpoise dev` plays.
+It writes two files. The release has no development tools, and is smaller and faster than what `porpoise dev` plays.
+
+| File | What it is |
+|---|---|
+| `out/moon-lander.iso` | A disc image, with the program and everything from the folder `card`. Use this one for Swiss, a replacement for the disc drive, or [Dolphin](glossary.md#dolphin). Porpoise needs [gcdev](https://github.com/PorpoiseGC/gcdev) to make it |
+| `out/moon-lander-release.dol` | Only the program, as a [`.dol`](glossary.md#dol) file |
+
+### Choose what launchers show
+
+Swiss shows a picture, a title and a description of a disc image. All of them are optional:
+
+```toml
+[package]
+name = "moon-lander"
+authors = ["Your name"]
+description = "Land softly on the moon."
+
+[package.metadata]
+title = "Moon Lander"
+id = "ZMLEXY"
+```
+
+Without a title, Porpoise makes one from the name. For the picture, put a `banner.png` of 96 × 32 pixels beside `Cargo.toml`. An image of another size is scaled, and cut to this shape. Without it, Porpoise uses the middle of `picture.png`, or writes the title.
+
+The `id` is the [disc ID](disc-ids.md). Swiss keeps the settings of a game under it. Without one, Porpoise makes an ID from the name. Choose your own before you publish the game, and never change it.
+
+There is nothing to trim: the image has only the files of your game, and no empty space for the rest of a disc.
 
 ## Start it on a GameCube
 
-1. Copy the `.dol` file to the SD card.
+1. Copy the `.iso` file to an SD card. You can rename it and put it into any folder.
 2. Start Swiss, and open the SD card.
 3. Choose the file, and press A.
 
-The game contains everything from `assets`. Files that it reads while it plays, with `read_file` or `Track`, must be on the SD card too. Copy them [into the folder of the `.dol` file](files-and-network.md#where-to-put-the-files).
+The SD card must be in Serial Port 2 or in memory card slot B. Swiss [replaces the disc drive only for games made with Nintendo's tools](https://github.com/emukidid/swiss-gc/issues/807), so Porpoise reads the files from the image on the card itself.
 
-Do not use a disc image on an SD card for such a game. Swiss [replaces the disc drive only for games made with Nintendo's tools](https://github.com/emukidid/swiss-gc/issues/807), so your game could not read its files. Copy the `.dol` file and the other files to the card instead.
+To start the `.dol` file instead, copy everything from the folder `card` [into a folder with the name of the game](files-and-network.md#where-to-put-the-files), beside the `.dol` file.
 
 ## What can differ from Dolphin
 
