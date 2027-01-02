@@ -41,7 +41,7 @@ use crate::{
 };
 use coordinates::Coordinates;
 use core::marker::PhantomData;
-use inputs::Inputs;
+pub(crate) use inputs::Inputs;
 
 /// A matrix with three rows and four columns, as the chip takes it. The last column moves.
 pub type Rows = [[f32; 4]; 3];
@@ -51,7 +51,6 @@ pub struct Gx {
     /// The depth range of the viewport. The fog depends on it.
     depth: [f32; 2],
     coordinates: Coordinates,
-    inputs: Inputs,
     _one_thread: PhantomData<*mut ()>,
 }
 
@@ -64,18 +63,15 @@ pub struct Gx {
 /// In `enter` or `update`, use it only to make display lists and textures. What you draw there can end up in the frame before.
 pub fn draw<R>(work: impl FnOnce(&mut Gx) -> R) -> R {
     flush();
-    let result = work(&mut Gx {
-        depth: [0.0, 1.0],
-        coordinates: Coordinates::new(),
-        inputs: Inputs::new(),
-        _one_thread: PhantomData,
-    });
+    state().vertex_inputs.forget();
+    let result = work(&mut Gx { depth: [0.0, 1.0], coordinates: Coordinates::new(), _one_thread: PhantomData });
     reset();
     result
 }
 
 /// Sets the chip up for Porpoise's own drawing.
 pub(crate) fn reset() {
+    state().vertex_inputs.forget();
     unsafe { eng_gx_end() }
 }
 
@@ -376,7 +372,7 @@ impl Gx {
     ///
     /// In C: `GX_ClearVtxDesc`, `GX_SetVtxDesc`.
     pub fn vertex_inputs(&mut self, inputs: &[(Attribute, Input)]) {
-        if !self.inputs.change(inputs) {
+        if !self.needs_inputs(inputs) {
             return;
         }
         unsafe {
@@ -479,15 +475,18 @@ impl Gx {
         room.reload(); // no old line of the cache may land on top of what the pipe writes
         let counts = state().counts;
         unsafe { GX_BeginDispList(room.as_mut_ptr() as *mut _, room.len() as u32) };
-        let before = core::mem::replace(&mut self.inputs, Inputs::new());
+        let before = core::mem::replace(&mut state().vertex_inputs, Inputs::new());
         work(self);
-        let sets_inputs = core::mem::replace(&mut self.inputs, before).were_sent;
+        let sets_inputs = core::mem::replace(&mut state().vertex_inputs, before).were_sent;
         let used = unsafe { GX_EndDispList() } as usize;
         state().counts = counts;
         if cfg!(target_os = "none") {
             assert!(used > 0, "this display list needs more than {most_bytes} bytes");
         }
         DisplayList { commands: Buffer::of(&room[..used]), sets_inputs }
+    }
+    fn needs_inputs(&mut self, inputs: &[(Attribute, Input)]) -> bool {
+        state().vertex_inputs.change(inputs)
     }
     /// Draws a display list.
     ///
@@ -500,7 +499,7 @@ impl Gx {
             unsafe { GX_CallDispList(list.commands.as_ptr() as *const _, list.commands.len() as u32) }
         }
         if list.sets_inputs {
-            self.inputs.forget();
+            state().vertex_inputs.forget();
         }
     }
 
