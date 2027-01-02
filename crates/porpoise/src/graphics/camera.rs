@@ -86,7 +86,9 @@ impl Camera {
     }
     /// Sets the nearest and the farthest distance that is drawn. The defaults are 0.5 and 200.
     ///
-    /// Porpoise leaves out a model, or a piece of a large model, when all of it is beyond `far`. Otherwise it draws all of the model or piece, also what is beyond `far`. Triangles that cross `near` are slow: choose a `near` that no detailed model reaches.
+    /// `far` is not an exact edge. Porpoise leaves out a model, or a piece of a large model, that is clearly beyond `far`, and draws the others completely. The graphics chip cuts everything at four times `far`.
+    ///
+    /// Triangles that cross `near` are slow: choose a `near` that no detailed model reaches.
     pub fn range(mut self, near: f32, far: f32) -> Camera {
         self.near = near;
         self.far = far;
