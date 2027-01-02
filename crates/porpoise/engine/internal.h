@@ -54,6 +54,8 @@ void fill_memory_with_junk(void);
 
 /* A thread priority. The game's thread has 64, so it comes first. */
 #define BACKGROUND_PRIORITY 40
+/* Reads and writes mostly wait for a card, a disc or the network. They come before calculations, or else each short wait would cost them a whole turn, and a track would run out of music. */
+#define FILE_PRIORITY 50
 
 /* Opens a memory card. One that was just put in gets a second to answer. */
 s32 card_mount(int slot, void *area, s32 *sector);
