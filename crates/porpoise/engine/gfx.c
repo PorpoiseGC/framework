@@ -16,10 +16,11 @@ enum { NOTHING, FLAT_SPACE, DEEP_SPACE };
 
 /* The settings that the chip has. */
 static struct {
-	int space, blend, kind, depth, cull;
+	int space, blend, kind, corners, depth, cull;
 	const Texture *texture, *environment, *dull;
 	const void *places, *normals, *palette;
 	uint32_t material, tint, highlight, reflection;
+	bool has_board_matrix;
 } now;
 
 static Mtx44 deep_projection;
@@ -42,6 +43,7 @@ void gfx_forget(void)
 	now.places = now.normals = now.palette = NULL;
 	now.space = NOTHING;
 	now.material = now.tint = now.highlight = now.reflection = 0;
+	now.has_board_matrix = false;
 	GX_SetChanMatColor(GX_COLOR0A0, color_of(0));
 	GX_SetTevColor(GX_TEVREG0, color_of(0));
 	GX_SetTevColor(GX_TEVREG1, color_of(0));
@@ -122,6 +124,10 @@ static void set_texture(const Texture *t)
 /* Which data each vertex has, and where its color comes from. */
 static void set_corners(int kind)
 {
+	kind &= PART_NORMALS | PART_COLORS | PART_TEXTURE | PART_NUMBERED | PART_NUMBERED_NORMALS;
+	if (now.corners == kind)
+		return;
+	now.corners = kind;
 	bool normals = kind & PART_NORMALS, colors = kind & PART_COLORS, numbered = kind & PART_NUMBERED;
 	GX_ClearVtxDesc();
 	GX_SetVtxDesc(GX_VA_POS, numbered ? GX_INDEX16 : GX_DIRECT);
@@ -278,6 +284,7 @@ static void enter_flat(void)
 	guOrtho(projection, 0, 480, 0, page, 0, 1);
 	GX_LoadProjectionMtx(projection, GX_ORTHOGRAPHIC);
 	guMtxIdentity(still);
+	now.has_board_matrix = false;
 	if (behind)
 		still[2][3] = -.99999f; /* the greatest depth */
 	GX_LoadPosMtxImm(still, GX_PNMTX0);
@@ -332,7 +339,7 @@ void eng_space(const float projection[4][4], const Lamp *with, int count, uint32
 	ambient = shade;
 	fog.on = false;
 	now.space = NOTHING;
-	now.kind = -1; /* it includes the number of lamps */
+	now.kind = now.corners = -1; /* they include the number of lamps */
 }
 
 void eng_fog(float start, float end, float near, float far, uint32_t color)
@@ -403,6 +410,7 @@ void eng_model(const float place[3][4], const float normals[3][4], const Look *w
 	set_blend(look.blend);
 	set_depth(look.depth);
 	set_cull(GX_CULL_BACK);
+	now.has_board_matrix = false;
 	GX_LoadPosMtxImm((MtxP)place, GX_PNMTX0);
 	GX_LoadNrmMtxImm((MtxP)normals, GX_PNMTX0);
 	if (look.environment) {
@@ -428,10 +436,16 @@ void eng_part(const Part *part, const Run *runs, int count)
 		set_tint(look.tint);
 	if (part->texture) {
 		set_texture(part->texture);
-		set_material(multiply(part->color, look.tint));
-	} else {
-		set_material(part->color);
+		if (!(kind & PART_COLORS))
+			set_material(multiply(part->color, look.tint));
+	} else if (kind & (PART_COLORS | KIND_GLOSS)) {
+		if (!(kind & PART_COLORS))
+			set_material(part->color); /* its alpha is the gloss */
 		set_tint(look.tint);
+	} else {
+		/* The color goes into the tint. A new material color makes the chip wait about 270 clocks, and a new tint 5 */
+		set_material(0xFFFFFFFFu);
+		set_tint(multiply(part->color, look.tint));
 	}
 	if (part->kind & PART_NUMBERED)
 		set_tables(part);
@@ -441,15 +455,18 @@ void eng_part(const Part *part, const Run *runs, int count)
 
 void eng_board(const float corners[4][3], const uint16_t part[4], const Texture *texture, uint32_t tint, int blend)
 {
-	Mtx still;
 	enter_deep();
 	set_blend(blend);
 	set_depth(blend == BLEND_GLOW ? DEPTH_LOOK_ONLY : DEPTH_ON);
 	set_cull(GX_CULL_NONE);
 	set_kind(PART_COLORS | PART_TEXTURE | letters(texture));
 	set_texture(texture);
-	guMtxScale(still, 256, 256, 256); /* corners are in camera coordinates, from -512 to 512 */
-	GX_LoadPosMtxImm(still, GX_PNMTX0);
+	if (!now.has_board_matrix) {
+		Mtx still;
+		guMtxScale(still, 256, 256, 256); /* corners are in camera coordinates, from -512 to 512 */
+		GX_LoadPosMtxImm(still, GX_PNMTX0);
+		now.has_board_matrix = true;
+	}
 	const u16 across[4] = {part[0], part[2], part[2], part[0]}, down[4] = {part[1], part[1], part[3], part[3]};
 	GX_Begin(GX_QUADS, SOLID, 4);
 	for (int i = 0; i < 4; i++) {
@@ -560,5 +577,5 @@ uint32_t eng_pixels(void)
 	u32 top_in, top_out, bottom_in, bottom_out, clear_in, copies;
 	GX_DrawDone();
 	GX_ReadPixMetric(&top_in, &top_out, &bottom_in, &bottom_out, &clear_in, &copies);
-	return (top_out + bottom_out) * 4;
+	return top_out + bottom_out; /* libogc2 has already multiplied the chip's counts of 2x2 pixels by 4 */
 }

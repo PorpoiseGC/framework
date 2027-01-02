@@ -50,6 +50,7 @@ framework/
 
 - `sys/console` and `sys/pretend` have the same functions.
 - `scene/reload.rs` puts new code into a running game.
+- `engine/fast.c` has loops with the processor's own instructions. Their last digits differ from those on the Mac, so only drawing may use them.
 - `engine/reset.c` watches the Reset button, and ends the program.
 - `graphics/gx` is `porpoise::gx`. `sys/gx.rs` declares the functions of libogc2 that it calls, and does nothing in a test on the Mac.
 - `performance.rs` counts frames and zones. `engine/video.c` measures the times.

@@ -137,6 +137,9 @@ class ConsoleCheck:
             ('chip', self.chip, 0, False),
             ('chip_overlap', self.chip, 0, False),
             ('speed_overlap', self.speed, 0, False),
+            ('fast', self.fast, 0, False),
+            ('looks', self.looks, 0, False),
+            ('pixels', self.pixels, 0, False),
             ('log', self.no_slow_frames, 0, False),
             ('log, slow', self.slow_frames, SLOW, False),
             ('failed_work', self.failed_work, 0, False),
@@ -310,6 +313,19 @@ class ConsoleCheck:
         """Compares a screenshot of what `porpoise::gx` draws. The two checks have the same one, because a frame must look the same when it overlaps with the next update."""
         gc.wait_value('check_updates', lambda updates: updates > 60, timeout=20)
         gc.match('drawn with the chip')
+
+    def fast(self, gc):
+        """The program compares the fast functions for drawing with the exact ones."""
+        gc.wait_log('check begins')
+        gc.expect('fast: 0 points, 0 matrices, 0 directions, 0 poses wrong' in gc.text, 'the fast functions are right')
+
+    def looks(self, gc):
+        """Compares a screenshot of models whose colors the chip mixes in different ways."""
+        gc.wait_log('check begins')
+        gc.match('models in every look')
+
+    def pixels(self, gc):
+        gc.wait_log('a full screen has 307200 pixels')
 
     def no_slow_frames(self, gc):
         gc.wait_log(r'60 frames in a second, missed 0', timeout=20)

@@ -30,6 +30,7 @@ Included in `porpoise::prelude`. New to this? Read [Movement and math](../moveme
 | [`Vec3::cross`](#vec3cross) | Returns the cross product: a vector at a right angle to both. |
 | [`Vec3::length`](#vec3length) | Returns the length of the vector, such as the distance `(a - b).length()`. |
 | [`Vec3::direction`](#vec3direction) | Returns a vector with this direction and the length 1 (normalized). |
+| [`Vec3::fast_direction`](#vec3fast_direction) | Returns almost the same as [`direction`](#vec3direction), more than 3 times as fast. |
 | [`Vec3::near`](#vec3near) | Returns `true` if the distance to `other` is less than `distance`, in units of the world. |
 | [`Vec3::move_by`](#vec3move_by) | Adds `x`, `y` and `z` to the position. |
 | [`Vec3::heading`](#vec3heading) | Returns the angle in degrees that turns a model into this direction, around the vertical axis. |
@@ -38,6 +39,7 @@ Included in `porpoise::prelude`. New to this? Read [Movement and math](../moveme
 | [`Matrix`](#matrix) | A rotation and a move in a 3D world: three rows of four numbers. |
 | [`Matrix::after`](#matrixafter) | Returns a matrix that applies `other` first, and then this one. |
 | [`Matrix::transform_point`](#matrixtransform_point) | Returns the position to which the matrix moves the point `p`. |
+| [`Matrix::transform_points`](#matrixtransform_points) | Moves many points at once, about 3 times as fast as [`transform_point`](#matrixtransform_point) for each one. |
 | [`Matrix::rotate`](#matrixrotate) | Rotates a direction, without the move. |
 | [`Matrix::inverse_transform_point`](#matrixinverse_transform_point) | Undoes [`transform_point`](#matrixtransform_point). |
 | [`Matrix::inverse_rotate`](#matrixinverse_rotate) | Undoes [`rotate`](#matrixrotate). |
@@ -275,6 +277,16 @@ Returns a vector with this direction and the length 1 (normalized).
 
 A vector of length 0 has no direction, and stays as it is.
 
+#### `Vec3::fast_direction`
+
+```rust,ignore
+fn fast_direction(self) -> Vec3
+```
+
+Returns almost the same as [`direction`](#vec3direction), more than 3 times as fast.
+
+Use it for what you only draw, such as the normals of a surface that moves. On the console, the last digits differ from those of `direction`, so a game that decides something with them can go differently in a test on your computer.
+
 #### `Vec3::near`
 
 ```rust,ignore
@@ -344,6 +356,16 @@ fn transform_point(&self, p: Vec3) -> Vec3
 ```
 
 Returns the position to which the matrix moves the point `p`.
+
+#### `Matrix::transform_points`
+
+```rust,ignore
+fn transform_points(&self, points: &mut [Vec3])
+```
+
+Moves many points at once, about 3 times as fast as [`transform_point`](#matrixtransform_point) for each one.
+
+Use it for points that you only draw. On the console, the last digits differ from those of `transform_point`, so a game that decides something with them can go differently in a test on your computer.
 
 #### `Matrix::rotate`
 

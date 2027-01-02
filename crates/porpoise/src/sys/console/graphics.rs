@@ -1,6 +1,7 @@
 //! The TV and the graphics chip: `engine/video.c` and `engine/gfx.c`.
 use crate::{
     color::Color,
+    math::Vec3,
     sys::{Blend, Corner, FrameTimes, Lamp, Look, Run, Surface, Texture},
 };
 
@@ -25,6 +26,14 @@ unsafe extern "C" {
     fn eng_flush(memory: *const u8, bytes: u32);
     fn eng_wait_graphics();
     fn eng_pixels() -> u32;
+    fn eng_pose(
+        a: *const Pose, b: *const Pose, part: i32, places: *mut i16, place_count: i32, normals: *mut i8,
+        normal_count: i32,
+    );
+    fn eng_points(matrix: *const [[f32; 4]; 3], points: *mut Vec3, count: i32);
+    // In libogc2, with paired singles.
+    fn ps_guMtxConcat(a: *const [[f32; 4]; 3], b: *const [[f32; 4]; 3], out: *mut [[f32; 4]; 3]);
+    fn ps_guVecNormalize(from: *const Vec3, to: *mut Vec3);
     fn eng_board(
         corners: *const [[f32; 3]; 4], part: *const [u16; 4], texture: *const Texture, tint: u32, blend: Blend,
     );
@@ -115,6 +124,40 @@ pub fn board(corners: &[[f32; 3]; 4], part: &[u16; 4], texture: *const Texture, 
 
 pub fn flush_memory(at: *const u8, bytes: usize) {
     unsafe { eng_flush(at, bytes as u32) }
+}
+
+/// Two lists of numbers, as `eng_pose` takes them.
+#[repr(C)]
+struct Pose {
+    places: *const i16,
+    normals: *const i8,
+}
+
+/// Blends two poses, and sends the result to main memory. The targets must start at a multiple of 32 and end with a whole line of the cache.
+pub fn pose(a: (&[i16], &[i8]), b: (&[i16], &[i8]), part: i32, places: &mut [i16], normals: &mut [i8]) {
+    let place_count = places.len().min(a.0.len()).min(b.0.len()) as i32;
+    let normal_count = normals.len().min(a.1.len()).min(b.1.len()) as i32;
+    let [a, b] = [a, b].map(|(places, normals)| Pose { places: places.as_ptr(), normals: normals.as_ptr() });
+    unsafe { eng_pose(&a, &b, part, places.as_mut_ptr(), place_count, normals.as_mut_ptr(), normal_count) }
+}
+
+/// Moves points by a matrix.
+pub fn points(matrix: &[[f32; 4]; 3], points: &mut [Vec3]) {
+    unsafe { eng_points(matrix, points.as_mut_ptr(), points.len() as i32) }
+}
+
+/// Returns a matrix that applies `b` first, and then `a`. The last bits can differ from `Matrix::after`.
+pub fn product(a: &[[f32; 4]; 3], b: &[[f32; 4]; 3]) -> [[f32; 4]; 3] {
+    let mut out = [[0.0; 4]; 3];
+    unsafe { ps_guMtxConcat(a, b, &mut out) }
+    out
+}
+
+/// Returns a vector of length 1. The length of `from` must not be 0.
+pub fn normalized(from: Vec3) -> Vec3 {
+    let mut out = from;
+    unsafe { ps_guVecNormalize(&from, &mut out) }
+    out
 }
 
 pub fn wait_graphics() {

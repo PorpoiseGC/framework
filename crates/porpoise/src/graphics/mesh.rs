@@ -96,7 +96,7 @@ impl MeshBuilder {
                 "a mesh can use one texture. Images over 256 pixels get their own: put these parts in one PNG"
             );
         }
-        let normal = (corners[1] - corners[0]).cross(corners[2] - corners[0]).direction();
+        let normal = (corners[1] - corners[0]).cross(corners[2] - corners[0]).fast_direction();
         let in_picture = image.map_or([(0, 0); 4], corners_in_picture);
         for i in [0, 1, 2, 0, 2, 3] {
             let (u, v) = in_picture[i];
@@ -107,7 +107,7 @@ impl MeshBuilder {
     /// Adds a face whose corners each have a color and a position on the texture. On the texture, 1 is the full width or height. More than 1 repeats a texture that was made with `repeat`.
     pub fn face_with_uvs(&mut self, corners: [(Vec3, Color, Vec2); 4]) {
         let places = corners.map(|(at, ..)| at);
-        let normal = (places[1] - places[0]).cross(places[2] - places[0]).direction();
+        let normal = (places[1] - places[0]).cross(places[2] - places[0]).fast_direction();
         let to_chip = |v: f32| (v * 1024.0) as i16;
         for (at, color, spot) in [0, 1, 2, 0, 2, 3].map(|i| corners[i]) {
             self.corners.push(Corner { at, normal, color, u: to_chip(spot.x), v: to_chip(spot.y) });

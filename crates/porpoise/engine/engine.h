@@ -111,6 +111,17 @@ void eng_flush(void *memory, uint32_t bytes);
 /* Waits until the graphics chip has drawn everything. Call it before freeing something that it may still read. */
 void eng_wait_graphics(void);
 
+/* Three numbers for each position, and three for each normal. */
+typedef struct {
+	const int16_t *places;
+	const int8_t *normals;
+} Pose;
+
+/* Writes a shape between two poses, and sends it to main memory. `part` is the share of the second pose, of 256. The targets start at a multiple of 32, and the rest of their last 32 bytes becomes zero. */
+void eng_pose(const Pose *a, const Pose *b, int part, int16_t *places, int place_count, int8_t *normals, int normal_count);
+/* Moves points by a matrix, in place. */
+void eng_points(const float matrix[3][4], float (*points)[3], int count);
+
 /* Sets everything back that `porpoise::gx` may have changed. */
 void eng_gx_end(void);
 /* Waits for the chip, and returns how many pixels passed the depth test since GX_ClearPixMetric. */

@@ -116,3 +116,16 @@ fn refuses_a_map_that_does_not_exist() {
 fn refuses_a_constant_without_alpha() {
     draw(|gx| gx.tev_k_alpha_sel(0, Konst::K1));
 }
+
+it!("sends the inputs of the vertices again after a display list with others", {
+    let (place, color) = ((Attribute::Position, Input::Direct), (Attribute::Color0, Input::Direct));
+    draw(|gx| {
+        let plain = gx.record(64, |_| ());
+        let other = gx.record(64, |gx| gx.vertex_inputs(&[place, color]));
+        gx.vertex_inputs(&[place]);
+        gx.call(&plain);
+        expect(gx.inputs.change(&[place])).to_be(false);
+        gx.call(&other);
+        expect(gx.inputs.change(&[place])).to_be(true);
+    });
+});
