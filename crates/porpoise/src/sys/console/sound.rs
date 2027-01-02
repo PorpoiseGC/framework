@@ -52,6 +52,8 @@ unsafe extern "C" {
     fn eng_play(starts: *const EngineStart, count: i32);
     fn eng_voice_stop(voice: i32);
     fn eng_voice_busy(voice: i32) -> i32;
+    fn eng_sound_restarts() -> u32;
+    fn eng_sound_replies() -> u32;
     fn eng_sound_late() -> i32;
     fn eng_voice_change(change: *const EngineChange);
     fn eng_voice_pause(voice: i32, paused: i32);
@@ -125,6 +127,10 @@ pub fn silence(voice: i32) {
 
 pub fn busy(voice: i32) -> bool {
     unsafe { eng_voice_busy(voice) != 0 }
+}
+
+pub fn sound_recoveries() -> (u32, u32) {
+    unsafe { (eng_sound_restarts(), eng_sound_replies()) }
 }
 
 /// Returns how many times the mixer was too late since the start.

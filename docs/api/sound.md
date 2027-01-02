@@ -93,6 +93,7 @@ Included in `porpoise::prelude`, except for the entries that show a `use` line. 
 | --- | --- |
 | [`chip_load`](#chip_load) | Returns how busy the sound chip is, and what it mixes. |
 | [`ChipLoad`](#chipload) | How busy the sound chip is, and what it mixes. |
+| [`recoveries`](#recoveries) | Returns two counts since the game started. |
 
 ## Play sounds and music
 
@@ -876,5 +877,15 @@ How busy the sound chip is, and what it mixes.
 | `late` | `u32` | How many blocks of sound were not ready in time since the game started. The player hears a short gap for each. |
 | `voices` | `u32` | The number of sounds that the chip mixes, without music and tracks. |
 | `memory_left` | `u32` | Bytes of sound memory that are free. |
+
+### `recoveries`
+
+```rust,ignore
+use porpoise::sound::recoveries;
+
+fn recoveries() -> (u32, u32)
+```
+
+Returns two counts since the game started. The first counts restarts of the sound output. The second counts replies from the sound chip that the mixer found after missing an interrupt.
 
 Made from [`crates/porpoise/src/sound/mod.rs`](../../crates/porpoise/src/sound/mod.rs), [`crates/porpoise/src/sound/looping_sound.rs`](../../crates/porpoise/src/sound/looping_sound.rs), [`crates/porpoise/src/sound/tone.rs`](../../crates/porpoise/src/sound/tone.rs), [`crates/porpoise/src/sound/track.rs`](../../crates/porpoise/src/sound/track.rs), [`crates/porpoise/src/sound/samples.rs`](../../crates/porpoise/src/sound/samples.rs), [`crates/porpoise/src/sound/stream.rs`](../../crates/porpoise/src/sound/stream.rs).

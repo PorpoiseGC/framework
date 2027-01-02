@@ -42,6 +42,10 @@ pub fn pixels() -> u32 {
     0
 }
 
+pub fn sound_recoveries() -> (u32, u32) {
+    (0, 0)
+}
+
 pub fn sound_late() -> u32 {
     0
 }

@@ -141,6 +141,7 @@ class ConsoleCheck:
             ('log, slow', self.slow_frames, SLOW, False),
             ('failed_work', self.failed_work, 0, False),
             ('sound', self.sound, 0, False),
+            ('recovery', self.recovery, 0, False),
             ('edges', self.edges, 0, False),
             ('beside', self.beside, 0, False),
             ('lid', self.lid, 0, True),
@@ -166,7 +167,7 @@ class ConsoleCheck:
         """Starts the program once, and runs `flow` with it."""
         settings = {'SlotA': '8', 'GCIFolderAPath': card, 'GCIFolderAPathOverride': card, 'AutoDiscChange': 'True'}
         kind = GameDolphin
-        if flow in (self.sound, self.edges):
+        if flow in (self.sound, self.edges, self.recovery):
             kind = Listening
         dolphin = kind(
             Project(home(GAME)), self.elf, label=label, args={'what': what, 'slow': slow}, watch=NUMBERS, video=False, quiet=True,
@@ -350,6 +351,12 @@ class ConsoleCheck:
         gc.expect(len(lengths) == 5 and all(abs(seconds - right) < .06 for seconds, right in zip(lengths, halves, strict=True)), f'the paused, the stopped and the late sound took {lengths} seconds, and {halves} were right')
         cuts = self.cuts(gc)
         gc.expect(cuts == 1, f'{cuts} sounds ended with a click, and only the last one may, because the recording ends there')
+
+    def recovery(self, gc):
+        """Hear a tone before the interruption, another after output stops and a third after a missed reply."""
+        gc.wait_log(r'finished three tones \(1, 1\)', 40)
+        tones = [seconds for seconds, left, right, _ in gc.heard() if min(left, right) > QUIET_CROWD]
+        gc.expect(len(tones) == 3 and all(abs(t - .5) < .06 for t in tones), f'expected three half-second tones, heard {tones}')
 
     def edges(self, gc):
         """Measures the moments where a sound could click: a low-pass that starts or ends, a loud start, and more different sounds than Porpoise keeps copies of."""

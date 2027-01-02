@@ -4,6 +4,11 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "engine.h"
+#include <errno.h>
+#include <time.h>
+
+/* A block takes 5.3 ms. Allow a quarter second for a delayed thread or another user of the chip. */
+#define SOUND_TIMEOUT (&(const struct timespec){.tv_nsec = 250000000})
 
 #define SOUND_RATE 48000 /* samples a second that the console plays */
 #define SOUND_BLOCK 256 /* pairs of samples: 5.3 ms */

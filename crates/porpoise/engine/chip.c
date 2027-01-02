@@ -562,6 +562,34 @@ int chip_room(void)
 	return STEPS_TO_USE / 16 * PACE / pace * 16 - STEPS_AT_LEAST - STEPS_ECHO;
 }
 
+static volatile u32 recovered_replies;
+
+u32 eng_sound_replies(void)
+{
+	return recovered_replies;
+}
+
+/* Only the normal handler may read the mailbox and answer the chip. Give a new interrupt time to arrive before asking the handler to take an unread reply. */
+static void wait_for_reply(void)
+{
+	bool waiting = false;
+	while (LWP_SemTimedWait(done, SOUND_TIMEOUT) == ETIMEDOUT) {
+		u32 level = IRQ_Disable();
+		__UnmaskIrq(IM_DSP_DSP);
+		irq_handler_t handler = IRQ_GetHandler(IRQ_DSP_DSP);
+		const volatile u16 *control = (const volatile u16 *)0xCC00500A;
+		const u16 interrupt = 0x0080;
+		bool ready = DSP_CheckMailFrom() && !DSP_CheckMailTo() && !(*control & interrupt);
+		if (waiting && ready && handler && task.state == DSPTASK_RUN) {
+			handler(IRQ_DSP_DSP, NULL);
+			recovered_replies++;
+			ready = false;
+		}
+		waiting = ready;
+		IRQ_Restore(level);
+	}
+}
+
 void chip_mix(s16 *out)
 {
 	int count = 0;
@@ -588,7 +616,7 @@ void chip_mix(s16 *out)
 	sent_at = gettime();
 	send(0xFACE0001);
 	send(MEM_VIRTUAL_TO_PHYSICAL(&head));
-	LWP_SemWait(done);
+	wait_for_reply();
 
 	u32 took = (u32)(done_at - sent_at);
 	longest = took > longest ? took : longest;
