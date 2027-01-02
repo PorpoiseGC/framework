@@ -580,7 +580,9 @@ static void wait_for_reply(void)
 		const volatile u16 *control = (const volatile u16 *)0xCC00500A;
 		const u16 interrupt = 0x0080;
 		bool ready = DSP_CheckMailFrom() && !DSP_CheckMailTo() && !(*control & interrupt);
-		if (waiting && ready && handler && task.state == DSPTASK_RUN) {
+		/* After a handover the mixer stays yielded until the handler reads the resume message. */
+		bool active = task.state == DSPTASK_RUN || task.state == DSPTASK_YIELD;
+		if (waiting && ready && handler && active) {
 			handler(IRQ_DSP_DSP, NULL);
 			recovered_replies++;
 			ready = false;
