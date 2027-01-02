@@ -81,7 +81,7 @@ Reference: [`rumble`](api/controllers.md#rumble)
 
 The rumble stops by itself. A new call replaces the one before.
 
-A motor needs time to start, so a player does not feel a very short rumble. Start with these values:
+Start with these values:
 
 | For | Call |
 |---|---|
@@ -89,8 +89,8 @@ A motor needs time to start, so a player does not feel a very short rumble. Star
 | A hit or a landing | `rumble(1.0, 20)` |
 | An explosion | `rumble(1.0, 40)` |
 
-- **Use at least 12 updates.** A player hardly feels 6 updates, and does not feel 3.
-- **Use full strength for a short rumble.** A motor is only on or off. With a strength of 0.5 it is on in half of the updates, so give a weak rumble at least 30.
+- **Use at least 12 updates.** The motor needs time to start, so a player hardly feels 6 updates, and does not feel 3.
+- **Use full strength for a short rumble.** A motor is only on or off. With a strength of 0.5, the motor is on in half of the updates, so give a weak rumble more time.
 
 ## Support more players
 
