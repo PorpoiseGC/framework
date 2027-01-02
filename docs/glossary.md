@@ -25,7 +25,7 @@ Look up a word from these docs. The first table has common words of consoles and
 | <a id="overdraw"></a>overdraw | Drawing the same pixel several times in one frame. It costs time without showing more. | fill rate problem | [Scripts](scripts.md) |
 | <a id="sample"></a>sample | One measured value of a sound wave. A second of sound has thousands. A *sample program* is something else: an example. | | [Sound](sound.md#sound-that-you-make) |
 | <a id="sprite-sheet"></a>sprite sheet | One image that holds several smaller ones. Porpoise also puts your small images on sheets by itself, which makes drawing faster. | texture atlas | [Drawing](drawing.md) |
-| <a id="swiss"></a>Swiss | A homebrew program that starts `.dol` files on a real console, for example from an SD card. | loader | [Swiss on GitHub](https://github.com/emukidid/swiss-gc) |
+| <a id="swiss"></a>Swiss | A homebrew program that starts `.dol` files and disc images on a real console, for example from an SD card. | loader | [Swiss on GitHub](https://github.com/emukidid/swiss-gc) |
 | <a id="tev-stage"></a>TEV stage | One step in which the graphics chip calculates the color of a pixel. There are up to 16. | texture combiner, pixel shader | [Custom graphics](graphics-chip.md#make-the-color-of-a-pixel) |
 | <a id="texture-coordinate"></a>texture coordinate | The place in a texture that belongs to a vertex. A vertex has up to 8 of them. | UV | [Custom graphics](graphics-chip.md#make-the-color-of-a-pixel) |
 | <a id="texture"></a>texture | An image on the surface of a 3D model. | | [3D](3d.md) |

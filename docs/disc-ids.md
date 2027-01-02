@@ -47,5 +47,6 @@ Without an `id`, Porpoise makes the two characters from the name of the game and
 | ID | Game |
 |---|---|
 | `Z00EPP` to `Z14EPP` | [The samples of Porpoise](https://github.com/PorpoiseGC/porpoise-samples) |
+| `ZCAEPP` | [Cubeaway](https://github.com/PorpoiseGC/cubeaway) |
 | `ZKGEPP` | [The Keeper's Glass](https://github.com/PorpoiseGC/demo-keepers-glass) |
 | `ZSFEPP` | [Sunfold](https://github.com/PorpoiseGC/demo-sunfold) |

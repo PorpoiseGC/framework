@@ -4,7 +4,7 @@ use alloc::string::String;
 
 /// Ends this program and starts another one from the same disc.
 ///
-/// `path` is the `.dol` file on the disc, such as `"programs/pinball/program.dol"`. Porpoise finishes the save first. This function returns only if the disc has no such file, or if the console did not start from a disc.
+/// `path` is the `.dol` file on the disc, such as `"programs/pinball/program.dol"`. Porpoise finishes the save first. This function returns only if the disc has no such file, or if the console did not start from a disc. A disc image that Swiss starts from an SD card does not count as a disc here.
 ///
 /// When the other program ends, the program that the disc started with runs again. The Reset button ends a program, unless the scene has its own [`Scene::reset`](crate::scene::Scene::reset).
 ///

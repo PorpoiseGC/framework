@@ -20,6 +20,12 @@ To play all of them, start the disc with a list to choose from. Building it take
 porpoise samples
 ```
 
+To play one sample on a GameCube, make a disc image and [start it](console.md#start-it-on-a-gamecube) with [Swiss](glossary.md#swiss). This command writes `games/platformer/out/platformer.iso`:
+
+```bash
+porpoise release platformer
+```
+
 Lines are lines of Rust code without tests.
 
 ## Showcases
@@ -28,8 +34,8 @@ These three show what a GameCube can do. Each has a repository of its own, so `p
 
 | | What it is | Read it to learn | Lines |
 |---|---|---|---|
-| [![A manta over an island world that is rolled up into a tube](pictures/samples/sunfold.png)](https://github.com/PorpoiseGC/demo-sunfold) | <a id="sunfold"></a>**[Sunfold](https://github.com/PorpoiseGC/demo-sunfold)**<br>Fly as a manta over a world that rolls up around you | [Custom graphics](graphics-chip.md), a large world, sounds with a place. Its page has a small sample for each technique | 17000 |
-| [![A GameCube with an open lid](pictures/samples/console-explorer.png)](https://github.com/PorpoiseGC/cubeaway/tree/main/console-rust) | <a id="cubeaway"></a>**[Cubeaway](https://github.com/PorpoiseGC/cubeaway/tree/main/console-rust)**<br>Turn a GameCube, open its lid and take it apart | A model with more than 80 parts, showing less detail at a distance, menus of its own | 2900 |
+| [![A manta over an island world that is rolled up into a tube](pictures/samples/sunfold.png)](https://github.com/PorpoiseGC/demo-sunfold) | <a id="sunfold"></a>**[Sunfold](https://github.com/PorpoiseGC/demo-sunfold)**<br>Fly as a manta over three planets that roll up around you, find gems in their caves, and share the screen with a second player | [Custom graphics](graphics-chip.md), a large world, split screen, sounds with a position. Its page has a small sample for each technique | 21000 |
+| [![A GameCube with an open lid](pictures/samples/console-explorer.png)](https://github.com/PorpoiseGC/cubeaway/tree/main/console-rust) | <a id="cubeaway"></a>**[Cubeaway](https://github.com/PorpoiseGC/cubeaway/tree/main/console-rust)**<br>Turn a GameCube, open its lid and take it apart | A model with more than 80 parts, showing less detail at a distance, menus of its own | 3100 |
 | [![A ruined garden at night, and a round glass that shows it in the sun of 1902](pictures/samples/keepers-glass.png)](https://github.com/PorpoiseGC/demo-keepers-glass) | <a id="keepers-glass"></a>**[The Keeper's Glass](https://github.com/PorpoiseGC/demo-keepers-glass)**<br>Solve puzzles in two times, and go back to help yourself | Two worlds in one frame, going back in time, baked light. Its page has a small sample for each technique | 10600 |
 
 ## Small programs
