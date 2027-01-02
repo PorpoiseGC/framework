@@ -15,7 +15,7 @@ from pathlib import Path
 from builder import build
 from film import change
 from game_session import GameDolphin
-from samples import Disc
+from disc import Disc
 from sd_card import MEGABYTES, Card
 from workspace import ROOT, home, output, use_project
 

@@ -1,6 +1,6 @@
 """Makes an SD card for Dolphin: a FAT32 image with folders and long file names.
 
-A game that needs a card has a file `card.py` with a function `files()`. It returns a dictionary of names and bytes, and a dictionary inside it is a folder. `porpoise flow` and `porpoise perf` make the card before they start."""
+The card has everything from the game's folder `card`. A game that needs something else has a file `card.py` with a function `files()`. It returns a dictionary of names and bytes, and a dictionary inside it is a folder. `porpoise flow` and `porpoise perf` make the card before they start."""
 import importlib.util
 import struct
 import sys
@@ -20,10 +20,10 @@ def card_image(game):
 
 
 def files_for_card(game):
-    """Returns what the game's card.py puts on the card, or nothing when there is none."""
+    """Returns what card.py puts on the card. Without a card.py, it is everything in the folder `card`."""
     source = home(game) / 'card.py'
     if not source.exists():
-        return {}
+        return read_folder(home(game) / 'card')
     sys.path.append(str(source.parent))     # card.py may import a file beside it, but the tools come first
     try:
         spec = importlib.util.spec_from_file_location(f'card_of_{game}', source)
@@ -34,10 +34,19 @@ def files_for_card(game):
         sys.path.remove(str(source.parent))
 
 
+def read_folder(folder):
+    """Returns the files and folders in it. Hidden files are left out."""
+    if not folder.is_dir():
+        return {}
+    inside = sorted(path for path in folder.iterdir() if not path.name.startswith('.'))
+    return {path.name: read_folder(path) if path.is_dir() else path.read_bytes() for path in inside}
+
+
 def make_card(game):
-    """Writes the image when the game has a card.py that is newer."""
-    source, image = home(game) / 'card.py', card_image(game)
-    if not source.exists() or (image.exists() and image.stat().st_mtime > source.stat().st_mtime):
+    """Writes the image when card.py, or else something in the folder `card`, is newer."""
+    script, folder, image = home(game) / 'card.py', home(game) / 'card', card_image(game)
+    sources = [script] if script.exists() else [folder, *folder.rglob('*')] if folder.is_dir() else []
+    if not sources or (image.exists() and image.stat().st_mtime > max(source.stat().st_mtime for source in sources)):
         return
     card = Card(MEGABYTES)
     card.save(image, card.folder(files_for_card(game), is_root=True))

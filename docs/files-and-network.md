@@ -56,16 +56,19 @@ If something goes wrong, the result is a [`FileError`](api/files.md), such as `N
 
 ### Where to put the files
 
-Put the files in the same folder as your `.dol` file. For example, on the SD card:
+Make a folder `card` beside `Cargo.toml`, and put the files into it:
 
 ```text
 moon-lander/
-├── moon-lander.dol
-└── levels/
-    └── one.txt
+├── Cargo.toml
+└── card/
+    └── levels/
+        └── one.txt
 ```
 
-This game reads the file with `read_file("levels/one.txt")`. The path starts at the folder of the `.dol` file, so it stays the same when the player moves or renames `moon-lander`.
+This game reads the file with `read_file("levels/one.txt")`. [`porpoise release`](console.md#make-the-file) puts everything from `card` into the disc image.
+
+If you give players the `.dol` file instead, they need the files in the same folder on the SD card: `moon-lander.dol` beside `levels`. The path starts at the folder of the `.dol` file, so it stays the same when the player moves that folder.
 
 If the file is not there, Porpoise tries:
 

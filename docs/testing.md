@@ -285,7 +285,7 @@ Each run starts Dolphin, which takes a few seconds. Keep the tests of your rules
 
 Some things differ from the tests on your computer:
 
-- The SD card has the files that [`card.py`](scripts.md#settings-for-a-script) puts on it. `with_file` fails the test, and so do the functions for whole memory cards and for the network.
+- The SD card has the files from [the folder `card`, or from `card.py`](scripts.md#settings-for-a-script). `with_file` fails the test, and so do the functions for whole memory cards and for the network.
 - `restart` starts your scene again and reads the memory card. It does not start the whole program again. A [script](scripts.md) does that.
 - Loading and saving take no time in the game, so each run is the same.
 

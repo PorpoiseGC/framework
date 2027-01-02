@@ -24,7 +24,7 @@ Porpoise is newer than most of what you know, so do not guess its names. `porpoi
 | `porpoise test` | runs the tests in a few seconds, without an emulator |
 | `porpoise flow` | plays `flows/play.py` in Dolphin. The screenshots are in `.gcdev/runs` |
 | `porpoise perf` | measures a frame against the budget in `gcdev.toml` |
-| `porpoise release` | makes the `.dol` file for a GameCube |
+| `porpoise release` | makes the disc image and the `.dol` file for a GameCube |
 | `porpoise doctor` | says what is missing on this computer |
 
 ## Work in small steps

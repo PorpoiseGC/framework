@@ -6,11 +6,11 @@ import shutil
 import struct
 import subprocess
 import tempfile
-import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from builder import RELEASE, build
+from disc import Disc, words_of
 from gateway import gateway, port_for_visitors
 from play import play_in_window, say, write_settings
 from sd_card import files_for_card
@@ -21,12 +21,9 @@ from gcdev.project import Project
 
 LAUNCHER = 'launcher'
 PICTURE_SIZE = (288, 216)
-SECTOR = 2048
-DISC_BYTES = 1_459_978_240
 BUILDS_AT_ONCE = 3
 LOADING_PICTURE = 0x80000000 + 0x1780000 - 1280 * 576      # LOADER_SCREEN in crates/porpoise/engine/loader/loader.h
 SECTIONS = 18       # of a DOL file. After their offsets, addresses and sizes come the address and size of the memory that starts empty
-PLACE_OF_LIST = 0x424       # in the header: the offset of the file list, its size, and its largest size
 
 
 def samples_command(arguments):
@@ -80,13 +77,7 @@ def end_in_memory(program):
 
 def list_of(names):
     """Returns the text of the list. Each program has a line: its folder, its title and its description, with tabs between them."""
-    return ''.join('\t'.join(words_of(name)) + '\n' for name in names).encode()
-
-
-def words_of(name):
-    package = tomllib.loads((home(name) / 'Cargo.toml').read_text())['package']
-    title = package.get('metadata', {}).get('title', name.replace('-', ' ').title())
-    return name, title, package['description']
+    return ''.join('\t'.join((name, *words_of(name))) + '\n' for name in names).encode()
 
 
 def picture_of(name):
@@ -112,43 +103,6 @@ def empty_disc(launcher):
         pack.make_picture(picture, 'Porpoise', 96, 32)
         banner = pack.banner(picture, 'Porpoise samples', 'Porpoise', 'Every sample program')
     return pack.disc(project, launcher, banner, 'Porpoise samples', 'NTSC-U', 'ZPP')
-
-
-class Disc:
-    """Adds files to a disc image. `finish` writes a new list of files at the end, and points the header to it."""
-
-    def __init__(self, image):
-        self.image = bytearray(image)
-        self.entries = [(1, 0, 0, 0)]       # a folder or not, the name, the offset or the parent folder, the size or the end
-        self.names = bytearray()
-
-    def add(self, content, around=0):
-        """Adds a file or a folder. The contents of a folder come right after it in the list."""
-        for name, inside in content.items():
-            place_of_name = len(self.names)
-            self.names += name.encode('ascii') + b'\0'
-            if isinstance(inside, dict):
-                here = len(self.entries)
-                self.entries.append(None)
-                self.add(inside, here)
-                self.entries[here] = (1, place_of_name, around, len(self.entries))
-            else:
-                self.entries.append((0, place_of_name, self.append(inside), len(inside)))
-
-    def append(self, content):
-        self.image += bytes(-len(self.image) % SECTOR)
-        start = len(self.image)
-        self.image += content
-        return start
-
-    def finish(self):
-        self.entries[0] = (1, 0, 0, len(self.entries))
-        table = b''.join(struct.pack('>III', kind << 24 | name, start, size) for kind, name, start, size in self.entries)
-        table += self.names
-        struct.pack_into('>III', self.image, PLACE_OF_LIST, self.append(table), len(table), len(table))
-        self.image += bytes(-len(self.image) % SECTOR)
-        assert len(self.image) <= DISC_BYTES, 'more than a disc can hold'
-        return bytes(self.image)
 
 
 def play_disc(disc):

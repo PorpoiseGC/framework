@@ -256,7 +256,7 @@ porpoise test
 porpoise release
 ```
 
-It writes `out/star-fall-release.dol`. A [`.dol`](glossary.md#dol) file is a GameCube program. To play it in Dolphin, run `porpoise play`. For a real GameCube, see [On the console](console.md).
+It writes `out/star-fall.iso`, a disc image that Swiss and Dolphin can start, and `out/star-fall-release.dol`, the program alone. To play it in Dolphin, run `porpoise play`. For a real GameCube, see [On the console](console.md).
 
 ## What next
 

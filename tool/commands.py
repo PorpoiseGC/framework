@@ -37,7 +37,20 @@ def build_command(arguments):
 
 
 def release_command(arguments):
-    say_what_was_made(choose_game(arguments.game), RELEASE)
+    game = choose_game(arguments.game)
+    elf = say_what_was_made(game, RELEASE)
+    try:
+        from disc import make_disc_image
+    except ModuleNotFoundError as error:
+        if error.name != 'gcdev':
+            raise
+        print(f'{game}: no disc image, because that needs gcdev. See what to do with: porpoise doctor')
+        return
+    image = make_disc_image(game, elf.with_suffix('.dol').read_bytes())
+    if image:
+        print(f'{game}: {short(image)}, {image.stat().st_size / 1e6:.1f} MB, one file with everything for Swiss, a disc or Dolphin')
+    else:
+        print(f'{game}: no disc image, because the program is too large to start from a disc')
 
 
 def say_what_was_made(game, kind):
@@ -47,6 +60,7 @@ def say_what_was_made(game, kind):
     blocks = size // MEMORY_CARD_BLOCK + 1
     seconds = time.time() - started
     print(f'{game}: {dol}, {size / 1024:.0f} KB, {blocks} memory card blocks, in {seconds:.1f} s')
+    return elf
 
 
 def run_command(arguments):
@@ -83,7 +97,7 @@ def add_mac_commands(commands):
     test.add_argument('--dolphin', action='store_true', help='also run the tests that play the real program in Dolphin')
 
     add_command(commands, 'build', build_command, 'make a debug build')
-    add_command(commands, 'release', release_command, 'make the release build for the console')
+    add_command(commands, 'release', release_command, 'make the release build and the disc image for the console')
 
     run = commands.add_parser('run', help='run a Python script of a game, such as art.py, which draws its images')
     run.add_argument('script')
