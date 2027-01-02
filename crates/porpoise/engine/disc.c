@@ -178,6 +178,7 @@ static void put_loader_in_place(void)
 
 int eng_start_program(const char *path, int back_buttons)
 {
+	find_image(); /* the game may not have read a file yet */
 	const Entry *file = !image && disc_open() ? find(path) : NULL; /* the loader reads only the drive */
 	if (!file || is_folder(file))
 		return 0;

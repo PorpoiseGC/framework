@@ -45,7 +45,7 @@ def read_folder(folder):
 def make_card(game):
     """Writes the image when card.py, or else something in the folder `card`, is newer."""
     script, folder, image = home(game) / 'card.py', home(game) / 'card', card_image(game)
-    sources = [script] if script.exists() else [folder, *folder.rglob('*')] if folder.is_dir() else []
+    sources = [script] if script.exists() else [home(game), folder, *folder.rglob('*')] if folder.is_dir() else []     # the game's folder is newer after card.py was deleted
     if not sources or (image.exists() and image.stat().st_mtime > max(source.stat().st_mtime for source in sources)):
         return
     card = Card(MEGABYTES)
@@ -87,7 +87,7 @@ class Card:
             for folder in folders:
                 self.name_parent(folder, here)
             entries = entry(b'.          ', FOLDER, here, 0) + entry(b'..         ', FOLDER, 0, 0) + entries
-        return self.store(entries)
+        return self.store(entries or bytes(SECTOR))     # an empty card still needs its first folder
 
     def name_parent(self, folder, parent):
         """Writes the place of the parent into `..`, the second entry of a folder. It is only known after the folders inside are stored."""
@@ -121,8 +121,8 @@ def entry(short, kind, first, size):
 
 def named_entry(name, number, kind, first, size):
     """Returns an entry with a long name: the name in parts of 13 characters, the last part first, and then a short name."""
-    ending = name.rpartition('.')[2].upper()[:3] if kind == FILE else ''
-    short = f'F{number:07}'.encode() + ending.ljust(3).encode()
+    ending = name.rpartition('.')[2].upper().encode('ascii', 'ignore')[:3] if kind == FILE else b''
+    short = f'F{number:07}'.encode() + ending.ljust(3)
     check = 0
     for letter in short:
         check = ((check >> 1 | check << 7) + letter) & 0xFF

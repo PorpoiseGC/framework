@@ -79,6 +79,7 @@ int disc_read(Work *work, u32 from, s32 most);
 int disc_list(Work *work);
 void disc_use_image(const char *path); /* of a disc image on the mounted SD card. Take the cards, not the drive, to read from it */
 bool disc_is_image(void);
+void find_image(void); /* files.c: calls disc_use_image if the program came from an image, also before the game reads a file */
 bool read_all(u8 *data, long size, FILE *file); /* files.c */
 bool is_loader_there(void); /* true when a launcher started this program */
 bool has_back_buttons(void); /* true when that launcher also asked for START and Z */

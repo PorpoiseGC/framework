@@ -51,6 +51,16 @@ static bool mount(void)
 	return mounted;
 }
 
+/* Mounting the card takes time, so this does it only if the program came from a file. */
+void find_image(void)
+{
+	if (__system_argv->argc < 1 || !strchr(__system_argv->argv[0], '/'))
+		return;
+	cards_take();
+	mount();
+	cards_give_back();
+}
+
 bool read_all(u8 *data, long size, FILE *file)
 {
 	long start = ftell(file);
