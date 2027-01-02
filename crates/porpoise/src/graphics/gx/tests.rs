@@ -124,8 +124,28 @@ it!("sends the inputs of the vertices again after a display list with others", {
         let other = gx.record(64, |gx| gx.vertex_inputs(&[place, color]));
         gx.vertex_inputs(&[place]);
         gx.call(&plain);
-        expect(gx.inputs.change(&[place])).to_be(false);
+        expect(gx.needs_inputs(&[place])).to_be(false);
         gx.call(&other);
-        expect(gx.inputs.change(&[place])).to_be(true);
+        expect(gx.needs_inputs(&[place])).to_be(true);
+    });
+});
+
+const PLACE: (Attribute, Input) = (Attribute::Position, Input::Direct);
+
+it!("sends the inputs of the vertices again after a draw inside this one", {
+    draw(|gx| {
+        gx.vertex_inputs(&[PLACE]);
+        draw(|gx| gx.vertex_inputs(&[PLACE, (Attribute::Color0, Input::Direct)]));
+        expect(gx.needs_inputs(&[PLACE])).to_be(true);
+    });
+});
+
+it!("sends the inputs of the vertices again after Porpoise has drawn", {
+    draw(|gx| {
+        gx.vertex_inputs(&[PLACE]);
+        expect(gx.needs_inputs(&[PLACE])).to_be(false);
+        crate::shapes::rectangle(0, 0, 10, 10, crate::color::WHITE);
+        flush();
+        expect(gx.needs_inputs(&[PLACE])).to_be(true);
     });
 });

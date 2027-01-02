@@ -4,7 +4,7 @@ use super::{Attribute, Input};
 /// How many inputs are remembered. A longer list is sent each time.
 const MOST: usize = 12;
 
-pub(super) struct Inputs {
+pub(crate) struct Inputs {
     last: [Option<(u8, u8)>; MOST],
     is_known: bool,
     /// Whether inputs were sent since `new`, also by a list that was called.
@@ -30,7 +30,7 @@ impl Inputs {
         true
     }
 
-    /// A display list has set others.
+    /// A display list, another `gx::draw` or Porpoise itself may have set others.
     pub fn forget(&mut self) {
         (self.is_known, self.were_sent) = (false, true);
     }

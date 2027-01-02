@@ -22,7 +22,7 @@ fn matrix() -> Matrix {
 
 fn is_close(a: Vec3, b: Vec3, most: f32) -> bool {
     let gap = a - b;
-    gap.x.abs().max(gap.y.abs()).max(gap.z.abs()) < most
+    gap.x.abs() < most && gap.y.abs() < most && gap.z.abs() < most // `max` would hide a result that is not a number
 }
 
 fn points() -> usize {
@@ -42,7 +42,7 @@ fn matrices() -> usize {
     let is_wrong = |_: &i32| {
         let (a, b) = (matrix(), matrix());
         let (fast, exact) = (sys::product(&a.0, &b.0), a.after(&b).0);
-        fast.iter().flatten().zip(exact.iter().flatten()).any(|(a, b)| (a - b).abs() > 0.001)
+        !fast.iter().flatten().zip(exact.iter().flatten()).all(|(a, b)| (a - b).abs() <= 0.001)
     };
     (0..50).filter(is_wrong).count()
 }

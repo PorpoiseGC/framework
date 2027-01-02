@@ -197,6 +197,7 @@ impl Model {
         let rotated = state.view.matrix.after_to_draw(&self.rotated_in(whole));
         let places = rotated.scaled(self.scale * self.shape.scale);
         let normals = rotated.scaled(vec3(1.0 / x, 1.0 / y, 1.0 / z)); // The graphics chip does not normalize normals, so divide by the scale here.
+        state.vertex_inputs.forget();
         sys::model(&places.0, &normals.0, &self.look());
         let eye = visible::Eye::new(&rotated, self.scale, &state.view.sides);
         for part in self.shape.parts {

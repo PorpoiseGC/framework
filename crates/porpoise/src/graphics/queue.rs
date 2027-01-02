@@ -82,6 +82,7 @@ pub(crate) fn flush() {
     }
     state.counts.batches += 1;
     state.counts.corners += state.queue.used as u32;
+    state.vertex_inputs.forget();
     sys::flat(state.queue.texture, &state.queue.corners[..state.queue.used], state.queue.blend);
     state.queue.used = 0;
 }
