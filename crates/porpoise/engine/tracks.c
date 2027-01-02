@@ -81,8 +81,8 @@ static void write_packs(Track *track, uint32_t to, const uint8_t *packs, int cou
 			memcpy(&sides[1][i * SIDE_BYTES], packs + SIDE_BYTES, SIDE_BYTES);
 		}
 		for (int side = 0; side < 2; side++) {
-			if (at == 0)
-				track->first[side] = sides[side][0];
+			for (int i = 0; i < now; i += RESTART_PACKS)
+				track->headers[(at + i) / RESTART_PACKS][side] = sides[side][i * SIDE_BYTES];
 			eng_sound_memory_write(track->place[side] + (uint32_t)(at * SIDE_BYTES), sides[side], ((uint32_t)(now * SIDE_BYTES) + 31) & ~31u);
 		}
 		to += (uint32_t)now;

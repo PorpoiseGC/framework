@@ -14,6 +14,8 @@ const AT_ONCE: usize = 59; // one for each voice, and more than the chip has tim
 
 unsafe extern "C" {
     fn AUDIO_StopDMA();
+    fn DSP_Halt();
+    fn DSP_ReadMailFrom() -> u32;
     fn DSP_RegisterCallback(callback: Option<extern "C" fn()>) -> Option<extern "C" fn()>;
     fn gettime() -> u64;
     fn LWP_GetSelf() -> u32;
@@ -23,6 +25,14 @@ unsafe extern "C" {
 // Leave one message unread and restore the usual handler for the next interrupt.
 extern "C" fn miss_one_reply() {
     unsafe { DSP_RegisterCallback(None) };
+}
+
+// Leave the chip waiting for an answer with both mailboxes empty.
+extern "C" fn take_reply() {
+    unsafe {
+        DSP_ReadMailFrom();
+        DSP_RegisterCallback(None);
+    }
 }
 
 const TENTH: u64 = 4_050_000; // a tenth of a second
@@ -61,6 +71,62 @@ impl Sounds {
         let held = LoopingSound::start(self.tone.sound(), 0.0);
         held.change(tone);
         self.held = Some(held);
+    }
+    pub fn one_shot(&mut self) {
+        // A 4,500-sample sound ends partway through the last block at this pitch.
+        static DATA: porpoise::sys::Aligned<[u8; 2592]> = porpoise::sys::Aligned([10; 2592]);
+        static CHANNELS: [porpoise::sound::Channel; 1] =
+            [porpoise::sound::Channel { packed: &DATA.0, guesses: [0; 16], before: [0; 2] }];
+        let clip = porpoise::sound::Sound {
+            channels: &CHANNELS,
+            length: 4500,
+            rate: 16000,
+            loop_start: None,
+            name: "short",
+            place: 0,
+        };
+        self.updates += 1;
+        match self.updates {
+            30 => play_as(clip, LEFT.pitch(0.923)),
+            75 => log!("one shot finished {}", !is_playing(clip)),
+            90 => self.hold(LEFT),
+            120 => self.held = None,
+            150 => log!("next voice finished"),
+            _ => {}
+        }
+    }
+    pub fn mailbox(&mut self) {
+        self.updates += 1;
+        match self.updates {
+            30 => unsafe { DSP_Halt() },
+            100 => self.hold(LEFT),
+            130 => self.held = None,
+            160 => log!("after halt"),
+            _ => {}
+        }
+    }
+    pub fn music(&mut self) {
+        self.updates += 1;
+        match self.updates {
+            30 => self.track.volume(0.5),
+            300 => log!("after music gaps {}", self.track.gaps()),
+            _ => {}
+        }
+    }
+    pub fn stall(&mut self) {
+        self.updates += 1;
+        match self.updates {
+            30 | 150 | 270 => self.hold(LEFT),
+            60 | 180 | 300 => self.held = None,
+            90 | 210 => unsafe {
+                DSP_RegisterCallback(Some(take_reply));
+            },
+            330 => {
+                log!("mixer reloads {:?}", porpoise::sys::mixer_reloads());
+                log!("after two stalls {:?}", porpoise::sound::recoveries());
+            }
+            _ => {}
+        }
     }
     pub fn recovery(&mut self) {
         self.updates += 1;

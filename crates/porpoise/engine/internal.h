@@ -29,6 +29,7 @@ void sound_memory_start(void);
 
 /* The mixer on the sound chip: chip.c. */
 void chip_start(void);
+void chip_connect(void);
 /* Mixes one block and waits until the chip has finished. In `out`, the right side of each pair is first. */
 void chip_mix(s16 *out);
 void chip_play(const Start *start);

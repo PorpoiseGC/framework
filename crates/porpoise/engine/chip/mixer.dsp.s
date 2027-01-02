@@ -70,6 +70,7 @@ V_SAMPLE:	equ	VOICE+20
 V_LOW_PASS:	equ	VOICE+21	/* 0 none */
 V_FILTERED:	equ	VOICE+22
 V_FRESH:	equ	VOICE+23	/* samples to read before the first */
+V_FINISHED:	equ	VOICE+24
 V_VOLUMES:	equ	VOICE+32	/* left, right and echo: volume and change for each sample, 32 bits each */
 V_GUESSES:	equ	VOICE+44
 
@@ -90,6 +91,7 @@ H_HAS_ECHO:	equ	HEAD+15
 H_VOLUME:	equ	HEAD+16	/* of all sounds: volume and change */
 H_CPUH:	equ	HEAD+20	/* the CPU's own samples, or 0 */
 H_CPUL:	equ	HEAD+21
+H_FINISHED:	equ	HEAD+22	/* the final write reached main memory */
 H_TAPS:	equ	HEAD+32	/* for each of four: address, words to skip */
 H_LINES:	equ	HEAD+44	/* two addresses */
 H_MIRROR:	equ	HEAD+48	/* 1: also write both lines behind their ends */
@@ -191,6 +193,8 @@ wait:
 	call	add_cpu
 	call	limit
 
+	lri	$acc0.m,#1
+	sr	@H_FINISHED,$acc0.m
 	si	@DMACR,#1
 	lr	$acc0.m,@HEADH
 	lr	$acc0.l,@HEADL
@@ -220,6 +224,8 @@ next_voice:
 	si	@DMACR,#0
 	call	copy_voice
 	call	mix_voice
+	lri	$acc0.m,#1
+	sr	@V_FINISHED,$acc0.m
 	si	@DMACR,#1
 	lri	$acc1.l,#64
 	call	copy_some
@@ -413,14 +419,7 @@ from_loop_start:
 stops:
 	lri	$acc0.m,#1
 	sr	@V_ENDED,$acc0.m
-	si	@ACFMT,#0x000a
-	lri	$acc0.m,#0
-	srs	@ACGAN,$acc0.m
-	srs	@ACPDS,$acc0.m
-	sr	@0xffa0,$acc0.m
-	sr	@0xffa1,$acc0.m
-	srs	@ACYN1,$acc0.m
-	srs	@ACYN2,$acc0.m
+/* The reader gives zeros until a write to ACYN2. Leave it stopped until the next voice sets its own format and addresses. */
 	mrr	$acc0.m,$st1
 nothing:
 	rti

@@ -54,6 +54,9 @@ unsafe extern "C" {
     fn eng_voice_busy(voice: i32) -> i32;
     fn eng_sound_restarts() -> u32;
     fn eng_sound_replies() -> u32;
+    fn eng_sound_reloads() -> u32;
+    fn eng_sound_unfinished() -> u32;
+    fn eng_sound_unfinished_voice() -> i32;
     fn eng_sound_late() -> i32;
     fn eng_voice_change(change: *const EngineChange);
     fn eng_voice_pause(voice: i32, paused: i32);
@@ -127,6 +130,16 @@ pub fn silence(voice: i32) {
 
 pub fn busy(voice: i32) -> bool {
     unsafe { eng_voice_busy(voice) != 0 }
+}
+
+/// How many times the mixer reloaded its program and how many of those blocks lacked the chip's final write.
+pub fn mixer_reloads() -> (u32, u32) {
+    unsafe { (eng_sound_reloads(), eng_sound_unfinished()) }
+}
+
+/// The first voice without a result at the last mixer reload, or -1 if none was found.
+pub fn unfinished_voice() -> i32 {
+    unsafe { eng_sound_unfinished_voice() }
 }
 
 pub fn sound_recoveries() -> (u32, u32) {

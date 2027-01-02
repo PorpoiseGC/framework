@@ -243,6 +243,9 @@ int eng_sound_late(void);
 /* Output restarts and missed replies from the sound chip since the program started. */
 uint32_t eng_sound_restarts(void);
 uint32_t eng_sound_replies(void);
+uint32_t eng_sound_reloads(void);
+uint32_t eng_sound_unfinished(void);
+int eng_sound_unfinished_voice(void);
 
 /* One stream of samples that the game makes while they play: stream.c. */
 void eng_stream_open(int rate);

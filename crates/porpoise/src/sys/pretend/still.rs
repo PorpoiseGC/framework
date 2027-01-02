@@ -65,6 +65,15 @@ pub fn pixels() -> u32 {
     0
 }
 
+pub fn mixer_reloads() -> (u32, u32) {
+    (0, 0)
+}
+
+/// The first voice without a result at the last mixer reload, or -1 if none was found.
+pub fn unfinished_voice() -> i32 {
+    -1
+}
+
 pub fn sound_recoveries() -> (u32, u32) {
     (0, 0)
 }

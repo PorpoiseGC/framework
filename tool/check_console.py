@@ -5,6 +5,7 @@ import argparse
 import re
 import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import time
@@ -12,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from operator import mul
 from pathlib import Path
 
+import chip_program
 from builder import build
 from film import change
 from game_session import GameDolphin
@@ -146,6 +148,11 @@ class ConsoleCheck:
             ('failed_work', self.failed_work, 0, False),
             ('sound', self.sound, 0, False),
             ('recovery', self.recovery, 0, False),
+            ('once, stuck', self.stuck, 0, False),
+            ('music', self.music, 0, False),
+            ('mailbox', self.mailbox, 0, False),
+            ('once', self.once, 0, False),
+            ('stall', self.stall, 0, False),
             ('edges', self.edges, 0, False),
             ('beside', self.beside, 0, False),
             ('beside, image', self.beside_image, 0, False),
@@ -172,10 +179,15 @@ class ConsoleCheck:
         """Starts the program once, and runs `flow` with it."""
         settings = {'SlotA': '8', 'GCIFolderAPath': card, 'GCIFolderAPathOverride': card, 'AutoDiscChange': 'True'}
         kind = GameDolphin
-        if flow in (self.sound, self.edges, self.recovery):
+        if flow in (self.sound, self.edges, self.recovery, self.stall, self.once, self.stuck, self.music, self.mailbox):
             kind = Listening
+        watch = NUMBERS
+        if flow == self.once:
+            watch = [*watch, 'list', 'list+4', 'list+12']
+        elif flow in (self.stuck, self.music, self.mailbox):
+            watch = [*watch, 'unfinished_voice', 'reloads', 'unfinished']
         dolphin = kind(
-            Project(home(GAME)), self.elf, label=label, args={'what': what, 'slow': slow}, watch=NUMBERS, video=False, quiet=True,
+            Project(home(GAME)), self.elf, label=label, args={'what': what, 'slow': slow}, watch=watch, video=False, quiet=True,
             settings=settings, sd=self.tune if kind is Listening else None,
         )
         dolphin.approved = home(GAME) / 'approved'
@@ -183,6 +195,8 @@ class ConsoleCheck:
             name = 'check.iso' if flow == self.beside_image else 'check.dol'
             dolphin.sd = self.card_with_folder(label, name)
             dolphin.program = self.started_from(f'sd:/games/{name}', 'what=beside', label)
+        if flow in (self.stuck, self.music):
+            self.stuck_program(card, dolphin.elf, flow == self.music)
         if from_disc:
             dolphin.program = self.disc(label, f'what={what}', twice=flow == self.lid_closes)
         return dolphin.run(flow)
@@ -375,6 +389,73 @@ class ConsoleCheck:
         gc.expect(len(lengths) == 5 and all(abs(seconds - right) < .06 for seconds, right in zip(lengths, halves, strict=True)), f'the paused, the stopped and the late sound took {lengths} seconds, and {halves} were right')
         cuts = self.cuts(gc)
         gc.expect(cuts == 1, f'{cuts} sounds ended with a click, and only the last one may, because the recording ends there')
+
+    def stuck_program(self, folder, elf, music):
+        """Make only the test copy of the mixer stop at a one-shot end or the first pack of music."""
+        source = (chip_program.ENGINE / 'chip/mixer.dsp.s').read_text()
+        if music:
+            # The test runs no other tasks. Use the space for handing over the chip to check the ring position.
+            start = source.index('hand_over:')
+            broken = source[:start].replace('mix_voice:\n\tlr\t$acc0.m,@V_FORMAT', 'mix_voice:\n jmp probe\nback:')
+            broken += """hand_over:
+probe:
+ clr $acc0
+ clr $acc1
+ lr $acc0.m,@V_NOWL
+ lr $acc1.m,@V_PLACES+1
+ cmp
+ jeq probe
+ lr $acc0.m,@V_FORMAT
+ jmp back
+"""
+        else:
+            broken = re.sub(r'(?m)^stops:\n\s*lri[^\n]*', 'stops:\n\tjmp stops', source)
+        assert broken != source
+        (folder / 'stuck.s').write_text(broken)
+        subprocess.run(['docker', 'run', '--rm', '-v', f'{folder}:/chip', chip_program.IMAGE,
+                        chip_program.ASSEMBLER, '-c', '/chip/stuck.s', '-o', '/chip/stuck.bin'], check=True)
+        code = (folder / 'stuck.bin').read_bytes()
+        original = elf.read(elf.address('chip_program'), len(code))
+        assert 0 < sum(a != b for a, b in zip(code, original, strict=True)) <= (32 if music else 4)
+        assert elf.bytes.count(original) == 1
+        elf.bytes = elf.bytes.replace(original, code)
+
+    def music(self, gc):
+        gc.wait_log('after music gaps 1', 30)
+        gc.expect(gc.value('reloads') == 1 and gc.value('unfinished_voice') >= 60, 'skip the stalled pack once')
+        gc.expect(any(t > 3 and min(left, right) > QUIET_CROWD for t, left, right, _ in gc.heard()), 'both sides of the track resume')
+
+    def mailbox(self, gc):
+        gc.wait_log('after halt', 30)
+        gc.expect(gc.value('reloads') == 1, 'restart after an unread command')
+        gc.expect(any(abs(t - .5) < .06 for t, *_ in gc.heard()), 'a fresh tone after the halt')
+
+    def stuck(self, gc):
+        """A sound that wedged the chip must not wedge the next block too."""
+        gc.wait_log('next voice finished', 30)
+        gc.expect(gc.value('reloads') == gc.value('unfinished') == 1, 'one reload for one unfinished block')
+        gc.expect(0 <= gc.value('unfinished_voice') < 60, 'the report names the unfinished voice')
+        tones = [t for t, left, right, _ in gc.heard() if min(left, right) > QUIET_CROWD]
+        gc.expect(len(tones) == 2 and abs(tones[1] - .5) < .06, f'the next tone must play after a stuck voice, heard {tones}')
+
+    def once(self, gc):
+        """At the last sample, the reader returns to the start address and stops there until another voice starts."""
+        gc.wait_log('one shot finished true', 30)
+        gc.wait_value('list', 1, timeout=5)  # Record.repeats and Record.ended
+        start, now = gc.value('list+4'), gc.value('list+12')
+        gc.expect(start > 0 and start == now, f'the reader moved from {start} to {now} after the last sample')
+        gc.wait_log('next voice finished', 20)
+        tones = [seconds for seconds, left, right, _ in gc.heard() if min(left, right) > QUIET_CROWD]
+        gc.expect(len(tones) == 2 and abs(tones[0] - .305) < .04 and abs(tones[1] - .5) < .06, f'expected a short clip and a tone, heard {tones}')
+
+    def stall(self, gc):
+        """Hear a fresh tone after each stall with empty mailboxes."""
+        reloads = gc.wait_log(r'mixer reloads (.*)', 40)[1]
+        gc.expect(reloads.strip() == '(2, 0)', f'both blocks finished before their replies went missing, got {reloads}')
+        counts = gc.wait_log(r'after two stalls (.*)', 40)[1]
+        tones = [seconds for seconds, left, right, _ in gc.heard() if min(left, right) > QUIET_CROWD]
+        gc.expect(len(tones) == 3 and all(abs(t - .5) < .06 for t in tones), f'expected three half-second tones, heard {tones}')
+        gc.expect(counts.strip() == '(0, 2)', f'expected two mixer recoveries, got {counts}')
 
     def recovery(self, gc):
         """Hear a tone before the interruption, another after output stops and a third after a missed reply."""
