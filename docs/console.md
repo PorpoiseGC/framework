@@ -76,6 +76,8 @@ The SD card must be in Serial Port 2 or in memory card slot B. Swiss [replaces t
 
 To start the `.dol` file instead, copy everything from the folder `card` [into a folder with the name of the game](files-and-network.md#where-to-put-the-files), beside the `.dol` file.
 
+Players can also open the `.iso` file in Dolphin. Tell them to [choose an LLE engine for the sound](sound.md#hear-in-dolphin-what-the-console-plays), or the game is silent.
+
 ## What can differ from Dolphin
 
 | On a console | What to do |

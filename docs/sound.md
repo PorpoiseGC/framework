@@ -435,7 +435,7 @@ You make tracks yourself. Porpoise does not make them from the folder `assets`, 
 
 3. Run `porpoise build`. The file `card/music/road.track` appears, about a quarter as large as the WAV file.
 4. Start the track in your game with the path below `card`: `Track::start("music/road.track", 0.5)`. If you rename or move the file, change this path too.
-5. To hear the track in Dolphin, [give a script an SD card](scripts.md#settings-for-a-script). For the console, [`porpoise release`](console.md#make-the-file) puts the track into the disc image.
+5. To hear the track in Dolphin, [give a script an SD card](scripts.md#settings-for-a-script). For the console, [`porpoise release`](console.md#make-the-file) puts the track into the disc image. If your game has a [`card.py`](scripts.md#settings-for-a-script), add the track there too, because Porpoise then uses it in place of the folder `card`.
 
 ### Play a track
 
