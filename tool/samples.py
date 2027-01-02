@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from builder import RELEASE, build
-from disc import Disc, words_of
+from disc import Disc, id_of, words_of
 from gateway import gateway, port_for_visitors
 from play import play_in_window, say, write_settings
 from sd_card import files_for_card
@@ -49,6 +49,7 @@ def make_disc():
         content['programs'][name] = {'program.dol': programs[name], 'picture.bin': picture_of(name)}
         content |= files_for_card(name)
     disc = Disc(empty_disc(programs[LAUNCHER]))
+    disc.set_id(id_of(LAUNCHER))
     disc.add(content)
     file = disc_file()
     file.write_bytes(disc.finish())
@@ -102,7 +103,7 @@ def empty_disc(launcher):
         picture = Path(folder) / 'banner.png'
         pack.make_picture(picture, 'Porpoise', 96, 32)
         banner = pack.banner(picture, 'Porpoise samples', 'Porpoise', 'Every sample program')
-    return pack.disc(project, launcher, banner, 'Porpoise samples', 'NTSC-U', 'ZPP')
+    return pack.disc(project, launcher, banner, 'Porpoise samples', 'NTSC-U', id_of(LAUNCHER)[:3])
 
 
 def play_disc(disc):

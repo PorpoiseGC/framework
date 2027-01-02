@@ -57,9 +57,12 @@ description = "Land softly on the moon."
 
 [package.metadata]
 title = "Moon Lander"
+id = "ZMLEXY"
 ```
 
 Without a title, Porpoise makes one from the name. For the picture, put a `banner.png` of 96 × 32 pixels beside `Cargo.toml`. An image of another size is scaled, and cut to this shape. Without it, Porpoise uses the middle of `picture.png`, or writes the title.
+
+The `id` is the [disc ID](disc-ids.md). Swiss keeps the settings of a game under it. Without one, Porpoise makes an ID from the name. Choose your own before you publish the game, and never change it.
 
 There is nothing to trim: the image has only the files of your game, and no empty space for the rest of a disc.
 

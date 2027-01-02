@@ -92,7 +92,7 @@ These pages are also [on gamecube.guide](https://gamecube.guide/porpoise/docs/),
 | Play and remember | [Controllers](docs/controllers.md), [sound](docs/sound.md), [saving](docs/saving.md) |
 | Build a world | [Movement and math](docs/movement.md), [tile maps](docs/tile-maps.md), [3D](docs/3d.md), [assets](docs/assets.md), [assets made by code](docs/making-assets.md), [custom graphics](docs/graphics-chip.md) |
 | Connect | [SD cards, memory cards and the network](docs/files-and-network.md) |
-| Finish | [Tests](docs/testing.md), [scripts](docs/scripts.md), [performance](docs/performance.md), [on the console](docs/console.md) |
+| Finish | [Tests](docs/testing.md), [scripts](docs/scripts.md), [performance](docs/performance.md), [on the console](docs/console.md), [disc IDs](docs/disc-ids.md) |
 | Look up | [API reference](docs/api/README.md), [glossary](docs/glossary.md), [problems](docs/troubleshooting.md), [new names since 0.1.0](docs/upgrading.md) |
 
 To change Porpoise itself, read [Helping with Porpoise](CONTRIBUTING.md).

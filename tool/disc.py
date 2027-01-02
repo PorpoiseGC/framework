@@ -1,12 +1,12 @@
 """The disc image that `porpoise release` makes: one file with the program, everything in the folder `card`, and what a launcher such as Swiss shows about the game."""
+import re
 import struct
 import tempfile
-import tomllib
 import zlib
 from pathlib import Path
 
 from sd_card import files_for_card
-from workspace import capture, home, output
+from workspace import capture, home, output, read_project
 
 from gcdev import pack
 from gcdev.project import Project
@@ -17,6 +17,7 @@ PLACE_OF_LIST = 0x424       # in the header: the offset of the file list, its si
 ENTRY_BYTES = 12
 DISC_LOADER = 0x81200000    # in memory. A program that reaches it would be written over it
 BANNER = 96, 32
+BANNER_NAME = 'opening.bnr'  # launchers look for the banner by this name
 LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 
 
@@ -25,27 +26,34 @@ def make_disc_image(game, program):
     if max(address + size for _, address, size in pack.sections(program)) > DISC_LOADER:
         return None
     title, description = words_of(game)
-    disc = Disc(pack.disc(Project(home(game)), program, banner_of(game), title, 'NTSC-U', serial_of(game)))
-    disc.add(files_for_card(game))
+    files = files_for_card(game)
+    if any(name.lower() == BANNER_NAME for name in files):
+        raise SystemExit(f'Rename {BANNER_NAME} in the folder card. The disc image needs this name for what launchers show')
+    disc = Disc(pack.disc(Project(home(game)), program, banner_of(game), title, 'NTSC-U', id_of(game)[:3]))
+    disc.set_id(id_of(game))
+    disc.add(files)
     file = output(game) / f'{game}.iso'
     file.write_bytes(disc.finish())
     return file
 
 
 def package_of(game):
-    return tomllib.loads((home(game) / 'Cargo.toml').read_text())['package']
+    return next(package for package in read_project()['packages'] if package['name'] == game)
+
+
+def settings_of(game):
+    return package_of(game)['metadata'] or {}
 
 
 def words_of(game):
     """Returns the title and the description."""
-    package = package_of(game)
-    return package.get('metadata', {}).get('title', game.replace('-', ' ').title()), package.get('description', '')
+    return settings_of(game).get('title', game.replace('-', ' ').title()), package_of(game)['description'] or ''
 
 
 def banner_of(game):
     """Returns the picture, the title, the first author and the description, as launchers show them. The picture is banner.png, or else the middle of picture.png, or else the title."""
     title, description = words_of(game)
-    authors = package_of(game).get('authors') or ['']
+    authors = package_of(game)['authors'] or ['']
     source = next((file for name in ('banner.png', 'picture.png') if (file := home(game) / name).exists()), None)
     with tempfile.TemporaryDirectory() as folder:
         picture = Path(folder) / 'banner.png'
@@ -59,10 +67,19 @@ def banner_of(game):
         return pack.banner(picture, title, authors[0].split('<')[0].strip(), description)
 
 
-def serial_of(game):
-    """Returns the first three letters of the disc's ID. Launchers keep settings for each ID, so it depends only on the name. Z is for programs that are not sold."""
+def has_own_id(game):
+    return 'id' in settings_of(game)
+
+
+def id_of(game):
+    """Returns the disc ID from Cargo.toml, or else one that depends only on the name. Launchers keep settings for each ID. Z is for programs that are not sold, and E is the region of every image."""
+    if has_own_id(game):
+        own = settings_of(game)['id']
+        if not re.fullmatch('[A-Z0-9]{3}E[A-Z0-9]{2}', str(own)):
+            raise SystemExit(f'The id {own} in the Cargo.toml of {game} must have six capital letters or digits, and the fourth must be E. For example: ZMLEXY')
+        return own
     number = zlib.crc32(game.encode())
-    return 'Z' + LETTERS[number % 26] + LETTERS[number // 26 % 26]
+    return 'Z' + LETTERS[number % 26] + LETTERS[number // 26 % 26] + 'E00'
 
 
 class Disc:
@@ -75,11 +92,15 @@ class Disc:
         self.keep_banner()
 
     def keep_banner(self):
-        """Lists the banner that gcdev put on the disc. Launchers look for it by this name."""
+        """Lists the banner that gcdev put on the disc."""
         old_list, = struct.unpack_from('>I', self.image, PLACE_OF_LIST)
         start, size = struct.unpack_from('>II', self.image, old_list + ENTRY_BYTES + 4)
-        self.names += b'opening.bnr\0'
+        self.names += BANNER_NAME.encode() + b'\0'
         self.entries.append((0, 0, start, size))
+
+    def set_id(self, name):
+        """Writes all six characters. gcdev sets only the first four."""
+        self.image[:6] = name.encode()
 
     def add(self, content, around=0):
         """Adds a file or a folder. The contents of a folder come right after it in the list."""

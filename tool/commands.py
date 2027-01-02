@@ -9,7 +9,7 @@ from builder import DEV, RELEASE, build
 from doctor import doctor_command
 from new import new_command
 from unit_tests import run_tests
-from workspace import LIBRARY, ROOT, choose_game, games, library_folder, project, short
+from workspace import LIBRARY, ROOT, choose_game, games, library_folder, output, project, short
 
 MEMORY_CARD_BLOCK = 8192
 
@@ -39,8 +39,9 @@ def build_command(arguments):
 def release_command(arguments):
     game = choose_game(arguments.game)
     elf = say_what_was_made(game, RELEASE)
+    (output(game) / f'{game}.iso').unlink(missing_ok=True)      # of an older release, in case this one makes none
     try:
-        from disc import make_disc_image
+        from disc import has_own_id, id_of, make_disc_image
     except ModuleNotFoundError as error:
         if error.name != 'gcdev':
             raise
@@ -49,6 +50,8 @@ def release_command(arguments):
     image = make_disc_image(game, elf.with_suffix('.dol').read_bytes())
     if image:
         print(f'{game}: {short(image)}, {image.stat().st_size / 1e6:.1f} MB, one file with everything for Swiss, a disc or Dolphin')
+        if not has_own_id(game):
+            print(f'{game}: the disc ID {id_of(game)} comes from the name. Before you publish the game, choose your own: {ROOT / "docs/disc-ids.md"}')
     else:
         print(f'{game}: no disc image, because the program is too large to start from a disc')
 
