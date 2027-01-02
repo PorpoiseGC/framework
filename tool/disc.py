@@ -104,7 +104,11 @@ class Disc:
 
     def add(self, content, around=0):
         """Adds a file or a folder. The contents of a folder come right after it in the list."""
+        seen = {}
         for name, inside in content.items():
+            other = seen.setdefault(name.lower(), name)
+            if other != name:
+                raise SystemExit(f'Rename {name} or {other}. A disc image cannot have two names in a folder that differ only in capital letters')
             place_of_name = len(self.names)
             if not name.isascii():
                 raise SystemExit(f'The name of {name} has a letter that a disc cannot have. Use only letters from A to Z, digits and signs')

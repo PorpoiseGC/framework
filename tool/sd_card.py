@@ -2,8 +2,10 @@
 
 The card has everything from the game's folder `card`. A game that needs something else has a file `card.py` with a function `files()`. It returns a dictionary of names and bytes, and a dictionary inside it is a folder. `porpoise flow` and `porpoise perf` make the card before they start."""
 import importlib.util
+import os
 import struct
 import sys
+from pathlib import Path
 
 from workspace import home, output
 
@@ -42,10 +44,17 @@ def read_folder(folder):
     return {path.name: read_folder(path) if path.is_dir() else path.read_bytes() for path in inside}
 
 
+def everything_in(folder):
+    """Returns the folder and all that is inside, also behind links, as `read_folder` does."""
+    for here, _, files in os.walk(folder, followlinks=True):
+        yield Path(here)
+        yield from (Path(here) / file for file in files)
+
+
 def make_card(game):
     """Writes the image when card.py, or else something in the folder `card`, is newer."""
     script, folder, image = home(game) / 'card.py', home(game) / 'card', card_image(game)
-    sources = [script] if script.exists() else [home(game), folder, *folder.rglob('*')] if folder.is_dir() else []     # the game's folder is newer after card.py was deleted
+    sources = [script] if script.exists() else [home(game), *everything_in(folder)] if folder.is_dir() else []     # the game's folder is newer after card.py was deleted
     if not sources or (image.exists() and image.stat().st_mtime > max(source.stat().st_mtime for source in sources)):
         return
     card = Card(MEGABYTES)
