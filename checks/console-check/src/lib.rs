@@ -3,6 +3,7 @@ mod chip;
 mod edges;
 mod fast;
 mod looks;
+mod mixed;
 mod sound;
 
 use chip::Chip;
@@ -197,6 +198,9 @@ impl Scene for Check {
         }
         if let Some(looks) = &self.looks {
             return looks.draw();
+        }
+        if self.what == "mixed" {
+            return mixed::draw_mixed();
         }
         if self.what == "model" {
             return self.model();

@@ -24,6 +24,7 @@ type Rgba<'a> = &'a [u8; 4];
 
 calls! {
     fn eng_gx_end();
+    fn eng_gx_inputs();
     fn GX_SetViewport(x: f32, y: f32, width: f32, height: f32, near: f32, far: f32);
     fn GX_SetScissor(x: u32, y: u32, width: u32, height: u32);
     fn GX_LoadProjectionMtx(matrix: *const [f32; 4], kind: u8);
