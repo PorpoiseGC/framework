@@ -408,7 +408,7 @@ A `Track` reads music from the [SD card](files-and-network.md) or the disc while
 |---|---|---|
 | **Use it for** | sound effects and short tunes | long music and long speech |
 | **Main memory** for a minute in stereo, at 32,000 samples a second | 2.2 MB | almost none |
-| **Files to give to the player** | only the `.dol` file | the `.dol` file and each track |
+| **Files to give to the player** | the disc image, or only the `.dol` file | the disc image, or the `.dol` file and each track |
 | **Starts** | at once | after the first part is read |
 | **Loop point** | from the WAV file | always repeats from the beginning |
 | **In `porpoise dev`** | plays | silent, because there is no SD card |
@@ -417,7 +417,7 @@ Start with an asset. Change to a track when the music makes the [memory](rust.md
 
 ### Make a track
 
-You make tracks yourself. Porpoise does not make them from the folder `assets`, does not copy them to the SD card, and does not check their paths in your code.
+You make tracks yourself. Porpoise does not make them from the folder `assets`, and does not check their paths in your code.
 
 1. Make a folder `music` beside `Cargo.toml`, and put `road.wav` in it. Do not put it in `assets`, or the whole song also goes into your game.
 2. Pack the file in your [`build.rs`](making-assets.md). `true` repeats the track at its end:
@@ -435,7 +435,7 @@ You make tracks yourself. Porpoise does not make them from the folder `assets`, 
 
 3. Run `porpoise build`. The file `card/music/road.track` appears, about a quarter as large as the WAV file.
 4. Start the track in your game with the path below `card`: `Track::start("music/road.track", 0.5)`. If you rename or move the file, change this path too.
-5. To hear the track in Dolphin, [give a script an SD card](scripts.md#settings-for-a-script). For the console, [`porpoise release`](console.md#make-the-file) puts the track into the disc image.
+5. To hear the track in Dolphin, [give a script an SD card](scripts.md#settings-for-a-script). For the console, [`porpoise release`](console.md#make-the-file) puts the track into the disc image. If your game has a [`card.py`](scripts.md#settings-for-a-script), add the track there too, because Porpoise then uses it in place of the folder `card`.
 
 ### Play a track
 

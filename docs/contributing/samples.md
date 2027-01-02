@@ -27,7 +27,21 @@ Do not change Porpoise for your sample. If something is missing, find a way arou
 
 ## Describe it
 
-Write a `README.md` with the controls, how the program works, and things to try.
+1. Write a `README.md` with the controls, how the program works, and things to try.
+2. Put a title, a description of one sentence and a [disc ID](../disc-ids.md) into the `Cargo.toml` of the program. The samples have IDs from `Z00EPP` up. Take the next number that is free, and add it to the [list of games](../disc-ids.md#games):
+
+   ```toml
+   [package]
+   name = "moon-lander"
+   description = "Land softly on the moon."
+
+   [package.metadata]
+   title = "Moon Lander"
+   id = "Z15EPP"
+   ```
+
+3. Put two images beside the `Cargo.toml`. `picture.png` is a screenshot, for the list of the launcher. `banner.png` is [the picture of the disc image](../console.md#choose-what-launchers-show) in [Swiss](../glossary.md#swiss): 96 × 32 pixels, with the title in letters that are readable at this size.
+4. Run `porpoise release NAME`. It makes the disc image, and stops if the ID has a wrong form.
 
 ## Put your programs on one disc
 
@@ -35,11 +49,4 @@ Write a `README.md` with the controls, how the program works, and things to try.
 
 1. A program with the name `launcher`. Start with a copy of the [sample launcher](https://github.com/PorpoiseGC/porpoise-samples/tree/main/games/launcher).
 2. A `picture.png` beside the `Cargo.toml` of each other program. A program without this image is left out.
-3. A `description` in each `Cargo.toml`. The launcher shows it below the title.
-
-The title comes from the package name. To choose another one, add it to the `Cargo.toml`:
-
-```toml
-[package.metadata]
-title = "Moon Lander"
-```
+3. A `title` and a `description` in each `Cargo.toml`, [as in a sample](#describe-it). The launcher shows both. Without a title, it uses the package name.

@@ -16,6 +16,8 @@ Approved screenshots stay as they are.
 
 The Reset button now [ends the game](console.md#leave-the-game), unless the scene has [its own `reset`](scenes.md#go-to-the-title-when-the-player-presses-reset). Porpoise 0.1.0 does not listen to it.
 
+`write_file` now writes to [the game's own folder](files-and-network.md#where-to-put-the-files), and not to the root of the SD card. `read_file` looks at the root last, after the game's own folder, the disc image and the folder of the program. Move old files into the game's own folder, so that no other file hides them.
+
 In a program that `start_program` started, holding START and Z does nothing. In 0.1.0 it ended the program. If your launcher needs this, call [`start_program_with_back_buttons`](files-and-network.md#start-another-program).
 
 ## Saves from 0.1.0

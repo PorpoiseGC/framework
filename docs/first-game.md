@@ -256,7 +256,7 @@ porpoise test
 porpoise release
 ```
 
-It writes `out/star-fall.iso`, a disc image that Swiss and Dolphin can start, and `out/star-fall-release.dol`, the program alone. To play it in Dolphin, run `porpoise play`. For a real GameCube, see [On the console](console.md).
+It writes `out/star-fall.iso`, a disc image that [Swiss](glossary.md#swiss) and Dolphin can start, and `out/star-fall-release.dol`, the program alone. To play it in Dolphin, run `porpoise play`. For a real GameCube, see [On the console](console.md). Before you give the game to others, [choose its title, picture and disc ID](console.md#choose-what-launchers-show), and run `porpoise release` again.
 
 ## What next
 
