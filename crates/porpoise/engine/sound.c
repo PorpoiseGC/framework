@@ -119,6 +119,7 @@ static void wait_for_output(void)
 static void *mix(void *unused)
 {
 	(void)unused;
+	chip_connect();
 	while (on) {
 		wait_for_output();
 		while (on && mixed < playing + AHEAD) {

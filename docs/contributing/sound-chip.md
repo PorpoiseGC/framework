@@ -28,6 +28,14 @@ A block is 256 samples for each side, or 5.3 ms at 48,000 samples a second. Up t
 
 The program keeps nothing in the chip between two blocks. So another program can use the chip in between, for example the one that unlocks a memory card.
 
+## If a block stops
+
+The mixer gives the chip a quarter of a second to take the two words. If a reply stays unread, the mixer calls the library's interrupt handler. If the chip stays silent for two checks, the mixer can reload its program only when it owns the chip alone and no transfer is running. The library waits for boot messages on the mixer thread, below the priority of the game.
+
+The chip marks each channel as it writes it back, then marks the head. After a reload, the mixer discards the interrupted block. It drops an unfinished one-shot sound, starts a loop again or moves both sides of a music track to the next saved header after the interrupted samples. The headers take 4 KB per track, 16 KB in all. A replacement sound in the same slot keeps playing.
+
+Run `python3 tool/check_console.py once mailbox music stall recovery` to hear the next sound in Dolphin's recordings.
+
 ## Change the program
 
 1. Edit `chip/mixer.dsp.s`. If you change the layout of a voice or of the head, change `Record` or `Head` in `chip.c` in the same way.

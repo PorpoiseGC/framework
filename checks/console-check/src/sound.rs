@@ -14,6 +14,7 @@ const AT_ONCE: usize = 59; // one for each voice, and more than the chip has tim
 
 unsafe extern "C" {
     fn AUDIO_StopDMA();
+    fn DSP_Halt();
     fn DSP_ReadMailFrom() -> u32;
     fn DSP_RegisterCallback(callback: Option<extern "C" fn()>) -> Option<extern "C" fn()>;
     fn gettime() -> u64;
@@ -91,6 +92,24 @@ impl Sounds {
             90 => self.hold(LEFT),
             120 => self.held = None,
             150 => log!("next voice finished"),
+            _ => {}
+        }
+    }
+    pub fn mailbox(&mut self) {
+        self.updates += 1;
+        match self.updates {
+            30 => unsafe { DSP_Halt() },
+            100 => self.hold(LEFT),
+            130 => self.held = None,
+            160 => log!("after halt"),
+            _ => {}
+        }
+    }
+    pub fn music(&mut self) {
+        self.updates += 1;
+        match self.updates {
+            30 => self.track.volume(0.5),
+            300 => log!("after music gaps {}", self.track.gaps()),
             _ => {}
         }
     }

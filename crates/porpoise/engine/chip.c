@@ -5,6 +5,7 @@
 #include <math.h>
 #include <ogc/lwp_watchdog.h>
 #include <string.h>
+#include <unistd.h>
 
 #define PACK 14
 #define MOST (VOICES * 2) /* channels in one block. A stereo sound needs two */
@@ -401,14 +402,15 @@ static bool prepare_track(Slot *slot)
 	int at = sample_at(&slot->sound, 0, channel->now);
 	bool is_last = left < most && at + (int)left <= TRACK_SAMPLES;
 	for (int side = 0; side < 2; side++) {
-		if (track->heard == 0)
-			slot->channels[side].pack = track->first[side];
-		slot->channels[side].loop_pack = track->first[side];
+		if (track->heard == 0 || track->restarting)
+			slot->channels[side].pack = track->headers[at / (PACK * RESTART_PACKS)][side];
+		slot->channels[side].loop_pack = track->headers[0][side];
 		if (is_last && left) {
 			slot->channels[side].repeats = ONCE;
 			slot->channels[side].end = place_of(&slot->sound, side, at + (int)left - 1);
 		}
 	}
+	track->restarting = false;
 	if (!left)
 		slot->on = false;
 	return left > 0;
@@ -541,10 +543,18 @@ static void prepare_stream(void)
 	head.own = MEM_VIRTUAL_TO_PHYSICAL(own);
 }
 
-static void send(u32 mail)
+/* The chip normally takes a word immediately. Sleep between checks if it stops reading, then let the reply timeout check who owns the chip. */
+static bool send(u32 mail)
 {
 	DSP_SendMailTo(mail);
-	while (DSP_CheckMailTo());
+	for (int spins = 0; DSP_CheckMailTo(); spins++) {
+		if (spins < 32)
+			continue;
+		if (gettime() - sent_at >= TB_TIMER_CLOCK * 250u)
+			return false;
+		usleep(1000);
+	}
+	return true;
 }
 
 /* Updates `pace` slowly, because a block also takes longer when another program used the chip. */
@@ -570,6 +580,29 @@ int eng_sound_unfinished_voice(void)
 	return unfinished_voice;
 }
 
+/* Both sides need a fresh decoder and the same position. Skip the interrupted block up to the next saved header, without consuming samples that have not arrived. */
+static void skip_music(Slot *slot)
+{
+	Track *track = &tracks[slot->sound.track - 1];
+	u32 group = PACK * RESTART_PACKS;
+	u32 left = track->pushed - track->heard;
+	u32 skip = samples_for(slot->channels);
+	skip += (group - (track->heard + skip) % group) % group;
+	track->heard += skip < left ? skip : left;
+	track->gaps++;
+	track->restarting = true;
+	if (skip >= left && track->ending) {
+		slot->on = false;
+		return;
+	}
+	slot->sound.pitch = slot->channels[0].step;
+	for (int side = 0; side < 2; side++) {
+		set_up_channel(slot, side);
+		u32 at = track->heard % TRACK_SAMPLES;
+		slot->channels[side].now = place_of(&slot->sound, side, (int)at);
+	}
+}
+
 /* The chip returns each channel in order. A new sound can have replaced the old one while the mixer waited. Only change a slot that still points at the first missing record. */
 static void skip_unfinished(int count)
 {
@@ -584,8 +617,10 @@ static void skip_unfinished(int count)
 		if (!slot->on || (slot->sent[0] != &list[first] && slot->sent[1] != &list[first]))
 			continue;
 		unfinished_voice = voice;
-		if (slot->sound.track)
+		if (slot->sound.track && !slot->stopping) {
+			skip_music(slot);
 			return;
+		}
 		if (slot->sound.loop_start < 0 || slot->stopping) {
 			slot->on = false;
 			return;
@@ -616,21 +651,30 @@ u32 eng_sound_replies(void)
 }
 
 /* Resetting the chip can turn off the sound output. Keep its current block so the output callback can ask for the next one. */
-static void reload_mixer(void)
+static void reset_mixer(void)
 {
 	bool playing = AUDIO_GetDMAEnableFlag();
 	u32 address = AUDIO_GetDMAStartAddr(), bytes = AUDIO_GetDMALength();
 	DSP_Reset();
 	DSP_Init();
-	DSP_AddTask(&task);
 	if (playing && !AUDIO_GetDMAEnableFlag()) {
 		AUDIO_InitDMA(address, bytes);
 		AUDIO_StartDMA();
 	}
 }
 
+/* libogc2 waits for boot mail inside DSP_AddTask. Do this on the mixer thread below game priority so even a chip that never boots leaves the game responsive. */
+static void load_mixer(void)
+{
+	lwp_t mixer = LWP_GetSelf();
+	u32 priority = (u32)LWP_GetThreadPriority(mixer);
+	LWP_SetThreadPriority(mixer, LWP_PRIO_NORMAL - 1);
+	DSP_AddTask(&task);
+	LWP_SetThreadPriority(mixer, priority);
+}
+
 /* Only the normal handler may read the mailbox and answer the chip. Give a new interrupt time to arrive before asking the handler to take an unread reply. */
-static bool wait_for_reply(void)
+static bool wait_for_reply(bool starting, bool blocked)
 {
 	bool waiting = false, silent = false, reloaded = false;
 	while (LWP_SemTimedWait(done, SOUND_TIMEOUT) == ETIMEDOUT) {
@@ -643,24 +687,28 @@ static bool wait_for_reply(void)
 		irq_handler_t handler = IRQ_GetHandler(IRQ_DSP_DSP);
 		const volatile u16 *control = (const volatile u16 *)0xCC00500A;
 		const u16 interrupt = 0x0080;
-		bool clear = !DSP_CheckMailTo() && !(*control & interrupt);
+		bool unread = DSP_CheckMailTo();
+		bool clear = !(*control & interrupt);
 		bool reply = DSP_CheckMailFrom();
 		/* After a handover the mixer stays yielded until the handler reads the resume message. */
-		bool running = task.state == DSPTASK_RUN || (reloaded && task.state == DSPTASK_INIT);
-		bool ready = clear && reply && (running || task.state == DSPTASK_YIELD);
-		/* The task list belongs to all users of the chip. Reload only a lone mixer after two timeouts with both mailboxes empty. */
-		bool empty = clear && !reply && running && !task.prev && !task.next && !DSP_GetDMAStatus();
+		bool running = task.state == DSPTASK_RUN || (starting && task.state == DSPTASK_INIT);
+		bool ready = clear && !unread && reply && (running || task.state == DSPTASK_YIELD);
+		/* The task list belongs to all users of the chip. Reload only a lone mixer after two timeouts. An unread word is ours only if our send timed out. */
+		bool stalled = clear && !reply && (!unread || blocked) && running && !task.prev && !task.next && !DSP_GetDMAStatus();
 		if (waiting && ready && handler) {
 			handler(IRQ_DSP_DSP, NULL);
-			if (!reloaded)
+			if (!starting)
 				recovered_replies++;
 			ready = false;
-		} else if (silent && empty) {
-			reload_mixer();
-			reloaded = true;
-			empty = false;
+		} else if (silent && stalled) {
+			reset_mixer();
+			IRQ_Restore(level);
+			load_mixer();
+			starting = reloaded = true;
+			blocked = silent = waiting = false;
+			continue;
 		}
-		silent = empty;
+		silent = stalled;
 		waiting = ready;
 		IRQ_Restore(level);
 	}
@@ -692,14 +740,13 @@ void chip_mix(s16 *out)
 	DCInvalidateRange(out, SOUND_BLOCK * 4);
 
 	sent_at = gettime();
-	send(0xFACE0001);
-	send(MEM_VIRTUAL_TO_PHYSICAL(&head));
-	if (!wait_for_reply()) {
+	bool sent = send(0xFACE0001) && send(MEM_VIRTUAL_TO_PHYSICAL(&head));
+	if (!wait_for_reply(false, !sent)) {
 		/* The chip may have written only part of the block. Keep the old voice positions. */
 		DCInvalidateRange(&head, sizeof head);
 		DCInvalidateRange(list, (u32)count * sizeof list[0]);
 		level = IRQ_Disable();
-		skip_unfinished(count);
+		skip_unfinished(sent ? count : 0);
 		if (!head.finished)
 			unfinished++;
 		reloads++;
@@ -757,6 +804,10 @@ void chip_start(void)
 	    .prio = 255, .iram_maddr = (void *)MEM_VIRTUAL_TO_PHYSICAL(chip_program), .iram_len = sizeof chip_program,
 	    .dram_maddr = (void *)MEM_VIRTUAL_TO_PHYSICAL(data), .dram_len = 32, .resume_vec = 0x10, .init_cb = is_done, .res_cb = is_done,
 	};
-	DSP_AddTask(&task);
-	LWP_SemWait(done);
+}
+
+void chip_connect(void)
+{
+	load_mixer();
+	wait_for_reply(true, false);
 }
