@@ -44,12 +44,12 @@ typedef struct {
 	u16 low_pass;
 	s16 filtered;
 	u16 fresh;
-	u16 none[8];
+	u16 finished, none[7];
 	Slide volumes[3];
 	s16 guesses[16];
 	u16 none_either[4];
 } __attribute__((packed, aligned(4))) Record;
-_Static_assert(sizeof(Record) == 128 && offsetof(Record, volumes) == 64, "as in mixer.dsp.s");
+_Static_assert(sizeof(Record) == 128 && offsetof(Record, finished) == 48 && offsetof(Record, volumes) == 64, "as in mixer.dsp.s");
 
 /* What the chip's program reads once for each block. The layout matches the H_ names in chip/mixer.dsp.s. The chip changes the first 64 bytes. */
 typedef struct {
@@ -455,6 +455,7 @@ static void send_slot(Slot *slot, int *count)
 	for (int side = 0; side < channels; side++) {
 		Record *channel = &list[(*count)++];
 		*channel = slot->channels[side];
+		channel->finished = 0;
 		channel->low_pass = (u16)slot->share;
 		for (int to = 0; to < 3; to++) {
 			bool is_heard = channels == 1 || to == side || to == ECHO;
@@ -562,6 +563,41 @@ int chip_room(void)
 	return STEPS_TO_USE / 16 * PACE / pace * 16 - STEPS_AT_LEAST - STEPS_ECHO;
 }
 
+static volatile int unfinished_voice = -1;
+
+int eng_sound_unfinished_voice(void)
+{
+	return unfinished_voice;
+}
+
+/* The chip returns each channel in order. A new sound can have replaced the old one while the mixer waited. Only change a slot that still points at the first missing record. */
+static void skip_unfinished(int count)
+{
+	unfinished_voice = -1;
+	int first = 0;
+	while (first < count && list[first].finished)
+		first++;
+	if (first == count)
+		return;
+	for (int voice = 0; voice < VOICES; voice++) {
+		Slot *slot = &slots[voice];
+		if (!slot->on || (slot->sent[0] != &list[first] && slot->sent[1] != &list[first]))
+			continue;
+		unfinished_voice = voice;
+		if (slot->sound.track)
+			return;
+		if (slot->sound.loop_start < 0 || slot->stopping) {
+			slot->on = false;
+			return;
+		}
+		/* Start both sides together with the original decoder history and the current pitch. */
+		slot->sound.pitch = slot->channels[0].step;
+		for (int side = 0; side < slot->sound.channels; side++)
+			set_up_channel(slot, side);
+		return;
+	}
+}
+
 static volatile u32 recovered_replies, reloads, unfinished;
 
 u32 eng_sound_reloads(void)
@@ -662,10 +698,16 @@ void chip_mix(s16 *out)
 		/* The chip may have written only part of the block. Keep the old voice positions. */
 		DCInvalidateRange(&head, sizeof head);
 		DCInvalidateRange(list, (u32)count * sizeof list[0]);
+		level = IRQ_Disable();
+		skip_unfinished(count);
 		if (!head.finished)
 			unfinished++;
 		reloads++;
 		recovered_replies++;
+		IRQ_Restore(level);
+		/* A block held by the limiter before the stall would otherwise play after the silence. */
+		memset(waiting, 0, sizeof waiting);
+		DCFlushRange(waiting, sizeof waiting);
 		memset(out, 0, SOUND_BLOCK * 4);
 		DCFlushRange(out, SOUND_BLOCK * 4);
 		return;

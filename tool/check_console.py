@@ -5,6 +5,7 @@ import argparse
 import re
 import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import time
@@ -12,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from operator import mul
 from pathlib import Path
 
+import chip_program
 from builder import build
 from film import change
 from game_session import GameDolphin
@@ -146,6 +148,7 @@ class ConsoleCheck:
             ('failed_work', self.failed_work, 0, False),
             ('sound', self.sound, 0, False),
             ('recovery', self.recovery, 0, False),
+            ('once, stuck', self.stuck, 0, False),
             ('once', self.once, 0, False),
             ('stall', self.stall, 0, False),
             ('edges', self.edges, 0, False),
@@ -174,11 +177,13 @@ class ConsoleCheck:
         """Starts the program once, and runs `flow` with it."""
         settings = {'SlotA': '8', 'GCIFolderAPath': card, 'GCIFolderAPathOverride': card, 'AutoDiscChange': 'True'}
         kind = GameDolphin
-        if flow in (self.sound, self.edges, self.recovery, self.stall, self.once):
+        if flow in (self.sound, self.edges, self.recovery, self.stall, self.once, self.stuck):
             kind = Listening
         watch = NUMBERS
         if flow == self.once:
             watch = [*watch, 'list', 'list+4', 'list+12']
+        elif flow == self.stuck:
+            watch = [*watch, 'unfinished_voice', 'reloads', 'unfinished']
         dolphin = kind(
             Project(home(GAME)), self.elf, label=label, args={'what': what, 'slow': slow}, watch=watch, video=False, quiet=True,
             settings=settings, sd=self.tune if kind is Listening else None,
@@ -188,6 +193,8 @@ class ConsoleCheck:
             name = 'check.iso' if flow == self.beside_image else 'check.dol'
             dolphin.sd = self.card_with_folder(label, name)
             dolphin.program = self.started_from(f'sd:/games/{name}', 'what=beside', label)
+        if flow == self.stuck:
+            self.stuck_program(card, dolphin.elf)
         if from_disc:
             dolphin.program = self.disc(label, f'what={what}', twice=flow == self.lid_closes)
         return dolphin.run(flow)
@@ -380,6 +387,28 @@ class ConsoleCheck:
         gc.expect(len(lengths) == 5 and all(abs(seconds - right) < .06 for seconds, right in zip(lengths, halves, strict=True)), f'the paused, the stopped and the late sound took {lengths} seconds, and {halves} were right')
         cuts = self.cuts(gc)
         gc.expect(cuts == 1, f'{cuts} sounds ended with a click, and only the last one may, because the recording ends there')
+
+    def stuck_program(self, folder, elf):
+        """Make only the test copy of the mixer stop at the end of a one-shot sound."""
+        source = (chip_program.ENGINE / 'chip/mixer.dsp.s').read_text()
+        broken = re.sub(r'(?m)^stops:\n\s*lri[^\n]*', 'stops:\n\tjmp stops', source)
+        assert broken != source
+        (folder / 'stuck.s').write_text(broken)
+        subprocess.run(['docker', 'run', '--rm', '-v', f'{folder}:/chip', chip_program.IMAGE,
+                        chip_program.ASSEMBLER, '-c', '/chip/stuck.s', '-o', '/chip/stuck.bin'], check=True)
+        code = (folder / 'stuck.bin').read_bytes()
+        original = elf.read(elf.address('chip_program'), len(code))
+        assert 0 < sum(a != b for a, b in zip(code, original, strict=True)) <= 4
+        assert elf.bytes.count(original) == 1
+        elf.bytes = elf.bytes.replace(original, code)
+
+    def stuck(self, gc):
+        """A sound that wedged the chip must not wedge the next block too."""
+        gc.wait_log('next voice finished', 30)
+        gc.expect(gc.value('reloads') == gc.value('unfinished') == 1, 'one reload for one unfinished block')
+        gc.expect(0 <= gc.value('unfinished_voice') < 60, 'the report names the unfinished voice')
+        tones = [t for t, left, right, _ in gc.heard() if min(left, right) > QUIET_CROWD]
+        gc.expect(len(tones) == 2 and abs(tones[1] - .5) < .06, f'the next tone must play after a stuck voice, heard {tones}')
 
     def once(self, gc):
         """At the last sample, the reader returns to the start address and stops there until another voice starts."""

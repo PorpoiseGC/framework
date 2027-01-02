@@ -70,6 +70,7 @@ V_SAMPLE:	equ	VOICE+20
 V_LOW_PASS:	equ	VOICE+21	/* 0 none */
 V_FILTERED:	equ	VOICE+22
 V_FRESH:	equ	VOICE+23	/* samples to read before the first */
+V_FINISHED:	equ	VOICE+24
 V_VOLUMES:	equ	VOICE+32	/* left, right and echo: volume and change for each sample, 32 bits each */
 V_GUESSES:	equ	VOICE+44
 
@@ -223,6 +224,8 @@ next_voice:
 	si	@DMACR,#0
 	call	copy_voice
 	call	mix_voice
+	lri	$acc0.m,#1
+	sr	@V_FINISHED,$acc0.m
 	si	@DMACR,#1
 	lri	$acc1.l,#64
 	call	copy_some
