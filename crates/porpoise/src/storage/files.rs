@@ -72,7 +72,7 @@ pub struct Pending<T = Vec<u8>> {
 ///
 /// `path` starts at the game's own folder. It has the name of the game from `Cargo.toml`, and is next to the `.dol` or `.iso` file. For `games/moon-lander.dol`, `"levels/one.txt"` is `games/moon-lander/levels/one.txt`.
 ///
-/// If that file does not exist, Porpoise tries the same path in other places: first in the disc image that the game was started from, then next to the `.dol` or `.iso` file. After these come the root of the SD card, and a disc in the drive.
+/// If that file does not exist, Porpoise tries the same path in other places: first in the disc image that the game was started from, then next to the `.dol` or `.iso` file. The root of the SD card comes after these. If the game was started from a disc in the drive, that disc is last.
 ///
 /// For a file that is too large for the memory, use `porpoise::files::read_part`.
 ///

@@ -227,8 +227,8 @@ static int file_work(Work *work)
 	int answer = mount() ? work_on_card(work) : JOB_NO_CARD;
 	cards_give_back();
 	bool is_missing = answer == JOB_NO_CARD || answer == JOB_NOT_FOUND;
-	if (!is_missing || disc_is_image())
-		return answer;
+	if (!is_missing || disc_is_image() || work->kind == FILE_WRITE)
+		return answer; /* a write must not wait for the drive, because a disc cannot be written */
 	drive_take();
 	if (disc_open())
 		answer = work_on_disc(work);

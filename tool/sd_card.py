@@ -45,10 +45,11 @@ def read_folder(folder):
 
 
 def everything_in(folder):
-    """Returns the folder and all that is inside, also behind links, as `read_folder` does."""
-    for here, _, files in os.walk(folder, followlinks=True):
+    """Returns the folder and all that is inside, also behind links, as `read_folder` does. Hidden files are left out."""
+    for here, folders, files in os.walk(folder, followlinks=True):
+        folders[:] = [name for name in folders if not name.startswith('.')]
         yield Path(here)
-        yield from (Path(here) / file for file in files)
+        yield from (Path(here) / name for name in files if not name.startswith('.'))
 
 
 def make_card(game):
