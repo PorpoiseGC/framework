@@ -90,7 +90,7 @@ Job *job_start(Worker *worker, bool writes, int kind, const char *what, const vo
 		job->work.input = copy;
 		job->work.input_bytes = bytes;
 	}
-	if (LWP_CreateThread(&job->thread, run, job, NULL, STACK, BACKGROUND_PRIORITY) != 0) {
+	if (LWP_CreateThread(&job->thread, run, job, NULL, STACK, FILE_PRIORITY) != 0) {
 		job->thread = LWP_THREAD_NULL;
 		run(job);
 	}
