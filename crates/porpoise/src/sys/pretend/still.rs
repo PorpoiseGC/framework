@@ -65,6 +65,10 @@ pub fn pixels() -> u32 {
     0
 }
 
+pub fn mixer_reloads() -> (u32, u32) {
+    (0, 0)
+}
+
 pub fn sound_recoveries() -> (u32, u32) {
     (0, 0)
 }

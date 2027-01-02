@@ -14,6 +14,7 @@ const AT_ONCE: usize = 59; // one for each voice, and more than the chip has tim
 
 unsafe extern "C" {
     fn AUDIO_StopDMA();
+    fn DSP_ReadMailFrom() -> u32;
     fn DSP_RegisterCallback(callback: Option<extern "C" fn()>) -> Option<extern "C" fn()>;
     fn gettime() -> u64;
     fn LWP_GetSelf() -> u32;
@@ -23,6 +24,14 @@ unsafe extern "C" {
 // Leave one message unread and restore the usual handler for the next interrupt.
 extern "C" fn miss_one_reply() {
     unsafe { DSP_RegisterCallback(None) };
+}
+
+// Leave the chip waiting for an answer with both mailboxes empty.
+extern "C" fn take_reply() {
+    unsafe {
+        DSP_ReadMailFrom();
+        DSP_RegisterCallback(None);
+    }
 }
 
 const TENTH: u64 = 4_050_000; // a tenth of a second
@@ -61,6 +70,21 @@ impl Sounds {
         let held = LoopingSound::start(self.tone.sound(), 0.0);
         held.change(tone);
         self.held = Some(held);
+    }
+    pub fn stall(&mut self) {
+        self.updates += 1;
+        match self.updates {
+            30 | 150 | 270 => self.hold(LEFT),
+            60 | 180 | 300 => self.held = None,
+            90 | 210 => unsafe {
+                DSP_RegisterCallback(Some(take_reply));
+            },
+            330 => {
+                log!("mixer reloads {:?}", porpoise::sys::mixer_reloads());
+                log!("after two stalls {:?}", porpoise::sound::recoveries());
+            }
+            _ => {}
+        }
     }
     pub fn recovery(&mut self) {
         self.updates += 1;

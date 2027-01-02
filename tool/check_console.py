@@ -146,6 +146,7 @@ class ConsoleCheck:
             ('failed_work', self.failed_work, 0, False),
             ('sound', self.sound, 0, False),
             ('recovery', self.recovery, 0, False),
+            ('stall', self.stall, 0, False),
             ('edges', self.edges, 0, False),
             ('beside', self.beside, 0, False),
             ('beside, image', self.beside_image, 0, False),
@@ -172,7 +173,7 @@ class ConsoleCheck:
         """Starts the program once, and runs `flow` with it."""
         settings = {'SlotA': '8', 'GCIFolderAPath': card, 'GCIFolderAPathOverride': card, 'AutoDiscChange': 'True'}
         kind = GameDolphin
-        if flow in (self.sound, self.edges, self.recovery):
+        if flow in (self.sound, self.edges, self.recovery, self.stall):
             kind = Listening
         dolphin = kind(
             Project(home(GAME)), self.elf, label=label, args={'what': what, 'slow': slow}, watch=NUMBERS, video=False, quiet=True,
@@ -375,6 +376,15 @@ class ConsoleCheck:
         gc.expect(len(lengths) == 5 and all(abs(seconds - right) < .06 for seconds, right in zip(lengths, halves, strict=True)), f'the paused, the stopped and the late sound took {lengths} seconds, and {halves} were right')
         cuts = self.cuts(gc)
         gc.expect(cuts == 1, f'{cuts} sounds ended with a click, and only the last one may, because the recording ends there')
+
+    def stall(self, gc):
+        """Hear a fresh tone after each stall with empty mailboxes."""
+        reloads = gc.wait_log(r'mixer reloads (.*)', 40)[1]
+        gc.expect(reloads.strip() == '(2, 0)', f'both blocks finished before their replies went missing, got {reloads}')
+        counts = gc.wait_log(r'after two stalls (.*)', 40)[1]
+        tones = [seconds for seconds, left, right, _ in gc.heard() if min(left, right) > QUIET_CROWD]
+        gc.expect(len(tones) == 3 and all(abs(t - .5) < .06 for t in tones), f'expected three half-second tones, heard {tones}')
+        gc.expect(counts.strip() == '(0, 2)', f'expected two mixer recoveries, got {counts}')
 
     def recovery(self, gc):
         """Hear a tone before the interruption, another after output stops and a third after a missed reply."""

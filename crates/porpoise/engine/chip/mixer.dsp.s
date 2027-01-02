@@ -90,6 +90,7 @@ H_HAS_ECHO:	equ	HEAD+15
 H_VOLUME:	equ	HEAD+16	/* of all sounds: volume and change */
 H_CPUH:	equ	HEAD+20	/* the CPU's own samples, or 0 */
 H_CPUL:	equ	HEAD+21
+H_FINISHED:	equ	HEAD+22	/* the final write reached main memory */
 H_TAPS:	equ	HEAD+32	/* for each of four: address, words to skip */
 H_LINES:	equ	HEAD+44	/* two addresses */
 H_MIRROR:	equ	HEAD+48	/* 1: also write both lines behind their ends */
@@ -191,6 +192,8 @@ wait:
 	call	add_cpu
 	call	limit
 
+	lri	$acc0.m,#1
+	sr	@H_FINISHED,$acc0.m
 	si	@DMACR,#1
 	lr	$acc0.m,@HEADH
 	lr	$acc0.l,@HEADL

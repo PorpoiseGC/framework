@@ -59,7 +59,7 @@ typedef struct {
 	u16 needed, held, rise, limit, low_pass, has_echo;
 	Slide volume;
 	u32 own;
-	u16 none[10];
+	u16 finished, none[9];
 	struct {
 		u32 from;
 		u16 skip;
@@ -71,7 +71,7 @@ typedef struct {
 	u32 waiting;
 	u16 none_either[2];
 } __attribute__((packed, aligned(32))) Head;
-_Static_assert(sizeof(Head) == 128 && offsetof(Head, taps) == 64, "as in mixer.dsp.s");
+_Static_assert(sizeof(Head) == 128 && offsetof(Head, finished) == 44 && offsetof(Head, taps) == 64, "as in mixer.dsp.s");
 
 typedef struct {
 	const uint8_t *packed;
@@ -562,34 +562,73 @@ int chip_room(void)
 	return STEPS_TO_USE / 16 * PACE / pace * 16 - STEPS_AT_LEAST - STEPS_ECHO;
 }
 
-static volatile u32 recovered_replies;
+static volatile u32 recovered_replies, reloads, unfinished;
+
+u32 eng_sound_reloads(void)
+{
+	return reloads;
+}
+
+u32 eng_sound_unfinished(void)
+{
+	return unfinished;
+}
 
 u32 eng_sound_replies(void)
 {
 	return recovered_replies;
 }
 
-/* Only the normal handler may read the mailbox and answer the chip. Give a new interrupt time to arrive before asking the handler to take an unread reply. */
-static void wait_for_reply(void)
+/* Resetting the chip can turn off the sound output. Keep its current block so the output callback can ask for the next one. */
+static void reload_mixer(void)
 {
-	bool waiting = false;
+	bool playing = AUDIO_GetDMAEnableFlag();
+	u32 address = AUDIO_GetDMAStartAddr(), bytes = AUDIO_GetDMALength();
+	DSP_Reset();
+	DSP_Init();
+	DSP_AddTask(&task);
+	if (playing && !AUDIO_GetDMAEnableFlag()) {
+		AUDIO_InitDMA(address, bytes);
+		AUDIO_StartDMA();
+	}
+}
+
+/* Only the normal handler may read the mailbox and answer the chip. Give a new interrupt time to arrive before asking the handler to take an unread reply. */
+static bool wait_for_reply(void)
+{
+	bool waiting = false, silent = false, reloaded = false;
 	while (LWP_SemTimedWait(done, SOUND_TIMEOUT) == ETIMEDOUT) {
 		u32 level = IRQ_Disable();
 		__UnmaskIrq(IM_DSP_DSP);
+		if (LWP_SemTryWait(done) == 0) {
+			IRQ_Restore(level);
+			break;
+		}
 		irq_handler_t handler = IRQ_GetHandler(IRQ_DSP_DSP);
 		const volatile u16 *control = (const volatile u16 *)0xCC00500A;
 		const u16 interrupt = 0x0080;
-		bool ready = DSP_CheckMailFrom() && !DSP_CheckMailTo() && !(*control & interrupt);
+		bool clear = !DSP_CheckMailTo() && !(*control & interrupt);
+		bool reply = DSP_CheckMailFrom();
 		/* After a handover the mixer stays yielded until the handler reads the resume message. */
-		bool active = task.state == DSPTASK_RUN || task.state == DSPTASK_YIELD;
-		if (waiting && ready && handler && active) {
+		bool running = task.state == DSPTASK_RUN || (reloaded && task.state == DSPTASK_INIT);
+		bool ready = clear && reply && (running || task.state == DSPTASK_YIELD);
+		/* The task list belongs to all users of the chip. Reload only a lone mixer after two timeouts with both mailboxes empty. */
+		bool empty = clear && !reply && running && !task.prev && !task.next && !DSP_GetDMAStatus();
+		if (waiting && ready && handler) {
 			handler(IRQ_DSP_DSP, NULL);
-			recovered_replies++;
+			if (!reloaded)
+				recovered_replies++;
 			ready = false;
+		} else if (silent && empty) {
+			reload_mixer();
+			reloaded = true;
+			empty = false;
 		}
+		silent = empty;
 		waiting = ready;
 		IRQ_Restore(level);
 	}
+	return !reloaded;
 }
 
 void chip_mix(s16 *out)
@@ -609,6 +648,7 @@ void chip_mix(s16 *out)
 	prepare_echo();
 	prepare_stream();
 	head.out = MEM_VIRTUAL_TO_PHYSICAL(out);
+	head.finished = 0;
 	head.voices = MEM_VIRTUAL_TO_PHYSICAL(list);
 	head.rise = (u16)limiter_rise(head.held, SOUND_BLOCK);
 	DCFlushRange(list, (u32)count * sizeof list[0]);
@@ -618,7 +658,18 @@ void chip_mix(s16 *out)
 	sent_at = gettime();
 	send(0xFACE0001);
 	send(MEM_VIRTUAL_TO_PHYSICAL(&head));
-	wait_for_reply();
+	if (!wait_for_reply()) {
+		/* The chip may have written only part of the block. Keep the old voice positions. */
+		DCInvalidateRange(&head, sizeof head);
+		DCInvalidateRange(list, (u32)count * sizeof list[0]);
+		if (!head.finished)
+			unfinished++;
+		reloads++;
+		recovered_replies++;
+		memset(out, 0, SOUND_BLOCK * 4);
+		DCFlushRange(out, SOUND_BLOCK * 4);
+		return;
+	}
 
 	u32 took = (u32)(done_at - sent_at);
 	longest = took > longest ? took : longest;

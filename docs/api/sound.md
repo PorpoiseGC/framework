@@ -886,6 +886,6 @@ use porpoise::sound::recoveries;
 fn recoveries() -> (u32, u32)
 ```
 
-Returns two counts since the game started. The first counts restarts of the sound output. The second counts replies from the sound chip that the mixer found after missing an interrupt.
+Returns two counts since the game started. The first counts restarts of the sound output. The second counts times the mixer recovered by taking an unread reply or reloading its program on the sound chip.
 
 Made from [`crates/porpoise/src/sound/mod.rs`](../../crates/porpoise/src/sound/mod.rs), [`crates/porpoise/src/sound/looping_sound.rs`](../../crates/porpoise/src/sound/looping_sound.rs), [`crates/porpoise/src/sound/tone.rs`](../../crates/porpoise/src/sound/tone.rs), [`crates/porpoise/src/sound/track.rs`](../../crates/porpoise/src/sound/track.rs), [`crates/porpoise/src/sound/samples.rs`](../../crates/porpoise/src/sound/samples.rs), [`crates/porpoise/src/sound/stream.rs`](../../crates/porpoise/src/sound/stream.rs).

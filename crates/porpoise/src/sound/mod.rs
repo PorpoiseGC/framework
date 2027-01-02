@@ -518,7 +518,7 @@ pub struct ChipLoad {
     pub memory_left: u32,
 }
 
-/// Returns two counts since the game started. The first counts restarts of the sound output. The second counts replies from the sound chip that the mixer found after missing an interrupt.
+/// Returns two counts since the game started. The first counts restarts of the sound output. The second counts times the mixer recovered by taking an unread reply or reloading its program on the sound chip.
 pub fn recoveries() -> (u32, u32) {
     sys::sound_recoveries()
 }
