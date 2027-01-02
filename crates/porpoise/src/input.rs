@@ -320,9 +320,11 @@ pub fn menu_y() -> i32 {
 ///
 /// `strength` goes from 0.0 to 1.0, and values outside are moved to the nearest end. `updates` is how long: 60 is one second. A new call replaces the one before, and `rumble(0.0, 0)` stops it.
 ///
+/// Use at least 12 updates at full strength. A player hardly feels 6, and does not feel 3. A strength under 1.0 switches the motor off in some of the updates, so give it more time.
+///
 /// # Examples
 /// ```ignore
-/// rumble(0.8, 15); // a hit: strong, for a quarter of a second
+/// rumble(1.0, 20); // a hit: strong, for a third of a second
 /// ```
 pub fn rumble(strength: f32, updates: u16) {
     rumble_player(1, strength, updates)

@@ -199,7 +199,7 @@ impl Model {
         let normals = rotated.scaled(vec3(1.0 / x, 1.0 / y, 1.0 / z)); // The graphics chip does not normalize normals, so divide by the scale here.
         state.vertex_inputs.forget();
         sys::model(&places.0, &normals.0, &self.look());
-        let eye = visible::Eye::new(&rotated, self.scale, &state.view.sides);
+        let eye = visible::Eye::new(&rotated, self.scale, &state.view);
         for part in self.shape.parts {
             let (palette, color) = self.colors_of(part);
             let surface = sys::Surface {

@@ -74,12 +74,23 @@ The cursor moves one step at once. While the player holds the direction, it move
 Give `rumble` a strength from 0 to 1, and a time in updates. 60 updates are one second, also when your game draws only 30 [frames](glossary.md#frame) a second:
 
 ```rust
-rumble(0.8, 15);
+rumble(1.0, 20);
 ```
 
 Reference: [`rumble`](api/controllers.md#rumble)
 
 The rumble stops by itself. A new call replaces the one before.
+
+Start with these values:
+
+| For | Call |
+|---|---|
+| A tap, such as a button or a small step | `rumble(1.0, 12)` |
+| A hit or a landing | `rumble(1.0, 20)` |
+| An explosion | `rumble(1.0, 40)` |
+
+- **Use at least 12 updates.** The motor needs time to start, so a player hardly feels 6 updates, and does not feel 3.
+- **Use full strength for a short rumble.** A motor is only on or off. With a strength of 0.5, the motor is on in half of the updates, so give a weak rumble more time.
 
 ## Support more players
 
