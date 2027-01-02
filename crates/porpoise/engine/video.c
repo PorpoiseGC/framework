@@ -147,7 +147,7 @@ void eng_frame_show(void)
 	porpoise_frame++;
 	VIDEO_SetNextFramebuffer(screens[back]);
 	VIDEO_Flush();
-	VIDEO_WaitVSync();
+	VIDEO_WaitForFlush(); /* not VIDEO_WaitVSync, which waits one TV frame too long when the TV starts a frame during the flush */
 	back ^= 1;
 	u32 now = VIDEO_GetRetraceCount();
 	times.last.shown = now - times.retrace;
