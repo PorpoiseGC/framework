@@ -416,14 +416,7 @@ from_loop_start:
 stops:
 	lri	$acc0.m,#1
 	sr	@V_ENDED,$acc0.m
-	si	@ACFMT,#0x000a
-	lri	$acc0.m,#0
-	srs	@ACGAN,$acc0.m
-	srs	@ACPDS,$acc0.m
-	sr	@0xffa0,$acc0.m
-	sr	@0xffa1,$acc0.m
-	srs	@ACYN1,$acc0.m
-	srs	@ACYN2,$acc0.m
+/* The reader gives zeros until a write to ACYN2. Leave it stopped until the next voice sets its own format and addresses. */
 	mrr	$acc0.m,$st1
 nothing:
 	rti

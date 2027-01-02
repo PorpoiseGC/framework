@@ -71,6 +71,29 @@ impl Sounds {
         held.change(tone);
         self.held = Some(held);
     }
+    pub fn one_shot(&mut self) {
+        // A 4,500-sample sound ends partway through the last block at this pitch.
+        static DATA: porpoise::sys::Aligned<[u8; 2592]> = porpoise::sys::Aligned([10; 2592]);
+        static CHANNELS: [porpoise::sound::Channel; 1] =
+            [porpoise::sound::Channel { packed: &DATA.0, guesses: [0; 16], before: [0; 2] }];
+        let clip = porpoise::sound::Sound {
+            channels: &CHANNELS,
+            length: 4500,
+            rate: 16000,
+            loop_start: None,
+            name: "short",
+            place: 0,
+        };
+        self.updates += 1;
+        match self.updates {
+            30 => play_as(clip, LEFT.pitch(0.923)),
+            75 => log!("one shot finished {}", !is_playing(clip)),
+            90 => self.hold(LEFT),
+            120 => self.held = None,
+            150 => log!("next voice finished"),
+            _ => {}
+        }
+    }
     pub fn stall(&mut self) {
         self.updates += 1;
         match self.updates {
