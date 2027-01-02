@@ -140,6 +140,7 @@ class ConsoleCheck:
             ('fast', self.fast, 0, False),
             ('looks', self.looks, 0, False),
             ('pixels', self.pixels, 0, False),
+            ('mixed', self.mixed, 0, False),
             ('log', self.no_slow_frames, 0, False),
             ('log, slow', self.slow_frames, SLOW, False),
             ('failed_work', self.failed_work, 0, False),
@@ -324,6 +325,11 @@ class ConsoleCheck:
         """Compares a screenshot of models whose colors the chip mixes in different ways."""
         gc.wait_log('check begins')
         gc.match('models in every look')
+
+    def mixed(self, gc):
+        """Compares a screenshot of `porpoise::gx` mixed with a frame that `antialias` shows again. It does that after sixteen frames."""
+        gc.wait_value('check_updates', lambda updates: updates > 60, timeout=20)
+        gc.match('chip drawing around a still scene')
 
     def pixels(self, gc):
         gc.wait_log('a full screen has 307200 pixels')

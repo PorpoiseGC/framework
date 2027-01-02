@@ -58,6 +58,8 @@ pub struct Gx {
 ///
 /// Everything that was drawn before is below. Set every setting that your drawing needs: it starts with those that Porpoise used last, and they differ from frame to frame.
 ///
+/// Draw images, models and text before or after it, and not inside: Porpoise does not know what you set.
+///
 /// Afterwards Porpoise sets the chip up for its own drawing again. These keep your values until the next `draw`: the registers and constants of the stages, position matrices 1 to 9, texture matrices, lights, and [`Gx::clear_values`] until the end of the frame.
 ///
 /// In `enter` or `update`, use it only to make display lists and textures. What you draw there can end up in the frame before.
@@ -376,6 +378,7 @@ impl Gx {
             return;
         }
         unsafe {
+            eng_gx_inputs();
             GX_ClearVtxDesc();
             for (attribute, input) in inputs {
                 GX_SetVtxDesc(*attribute as u8, *input as u8);
@@ -500,6 +503,7 @@ impl Gx {
         }
         if list.sets_inputs {
             state().vertex_inputs.forget();
+            unsafe { eng_gx_inputs() }
         }
     }
 

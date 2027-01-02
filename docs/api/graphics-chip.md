@@ -212,6 +212,8 @@ Runs your drawing code with full access to the graphics chip.
 
 Everything that was drawn before is below. Set every setting that your drawing needs: it starts with those that Porpoise used last, and they differ from frame to frame.
 
+Draw images, models and text before or after it, and not inside: Porpoise does not know what you set.
+
 Afterwards Porpoise sets the chip up for its own drawing again. These keep your values until the next `draw`: the registers and constants of the stages, position matrices 1 to 9, texture matrices, lights, and [`Gx::clear_values`](#gxclear_values) until the end of the frame.
 
 In `enter` or `update`, use it only to make display lists and textures. What you draw there can end up in the frame before.

@@ -547,6 +547,11 @@ void eng_wait_graphics(void)
 
 /* ---- drawing with porpoise::gx ---- */
 
+void eng_gx_inputs(void)
+{
+	now.kind = now.corners = -1;
+}
+
 void eng_gx_end(void)
 {
 	set_formats();

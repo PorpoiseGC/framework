@@ -56,9 +56,10 @@ pub fn antialias(eye: Camera, moved: &[f32], state: &[i32], draw: impl FnOnce())
 
 /// Draws the frame that was kept over the whole screen.
 fn show(kept: *const u8, share: u8) {
-    let counts = &mut state().counts;
-    counts.batches += 1;
-    counts.corners += 4;
+    let state = state();
+    state.counts.batches += 1;
+    state.counts.corners += 4;
+    state.vertex_inputs.forget();
     sys::show_picture(kept, share);
 }
 
@@ -191,6 +192,13 @@ mod tests {
         frames(40);
         expect(drawn()).to_be(ENOUGH + 1);
         expect(blended()).to_be(Some(255));
+    });
+    it!("lets `porpoise::gx` send the inputs of the vertices again after a frame that it shows again", {
+        use crate::gx::{Attribute, Input};
+        let place = [(Attribute::Position, Input::Direct)];
+        state().vertex_inputs.change(&place);
+        show(core::ptr::null(), 255);
+        expect(state().vertex_inputs.change(&place)).to_be(true);
     });
     it!("counts the vertices of the frame that it blends in", {
         start(Shown::default());

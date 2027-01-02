@@ -122,6 +122,8 @@ void eng_pose(const Pose *a, const Pose *b, int part, int16_t *places, int place
 /* Moves points by a matrix, in place. */
 void eng_points(const float matrix[3][4], float (*points)[3], int count);
 
+/* Call it when `porpoise::gx` has changed what each vertex has, so that the next drawing of the engine sends its own again. */
+void eng_gx_inputs(void);
 /* Sets everything back that `porpoise::gx` may have changed. */
 void eng_gx_end(void);
 /* Waits for the chip, and returns how many pixels passed the depth test since GX_ClearPixMetric. */
