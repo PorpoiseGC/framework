@@ -33,9 +33,9 @@ fn read_file(path: &str) -> Pending
 
 Starts to read a whole file from the SD card.
 
-`path` starts at the folder of the game's `.dol` file. `"levels/one.txt"` is the file `one.txt` in the folder `levels`, next to the `.dol` file.
+`path` starts at the game's own folder. It has the name of the game from `Cargo.toml`, and is next to the `.dol` or `.iso` file. For `games/moon-lander.dol`, `"levels/one.txt"` is `games/moon-lander/levels/one.txt`.
 
-If that file does not exist, Porpoise tries the same path from the root of the SD card, and then on the disc if the game was started from one.
+If that file does not exist, Porpoise tries the same path in other places: first in the disc image that the game was started from, then next to the `.dol` or `.iso` file. After these come the root of the SD card, and a disc in the drive.
 
 For a file that is too large for the memory, use `porpoise::files::read_part`.
 
@@ -67,7 +67,7 @@ fn read_folder(path: &str) -> Pending<Vec<String>>
 
 Starts to read the names in a folder of the SD card, or of the disc.
 
-`path` starts at the folder of the game's `.dol` file, as in [`read_file`](#read_file). `""` is that folder itself.
+Porpoise looks in the same places as [`read_file`](#read_file), and lists only the first folder that it finds. `""` is the game's own folder.
 
 The name of a folder inside ends with `/`. Names that start with a dot are left out on the SD card.
 
@@ -83,13 +83,13 @@ fn write_file(path: &str, data: &[u8]) -> Pending<()>
 
 Starts to write a file on the SD card, and replaces a file with the same name.
 
-`path` starts at the folder of the game's `.dol` file. For `"notes/today.txt"`, the folder `notes` must exist next to the `.dol` file, or else at the root of the SD card. Porpoise does not create folders, and cannot write to a disc.
+`path` starts at the game's own folder, as in [`read_file`](#read_file). Porpoise creates the folders that are missing. It cannot write to a disc.
 
 The old file stays until the new one is complete.
 
 **Errors**
 
-The result is `NoCard`, `StorageFull`, or `Failed` if the folder does not exist or the card cannot be written.
+The result is `NoCard`, `StorageFull`, or `Failed` if the card cannot be written.
 
 ## Wait for the result
 

@@ -148,6 +148,7 @@ class ConsoleCheck:
             ('recovery', self.recovery, 0, False),
             ('edges', self.edges, 0, False),
             ('beside', self.beside, 0, False),
+            ('beside, image', self.beside_image, 0, False),
             ('lid', self.lid, 0, True),
             ('lid closes', self.lid_closes, 0, True),
         ]
@@ -178,9 +179,10 @@ class ConsoleCheck:
             settings=settings, sd=self.tune if kind is Listening else None,
         )
         dolphin.approved = home(GAME) / 'approved'
-        if flow == self.beside:
-            dolphin.sd = self.card_with_folder()
-            dolphin.program = self.started_from('sd:/games/check.dol', 'what=beside')
+        if flow in (self.beside, self.beside_image):
+            name = 'check.iso' if flow == self.beside_image else 'check.dol'
+            dolphin.sd = self.card_with_folder(label, name)
+            dolphin.program = self.started_from(f'sd:/games/{name}', 'what=beside', label)
         if from_disc:
             dolphin.program = self.disc(label, f'what={what}', twice=flow == self.lid_closes)
         return dolphin.run(flow)
@@ -405,10 +407,17 @@ class ConsoleCheck:
         return cuts
 
     def beside(self, gc):
-        """Checks that a path starts at the folder of the program, and then at the root of the card."""
+        """Checks that a path starts at the game's own folder, then at the folder of the program, and then at the root of the card."""
+        self.expect_files(gc, [1, 3, 3, 4])
+
+    def beside_image(self, gc):
+        """Checks that a disc image on the card comes right after the game's own folder."""
+        self.expect_files(gc, [1, 2, 3, 4])
+
+    def expect_files(self, gc, sizes):
         gc.wait_log(r'wrote Err\(Failed\)', 30)
         said = re.findall(r'(?:read|wrote|names) (?:Ok|Err).*', gc.text)
-        right = ['read Ok(3)', 'read Ok(7)', 'wrote Ok(())', 'names Ok(["check.dol", "one.bin", "new.txt"])', 'wrote Ok(())', 'read Ok(3)', 'wrote Err(Failed)']
+        right = [*(f'read Ok({size})' for size in sizes), 'wrote Ok(())', 'names Ok(["one.bin", "new.txt"])', 'wrote Ok(())', 'read Ok(3)', 'wrote Err(Failed)']
         gc.expect(said == right, f'the files were {said}')
 
     def lid(self, gc):
@@ -440,13 +449,19 @@ class ConsoleCheck:
         program[at:at + 256] = f'{args};see=1'.encode().ljust(256, b'\0')
         return bytes(program)
 
-    def card_with_folder(self):
-        image = output(GAME) / 'beside.img'
+    def card_with_folder(self, label, name):
+        """The size of a file says where it was: 1 in the game's own folder, 2 in the disc image, 3 beside the program, 4 at the root."""
+        image = output(GAME) / f'{label}.img'
         card = Card(MEGABYTES)
-        card.save(image, card.folder({'games': {'check.dol': b'x', 'one.bin': bytes(3)}, 'notes': {'old.txt': b'x'}, 'one.bin': bytes(5), 'two.bin': bytes(7)}, is_root=True))
+        beside = {file: bytes(3) for file in ('one.bin', 'two.bin', 'three.bin')}
+        disc = self.make_disc('what=none')
+        disc.add({'one.bin': bytes(2), 'two.bin': bytes(2)})
+        program = disc.finish() if name.endswith('.iso') else b'x'
+        root = {file: bytes(4) for file in (*beside, 'four.bin')}
+        card.save(image, card.folder({'games': {name: program, GAME: {'one.bin': bytes(1)}, **beside}, **root}, is_root=True))
         return image
 
-    def started_from(self, path, args):
+    def started_from(self, path, args, label):
         """Returns a file with the program, which knows where it was started from. A loader such as Swiss writes the path behind the first instruction in the same way."""
         program = bytearray(self.program_with(args))
         words = path.encode() + b'\0'
@@ -455,13 +470,16 @@ class ConsoleCheck:
         program[at:at + len(words)] = words
         first, = struct.unpack_from('>I', program, 0xE0)
         struct.pack_into('>3I', program, place_in_dol(program, first + 8), PATH_FOLLOWS, words_at, len(words))
-        file = output(GAME) / 'beside.dol'
+        file = output(GAME) / f'{label}.dol'
         file.write_bytes(program)
         return file
 
+    def make_disc(self, args):
+        return Disc(pack.disc(Project(home(GAME)), self.program_with(args), self.banner, 'Console check', 'NTSC-U', 'ZPC'))
+
     def disc(self, label, args, twice):
         """Makes a disc with this program, two files, and the same program once more as one that freezes."""
-        image = Disc(pack.disc(Project(home(GAME)), self.program_with(args), self.banner, 'Console check', 'NTSC-U', 'ZPC'))
+        image = self.make_disc(args)
         image.add({'one.bin': bytes(1000), 'two.bin': bytes(2000), 'frozen.dol': self.program_with('what=frozen')})
         file = output(GAME) / f'{label}.iso'
         file.write_bytes(image.finish())

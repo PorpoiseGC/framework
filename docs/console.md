@@ -74,7 +74,7 @@ There is nothing to trim: the image has only the files of your game, and no empt
 
 The SD card must be in Serial Port 2 or in memory card slot B. Swiss [replaces the disc drive only for games made with Nintendo's tools](https://github.com/emukidid/swiss-gc/issues/807), so Porpoise reads the files from the image on the card itself.
 
-To start the `.dol` file instead, copy everything from the folder `card` [into the same folder](files-and-network.md#where-to-put-the-files).
+To start the `.dol` file instead, copy everything from the folder `card` [into a folder with the name of the game](files-and-network.md#where-to-put-the-files), beside the `.dol` file.
 
 ## What can differ from Dolphin
 

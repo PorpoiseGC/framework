@@ -270,16 +270,18 @@ impl Check {
         }
     }
 
-    /// One file is beside the program and at the root, and the other only at the root.
+    /// The same name is in several places, and each file is missing in one more of them.
     fn beside(&mut self) {
         match self.updates {
             60 => self.file = read_file("one.bin"),
             90 => self.file = read_file("two.bin"),
+            105 => self.file = read_file("three.bin"),
+            112 => self.file = read_file("four.bin"),
             120 => self.written = write_file("new.txt", b"new"),
             150 => self.names = read_folder(""),
-            180 => self.written = write_file("notes/new.txt", b"new"),
-            210 => self.file = read_file("notes/new.txt"),
-            240 => self.written = write_file("nowhere/new.txt", b"new"),
+            180 => self.written = write_file("notes/today/new.txt", b"new"),
+            210 => self.file = read_file("notes/today/new.txt"),
+            240 => self.written = write_file("one.bin/new.txt", b"new"),
             _ => {}
         }
         if let Some(result) = self.file.take() {

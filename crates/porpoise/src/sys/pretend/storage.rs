@@ -137,6 +137,7 @@ pub fn fetch_start(address: &str) -> Job {
         page => page.cloned().ok_or(FileError::NotFound),
     }))
 }
+pub fn name_game(_: &str) {}
 pub fn file_start(work: FileWork, path: &str, data: &[u8]) -> Job {
     Job::with(console(|c| {
         let files = c.files.as_mut().ok_or(FileError::NoCard)?;
