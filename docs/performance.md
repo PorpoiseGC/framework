@@ -125,6 +125,20 @@ impl Scene for Loading {
 
 Reference: [`spawn`](api/performance.md#spawn), [`FloatExt::sin_degrees`](api/numbers.md#floatextsin_degrees), [`Task::take`](api/performance.md#tasktake), [`log!`](api/scenes.md#log)
 
+## Move many points at once
+
+`transform_points` moves a whole list, about 3 times as fast as `transform_point` for each point. `fast_direction` does the same as `direction`, also in about a third of the time:
+
+```rust
+let mut sparks = [vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1)];
+Matrix::rotated(0.0, 90.0, 0.0, vec3(0, 2, -5)).transform_points(&mut sparks);
+let normal = (sparks[1] - sparks[0]).cross(sparks[2] - sparks[0]).fast_direction();
+```
+
+Reference: [`vec3`](api/numbers.md#vec3), [`Matrix::rotated`](api/numbers.md#matrixrotated), [`Matrix::transform_points`](api/numbers.md#matrixtransform_points), [`Vec3::cross`](api/numbers.md#vec3cross), [`Vec3::fast_direction`](api/numbers.md#vec3fast_direction)
+
+Use both only for what you draw. Their last digits are different on the console and on your computer, so a rule of the game that depends on them can go differently in a test.
+
 ## Draw less when a frame takes too long
 
 `last_frame()` returns the times of the last frame. A game with a large world can use them to draw fewer details. Follow these rules:

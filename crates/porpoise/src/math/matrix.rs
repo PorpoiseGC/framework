@@ -1,5 +1,6 @@
 //! A rotation and a move in one value.
 use super::{FloatExt, Vec3};
+use crate::sys;
 
 /// A rotation and a move in a 3D world: three rows of four numbers.
 ///
@@ -24,6 +25,16 @@ impl Matrix {
     pub fn transform_point(&self, p: Vec3) -> Vec3 {
         let row = |r: &[f32; 4]| r[0] * p.x + r[1] * p.y + r[2] * p.z + r[3];
         Vec3 { x: row(&self.0[0]), y: row(&self.0[1]), z: row(&self.0[2]) }
+    }
+    /// Moves many points at once, about 3 times as fast as [`transform_point`](Matrix::transform_point) for each one.
+    ///
+    /// Use it for points that you only draw. On the console, the last digits differ from those of `transform_point`, so a game that decides something with them can go differently in a test on your computer.
+    pub fn transform_points(&self, points: &mut [Vec3]) {
+        sys::points(&self.0, points);
+    }
+    /// The same as [`after`](Matrix::after), for a matrix that is only used for drawing. It is faster, and the last digits can differ.
+    pub(crate) fn after_to_draw(&self, other: &Matrix) -> Matrix {
+        Matrix(sys::product(&self.0, &other.0))
     }
     /// Rotates a direction, without the move.
     pub fn rotate(&self, p: Vec3) -> Vec3 {

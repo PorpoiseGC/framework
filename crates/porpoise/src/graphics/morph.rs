@@ -33,6 +33,11 @@ pub struct Morph {
 #[derive(Clone, Copy)]
 struct Line<T, const N: usize>([T; N]);
 
+fn numbers<T, const N: usize>(lines: &mut [Line<T, N>]) -> &mut [T] {
+    // SAFETY: a line is exactly its N numbers, and its 32 bytes leave no gap to the next one.
+    unsafe { core::slice::from_raw_parts_mut(lines.as_mut_ptr() as *mut T, lines.len() * N) }
+}
+
 impl Morph {
     /// Returns the first pose, such as `Morph::new(&FLAG)`.
     pub fn new(poses: &'static Poses) -> Morph {
@@ -60,20 +65,8 @@ impl Morph {
         let part = ((pose - first as f32) * 256.0) as i32;
         let second = (first + 1).min(last);
         flush();
-        mix(
-            self.poses.places[first],
-            self.poses.places[second],
-            part,
-            self.places.iter_mut().flat_map(|line| &mut line.0),
-        );
-        mix(
-            self.poses.normals[first],
-            self.poses.normals[second],
-            part,
-            self.normals.iter_mut().flat_map(|line| &mut line.0),
-        );
-        sys::flush_memory(self.places.as_ptr() as *const u8, size_of_val(&*self.places));
-        sys::flush_memory(self.normals.as_ptr() as *const u8, size_of_val(&*self.normals));
+        let [from, to] = [first, second].map(|i| (self.poses.places[i], self.poses.normals[i]));
+        sys::pose(from, to, part, numbers(&mut self.places), numbers(&mut self.normals));
     }
 
     /// Returns the model in its current pose: `draw(self.flag.model(), vec3(0, 1, 0))`.
@@ -83,21 +76,36 @@ impl Morph {
     }
 }
 
-/// Blends two lists. `part` is the share of the second, of 256.
-fn mix<'a, T: Copy + Into<i32> + TryFrom<i32> + 'a>(
-    first: &[T], second: &[T], part: i32, out: impl Iterator<Item = &'a mut T>,
-) {
-    for ((slot, a), b) in out.zip(first).zip(second) {
-        let (a, b): (i32, i32) = ((*a).into(), (*b).into());
-        if let Ok(mixed) = T::try_from(a + (((b - a) * part) >> 8)) {
-            *slot = mixed;
-        }
-    }
-}
-
 impl Drop for Morph {
     fn drop(&mut self) {
         flush();
         sys::wait_graphics();
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::*;
+
+    static FLAG: Poses = Poses {
+        shape: Shape { parts: &[], places: core::ptr::null(), normals: core::ptr::null(), reach: 1.0, scale: 1.0 },
+        places: &[&[0, 100, -32000], &[256, -100, 32000], &[0, 0, 0]],
+        normals: &[&[-64, 0, 64], &[64, 0, -64], &[0, 0, 0]],
+    };
+
+    it!("blends the positions and the normals of the two nearest poses", {
+        let mut flag = Morph::new(&FLAG);
+        for (pose, places, normals) in [
+            (0.0, [0, 100, -32000], [-64, 0, 64]),
+            (0.5, [128, 0, 0], [0, 0, 0]),
+            (1.0, [256, -100, 32000], [64, 0, -64]),
+            (1.5, [128, -50, 16000], [32, 0, -32]),
+            (9.0, [0, 0, 0], [0, 0, 0]),
+        ] {
+            flag.pose(pose);
+            expect(numbers(&mut flag.places)[..3] == places).to_be(true);
+            expect(numbers(&mut flag.normals)[..3] == normals).to_be(true);
+        }
+    });
 }

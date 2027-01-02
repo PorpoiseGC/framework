@@ -12,7 +12,9 @@ fn main() {
         for number in 0..MANY {
             assets.sound(&format!("MANY_{number}"), short_tone(number))?;
         }
-        assets.model("BALL", ball())
+        assets.model("BALL", ball())?;
+        assets.model("STONE", in_one_color(ball()))?;
+        assets.poses("BENT", &[ball(), flatter(ball())])
     });
     let names: Vec<String> = (0..MANY).map(|number| format!("MANY_{number}")).collect();
     let file = Path::new(&std::env::var("OUT_DIR").unwrap()).join("many.rs");
@@ -24,6 +26,20 @@ fn short_tone(number: usize) -> Sound {
     let wave = |i: usize| ((i as f32 * (300 + number) as f32 / RATE as f32 * TAU).sin() * 8000.0) as i16;
     let samples: Vec<i16> = (0..RATE / 25).map(wave).collect();
     Sound { length: samples.len(), rate: RATE as u32, loop_start: None, channels: vec![pack_samples(&samples, 0)] }
+}
+
+/// Its color lets half of the light through, which `transparent` and `reflection_from_alpha` use.
+fn in_one_color(mut shape: Geometry) -> Geometry {
+    shape.triangles.iter_mut().for_each(|triangle| triangle.color = 0);
+    shape.colors = vec![[200, 130, 90, 140]];
+    shape
+}
+
+fn flatter(mut shape: Geometry) -> Geometry {
+    for place in shape.triangles.iter_mut().flat_map(|triangle| &mut triangle.places) {
+        place[1] *= 0.4;
+    }
+    shape
 }
 
 /// Returns a ball with a dent, in patches of four colors. It has more than 500 faces, so Porpoise cuts it into pieces and leaves out the pieces that face away from the camera.

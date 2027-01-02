@@ -1,6 +1,7 @@
 //! The functions that do nothing on the simulated console.
 use crate::{
     color::Color,
+    math::{Matrix, Vec3},
     scene::Scenes,
     sys::{Blend, Corner, FrameTimes, Lamp, Look, Network, Run, Surface, Texture},
 };
@@ -37,6 +38,28 @@ pub fn part(_: &Surface, _: &[Run]) {}
 pub fn board(_: &[[f32; 3]; 4], _: &[u16; 4], _: *const Texture, _: u32, _: Blend) {}
 pub fn flush_memory(_: *const u8, _: usize) {}
 pub fn wait_graphics() {}
+pub fn pose(a: (&[i16], &[i8]), b: (&[i16], &[i8]), part: i32, places: &mut [i16], normals: &mut [i8]) {
+    for ((to, a), b) in places.iter_mut().zip(a.0).zip(b.0) {
+        *to = blend(*a as i32, *b as i32, part) as i16;
+    }
+    for ((to, a), b) in normals.iter_mut().zip(a.1).zip(b.1) {
+        *to = blend(*a as i32, *b as i32, part) as i8;
+    }
+}
+fn blend(a: i32, b: i32, part: i32) -> i32 {
+    a + (((b - a) * part) >> 8)
+}
+pub fn points(matrix: &[[f32; 4]; 3], points: &mut [Vec3]) {
+    for point in points {
+        *point = Matrix(*matrix).transform_point(*point);
+    }
+}
+pub fn product(a: &[[f32; 4]; 3], b: &[[f32; 4]; 3]) -> [[f32; 4]; 3] {
+    Matrix(*a).after(&Matrix(*b)).0
+}
+pub fn normalized(from: Vec3) -> Vec3 {
+    from.direction()
+}
 /// A test on the Mac draws no pixels.
 pub fn pixels() -> u32 {
     0

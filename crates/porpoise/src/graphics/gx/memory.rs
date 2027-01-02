@@ -251,11 +251,15 @@ pub fn texture_bytes(width: u16, height: u16, format: TextureFormat, mip_levels:
 }
 
 /// Commands that were recorded once, and that the chip repeats by itself. Make one with [`Gx::record`](super::Gx::record).
-pub struct DisplayList(pub(super) Buffer<u8>);
+pub struct DisplayList {
+    pub(super) commands: Buffer<u8>,
+    /// Whether the list sets the inputs of the vertices.
+    pub(super) sets_inputs: bool,
+}
 
 impl DisplayList {
     /// Returns the size in bytes, a multiple of 32.
     pub fn bytes(&self) -> usize {
-        self.0.len()
+        self.commands.len()
     }
 }

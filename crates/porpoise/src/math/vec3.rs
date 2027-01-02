@@ -6,6 +6,7 @@ use core::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
 /// A position, a distance or a direction in a 3D world.
 ///
 /// `x` grows to the right, `y` grows upwards, and `z` grows towards the viewer. You choose what one unit means, for example a meter.
+#[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Vec3 {
     /// It grows to the right.
@@ -47,6 +48,13 @@ impl Vec3 {
     pub fn direction(self) -> Vec3 {
         let length = self.length();
         if length > 0.0 { self * (1.0 / length) } else { self }
+    }
+    /// Returns almost the same as [`direction`](Vec3::direction), more than 3 times as fast.
+    ///
+    /// Use it for what you only draw, such as the normals of a surface that moves. On the console, the last digits differ from those of `direction`, so a game that decides something with them can go differently in a test on your computer.
+    #[doc(alias = "fast_normalize")]
+    pub fn fast_direction(self) -> Vec3 {
+        if self.dot(self) > 0.0 { sys::normalized(self) } else { self }
     }
     /// Returns `true` if the distance to `other` is less than `distance`, in units of the world.
     pub fn near(self, other: Vec3, distance: impl Number) -> bool {

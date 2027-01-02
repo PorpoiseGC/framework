@@ -1,13 +1,16 @@
 //! Shows what a real console does to a game: slow frames, the Reset button, an open disc lid, a model with many faces. tool/check_console.py runs this program, presses the buttons and reads the results.
 mod chip;
 mod edges;
+mod fast;
+mod looks;
 mod sound;
 
 use chip::Chip;
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use edges::Edges;
+use looks::Looks;
 use porpoise::{
-    performance::{frame_stats, log_slow_frames, overlap_frames},
+    performance::{count_pixels, frame_stats, log_slow_frames, overlap_frames, zone, zones},
     prelude::*,
     programs::{last_program, start_program, start_program_with_back_buttons},
     save::{CardStatus, card_status},
@@ -99,6 +102,7 @@ struct Check {
     chip: Option<Chip>,
     sounds: Option<Sounds>,
     edges: Option<Edges>,
+    looks: Option<Looks>,
     resets: u32,
     reset_at: Option<u32>,
 }
@@ -122,8 +126,13 @@ impl Scene for Check {
         self.chip = self.what.starts_with("chip").then(Chip::new);
         self.sounds = matches!(&*self.what, "sound" | "recovery").then(Sounds::new);
         self.edges = (self.what == "edges").then(Edges::new);
+        self.looks = (self.what == "looks").then(Looks::new);
         overlap_frames(self.what.ends_with("overlap"));
         log_slow_frames(self.what == "log");
+        count_pixels(self.what == "pixels");
+        if self.what == "fast" {
+            fast::compare();
+        }
         log!("check begins");
     }
 
@@ -144,6 +153,9 @@ impl Scene for Check {
             "log" if self.updates == 180 => {
                 let stats = frame_stats();
                 log!("{} frames in a second, missed {}", stats.fps, stats.missed);
+            }
+            "pixels" if self.updates == 60 => {
+                zones().iter().for_each(|zone| log!("{} has {} pixels", zone.name, zone.pixels))
             }
             "failed_work" if self.updates == 60 => drop(spawn(|| -> u32 { panic!("no result") })),
             "model" => self.is_behind |= just_pressed(A),
@@ -184,8 +196,14 @@ impl Scene for Check {
         if let Some(chip) = &self.chip {
             return chip.draw();
         }
+        if let Some(looks) = &self.looks {
+            return looks.draw();
+        }
         if self.what == "model" {
             return self.model();
+        }
+        if self.what == "pixels" {
+            return zone("a full screen", || rectangle(0, 0, 640, 480, BLUE));
         }
         title!(180, "Console check");
         center!(260, "{} {}", self.what, self.updates);
